@@ -93,7 +93,10 @@ async function measure(browser,id){
  const d=DEVICES[id];
  const context=await browser.newContext({viewport:{width:d.width,height:d.height},deviceScaleFactor:d.dpr,userAgent:d.ua,hasTouch:true,isMobile:true});
  const page=await context.newPage(),cdp=await context.newCDPSession(page);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log(id,'page error:',e.message);});
+ page.on('console',m=>{const t=m.text();if(m.type()==='error'||m.type()==='warning'||/^load:|render buffer|title view ready/.test(t))console.log(id,m.type()+':',t.slice(0,400));});
+ // Progress every 15 s, so a stall says where it stopped.
+ const progress=setInterval(()=>page.evaluate(()=>[document.getElementById('load-stage')?.textContent,document.getElementById('load-pct')?.textContent,document.body.dataset.ready,document.body.dataset.trial,document.body.dataset.gate,Math.round(performance.now()/1000)+' s'].join(' | ')).then(x=>console.log(id,'progress',x),()=>{}),15000);
  await page.addInitScript(probe,d.memory??null);
  await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:d.cores});
  await cdp.send('Emulation.setCPUThrottlingRate',{rate:d.cpu});
@@ -113,7 +116,7 @@ async function measure(browser,id){
  const target=base+'/play#stats'+(hash?'&'+hash:'');
  if(visit>1){await page.goto('about:blank');}
  await page.goto(target,{timeout:300000,waitUntil:'commit'});
- await page.waitForFunction(()=>window.__m?.marks.ready,null,{timeout:600000,polling:250});
+ await page.waitForFunction(()=>window.__m?.marks.ready,null,{timeout:600000,polling:250}).catch(async e=>{await page.screenshot({path:`${out}/${label}-${id}-stalled.jpg`,quality:70}).catch(()=>{});throw e;});
  await page.screenshot({path:`${out}/${label}-${id}-v${visit}-ready.jpg`,quality:80}).catch(()=>{});
  await page.waitForFunction(()=>window.__m.marks.running,null,{timeout:300000,polling:250});
  const load=await page.evaluate(()=>({marks:window.__m.marks,times:window.loadTimes?.(),steps:window.loadReport?.(),long:window.__m.long,
@@ -142,7 +145,7 @@ async function measure(browser,id){
   frame:{intervalMs:stat(drive.frames),scriptMs:stat(drive.script),draws,triangles,passes:drive.passes,programs:drive.programs,info:drive.info},
   steps:load.steps,errors:errors.splice(0)});
  }
- sampling=false;await sampler;
+ sampling=false;await sampler;clearInterval(progress);
  await context.close();
  return {device:d.name,emulated:{viewport:[d.width,d.height],dpr:d.dpr,cpuThrottle:d.cpu,cores:d.cores,deviceMemory:d.memory??null,network,userAgent:d.ua},runs};
 }

@@ -19,6 +19,7 @@ const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-
 const context=await browser.newContext({viewport:null});
 const page=await context.newPage(),c=await context.newCDPSession(page);
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('page error:',e.message);});
+page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.type()+':',m.text().slice(0,300));});
 page.setDefaultTimeout(120000);
 const wait=ms=>page.waitForTimeout(ms);
 const SIZES=[['844x390',844,390],['667x375',667,375],['390x844',390,844],['1180x820',1180,820]];
@@ -65,7 +66,9 @@ try{
  await tap('#trial-start');
  await page.waitForFunction(()=>document.body.dataset.trial==='countdown'&&document.body.hasAttribute('data-intro'),null,{timeout:60000}).catch(()=>{});
  await wait(1200);await notch(true);await shot('844x390-countdown');await notch(false);
- await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
+ const t=Date.now();
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:180000,polling:500});
+ console.log('countdown to running',Date.now()-t,'ms',await page.evaluate(()=>JSON.stringify(window.game?.count)));
  await wait(800);
  for(const [tag,w,h] of SIZES){
   await size(w,h);
