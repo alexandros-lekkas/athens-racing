@@ -232,6 +232,54 @@ const SCENES={
     const off=await peak(false),on=await peak(true);
     if(!(on>0&&on<off-3))errors.push('assists: auto brake did not slow the car for the R41 bend ('+on+' vs '+off+')');
   },
+  // The same naive player for every lesson build (LESSONS=a,b,c): gas, follows
+  // the lane, pauses at 500 m, brakes hard at 1030 m, recovers at 1300 m, drives on.
+  async lessonjudge(){
+    const PADS={xbox:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',ps:'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'};
+    for(const v of (process.env.LESSONS||'a,b,c').split(','))for(const mode of (process.env.MODES||'keys,xbox,touch,ps,laptop').split(',')){
+      const touch=mode==='touch',pad=PADS[mode],drive=pad?'pad':'keys',short=mode==='ps'||mode==='laptop';
+      const g=await open(`L${v}-${mode}`,{hash:'&lesson='+v,touch,width:touch?844:mode==='laptop'?1366:1920,height:touch?390:mode==='laptop'?768:1080,pad,
+        store:pad?{'vouliagmeni.settings.v1':{padReady:true}}:{}});
+      const at=m=>g.until(m=>__debug.drive.s-241>=m||!document.querySelector('#trial').hasAttribute('data-lesson'),m,120000).catch(()=>console.log(v,mode,'never reached',m));
+      const lessonOn=()=>g.page.evaluate(()=>document.querySelector('#trial').hasAttribute('data-lesson'));
+      if(pad){await g.btn(0);await g.btn(0);}else if(touch)await g.page.tap('#trial-start');else await g.key('Enter');
+      await g.shot('count',400);
+      await g.until(()=>document.body.dataset.trial==='running');
+      await g.shot('grid',1200);
+      if(pad)await g.page.evaluate(()=>window.press(7,.7));else await g.page.keyboard.down('KeyW');
+      await g.shot('gas',300);
+      if(pad)await g.page.evaluate(()=>window.press(7,0));else await g.page.keyboard.up('KeyW');
+      await g.page.evaluate(([m])=>window.bot.start(m,18),[drive]);
+      await at(40);await g.shot('s40',0);
+      if(short){await at(300);await g.shot('s300',0);await g.context.close();continue;}
+      await at(250);await g.shot('s250',0);
+      await at(500);await g.shot('s500',0);
+      if(touch)await g.page.tap('#touch-drive [data-control=pause]');else if(pad)await g.btn(9);else await g.key('Escape');
+      await g.shot('paused',500);
+      if(touch)await g.page.tap('#trial-resume');else if(pad)await g.btn(9);else await g.key('Escape');
+      await g.shot('resumed',300);
+      await g.page.evaluate(()=>{window.bot.speed=24;});
+      for(const m of [800,950])if(await lessonOn()){await at(m);await g.shot('s'+m,0);}
+      await at(1030);await g.shot('s1030',0);
+      await g.page.evaluate(()=>window.bot.stop());
+      if(pad)await g.page.evaluate(()=>window.press(6,1));else await g.page.keyboard.down('KeyS');
+      await g.shot('braking',300);
+      await g.until(()=>__debug.drive.speed<11,null,15000).catch(()=>{});
+      await g.shot('braked',0);
+      if(pad)await g.page.evaluate(()=>window.press(6,0));else await g.page.keyboard.up('KeyS');
+      await g.page.evaluate(([m])=>window.bot.start(m,14),[drive]);
+      await at(1300);await g.shot('s1300',0);
+      if(touch)await g.page.tap('#touch-drive [data-control=recover]');
+      else if(pad){await g.page.evaluate(()=>window.press(11,1));await g.shot('r3',400);await g.page.waitForTimeout(500);await g.page.evaluate(()=>window.press(11,0));}
+      else await g.key('Backspace');
+      await g.shot('recovered',300);
+      for(const m of [1500,1750,2000]){if(!await lessonOn())break;await at(m);await g.shot('s'+m,0);}
+      await g.shot('end',1500);
+      console.log(v,mode,'end',JSON.stringify(await g.state()),'done',await g.page.evaluate(()=>localStorage.getItem('vouliagmeni.lesson.v1')),'still lesson',await lessonOn());
+      await g.page.evaluate(()=>window.bot.stop());
+      await g.context.close();
+    }
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);
