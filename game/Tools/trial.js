@@ -784,7 +784,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 @supports not (backdrop-filter:blur(1px)){#trial #trial-pause .wedge{background:#102136ed}}
 #trial #trial-settings{--pitch:min(5.15rem,calc((100vh - 28.5rem)/var(--rows)))}
 #trial #trial-settings::before,#trial #trial-settings::after{
- top:1.55rem;bottom:auto;height:calc(24rem + var(--rows)*var(--pitch));
+ top:1.55rem;bottom:auto;height:calc(24rem + (var(--rows) + var(--extra,0))*var(--pitch));
  mask-image:linear-gradient(black 88%,transparent)}
 #trial #trial-settings::before{background:linear-gradient(154deg,#91b6dc44,transparent 37%),linear-gradient(110deg,#08101bf7,#0f2030e6 70%,#273c519a);
  box-shadow:inset 0 .14rem #d3ecffa3}
@@ -828,7 +828,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
    still uses its original left edge and the live driving view. */
 body[data-trial=menu] #trial :is(#trial-settings,#trial-modes){left:calc(50% - 3rem);--e:63rem;background:none}
 body[data-trial=menu] #trial #trial-settings{overflow:visible}
-body[data-trial=menu] #trial #trial-settings::before{top:0;height:calc(25.55rem + var(--rows)*var(--pitch));left:-8rem;width:calc(var(--e) + 8rem);clip-path:none;
+body[data-trial=menu] #trial #trial-settings::before{top:0;height:calc(25.55rem + (var(--rows) + var(--extra,0))*var(--pitch));left:-8rem;width:calc(var(--e) + 8rem);clip-path:none;
  mask-image:linear-gradient(95deg,transparent 5.8rem,#000 16.3rem),linear-gradient(#000 88%,transparent);mask-composite:intersect;
  box-shadow:inset 0 1px #d3ecff82}
 /* Size the glass from the same row pitch as the history grid. */
@@ -2102,7 +2102,9 @@ export function trialMenu(course,onReset,hooks={}){
     // On a phone the plate opens the touch setup (Tools/touch-setup.js), so it shows there too.
     get('controls').hidden=setup||settingsPage!=='controls';
     get('lesson').hidden=setup||settingsPage!=='controls'||!!game.rooms?.active;
-    screen.style.setProperty('--rows',setup?2:n+(get('goal').hidden?0:1)+(settingsPage==='controls'?1:0));
+    screen.style.setProperty('--rows',setup?2:n+(get('goal').hidden?0:1));
+    // Extra action plates below the rows (Buttons, Lesson) extend the glass, not the gap.
+    screen.style.setProperty('--extra',[get('controls'),get('lesson')].filter(el=>!el.hidden).length);
     screen.querySelector('h2').textContent=setup?'Controller':page?.label??'Settings';
     screen.querySelector('.blk').innerHTML=icon(setup?'controls':page?.icon??'settings');
   }
