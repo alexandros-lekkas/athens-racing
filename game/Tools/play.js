@@ -715,7 +715,7 @@ async function play(){
  const blockedBinding=e=>(e.code==='KeyT'||e.code==='KeyV'||e.code==='Backspace')&&
   (e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.target?.isContentEditable||
    e.target?.matches?.('input,textarea,select'));
- addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;if(e.code!=='KeyV'&&!e.repeat)physical.add(e.code);},true);
+ addEventListener('keydown',e=>{if(document.body.dataset.view==='rooms')return;if(e.code!=='KeyV'&&!e.repeat)physical.add(e.code);},true);
  addEventListener('keyup',e=>physical.delete(e.code),true);
  addEventListener('blur',()=>physical.clear());
  const rehold=(now=performance.now())=>{for(const code of physical)driver.edge(code,true,now);};
@@ -917,7 +917,7 @@ async function play(){
  }
  // Registered in the capture phase before trial.js, whose menu filter would
  // otherwise swallow B. While it runs, Esc or any driving key stops it.
- addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;
+ addEventListener('keydown',e=>{if(document.body.dataset.view==='rooms')return;
   if(e.target.closest?.('input,textarea'))return;
   if(bench&&(e.code==='Escape'||keys.includes(e.code))){e.preventDefault();e.stopImmediatePropagation();stopBench();return;}
   if(e.code!=='KeyB'||e.repeat)return;
@@ -983,7 +983,7 @@ async function play(){
   get count(){return {state:trial.state,remaining:trial.remaining,open:grid.open,phase:grid.phase,waited:Math.round(grid.waited),rehearsed:rehearsal.done};},
   trace(){const c=camera,q=c.quaternion,p=lastPose??drive.pose();return [c.position.x,c.position.y,c.position.z,q.x,q.y,q.z,q.w,c.fov,car.position.y,p.bodyPitch,p.pitch+p.groundPitch,p.axleUp,p.speed,mode,intro.active?1:0,car.position.x,car.position.z];}};
  const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','Space','KeyQ','KeyE','KeyG','KeyX','KeyV'];
- addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;
+ addEventListener('keydown',e=>{if(document.body.dataset.view==='rooms')return;
   if(blockedBinding(e))return;
   if(e.code==='KeyV'&&!e.repeat)physical.add(e.code);
   if(e.code==='KeyT'||e.code==='Backspace'){

@@ -25,16 +25,16 @@ try{
   const host=await load(base+'/play#norender&debug');
   await host.waitForSelector('body[data-trial=running]',{state:'attached'});
   await host.keyboard.press('Escape');
-  await host.click('#peer-open');
+  await host.click('#trial-online-pause');
   await host.fill('#peer-name','Alex');
-  await host.check('#peer-public');
+  await host.click('#peer-public');
   await host.click('#peer-host');
   await host.waitForSelector('#peer-copy:enabled');
   const code=await host.textContent('#peer-key');
   console.log('created',code);
   const guest=await load(base+'/play?room='+code+'#'+(process.env.PROOF?'low':'norender')+'&debug');
   assert.equal(await guest.inputValue('#peer-code'),code);
-  if(process.env.PROOF){await guest.click('#peer-close');await capture(guest,'after');await guest.click('#peer-open');}
+  if(process.env.PROOF){await guest.click('#peer-close');await capture(guest,'after');await guest.click('#trial-online');}
   await guest.fill('#peer-name','Niki');
   await guest.click('#peer-find');
   await guest.waitForSelector('#peer-list button');
@@ -53,7 +53,7 @@ try{
   console.log(await guest.textContent('#peer-gap'));
   await capture(guest,'race');
   await host.keyboard.press('Escape');
-  await host.click('#peer-open');
+  await host.click('#trial-online-pause');
   await host.click('#peer-action');
   await guest.waitForSelector('#peer-action:visible');
   await host.click('#peer-leave');

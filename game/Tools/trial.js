@@ -682,7 +682,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
  backdrop-filter:blur(.48rem);animation:trial-in .16s var(--out) both}
 /* A small floating pane. Keep the refractive treatment off the running HUD. */
 #trial #trial-pause .wedge{
- left:1.65rem;top:2rem;width:42rem;height:35.4rem;clip-path:none;mask-image:none;border-radius:3rem;
+ left:1.65rem;top:2rem;width:42rem;height:41.15rem;clip-path:none;mask-image:none;border-radius:3rem;
  background:radial-gradient(ellipse 85% 60% at 5% 0%,#dbf4ff44,transparent 72%),
  linear-gradient(138deg,#243c54a3,#091524c2 52%,#22394f8c);
  backdrop-filter:blur(1.15rem) saturate(1.45) brightness(.83);
@@ -697,11 +697,17 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-pause .tower{--pause-row:0;--nearest:round(nearest,var(--pause-row),1)}
 #trial-pause .tower:has(#trial-restart:focus){--pause-row:1}
 #trial-pause .tower:has(#trial-psettings:focus){--pause-row:2}
-#trial-pause .tower:has(#trial-quit:focus){--pause-row:3}
+#trial-pause .tower:has(#trial-quit:focus){--pause-row:4}
 #trial-resume{--slot:0}
 #trial-restart{--slot:1}
 #trial-psettings{--slot:2}
-#trial-quit{--slot:3}
+#trial-quit{--slot:4}
+#trial-online-pause{--slot:3}
+#trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
+#trial #trial-menu .tower #trial-online{position:absolute;bottom:6.5rem;left:24.6rem;height:7.8rem;padding:0 2.8rem;clip-path:polygon(1.54rem 0,100% 0,calc(100% - 1.54rem) 100%,0 100%);background:linear-gradient(163deg,#45586ceb,#111e30ed)}
+#trial #trial-menu .tower #trial-online:focus{background:linear-gradient(163deg,var(--accent),#bd1714 55%,#961016)}
+#trial #trial-menu .tower #trial-online .lab{font:italic 800 3.1rem/1 var(--display);color:white}
+#trial #trial-menu .tower #trial-online::before{display:none}
 #trial-pause .tower .item{
  --delta:calc(var(--pause-row) - var(--slot));
  --light:clamp(0,1 - max(var(--delta),-1 * var(--delta)),1);
@@ -1196,9 +1202,10 @@ export function trialMenu(course,onReset,hooks={}){
  <div id="trial-brand">${MARK}ATHENS RACING</div>
  <div id="trial-head"><h1><span>Vouliagmeni</span> <span>Coast</span></h1><div id="trial-event">Time trial<i> · </i>10.3 km<i> · </i>BMW Z4 M40i</div></div>
  <nav class="tower sheet">
-  ${word('start','start','Start',' big')}${word('runs-open','runs','Runs')}${word('board-open','rank','Leaderboard')}${word('open','settings','Settings')}${word('practice-open','flag','Practice')}${word('credits-open','credits','Credits')}
+  ${word('start','start','Start',' big')}${word('online','flag','Multiplayer')}${word('runs-open','runs','Runs')}${word('board-open','rank','Leaderboard')}${word('open','settings','Settings')}${word('practice-open','flag','Practice')}${word('credits-open','credits','Credits')}
  </nav>
  <div class="facts" id="trial-facts"></div></div>
+<div class="screen dark" id="trial-rooms">${head('flag','<h2>Multiplayer</h2>')}</div>
 <div class="screen" id="trial-practice"><i class="wedge"></i><i class="stripe"></i>
  ${head('flag','<h2>Practice</h2>')}
  <nav class="tower sheet" data-tower="12,43,5.25,5.25,.45,2,1.3">
@@ -1207,7 +1214,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
  ${head('pause','<h2>Paused</h2>')}
  <nav class="tower sheet" data-tower="13,43,5,6,.45,2,1.3">
-  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('quit','menu','Menu')}
+  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('quit','menu','Menu')}
  </nav></div>
 <div class="screen" id="trial-results">
  <div class="bar"><div id="trial-time"></div><div id="trial-verdict"></div></div>
@@ -1276,7 +1283,7 @@ export function trialMenu(course,onReset,hooks={}){
   if(map)get('hud').append(map.element);
   get('controls').hidden=touch;
   const target=get('target');
-  const screens={practice:get('practice'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
+  const screens={rooms:get('rooms'),practice:get('practice'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={practice:'sector1',menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
 
   // ---- Stored runs -------------------------------------------------------------
@@ -1319,7 +1326,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
-  const typingIn=el=>!!el&&(el===target||el===nameInput);
+  const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input'));
   const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden])')];
   const board=scoreboard({root,store,touch,icon,formatTime,sound,
     // The name plate appears after the screen opened: re-read its items, and
@@ -1389,7 +1396,7 @@ export function trialMenu(course,onReset,hooks={}){
   });
   const current=()=>{const a=document.activeElement;return a?.closest?.('.item');};
   function moveFocus(direction){
-    if(state==='finished'&&screens.finished.classList.contains('expanded'))return;
+    if(!overlay&&state==='finished'&&screens.finished.classList.contains('expanded'))return;
     const list=actions;if(!list.length)return;
     const i=list.indexOf(current());
     const next=list[i<0?0:(i+direction+list.length)%list.length];
@@ -1417,7 +1424,7 @@ export function trialMenu(course,onReset,hooks={}){
   function prompts(view){
     const bar=get('prompts'),item=current();
     let set=view==null?null:PROMPTS[view]?view:'back';
-    if(view==='practice')set='actions';
+    if(view==='practice'||view==='rooms')set='actions';
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
     if(view==='settings'){
       if(item?.matches('.act'))set='actions';
@@ -1728,6 +1735,8 @@ export function trialMenu(course,onReset,hooks={}){
   on('board-back',leave);
   on('credits-back',leave);
   on('resume',pause);
+  on('online',()=>game.rooms.open());
+  on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
   on('psettings',()=>enter('settings','trial-psettings'));
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
@@ -1786,7 +1795,7 @@ export function trialMenu(course,onReset,hooks={}){
       return;
     }
     if(item.matches('#trial-name-box,#trial-send')){board.submit();return;}
-    if(item.matches('.field')){commitTarget();return;}
+    if(item.matches('.field')){if(visible()==='rooms')moveFocus(1);else commitTarget();return;}
     // Title actions provide their own cue, just as on pointer clicks.
     if(visible()!=='menu'&&!item.matches('.row'))sound('select');
     item.click();
@@ -1831,7 +1840,6 @@ export function trialMenu(course,onReset,hooks={}){
   // throttle held over the line) never navigate it by key repeat.
   const held=new Set(),downAt=new Map();
   addEventListener('keydown',e=>{
-    if(game.rooms?.modal)return;
     if(!e.repeat){held.add(e.code);downAt.set(e.code,performance.now());}
     if(root.dataset.input)inputDevice(false);
     const ui=visible(),typing=typingIn(e.target);
@@ -1857,7 +1865,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(stale)return;
     if(e.code==='KeyP'&&ui==='finished'&&!e.repeat&&!typing){photo();return;}
     // In the name field the arrows move the caret and Esc leaves it.
-    if(e.target===nameInput&&(e.code==='ArrowLeft'||e.code==='ArrowRight'||e.code==='Home'||e.code==='End'))return;
+    if((e.target===nameInput||ui==='rooms'&&typing)&&(e.code==='ArrowLeft'||e.code==='ArrowRight'||e.code==='Home'||e.code==='End'))return;
     if(e.target===nameInput&&e.code==='Escape'){e.preventDefault();focusOn(get(defaults[ui])??actions[0]);return;}
     if(e.code==='Escape'||(e.code==='Backspace'&&!typing)){e.preventDefault();if(!e.repeat)goBack();return;}
     if(ui==='credits'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){e.preventDefault();screens.credits.scrollBy({top:(e.code==='ArrowUp'?-1:1)*innerHeight*.12});return;}
@@ -1915,13 +1923,14 @@ export function trialMenu(course,onReset,hooks={}){
       else horizontalInput(x,ui,dir===repeatDir);
     }
     repeatDir=dir;
-    if((lb||rb)&&current()?.matches('.field'))nudgeTarget(rb?10:-10);
+    if(ui==='settings'&&(lb||rb)&&current()?.matches('.field'))nudgeTarget(rb?10:-10);
     if(view&&ui==='finished')photo();
     if(a&&!(ui==='finished'&&resultsAge<.8))activate();
     else if(b)goBack();
     return pad;
   }
   function horizontalInput(x,ui,repeating){
+    if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
     if(row?.matches('.row'))change(row.dataset.id,x);
@@ -2376,12 +2385,12 @@ export function trialMenu(course,onReset,hooks={}){
     // A screen always has a focused word: the title's words appear with the
     // first drawn frame, and the title comes back from a benchmark while the
     // interface is still hidden.
-    if(document.body.dataset.ready&&!game.rooms?.modal){
+    if(document.body.dataset.ready){
       const v=visible();
       if(!v||root.contains(document.activeElement))unfocused=0;
       else if(++unfocused>2){unfocused=0;open(v);}
     }
-    if(!game.rooms?.modal)pollPad(dt);
+    pollPad(dt);
     if(state==='finished')resultsAge+=dt;
     if(counting){
       counting.t+=dt;
@@ -2445,6 +2454,19 @@ export function trialMenu(course,onReset,hooks={}){
     get lights(){
       if(state==='countdown'||state==='paused'&&prior==='countdown')return pending?0:lightCount();
       return (state==='running'||state==='paused')&&green>0?-1:0;
+    },
+    roomPanel:screens.rooms,
+    roomWord:(id,art,label)=>word('peer-'+id,art,label).replace('id="trial-peer-','id="peer-'),
+    roomOpen(){if(visible()!=='rooms')enter('rooms');},
+    roomBack:leave,
+    roomLabels(active){
+      for(const id of ['online','online-pause'])get(id).querySelector('.lab').textContent=active?'Race room':'Multiplayer';
+      get('retry').querySelector('span:not(.ico)').textContent=active?'Race room':'Retry';
+    },
+    roomFocus(id){
+      if(visible()!=='rooms')return;
+      actions=listActions('rooms').filter(el=>!el.closest('[hidden]')&&!el.disabled);
+      if(!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
     },
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings};
 }

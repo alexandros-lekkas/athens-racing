@@ -378,7 +378,7 @@ try{
  const pinned=()=>p.evaluate(()=>window.__debug.game.ghosts.pinned?.date);
  const quit=()=>keys('Escape','ArrowUp','Enter','ArrowDown','Enter');
  const older=JSON.parse(s[HISTORY])[0];
- await keys('ArrowDown','ArrowDown','Enter',...Array(5).fill('ArrowDown'));
+ await keys('ArrowDown','ArrowDown','ArrowDown','Enter',...Array(5).fill('ArrowDown'));
  assert.equal(await ghostValue(),'Best');
  assert.ok(!((GHOST+'.choice') in await stored()));
  for(const label of ['Last','Next medal','Off']){
