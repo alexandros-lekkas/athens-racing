@@ -1003,7 +1003,7 @@ function batchMassing(group,lods){
 
 
 export function windowStrength(light,fog=0){
-  return light==='night'?1.65:light==='dusk'?1:light==='golden'?.45:!light&&fog>.0031?1:0;
+  return light==='night'?1.65:light==='dusk'?1:light==='golden'?.45:light==='sunrise'?.25:!light&&fog>.0031?1:0;
 }
 
 // The audit describes a *run* of shops. courseStreet would otherwise build

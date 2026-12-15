@@ -61,7 +61,7 @@ function tailGlow(mesh,shell){
   geometry.setDrawRange(0,renderer.getRenderTarget()||light==='day'?0:geometry.attributes.position.count);
   material.uniforms.scale.value=.08*renderer.getDrawingBufferSize(size).y;
   const braking=mesh.material.emissiveIntensity>1;
-  material.uniforms.gain.value=light==='golden'?(braking?.045:.012):braking?.085:.012;
+  material.uniforms.gain.value=light==='golden'||light==='sunrise'?(braking?.045:.012):braking?.085:.012;
  };
  shell.add(glow);
 }
@@ -150,7 +150,7 @@ export function lamps(shell){
    if(name!=='Z4_DayGuide'){
     mat.onBeforeRender=(renderer,scene)=>{
      const light=scene.userData.daylight,direct=!renderer.getRenderTarget();
-     const sun=direct&&(light==='day'||light==='golden');
+     const sun=direct&&(light==='day'||light==='golden'||light==='sunrise');
      if(crest){
       // In daylight the running diffuser alone clips red (.87 × 1.85).
       // Reserve headroom under the reflective cover without adding glow.

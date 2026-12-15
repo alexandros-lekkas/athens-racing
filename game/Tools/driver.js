@@ -1824,7 +1824,7 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    }
   }
   // Glasses by day only.
-  const day=lightName==='day'||lightName==='golden';
+  const day=lightName==='day'||lightName==='golden'||lightName==='sunrise';
   bones[shades].scale.setScalar(day?1:1e-4);
  }
  let sceneRef=null;

@@ -18,11 +18,11 @@ import {clusterFont, tabular, clusterPainter, centrePainter, CLUSTER_SIZE, CENTR
 export const RATES = {cluster: 30, clusterMap: 10, centre: 8};
 // Screen brightness per light state (the cabin is dark at dusk, so the
 // screens dim as the real ones do with the headlights on).
-const LEVEL = {day: 1, golden: .84, dusk: .6, night: .42};
+const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .6, night: .42};
 // Clock time shown at the start of a run for each light state; it then runs
 // with real time.
-const CLOCK = {day: 14 * 60 + 10, golden: 19 * 60 + 25, dusk: 20 * 60 + 40, night: 23 * 60 + 15};
-const OUTSIDE = {day: '+29.5', golden: '+26.0', dusk: '+24.0', night: '+21.5'};
+const CLOCK = {sunrise: 6 * 60 + 25, day: 14 * 60 + 10, golden: 19 * 60 + 25, dusk: 20 * 60 + 40, night: 23 * 60 + 15};
+const OUTSIDE = {sunrise: '+22.5', day: '+29.5', golden: '+26.0', dusk: '+24.0', night: '+21.5'};
 
 // A small virtual image at the foot of the windscreen. Like the cluster,
 // it moves with the sprung shell and depth-tests against the driver and trim.

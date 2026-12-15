@@ -876,7 +876,7 @@ export function effects(scene,{software}={}) {
       smokeUniforms.groundColor.value.copy(fill.groundColor).multiplyScalar(fill.intensity*1.4);
     }
     // Glass catches the sky by day and the lamps at dusk.
-    glint.value.setScalar(state==='day'||!state&&daylight?1.1:state==='golden'?.9:.6);
+    glint.value.setScalar(state==='day'||!state&&daylight?1.1:state==='golden'||state==='sunrise'?.9:.6);
     smokeUniforms.carPos.value.set(p.x||0,p.z||0,p.y||0);
     smokeUniforms.carFwd.value.set(c,0,s);
 
@@ -975,7 +975,7 @@ export function effects(scene,{software}={}) {
     }
     stats.sparks=m;
     // Brake discs: a faint glow through the spokes after long hard stops, after dark.
-    const night=state?(state==='day'?0:state==='golden'?.6:1):(daylight?0:1);
+    const night=state?(state==='day'?0:state==='golden'||state==='sunrise'?.6:1):(daylight?0:1);
     stats.glows=0;
     if(night>.2){
       for(let i=0;i<4;i++){

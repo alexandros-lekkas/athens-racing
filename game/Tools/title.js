@@ -41,7 +41,7 @@ function skyStrip(material,light){
 }
 
 const sky={
- day:[.29,.37,.45],golden:[.23,.27,.34],dusk:[.12,.15,.25],night:[.046,.072,.135]
+ sunrise:[.24,.27,.33],day:[.29,.37,.45],golden:[.23,.27,.34],dusk:[.12,.15,.25],night:[.046,.072,.135]
 };
 
 // Install once after carDamage, before program warm-up. Call after look.chase

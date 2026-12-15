@@ -1088,9 +1088,11 @@ ICONS.free=carGlyph+'<path d="M2 20 21 2" stroke="currentColor" stroke-width="2"
 const CLOUD='<path d="M6.500 17.500a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 17.400 7.200a4.400 4.400 0 0 1 .6 8.760l-.3.040z"/>';
 ICONS.clear='<g transform="translate(12 12)"><circle r="4.200"/>'+rays(8,6,9.600,2.200)+'</g>';
 ICONS.cloud=CLOUD;
+// Sunrise: a half sun on the horizon with a rising arrow over it.
+ICONS.sunrise='<path d="M5.200 17a6.800 6.800 0 0 1 13.600 0z"/><path d="M1 18.400h22v2.400H1z"/><path d="M12 1.200l4.400 4.600h-3v3.300h-2.800V5.800h-3z"/>';
 ICONS.rain='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M7.200 17.200l1.900 1-1.600 4-1.900-1zM12.200 17.200l1.900 1-1.600 4-1.900-1zM17.200 17.200l1.900 1-1.600 4-1.900-1z"/>';
 ICONS.storm='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M12.600 14.600h3.600l-2.200 3.400h2.800L10.600 24l1.600-4.600H9.600z"/>';
-const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'},
+const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{sunrise:'sunrise',day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'},
   weather:{clear:'clear',overcast:'cloud',rain:'rain',storm:'storm'}};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]??''}</svg>`;
 const ico=n=>`<i class="ico">${icon(n)}</i>`;
@@ -1671,7 +1673,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(shownHistory===history)return;
     shownHistory=history;
     const day=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'}),clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-    const lights={golden:'Golden',dusk:'Dusk',day:'Day',night:'Night'};
+    const lights={sunrise:'Sunrise',golden:'Golden',dusk:'Dusk',day:'Day',night:'Night'};
     const head=['','Time','S1','S2','S3','Hits',''].map((h,i)=>`<span class="head${i===0||i===6?' left':''}">${h}</span>`).join('');
     // The best counted run is marked in the accent, each counted run carries
     // its medal's bar, and the light is named only where it changes.

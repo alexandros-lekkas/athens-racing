@@ -3,7 +3,7 @@ import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflecto
 import {weatherLight} from './weather.js';
 import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
 
-// Times of day, cycled by L in this order (day, golden, dusk, night); play.js
+// Times of day, cycled by L in this order (sunrise, day, golden, dusk, night); play.js
 // names the opening state.
 // Sun vectors use the browser's Y-up coordinates. Dusk looks down the
 // coast, golden hour comes lower along it from the sea side, and the
@@ -36,6 +36,15 @@ export const presets = {
     sky: [.32,.29,.27], bounce: .6, envDiffuse: .9, environment: .8, matte: .6,
     tint: [1.08,.99,.9], chroma: .3, beams: .55, lamps: 0,
     fog: 0xe3cdb2, density: .003, islands: 0x585660, haze: .00007, exposure: 1.06
+  },
+  // Weather lane: a summer sunrise. The sun clears the hills inland to the
+  // east-north-east, so the coast is lit across the land and the sea lies in
+  // the cooler half of the sky; morning haze is thicker over the water.
+  sunrise: {
+    name: 'sunrise', direction: [-.49,.2,-.85], direct: 0xffcfae, power: 4.1, daylight: .45,
+    sky: [.3,.3,.33], bounce: .55, envDiffuse: .85, environment: .78, matte: .6,
+    tint: [1.02,.99,.98], chroma: .32, beams: .4, lamps: 0,
+    fog: 0xdcd3d6, density: .0034, islands: 0x5c5d6c, haze: .00009, exposure: 1.08
   }
 };
 
@@ -43,7 +52,7 @@ export const presets = {
 // Dusk is the blue hour after sunset and night is moonlit; both live in
 // night.js with the twilight sky, the sea's night look and the grade.
 Object.assign(presets, nightPresets);
-const order = ['day','golden','dusk','night'];
+const order = ['sunrise','day','golden','dusk','night'];
 // ---- end of the atmosphere block ------------------------------------------
 
 // One shared uniform block for every built-in lit material. The arrays are

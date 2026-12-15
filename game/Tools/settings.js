@@ -48,7 +48,7 @@ export const SETTINGS = [
   {id:'padLabels',label:'Button labels',values:['auto','switch','xbox','ps'],
     names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
   {id:'stability', label:'DSC', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
-  {id:'light', label:'Time of day', values:['day','golden','dusk','night'], names:{day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
+  {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
   {id:'weather', label:'Weather', values:['clear','overcast','rain','storm'], names:{clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'}},
   // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.

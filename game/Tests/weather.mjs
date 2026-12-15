@@ -26,6 +26,11 @@ for (const name of ['overcast','rain','storm'])
 assert.ok(weatherLight(presets.day, PRESETS.rain).beams > 0);
 assert.equal(weatherLight(presets.day, PRESETS.overcast).beams, 0);
 
+// Sunrise: a fifth time of day, first in the cycle, low in the east-north-east.
+assert.deepEqual(SETTINGS.find(r => r.id === 'light').values, ['sunrise','day','golden','dusk','night']);
+assert.ok(presets.sunrise.direction[2] < -.5 && presets.sunrise.direction[1] > .1, 'the sun rises over the land');
+assert.ok(presets.sunrise.daylight > 0 && !presets.sunrise.twilight);
+
 // The block has room for the two weather vectors.
 assert.equal(night.length, WEATHER + 2);
 
