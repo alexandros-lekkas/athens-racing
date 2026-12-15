@@ -1026,7 +1026,19 @@ async function play(){
   shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
   stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),mode:v=>v==null?mode:(mode=v),
    paint:()=>paint?'#'+paint.color.getHexString():'',light:()=>scene.userData.daylight,
-   jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}}});
+   jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}},
+   // Photo mode: the renderer, and one frame drawn at another size (the PNG), then the screen's size again.
+   studio:{renderer,scene,camera,get film(){return film;},light:name=>trial.game.light(name),lightName:()=>scene.userData.daylight,
+    still(width,height,draw){
+     const c=renderer.domElement;
+     renderer.setDrawingBufferSize(width,height,1);updateOutput();
+     camera.aspect=width/height;camera.updateProjectionMatrix();
+     let blob;
+     try{(draw??(()=>film.active?film.render(scene,camera,{dt:0,mode:0,cockpit:false,speed:0,still:true}):renderer.render(scene,camera)))();
+      blob=new Promise(done=>c.toBlob(done,'image/png'));}
+     finally{sized='';resize();}
+     return blob;
+    }}});
   stage.screen=replayScreen({trial,theatre:stage});
   window.game.theatre=stage;
  }

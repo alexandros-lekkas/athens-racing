@@ -22,7 +22,7 @@ export const RATES=[.25,.5,1,2];
 const KEY='vouliagmeni.replay.v1.';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumped,mode,paint,light}){
+export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumped,mode,paint,light,studio}){
   const tape=new Tape();
   const tapes={last:null,best:null};
   let recording=false;
@@ -254,7 +254,7 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
   // Photo mode plugs in here (Tools/photo-mode.js sets it).
   let photo=null;
   return {
-    tape,tapes,replay,record,finish,reset,tick,pose,wheel,view,camera,load,ghost,
+    tape,tapes,replay,record,finish,reset,tick,pose,wheel,view,camera,load,ghost,studio,T,drive,trial,jumped,mode,
     get active(){return replay.active||!!photo?.active;},
     get motionDt(){return dtScaled;},
     get brake(){return replay.active?replay.player.brake:0;},
