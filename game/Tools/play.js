@@ -60,6 +60,11 @@ import {weather} from './weather.js';
 import {weatherLook} from './weather-look.js';
 import {rainOnDemand} from './rain.js';
 import {puddleZones} from './wet-grip.js';
+// Garage lane: the driver's look, profile and garage screen.
+import {carLook} from './car-look.js';
+import {driverProfile} from './profile.js';
+import {garageScreen} from './garage.js';
+import {rude} from './leaderboard/worker.js';
 const $=s=>document.querySelector(s), V=T.Vector3;
 // The HUD's fixed elements, looked up once (again only if one was replaced).
 const hudElements=new Map();
@@ -657,6 +662,10 @@ async function play(){
  const updateLamps=lamps(shell);
  const updateMirrors=sideMirrors(shell,renderer,scene,software);
  const person=createDriver(car,{mirrors:updateMirrors,model:hands});
+ // Garage lane: the saved paint, wheels, calipers, tint and plate, before the ghost and damage copy the car.
+ const driverFile=driverProfile(safeStorage(),{rude});
+ const carStyle=carLook(shell,{windscreen});
+ carStyle.apply(driverFile.look);
  // Local contact shadow follows the slope even between shadow-map samples.
  const canvas=document.createElement('canvas');
  const length=5.6,width=2.8;
@@ -865,7 +874,7 @@ async function play(){
   // The cabin as the start camera sees it on the way in.
   const figure=person.fade(cockpit?at.figure:1);
   mirror.visible=cockpit;
-  windscreen.opacity=T.MathUtils.lerp(exteriorOpacity,.10,at.enter);
+  windscreen.opacity=T.MathUtils.lerp(carStyle.exteriorOpacity??exteriorOpacity,.10,at.enter);
   try{tiny(()=>renderer.render(scene,camera));}
   finally{
    person.fade(figure);
@@ -1005,13 +1014,16 @@ async function play(){
  }
  phantom.visible=false;
  scene.add(phantom);
- const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T});
+ const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T,look:carStyle,profile:driverFile});
  // rivals lane: race. Off unless the hash says #race.
  if(params.has('race')){race=(await import('./race.js')).installRace({course,drive,scene,exterior,quality,T,hud:$('#trial-hud')});race?.reset();if(window.__debug)window.__race=race;}
+ // Garage lane: finished runs and distance feed the profile; the garage screen over the title.
+ trial.onRun(r=>driverFile.record(r));
+ const garage=trial.game.garage=garageScreen({trial,look:carStyle,profile:driverFile,touch});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
- wheelBatches(wheels,quality,probe.texture);
+ carStyle.wheels=wheelBatches(wheels,quality,probe.texture);
  await carDetail(car,quality);
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
@@ -1234,7 +1246,9 @@ async function play(){
   rumble.update(p,motionDt);
   const clock=runClock();
   if(trial.state==='running'&&clock>=0)ghost.record(clock,p);
+  if(trial.state==='running')driverFile.drive(Math.abs(p.speed)*dt);
   stage.record(p,brake,throttle);
+  garage.frame(dt);
   rooms.frame(t,p);
   race?.frame(t,trial.state); // rivals lane: race
   const lead=state==='running'&&!rooms.active?ghost.at(Math.max(0,clock)):null;
@@ -1311,7 +1325,7 @@ async function play(){
   const movingPreview=software && Math.abs(p.speed)>.1;
   // At the driver's horizon the sloped glass transmits about 80% of
   // linear light. Approximate this in the canvas's sRGB blend space.
-  windscreen.opacity=T.MathUtils.lerp(exteriorOpacity,.10,mode===1?(intro.active?intro.enter:1):0);
+  windscreen.opacity=T.MathUtils.lerp(carStyle.exteriorOpacity??exteriorOpacity,.10,mode===1?(intro.active?intro.enter:1):0);
   mirror.visible=mode===1;
   if(mode===1&&!norender){
    updateScreens(t,p,motor);

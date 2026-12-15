@@ -13,11 +13,29 @@ const b=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new',
  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const SIZES={desktop:[1920,1080],laptop:[1366,768],phone:[390,844]};
 // Each state: size, tier, setup (run in the page after load), optional storage.
+// A returning driver: a gold-medal best, recent runs, 60 km driven.
+const veteran={'vouliagmeni.lomvarda.v1.10307':JSON.stringify([105,215,331.4]),
+ 'vouliagmeni.history.v1.10307':JSON.stringify([{time:420.5,date:1,impacts:3,hits:6},{time:331.4,date:2,impacts:0,hits:0},{time:352,date:3,impacts:0,hits:0}]),
+ 'athens.profile.v1':JSON.stringify({v:1,seeded:true,totals:{distance:61200,runs:6,clean:3},best:331.4,medals:{bronze:1,silver:1,gold:1},seen:['first','bronze','clean3','km50','silver','gold'],look:{paint:'aegean',finish:'metallic',wheels:'black',calipers:'yellow',tint:'light',plate:'IKA 2026'}}),
+ 'vouliagmeni.name.v1':'Alexandros'};
+const open=()=>window.__debug.game.garage.open();
+const pad=()=>{window.__debug.game.garage.open();document.querySelector('#trial').dataset.input='pad';};
 const STATES=(globalThis.GARAGE_STATES??[
  {name:'title',size:'desktop'},
  {name:'title-laptop',size:'laptop'},
  {name:'title-phone',size:'phone',touch:true},
  {name:'title-potato',size:'laptop',quality:'potato'},
+ {name:'garage',size:'desktop',setup:open},
+ {name:'garage-laptop',size:'laptop',setup:open},
+ {name:'garage-phone',size:'phone',touch:true,setup:open},
+ {name:'garage-pad',size:'desktop',setup:pad},
+ {name:'garage-veteran',size:'desktop',storage:veteran,setup:open},
+ {name:'garage-veteran-phone',size:'phone',touch:true,storage:veteran,setup:open},
+ {name:'garage-potato',size:'laptop',quality:'potato',storage:veteran,setup:open},
+ {name:'garage-keys',size:'laptop',storage:veteran,setup:open,keys:['ArrowRight','ArrowRight','ArrowDown','ArrowRight']},
+ {name:'toast',size:'desktop',setup:()=>window.__debug.game.garage.toast(['gold'])},
+ {name:'veteran-car',size:'desktop',storage:veteran},
+ {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
 ]).filter(s=>!only.length||only.includes(s.name));
 const carCost=()=>{
  const scene=window.__debug.scene,car=scene.children.find(o=>o.getObjectByName?.('Steering'));

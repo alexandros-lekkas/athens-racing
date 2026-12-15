@@ -1,0 +1,281 @@
+// The driver's Z4: paint, finish, wheels, calipers, windscreen tint and a
+// number plate, applied to the real car (Generated/car.glb) and to rival
+// copies in a room. Garage lane.
+//
+// Cost: the paint, finish, wheel and tint choices only change material
+// values on materials the car already draws with. Every finish keeps a
+// clearcoat, so no choice compiles a new program. The calipers are vertex
+// colours on the body's existing blue part (no extra draw). A custom plate is
+// one extra draw of four triangles, none while the plate is the model's own.
+import * as T from 'three';
+
+const lin=hex=>new T.Color(hex);   // sRGB hex to linear working colour
+const rgb=(r,g,b)=>new T.Color().setRGB(r,g,b);  // already linear
+
+// Paints. `base` is the linear colour used for a solid finish; metallic and
+// matte derive their own from it. The first is the car as it ships.
+export const PAINTS=[
+ {id:'obsidian',name:'Obsidian',base:rgb(.006,.007,.009),swatch:'#101216'},
+ {id:'marble',name:'Marble',base:lin('#e6e5df'),swatch:'#e6e5df'},
+ {id:'graphite',name:'Graphite',base:lin('#4c5157'),swatch:'#4c5157'},
+ {id:'silver',name:'Silver',base:lin('#a8acb0'),swatch:'#a8acb0'},
+ {id:'crimson',name:'Crimson',base:lin('#a8121a'),swatch:'#a8121a'},
+ {id:'aegean',name:'Aegean',base:lin('#1b5aa3'),swatch:'#1b5aa3'},
+ {id:'olive',name:'Olive',base:lin('#5a623a'),swatch:'#5a623a'},
+ {id:'saffron',name:'Saffron',base:lin('#e0a01c'),swatch:'#e0a01c'},
+ {id:'ionian',name:'Ionian',base:lin('#0f7a78'),swatch:'#0f7a78'},
+ {id:'terracotta',name:'Terracotta',base:lin('#b2532f'),swatch:'#b2532f'},
+ {id:'amethyst',name:'Amethyst',base:lin('#4a2a78'),swatch:'#4a2a78'},
+ {id:'lime',name:'Lime',base:lin('#93bf2a'),swatch:'#93bf2a'},
+];
+export const FINISHES=[
+ {id:'solid',name:'Solid'},
+ {id:'metallic',name:'Metallic'},
+ {id:'matte',name:'Matte'},
+];
+// Rim colours (the spokes; the polished lip stays). Linear values.
+export const WHEELS=[
+ {id:'ferric',name:'Ferric grey',color:rgb(.16,.15,.14),metal:.55,rough:.4,swatch:'#6f6c68'},
+ {id:'black',name:'Gloss black',color:rgb(.012,.013,.016),metal:.35,rough:.22,swatch:'#16171a'},
+ {id:'silver',name:'Silver',color:rgb(.6,.61,.63),metal:.85,rough:.28,swatch:'#c9cbcd'},
+ {id:'bronze',name:'Bronze',color:rgb(.3,.19,.085),metal:.8,rough:.34,swatch:'#8f6a3e'},
+ {id:'white',name:'White',color:rgb(.72,.72,.7),metal:.1,rough:.32,swatch:'#e3e3df'},
+ {id:'gold',name:'Gold',color:rgb(.56,.4,.12),metal:.9,rough:.26,swatch:'#c4a45c'},
+];
+export const CALIPERS=[
+ {id:'blue',name:'Blue',color:rgb(.012,.113,.47),swatch:'#1d5db6'},
+ {id:'black',name:'Black',color:rgb(.012,.013,.016),swatch:'#16171a'},
+ {id:'red',name:'Red',color:rgb(.46,.012,.014),swatch:'#b81c20'},
+ {id:'yellow',name:'Yellow',color:rgb(.78,.47,.012),swatch:'#e5b41c'},
+ {id:'silver',name:'Silver',color:rgb(.42,.43,.45),swatch:'#aeb0b4'},
+ {id:'green',name:'Green',color:rgb(.03,.26,.07),swatch:'#2f8c49'},
+];
+// Windscreen tint from outside. The driver's own view is unchanged (play.js
+// draws the glass at the same opacity from the seat whatever the tint).
+export const TINTS=[
+ {id:'clear',name:'Clear',color:rgb(.027,.064,.08),opacity:.32},
+ {id:'light',name:'Light',color:rgb(.014,.03,.04),opacity:.46},
+ {id:'dark',name:'Dark',color:rgb(.005,.009,.013),opacity:.64},
+];
+export const PARTS={paint:PAINTS,finish:FINISHES,wheels:WHEELS,calipers:CALIPERS,tint:TINTS};
+export const DEFAULT_LOOK=Object.freeze({paint:'obsidian',finish:'solid',wheels:'ferric',calipers:'blue',tint:'clear',plate:''});
+
+// ---- Number plate ---------------------------------------------------------------
+// Greek plates use only the letters Greek and Latin share. Accept Greek or
+// Latin input for them, digits, one space or hyphen between groups. At most
+// eight characters. Text that reads as an obscenity is refused.
+const SHARED='ABEZHIKMNOPTYX';
+const GREEK={'Α':'A','Β':'B','Ε':'E','Ζ':'Z','Η':'H','Ι':'I','Κ':'K','Μ':'M','Ν':'N','Ο':'O','Ρ':'P','Τ':'T','Υ':'Y','Χ':'X'};
+const LATIN_TO_GREEK=Object.fromEntries(Object.entries(GREEK).map(([g,l])=>[l,g]));
+export const PLATE_MAX=8;
+// What the plate shows for typed text, or null if it cannot be a plate.
+// Empty text means the model's own plate.
+export function plateText(raw,rude=()=>false){
+ if(typeof raw!=='string')return null;
+ const up=raw.normalize('NFC').toLocaleUpperCase('el').replace(/[ΆΈΉΊΌΎ]/g,c=>({'Ά':'Α','Έ':'Ε','Ή':'Η','Ί':'Ι','Ό':'Ο','Ύ':'Υ'})[c]);
+ let out='';
+ for(const c of up.trim().replace(/[\s-]+/g,' ')){
+  const l=GREEK[c]??c;
+  if(SHARED.includes(l)||/[0-9]/.test(l))out+=l;
+  else if(c===' '&&out&&!out.endsWith(' '))out+=' ';
+  else return null;
+ }
+ out=out.trim();
+ if([...out.replace(/ /g,'')].length>PLATE_MAX||out.length>PLATE_MAX+1)return null;
+ if(out&&rude(out))return null;
+ return out;
+}
+// The plate as printed, in Greek letters (Latin storage keeps it portable).
+export const plateGreek=text=>[...text].map(c=>LATIN_TO_GREEK[c]??c).join('');
+
+// A look made safe: unknown parts fall back to the default, the plate to the model's.
+export function cleanLook(look,rude){
+ const out={...DEFAULT_LOOK};
+ if(!look||typeof look!=='object')return out;
+ for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===look[key]))out[key]=look[key];
+ out.plate=plateText(look.plate??'',rude)??'';
+ return out;
+}
+const find=(key,id)=>PARTS[key].find(x=>x.id===id)??PARTS[key][0];
+export const paintOf=look=>find('paint',look?.paint);
+
+// The body's finish for a paint: colour, metalness, roughness, clearcoat,
+// clearcoat roughness, specular intensity, probe reflection.
+function paintValues(look){
+ const p=paintOf(look),finish=look?.finish??'solid',black=p.id==='obsidian';
+ const c=p.base.clone();
+ if(finish==='metallic'){
+  // A metal base takes its colour from the reflection; keep it a little darker.
+  return {color:c.multiplyScalar(black?1.6:.78),metal:black?.5:.62,rough:black?.38:.34,coat:1,coatRough:.04,spec:.5,env:1.1};
+ }
+ if(finish==='matte'){
+  // No gloss: a rough base and a token coat that keeps the same programs.
+  return {color:c.multiplyScalar(black?2.2:.92),metal:0,rough:.62,coat:.001,coatRough:1,spec:.3,env:.55};
+ }
+ // Solid. Black matches the shipped car exactly (play.js, Z4 review 1).
+ return black?{color:c,metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05}:
+  {color:c,metal:0,rough:.42,coat:1,coatRough:.05,spec:.45,env:1.05};
+}
+function setPaint(material,look){
+ const v=paintValues(look);
+ material.color.copy(v.color);material.metalness=v.metal;material.roughness=v.rough;
+ material.clearcoat=v.coat;material.clearcoatRoughness=v.coatRough;material.specularIntensity=v.spec;
+ material.envMapIntensity=v.env;
+}
+
+// Front and rear plate faces in car space (Art/roadster.py's plate blocks),
+// just proud of the raised lettering so the model's text is covered.
+const PLATES=[{x:2.1797,y:[.303,.409],dir:1},{x:-2.1238,y:[.442,.534],dir:-1}];
+const PLATE_HALF=.2575;
+// Paint the plate: white, the blue EU band with its ring of stars and GR, the
+// registration in a condensed face. Greek letters, as on a real plate.
+export function drawPlate(ctx,text,w,h){
+ ctx.save();
+ ctx.fillStyle='#f4f4ef';ctx.fillRect(0,0,w,h);
+ const band=Math.round(w*.095);
+ ctx.fillStyle='#1d4fb0';ctx.fillRect(0,0,band,h);
+ ctx.fillStyle='#f5cf2a';
+ const cx=band/2,cy=h*.34,r=band*.28;
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;ctx.beginPath();ctx.arc(cx+r*Math.cos(a),cy+r*Math.sin(a),band*.045,0,2*Math.PI);ctx.fill();}
+ ctx.fillStyle='#fff';ctx.font=`600 ${Math.round(h*.3)}px "Barlow Condensed","Inter",sans-serif`;
+ ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('GR',cx,h*.88);
+ ctx.strokeStyle='#202226';ctx.lineWidth=Math.max(2,h*.035);ctx.strokeRect(ctx.lineWidth/2,ctx.lineWidth/2,w-ctx.lineWidth,h-ctx.lineWidth);
+ ctx.fillStyle='#16181b';
+ const shown=plateGreek(text).replace(' ','-');
+ let size=h*.8;ctx.font=`600 ${size}px "Barlow Condensed","Inter",sans-serif`;
+ const room=(w-band)*.9,width=ctx.measureText(shown).width;
+ if(width>room){size*=room/width;ctx.font=`600 ${size}px "Barlow Condensed","Inter",sans-serif`;}
+ ctx.textBaseline='middle';ctx.fillText(shown,band+(w-band)/2,h*.54);
+ ctx.restore();
+}
+function plateMesh(){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+ const material=new T.MeshStandardMaterial({name:'Garage plate',map:texture,roughness:.42,metalness:0,polygonOffset:true,polygonOffsetFactor:-1});
+ const position=[],uv=[],index=[];
+ for(const {x,y:[y0,y1],dir} of PLATES){
+  const k=position.length/3;
+  // Seen from outside, +z is on the viewer's left at the front, right at the rear.
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+   position.push(x,y0+(y1-y0)*v,dir*PLATE_HALF*(2*u-1));uv.push(u,v);
+  }
+  index.push(...(dir>0?[k,k+2,k+1,k,k+3,k+2]:[k,k+1,k+2,k,k+2,k+3]));
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(position,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setIndex(index);g.computeVertexNormals();
+ const mesh=new T.Mesh(g,material);
+ mesh.name='Garage plate';mesh.castShadow=false;mesh.receiveShadow=true;mesh.visible=false;
+ mesh.userData.mirror=false;
+ let shown=null;
+ mesh.userData.set=text=>{
+  mesh.visible=!!text;
+  if(!text||text===shown)return;
+  shown=text;drawPlate(canvas.getContext('2d'),text,canvas.width,canvas.height);texture.needsUpdate=true;
+ };
+ return mesh;
+}
+
+// The body's blue part also carries badges and the plates' EU band: mark the
+// two front and two rear calipers (large pieces low outboard by the hubs) and
+// colour them through vertex colours.
+function caliperMask(geometry){
+ const p=geometry.attributes.position,n=p.count,parent=new Int32Array(n).map((_,i)=>i);
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+ const weld=new Map();
+ for(let i=0;i<n;i++){const k=Math.round(p.getX(i)*500)+'_'+Math.round(p.getY(i)*500)+'_'+Math.round(p.getZ(i)*500);
+  if(weld.has(k))parent[find(i)]=find(weld.get(k));else weld.set(k,i);}
+ const index=geometry.index;
+ if(index)for(let t=0;t<index.count;t+=3){const a=find(index.getX(t));parent[find(index.getX(t+1))]=a;parent[find(index.getX(t+2))]=a;}
+ const size=new Map();
+ for(let i=0;i<n;i++){const r=find(i);size.set(r,(size.get(r)??0)+1);}
+ const mask=new Uint8Array(n);
+ for(let i=0;i<n;i++){
+  const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));
+  const hub=(x>1&&x<1.2)||(x<-1.3&&x>-1.45);
+  // The M stripe blocks on each caliper keep their colours.
+  mask[i]=hub&&z>.8&&y<.45&&size.get(find(i))>=100?1:0;
+ }
+ return mask;
+}
+
+// Install on the player's car once, after play.js set up its materials and
+// before damage, lamps and the ghost copies (they keep the same materials).
+// Returns {look, apply(look), dress(copy, look), wheels(handle)}.
+export function carLook(shell,{windscreen}={}){
+ const body=shell.getObjectByName('Body');
+ const paint=new Set(),rims=new Set();
+ shell.parent.traverse(o=>{
+  if(!o.isMesh)return;
+  for(const m of [o.material].flat()){
+   if(m?.name==='Z4_CarbonBlack')paint.add(m);
+   if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold')rims.add(m);
+  }
+ });
+ const rimBase=new Map([...rims].map(m=>[m,{color:m.color.clone(),metal:m.metalness,rough:m.roughness}]));
+ // Calipers: the body's own blue mesh gets its own material with vertex colours.
+ let calipers=null;
+ body.traverse(o=>{
+  if(calipers||!o.isMesh||o.material?.name!=='Z4_Blue')return;
+  const mask=caliperMask(o.geometry);
+  if(!mask.some(Boolean))return;
+  const blue=o.material.color.clone(),material=o.material.clone();
+  material.vertexColors=true;material.color.setRGB(1,1,1);
+  const color=new T.BufferAttribute(new Float32Array(mask.length*3),3);
+  o.geometry.setAttribute('color',color);
+  o.material=material;
+  calipers={mesh:o,mask,blue,source:o.geometry};
+ });
+ const plate=plateMesh();
+ shell.add(plate);
+ let wheelBatch=null;
+ const exterior={opacity:windscreen?.opacity??.32};
+ const state={look:{...DEFAULT_LOOK}};
+
+ function paintCalipers(attribute,mask,blue,look){
+  const c=find('calipers',look.calipers).color;
+  for(let i=0;i<mask.length;i++){const k=mask[i]?c:blue;attribute.setXYZ(i,k.r,k.g,k.b);}
+  attribute.needsUpdate=true;
+ }
+ function apply(look){
+  look=cleanLook(look);
+  state.look=look;
+  for(const m of paint)setPaint(m,look);
+  const w=find('wheels',look.wheels);
+  for(const m of rims){
+   const base=rimBase.get(m),fold=m.name==='Z4_FerricFold';
+   if(w.id==='ferric'){m.color.copy(base.color);m.metalness=base.metal;m.roughness=base.rough;}
+   // The folded spoke edge catches more light than the face.
+   else{m.color.copy(w.color).multiplyScalar(fold?1.35:1);m.metalness=w.metal;m.roughness=w.rough;}
+  }
+  wheelBatch?.refresh();
+  // Damage (Tools/damage.js) gives the body its own geometry: read it now.
+  if(calipers)paintCalipers(calipers.mesh.geometry.attributes.color,calipers.mask,calipers.blue,look);
+  if(windscreen){
+   const t=find('tint',look.tint);
+   windscreen.color.copy(t.color);exterior.opacity=t.opacity;
+   windscreen.userData.exteriorOpacity=t.opacity;
+  }
+  plate.userData.set(look.plate);
+  return look;
+ }
+ // A rival's copy (Tools/rooms.js): its own paint material is made there;
+ // give it this look's values, and its own caliper colours.
+ function dress(copy,look,paintMaterial){
+  look=cleanLook(look);
+  if(paintMaterial)setPaint(paintMaterial,look);
+  copy.traverse(o=>{
+   if(!o.isMesh||!calipers||o.geometry!==calipers.source&&!o.userData.garageCalipers)return;
+   if(!o.userData.garageCalipers){
+    o.geometry=o.geometry.clone();o.userData.garageCalipers=true;
+   }
+   paintCalipers(o.geometry.attributes.color,calipers.mask,calipers.blue,look);
+  });
+  return look;
+ }
+ return {get look(){return state.look;},apply,dress,plate,
+  get exteriorOpacity(){return exterior.opacity;},
+  // The batched wheels on Low and Potato (Tools/wheel-batch.js) re-read their colours.
+  set wheels(handle){wheelBatch=handle;handle?.refresh();}};
+}

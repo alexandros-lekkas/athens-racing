@@ -42,6 +42,7 @@ function batch(wheel,probe){
  }))return;
  const geometries=parts.map(({geometry:g,material:m})=>{
   const part=new T.BufferGeometry(),n=g.attributes.position.count;
+  part.userData.source=m;
   part.setIndex(g.index);
   part.setAttribute('position',g.attributes.position);
   part.setAttribute('normal',g.attributes.normal);
@@ -56,7 +57,11 @@ function batch(wheel,probe){
   return part;
  });
  const reference=parts.find(o=>o.material.envMap&&o.material.envMapIntensity>0)?.material;
- const mesh=new T.Mesh(mergeGeometries(geometries),wheelMaterial(gloss,reference));
+ const merged=mergeGeometries(geometries);
+ // Each part's vertex range, to re-read its finish when the garage recolours it.
+ let at=0;
+ const ranges=geometries.map(g=>{const n=g.attributes.position.count,r={m:g.userData.source,from:at,n};at+=n;return r;});
+ const mesh=new T.Mesh(merged,wheelMaterial(gloss,reference));
  mesh.name=wheel.name+' finishes';
  mesh.castShadow=parts[0].castShadow;
  mesh.receiveShadow=parts[0].receiveShadow;
@@ -64,10 +69,19 @@ function batch(wheel,probe){
  const group=new T.Group();
  group.add(mesh);
  wheel.add(group);
- return low=>{
+ const set=low=>{
   group.visible=low;
   for(const part of parts)part.visible=!low;
  };
+ set.refresh=()=>{
+  const {color,finish}=merged.attributes;
+  for(const {m,from,n} of ranges)for(let i=from;i<from+n;i++){
+   color.setXYZ(i,m.color.r,m.color.g,m.color.b);
+   finish.setXYZW(i,m.roughness,m.metalness,m.clearcoat,m.envMap?m.envMapIntensity:-1);
+  }
+  color.needsUpdate=finish.needsUpdate=true;
+ };
+ return set;
 }
 const identity=new T.Matrix4();
 
@@ -81,4 +95,6 @@ export function wheelBatches(wheels,quality,probe){
  }
  apply();
  quality.onChange(apply);
+ // The garage (Tools/car-look.js) recolours the rims: copy their finishes again.
+ return {refresh(){for(const set of batches)set.refresh();}};
 }

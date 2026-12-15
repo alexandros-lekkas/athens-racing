@@ -1388,6 +1388,8 @@ export function trialMenu(course,onReset,hooks={}){
     root.append(el);el.hidden=true;
     screens[name]=el;defaults[name]=focus;external[name]={keys,horizontal,pad,back};
   }
+  // Screens other modules add (addScreen below): name -> {pose, fov, horizontal, prompts, render}.
+  const added={},runListeners=new Set();
 
   // ---- Stored runs -------------------------------------------------------------
   const ordered=v=>times(3)(v)&&v[0]<v[1]&&v[1]<v[2];
@@ -1506,7 +1508,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
-  const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input'));
+  const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input,#trial .screen input'));
   const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden])')];
   const board=scoreboard({root,store,touch,icon,formatTime,sound,race:hooks.race&&(id=>hooks.race(id)),ghost:ms=>hooks.ghost?.(ms),
     // The name plate appears after the screen opened: re-read its items, and
@@ -1598,6 +1600,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='settings')renderSettings();
     if(view==='runs')renderHistory();
     if(view==='modes')modeUi.render(modeEntries(),run.id,screens.modes);
+    added[view]?.render?.();
     // The prompt bar names what the pad or the keys do on this screen.
     prompts(view);
     updateHelp();
@@ -1606,6 +1609,7 @@ export function trialMenu(course,onReset,hooks={}){
     const bar=get('prompts'),item=current();
     let set=view==null?null:PROMPTS[view]?view:'back';
     if(view==='modes'||view==='rooms')set='actions';
+    if(added[view]?.prompts)set=added[view].prompts(item)??set;
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
     if(view==='settings'){
       if(item?.matches('.act'))set='actions';
@@ -2296,6 +2300,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function horizontalInput(x,ui,repeating){
     if(external[ui]?.horizontal){external[ui].horizontal(x,repeating);return;}
+    if(added[ui]?.horizontal){added[ui].horizontal(current(),x,repeating);return;}
     if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
@@ -2775,6 +2780,13 @@ export function trialMenu(course,onReset,hooks={}){
     get('top-speed').innerHTML=Math.round(top*unit)+`<small>${label}</small>`;
     get('average').innerHTML=Math.round((index>=0?spans[index].to-spans[index].from:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
+    // Every finished run, for the driver's profile (Tools/garage.js) and other listeners.
+    // Modes lane: the full course is 'trial' (medals, best); a stage, the daily or
+    // the reverse course keeps its own results under its run id. `course` marks a
+    // run over the whole road, which adds to the run totals.
+    const summary={mode:practising?'practice':run.id==='full'?'trial':run.id,course:!run.stage&&!stage,time:total,raw,counts,valid:!invalid,record,
+      clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,medal:run.id==='full'?won?.id??null:null,date};
+    for(const f of runListeners)try{f(summary);}catch(e){console.warn(e);}
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard';
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
@@ -2811,7 +2823,7 @@ export function trialMenu(course,onReset,hooks={}){
     // Wide tables retain their separate rear view.
     const table=state==='menu'&&(overlay==='credits'||overlay==='board'||(overlay==='runs'&&history.length>0));
     const {angle,radius,height,offset,fov:finishFov}=ending?
-      finishPose(t,camera.aspect):titlePose(t,camera.aspect,table,overlay==='runs');
+      finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs');
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     const dx=Math.cos(angle),dl=Math.sin(angle);
     // Forward is (c, s) and left is (s, -c) in Three's x/z.
@@ -2829,7 +2841,7 @@ export function trialMenu(course,onReset,hooks={}){
     camera.lookAt(aim[0],aim[1],aim[2]);
     // Retain the same horizontal composition as the 16:9 title on narrower
     // panes. Widen only the vertical angle, without stretching the image.
-    const fov=ending?finishFov:camera.aspect>=16/9?38:
+    const fov=ending?finishFov:added[overlay]?.fov?added[overlay].fov(camera.aspect):camera.aspect>=16/9?38:
       Math.min(68,360/Math.PI*Math.atan(Math.tan(19*Math.PI/180)*16/9/camera.aspect));
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
   }
@@ -2947,5 +2959,27 @@ export function trialMenu(course,onReset,hooks={}){
     },
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
     // Tools/theatre.js: its own screens over the results and the pause menu.
-    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch};
+    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch,
+    // Another module's sub-screen over the title (Tools/garage.js). `element` is a
+    // .screen section; `menu` adds a word to the title's list after `after`.
+    // Optional: focus (default item id), pose(t,aspect) and fov(aspect) for the
+    // title camera, horizontal(item,x,repeating), prompts(item) naming a prompt
+    // set ('settings', 'actions', 'navigate'...), render() on every open.
+    addScreen(name,{element,focus,menu:entry,...spec}){
+      root.querySelector('#trial-prompts').before(element);
+      screens[name]=element;defaults[name]=focus;added[name]=spec;
+      if(entry){
+        const button=document.createElement('div');button.innerHTML=word(entry.id,entry.art,entry.label);
+        const el=button.firstElementChild,after=get(entry.after);
+        if(entry.icon)el.querySelector('.ico').innerHTML=entry.icon;
+        (after??screens.menu.querySelector('.tower').lastElementChild).after(el);
+        el.addEventListener('click',()=>enter(name,el.id));
+        labelButtons(el);
+      }
+      return {open:focusId=>enter(name,undefined,focusId),back:leave,focus:focusOn,
+        refresh(){if(visible()===name){actions=[...element.querySelectorAll('.item:not([hidden])')];prompts(name);}}};
+    },
+    // Each finished run: {mode:'trial'|'practice'|'sector'|<run id>, time, counts, clean, medal, record, ...}.
+    onRun(f){runListeners.add(f);return ()=>runListeners.delete(f);},
+    sound:name=>sound(name)};
 }
