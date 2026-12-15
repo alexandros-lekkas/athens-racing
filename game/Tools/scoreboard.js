@@ -4,6 +4,7 @@
 // offline, the board busy at the first call) nothing appears and nothing is
 // reported: the local result stands on its own.
 import {cleanName} from './leaderboard/worker.js';
+import {GHOST_ID} from './ghost-link.js';
 
 // The scoring rules this client posts under; bump when the timing changes.
 export const RULES_VERSION='r1';
@@ -50,6 +51,9 @@ export const boardCss=`
 #trial .board li.me b{background:#fff;color:var(--ink)}
 #trial .board li.me i{color:#55606c}
 #trial .board li.gap{height:.9rem;background:none}
+#trial .board li.ghosted{grid-template-columns:4.2rem minmax(0,1fr) auto 2.6rem 3.4rem;padding-right:0}
+#trial .board li .race{height:100%;display:grid;place-items:center;padding:0;border:0;background:var(--ink3);color:#c9d3de;font-size:1.8rem;cursor:pointer}
+#trial .board li .race:focus{background:var(--accent);color:#fff;outline:none}
 #trial #trial-board{position:absolute;left:6rem;top:calc(var(--action-top) + 7.4rem);width:44rem;animation:trial-rise .24s var(--out) both}
 #trial #trial-board-list{position:absolute;left:6rem;top:13.5rem;width:58rem;font-size:2.4rem}
 #trial #trial-board-list li{--h:2.75rem;margin-bottom:.15rem}
@@ -88,6 +92,10 @@ export const boardTouchCss=`
 .screen .board li.me :is(em,b){color:var(--ink)}
 .screen .board li.me b{background:#fff}
 .screen .board li.gap{height:8px;background:none}
+.screen .board li.ghosted{grid-template-columns:34px minmax(0,1fr) auto 22px 44px;padding-right:0;height:44px}
+.screen .board li .race{display:grid;place-items:center;height:100%;background:#232c38;color:#dfe6ee}
+.screen .board li .race svg{width:20px;height:20px}
+.screen .board li .race:focus{background:var(--accent);color:#fff}
 .screen #trial-board{position:static;width:100%;animation:none}
 .screen #trial-board-list{position:static;width:100%}
 #trial-results:has(#trial-name:focus) :is(#trial-board,#trial-verdict){display:none}
@@ -109,18 +117,26 @@ export const boardTouchCss=`
 // icon(name) -> svg, formatTime(seconds), sound(name), refresh() re-reads the
 // focusable items of the visible screen, menus(available) shows the
 // Leaderboard entries.
-export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus}){
+// race(id) races a row's uploaded ghost; ghost(ms) names this run's ghost for the post (Tools/theatre.js).
+export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus,race,ghost}){
   const get=id=>root.querySelector('#trial-'+id);
   const post=get('post'),box=get('name-box'),input=get('name'),send=get('send'),list=get('board'),screenList=get('board-list');
   const label=send.querySelector('span');
   let run=null,token=0,probed=null,sending=false;
   try{input.value=store?.getItem(NAME_KEY)??'';}catch{}
   const DEVICE={keyboard:'keyboard',pad:'controls',touch:'phone'};
-  const rowHtml=(r,rank,me)=>`<li${me?' class="me"':''}><b>${rank??'—'}</b><span></span><em>${formatTime(r.ms/1000)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i></li>`;
+  // A row whose run was uploaded offers its ghost to race.
+  const raceable=r=>!!race&&typeof r.ghost==='string'&&GHOST_ID.test(r.ghost);
+  const rowHtml=(r,rank,me)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${formatTime(r.ms/1000)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
+    raceable(r)?`<button class="item race" data-ghost="${r.ghost}">${icon('ghost')}</button>`:''}</li>`;
   // Names go in as text, never as markup.
   function fill(el,rows){
     el.innerHTML=rows.map(r=>r.gap?'<li class="gap"></li>':rowHtml(r,r.rank,r.me)).join('');
-    [...el.querySelectorAll('li:not(.gap) span')].forEach((s,i)=>{s.textContent=rows.filter(r=>!r.gap)[i].name;});
+    const named=rows.filter(r=>!r.gap);
+    [...el.querySelectorAll('li:not(.gap)')].forEach((li,i)=>{
+      li.querySelector('span').textContent=named[i].name;
+      li.querySelector('.race')?.setAttribute('aria-label','Race '+named[i].name+' '+formatTime(named[i].ms/1000));
+    });
   }
   function hide(){
     token++;run=null;sending=false;
@@ -154,7 +170,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     sending=true;setSend('…',true);
     const mine=token;
     const {status,data}=await call(api(),{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION})});
+      body:JSON.stringify({name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION,...(ghost?.(run.ms)?{ghost:ghost(run.ms)}:{})})});
     if(mine!==token)return;
     sending=false;
     if(status===200&&validTop(data)){
@@ -185,7 +201,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   }
   async function openScreen(){
     let saved='';try{saved=(store?.getItem(NAME_KEY)??'').toLocaleLowerCase('en');}catch{}
-    const draw=data=>fill(screenList,ranked(data?.top??[]).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})));
+    const draw=data=>{fill(screenList,ranked(data?.top??[]).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})));refresh();};
     draw((await probed)??null);
     const url=api();if(!url)return;
     const {status,data}=await call(url);
@@ -194,6 +210,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   input.addEventListener('input',()=>box.classList.remove('bad'));
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();}});
   send.addEventListener('click',submit);
+  for(const el of [list,screenList])el.addEventListener('click',e=>{const b=e.target.closest?.('[data-ghost]');if(b)race?.(b.dataset.ghost);});
   box.addEventListener('click',()=>input.focus());
   hide();
   return {offer,submit,hide,probe,openScreen,input,get open(){return !post.hidden;}};

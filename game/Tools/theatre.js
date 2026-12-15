@@ -16,13 +16,14 @@
 import {Tape,encodeTape,decodeTape,toBase64,fromBase64,ghostSamples,CH,value} from './replay-tape.js';
 import {ReplayPlayer} from './replay-player.js';
 import {replayWorld} from './replay-world.js';
+import {newGhostId,uploadGhost,fetchGhost,ghostIdFrom,ghostUrl} from './ghost-link.js';
 
 export const CAMERAS=['auto','chase','cockpit','trackside','drone'];
 export const RATES=[.25,.5,1,2];
 const KEY='vouliagmeni.replay.v1.';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
-export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumped,mode,paint,light,studio}){
+export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumped,mode,paint,light,studio,ghosts}){
   const tape=new Tape();
   const tapes={last:null,best:null};
   let recording=false;
@@ -51,7 +52,8 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=false;}
     trial.refresh?.();
     if(record&&!practice)tapes.best=run;
-    encodeTape(run).then(bytes=>{
+    run.encoding=encodeTape(run);
+    run.encoding.then(bytes=>{
       run.bytes=bytes;
       save('last',bytes);
       if(record&&!practice)save('best',bytes);
@@ -249,13 +251,52 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     }
     return false;
   }
-  // ---- Ghost from a tape (race-this-ghost links) ---------------------------
+  // ---- Shared ghosts (race-this-ghost links, Tools/ghost-link.js) ----------
   const ghost=run=>ghostSamples(run,drive);
+  // The leaderboard post names this run's ghost and uploads it alongside; the
+  // post never waits for it. Only the run just finished, at exactly that time.
+  function ghostFor(ms){
+    const run=tapes.last;
+    if(!run||run.meta.practice||run.meta.ms!==ms)return null;
+    if(!run.ghostId){
+      run.ghostId=newGhostId();
+      run.uploaded=(run.encoding??Promise.resolve(run.bytes)).then(bytes=>uploadGhost(bytes,run.ghostId));
+    }
+    return run.ghostId;
+  }
+  // A link for the run just finished (uploads it if the board has not).
+  async function linkFor(run=tapes.last){
+    if(!run||run.meta.practice)return null;
+    if(!run.ghostId){run.ghostId=newGhostId();run.uploaded=(run.encoding??Promise.resolve(run.bytes)).then(bytes=>uploadGhost(bytes,run.ghostId));}
+    return (await run.uploaded)?ghostUrl(run.ghostId):null;
+  }
+  // Make a shared run the ghost to beat.
+  async function pinShared(id){
+    const bytes=await fetchGhost(id);
+    if(!bytes)return false;
+    try{
+      const run=await decodeTape(bytes);
+      if(run.meta.course&&course.id&&String(run.meta.course)!==String(course.id))return false;
+      ghosts.pinned={...ghostSamples(run,drive),walls:[],date:0,shared:id,run};
+      ghosts.cursor=0;
+      return true;
+    }catch{return false;}
+  }
+  // From a leaderboard row: race it now.
+  async function race(id){
+    if(!await pinShared(id))return false;
+    if(trial.view==='board')trial.leave();
+    trial.retry();
+    return true;
+  }
+  // A #ghost= link: the title shows the ghost and Start races it.
+  const linked=ghostIdFrom();
+  if(linked&&ghosts)pinShared(linked).then(ok=>{if(ok)trial.refresh?.();});
 
   // Photo mode plugs in here (Tools/photo-mode.js sets it).
   let photo=null;
   return {
-    tape,tapes,replay,record,finish,reset,tick,pose,wheel,view,camera,load,ghost,studio,T,drive,trial,jumped,mode,
+    tape,tapes,replay,record,finish,reset,tick,pose,wheel,view,camera,load,ghost,studio,T,drive,trial,jumped,mode,ghostFor,linkFor,race,pinShared,
     get active(){return replay.active||!!photo?.active;},
     get motionDt(){return dtScaled;},
     get brake(){return replay.active?replay.player.brake:0;},

@@ -966,6 +966,7 @@ async function play(){
   practice:()=>location.hash.includes('m=')||params.has('race'),
   finish:(time,record,walls,date,total)=>{ghost.complete(time,drive.pose(),record,walls,date);stage?.finish(total??time,date,record,false,time);},
   replay:()=>stage?.screen?.open(),share:()=>stage?.share?.(),photo:from=>stage?.openPhoto?.(from),
+  race:id=>stage?.race(id),ghost:ms=>stage?.ghostFor(ms),
   delta:(time,s)=>ghost.delta(time,s),
   resume:rehold,
   sound:name=>{motor.start();amb.ui(name);},
@@ -1024,7 +1025,7 @@ async function play(){
   // The body colour as drawn (black, a room's paint, or the garage's).
   let paint=null;
   shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
-  stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),mode:v=>v==null?mode:(mode=v),
+  stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),ghosts:ghost,mode:v=>v==null?mode:(mode=v),
    paint:()=>paint?'#'+paint.color.getHexString():'',light:()=>scene.userData.daylight,
    jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}},
    // Photo mode: the renderer, and one frame drawn at another size (the PNG), then the screen's size again.

@@ -1416,7 +1416,7 @@ export function trialMenu(course,onReset,hooks={}){
   const nameInput=get('name');
   const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input'));
   const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden])')];
-  const board=scoreboard({root,store,touch,icon,formatTime,sound,
+  const board=scoreboard({root,store,touch,icon,formatTime,sound,race:hooks.race&&(id=>hooks.race(id)),ghost:ms=>hooks.ghost?.(ms),
     // The name plate appears after the screen opened: re-read its items, and
     // put focus back on the default when the focused one went away.
     refresh(){
