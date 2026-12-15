@@ -1550,7 +1550,9 @@ export function trialMenu(course,onReset,hooks={}){
   try{if(store?.getItem(lessonKey))lessonDue=false;}catch{}
   const lesson=createLesson({root,touch,sound,recoveryCost,variant:params.get('lesson'),
     device:()=>touch?'touch':root.dataset.input==='pad'?'pad':'keys',
-    labels:()=>labels,padId:()=>padId,stick:()=>settings.pedals==='stick'});
+    labels:()=>labels,padId:()=>padId,stick:()=>settings.pedals==='stick',
+    // The player's own keys and buttons for an action (Tools/bindings.js ids: gas, brake, left, right, recover...).
+    keys:id=>keysFor(bindings,id),button:id=>padButton(id)});
   function lessonEnd(finished){
     if(!lessonOn)return;
     lessonOn=false;lesson.stop();
