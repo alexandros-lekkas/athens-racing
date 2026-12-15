@@ -6,10 +6,12 @@
 // Results come in through record(result). The time trial sends one per
 // finished run (Tools/trial.js hooks). Other modes (the modes lane: sectors,
 // stages, daily challenge, drift) can send their own:
-//   record({mode:'daily', time:412.3, counts:true, clean:false, distance:10300, extra:{...}})
+//   record({mode:'daily', time:412.3, counts:true, clean:false, course:true, extra:{...}})
 // `mode` other than 'trial' is kept per mode under results[mode] (runs, best
-// time, last extra) and counts towards the totals, but never towards medals,
-// which are against the full-course ghosts only.
+// time, last extra). Only full-course runs ('trial', or another mode with
+// course:true) add to the run and clean-run totals; practice and sector runs
+// do not. Medals are against the full-course ghosts only (mode 'trial').
+// Distance comes separately through drive(metres) for every mode.
 import {TIERS} from './settings.js';
 import {cleanLook,DEFAULT_LOOK,PARTS} from './car-look.js';
 
@@ -133,8 +135,10 @@ export function driverProfile(store,{rude}={}){
    if(!r||typeof r!=='object')return [];
    const mode=typeof r.mode==='string'&&/^[a-z][a-z0-9-]{0,23}$/.test(r.mode)?r.mode:'trial';
    const time=Number.isFinite(r.time)&&r.time>0?r.time:null;
-   p.totals.runs++;
-   if(r.counts&&r.clean)p.totals.clean++;
+   if(mode==='trial'||r.course===true){
+    p.totals.runs++;
+    if(r.counts&&r.clean)p.totals.clean++;
+   }
    if(mode==='trial'){
     if(r.counts&&time){
      if(!p.best||time<p.best)p.best=time;

@@ -59,9 +59,13 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'crimson'}})).look.paint,'c
  assert.deepEqual(pr.record({mode:'trial',time:330,counts:true,clean:false}),[],'announced once');
  // Locked parts never stick; free ones do.
  assert.deepEqual(pr.setLook({paint:'lime',finish:'matte',wheels:'gold',plate:'ika 1',livery:'twin',stripe:'lime'}),{...DEFAULT_LOOK,finish:'matte',plate:'IKA 1'});
- // A practice run counts for totals, not medals; another mode keeps its own best.
+ // A practice or sector run is not a run of the course; another mode keeps its own best and counts when it covers the course.
+ const runs=pr.totals.runs,clean=pr.totals.clean;
  pr.record({mode:'practice',time:100,counts:false});
- pr.record({mode:'daily',time:300,counts:true,clean:true,extra:{seed:7}});
+ pr.record({mode:'sector',time:100,counts:false,clean:true});
+ assert.equal(pr.totals.runs,runs);
+ pr.record({mode:'daily',time:300,counts:true,clean:true,course:true,extra:{seed:7}});
+ assert.equal(pr.totals.runs,runs+1);assert.equal(pr.totals.clean,clean+1);
  assert.equal(pr.best,330);assert.equal(pr.results('daily').best,300);assert.deepEqual(pr.results('daily').extra,{seed:7});
  // Distance: 50 km unlocks Ionian once checked.
  pr.drive(20000);
