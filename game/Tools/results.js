@@ -57,6 +57,8 @@ export function recordResult(store,result,{daily=null,target=globalThis}={}){
     d.longest=Math.max(d.longest,d.streak);
     streak=d.streak;
   }
+  // Daily boards older than a week leave the summary.
+  if(daily){const old='daily-'+new Date(Date.parse(daily+'T12:00:00Z')-7*864e5).toISOString().slice(0,10);for(const k of Object.keys(all.runs))if(k.startsWith('daily-')&&k<old)delete all.runs[k];}
   try{store?.setItem(RESULTS_KEY,JSON.stringify(all));}catch{}
   const detail={v:1,...result,streak};
   try{target.dispatchEvent?.(new CustomEvent('athens:result',{detail}));}catch{}

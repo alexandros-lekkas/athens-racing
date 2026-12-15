@@ -25,7 +25,11 @@ export class Ghosts extends Ghost {
   use(run){
     if(this.course===run)return;
     this.course=run;
-    this.key=run.id==='full'?'vouliagmeni.lomvarda.ghost.v1':`vouliagmeni.ghost.${run.id}.v1`;
+    this.key=run.id==='full'?'vouliagmeni.lomvarda.ghost.v1':`vouliagmeni.ghost.${run.store??run.id}.v1`;
+    // Only today's challenge keeps a ghost: earlier days' recordings go.
+    if(run.store?.startsWith('daily-'))try{
+      for(let i=this.storage.length;i--;){const k=this.storage.key(i);if(k?.startsWith('vouliagmeni.ghost.daily-')&&!k.startsWith(this.key))this.storage.removeItem(k);}
+    }catch{}
     this.best=null;this.preference=undefined;this.pinned=null;
     try{
       const saved=JSON.parse(this.storage?.getItem(this.key));
@@ -36,10 +40,10 @@ export class Ghosts extends Ghost {
     this.begin();
   }
   // Medal times of any run, for the menus.
-  tiersFor(run){return !run||run.id==='full'?TIERS:TIERS.map(t=>({...t,time:this.medalFor(t.id,run).time}));}
+  tiersFor(run){return !run?.stage?TIERS:TIERS.map(t=>({...t,time:this.medalFor(t.id,run).time}));}
   medalFor(id,run=this.course){
-    const full=!run||run.id==='full';
-    return this.medals[(full?'':run.id+'.')+id]??=full?medalGhost(recordings[id],this.drive):stageMedal(medalGhost(recordings[id],this.drive),run);
+    const full=!run?.stage;
+    return this.medals[(full?'':'stage'+run.stage+'.')+id]??=full?medalGhost(recordings[id],this.drive):stageMedal(medalGhost(recordings[id],this.drive),run);
   }
   loadRecent(){
     this.medals??={};

@@ -1,10 +1,10 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
-import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById} from './modes.js';
+import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById,dailyRun} from './modes.js';
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
-import {recordResult} from './results.js';
+import {recordResult,currentStreak} from './results.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
@@ -1378,12 +1378,14 @@ export function trialMenu(course,onReset,hooks={}){
   let best,bestSectors,bestSplits,bestWalls,history;
   function loadRun(next){
     run=next;
-    const full=run.id==='full',k=(kind,v=1)=>`vouliagmeni.${kind}.${run.id}.v${v}`;
-    key=full?'vouliagmeni.lomvarda.v1.'+id:k('best');
-    sectorKey=full?'vouliagmeni.sectors.v2.'+id:null;
-    splitKey=full?'vouliagmeni.splits.v1.'+id:null;
-    wallKey=full?'vouliagmeni.walls.v1.'+id:k('walls');
-    historyKey=full?'vouliagmeni.history.v1.'+id:k('history');
+    // The full course keeps its original keys; other runs (a stage, the day's
+    // challenge) are keyed by their store. A run over the whole road has sectors.
+    const main=run.id==='full',full=!run.stage,k=(kind,v=1)=>`vouliagmeni.${kind}.${run.store??run.id}.v${v}`;
+    key=main?'vouliagmeni.lomvarda.v1.'+id:k('best');
+    sectorKey=main?'vouliagmeni.sectors.v2.'+id:full?k('sectors'):null;
+    splitKey=main?'vouliagmeni.splits.v1.'+id:full?k('splits'):null;
+    wallKey=main?'vouliagmeni.walls.v1.'+id:k('walls');
+    historyKey=main?'vouliagmeni.history.v1.'+id:k('history');
     tiers=byTime(full?TIERS:ghosts?.tiers??TIERS);
     best=read(key,full?ordered:times(1));
     bestSectors=sectorKey&&read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
@@ -1409,7 +1411,10 @@ export function trialMenu(course,onReset,hooks={}){
     if(!next||game.rooms?.active)return false;
     session?.use?.(next);
     ghosts?.use?.(next);
+    const lit=run.light;
     loadRun(next);
+    if(run.light)game.light?.(run.light);
+    else if(lit)game.light?.(settings.light);
     renderHead();
     if(visible()==='menu')renderTitle();
     return true;
@@ -1718,23 +1723,28 @@ export function trialMenu(course,onReset,hooks={}){
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
   // Still to come: listed so the screen is laid out for them.
-  const MORE=[{id:'daily',kind:'daily',name:'Daily',note:'Varkiza · Dusk'},{id:'reverse',kind:'reverse',name:'Reverse',note:''},{id:'drift',kind:'drift',name:'Drift',note:''}];
+  const LIGHT_NAMES={day:'Day',golden:'Golden hour',dusk:'Dusk',night:'Night'};
+  const MORE=[{id:'reverse',kind:'reverse',name:'Reverse',note:''},{id:'drift',kind:'drift',name:'Drift',note:''}];
   // What the mode screen lists (Tools/mode-select.js contract).
   function modeEntries(){
-    return RUNS.map(r=>{
-      const full=r.id==='full',mine=r===run;
-      const saved=mine?best:read(full?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.id}.v1`,full?ordered:times(1));
+    return [...RUNS,dailyRun()].map(r=>{
+      const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
+      const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
       const t=saved?.at(-1)??null,list=mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
       const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
       const i=won?list.indexOf(won):list.length;
-      return {id:r.id,kind:full?'full':'stage',name:r.name,stage:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
-        best:t,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:'',soon:false};
+      const today=r.id==='daily'?[r.stage?spans[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
+      const streak=r.id==='daily'?currentStreak(store,r.day):0;
+      if(streak>1)today.push(streak+' days');
+      return {id:r.id,kind:r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
+        best:t,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:today.join(' · '),streak,soon:false};
     }).concat(MORE.map(m=>({...m,stage:null,km:m.kind==='reverse'?10.3:null,best:null,medal:null,next:null,soon:true})));
   }
   function renderHead(){
-    const stage=run.stage;
-    get('head').querySelector('h1').innerHTML=stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
-    get('event').innerHTML=stage?`Stage ${stage}<i> · </i>${((run.to-run.from)/1000).toFixed(1)} km<i> · </i>BMW Z4 M40i`:'Time trial<i> · </i>10.3 km<i> · </i>BMW Z4 M40i';
+    const stage=run.stage,km=((run.to-run.from)/1000).toFixed(1)+' km',dot='<i> · </i>';
+    get('head').querySelector('h1').innerHTML=run.id==='daily'?'<span>Daily</span>':stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
+    get('event').innerHTML=run.id==='daily'?[stage?spans[stage-1].name:'Full course',LIGHT_NAMES[run.light],km].join(dot)
+      :stage?`Stage ${stage}${dot}${km}${dot}BMW Z4 M40i`:`Time trial${dot}10.3 km${dot}BMW Z4 M40i`;
   }
   function renderTitle(){
     const facts=[];
@@ -2551,7 +2561,7 @@ export function trialMenu(course,onReset,hooks={}){
     const budget=hitLimit(raw);
     const invalid=!practising&&budgetHits()>budget;
     const counts=!practising&&complete&&!invalid;
-    if(counts&&!stage)game.rooms?.finish(total);
+    if(counts&&run.id==='full')game.rooms?.finish(total);
     // Weather lane: a wet run (Rain, Storm) keeps its own best under wetKey and
     // leaves the dry best, sectors, ghost and leaderboard alone.
     const wet=runWet||game.condition?.()==='wet',condition=wet?'wet':'dry';
@@ -2599,8 +2609,8 @@ export function trialMenu(course,onReset,hooks={}){
     const strap=[],chips=[];
     const won=counts?medalFor(total):null,next=counts?nextTier(total):null;
     // Lane 4 and anything else reads finished runs here (Tools/results.js).
-    if(!practising&&complete)recordResult(store,{run:run.id,category:run.category??'',date,time:+total.toFixed(3),counted:counts,record,
-      medal:won?.id??null,sectors:stage?null:sectors.map(t=>+t.toFixed(3)),hits:impacts,light:game.lightName?.()??settings.light});
+    if(!practising&&complete)recordResult(store,{run:run.base??run.id,category:run.category??'',date,time:+total.toFixed(3),counted:counts,record,
+      medal:won?.id??null,sectors:stage?null:sectors.map(t=>+t.toFixed(3)),hits:impacts,light:game.lightName?.()??settings.light},{daily:run.day??null});
     if(practising&&!invalid)strap.push('<span class="tag muted">Practice</span>');
     else if(invalid){
       const limit=Math.floor(budget)*RULES.penalty;
@@ -2651,7 +2661,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard';
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
-    if(ranked&&!wet&&!stage){
+    if(ranked&&!wet&&run.id==='full'){
       const t=ms(total),[a,b]=durationsOf(thirds).map(ms);
       board.offer({ms:t,sectors:[a,b,t-a-b],device,condition});
     }
@@ -2749,7 +2759,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(mouseIdle>0&&(mouseIdle-=dt)<=0)delete document.body.dataset.mouse;
     if(photoPending){photoPending=false;queueMicrotask(capture);}
     // Keep the stored time of day in step with the L key.
-    if(game.isDay&&!params.has('heading')&&(applyTimer+=dt)>.5){
+    if(game.isDay&&!params.has('heading')&&!run.light&&(applyTimer+=dt)>.5){
       applyTimer=0;
       const light=game.lightName?.()??(game.isDay()?'day':'dusk');
       if(light!==settings.light){settings.light=light;saveSettings(settings,store);}

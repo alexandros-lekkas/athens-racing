@@ -110,7 +110,13 @@ export function boardRules(category,now=Date.now()){
 // rolling (Tools/practice.js) and is timed from `from`.
 export const FULL={id:'full',name:'Vouliagmeni Coast',from:COURSE.start,to:COURSE.finish};
 export const RUNS=[FULL,...STAGES.map(s=>({id:'stage-'+s.id,name:s.name,from:s.from,to:s.to,stage:STAGES.indexOf(s)+1,category:'stage-'+s.id}))];
-export const runById=id=>RUNS.find(r=>r.id===id)??null;
+export const runById=(id,now=Date.now())=>id==='daily'?dailyRun(now):RUNS.find(r=>r.id===id)??null;
+// The day's challenge as a run: the drawn run's road and medals, its own
+// records and board for the day (`store`, `category`) and the drawn light.
+export function dailyRun(now=Date.now()){
+  const d=daily(dayOf(now)),base=RUNS.find(r=>r.id===d.run);
+  return {...base,id:'daily',name:'Daily',base:base.id,store:d.category,category:d.category,light:d.light,day:d.day};
+}
 
 // A recording ([time, x, y, z, yaw, station] × n, Tools/ghost.js) cut to the
 // stretch from `from` to `to` and re-timed to zero at `from`: the medal
