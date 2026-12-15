@@ -22,6 +22,14 @@ const init=()=>{
   const real=navigator.getGamepads?.bind(navigator);
   navigator.getGamepads=()=>window.padOn?[window.pad]:real?real():[];
   document.hasFocus=()=>true;
+  // A busy PC trips the low-FPS offer, which pauses solo runs: decline it and resume.
+  setInterval(()=>{
+    const ask=document.querySelector('#trial-ask');
+    if(ask&&!ask.closest('[hidden]')&&/FPS/.test(ask.textContent)){
+      document.querySelector('#trial-cancel')?.click();
+      setTimeout(()=>{if(document.body.dataset.trial==='paused')document.querySelector('#trial-resume')?.click();},200);
+    }
+  },300);
   // Headless windows can lose focus between screenshots; a real player's would not.
   for(const t of [window,document])t.addEventListener(t===window?'blur':'visibilitychange',e=>e.stopImmediatePropagation(),true);
   window.press=(i,v=1)=>{const b=window.pad.buttons[i];b.pressed=v>.5;b.value=v;};
