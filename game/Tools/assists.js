@@ -255,24 +255,23 @@ export const ASSIST={
   // the braking needed passes `on`, let go under `off`; pedal slew per s;
   // never below `floor` m/s (never holds the car).
   brake:{margin:.92,comfort:6.5,on:3.5,off:1.2,most:10,react:.25,rise:5,fall:3,floor:4,reach:260},
-  // steerHelp: below `speed` m/s keys keep full lock (hairpins, parking);
-  // a held key asks for at least `floor` m/s² (lane changes, tightening)
-  // and at most the grip; the line's own bend is boosted by `boost`; `yaw`
-  // s of lock per rad/s of yaw rate off the target; key ramp-in `ramp` s like the model's; hands off on a
-  // straight, the heading settles over `settle` s with at most `damp` input.
-  steer:{speed:9,floor:4,yaw:.2,boost:1.15,ramp:.15,settle:1.2,damp:.15,straight:1/700,slide:.12},
+  // steerHelp: a held key is shaped once the car turns `over` × faster
+  // than the key is worth; below `speed` m/s keys keep full lock
+  // (hairpins, parking); a key is worth at least `floor` m/s² (lane
+  // changes, tightening) and at most the grip; the line's own bend is
+  // boosted by `boost`; `yaw` s of lock per rad/s of yaw rate off it; the
+  // help fades out as the ask goes from `limit` × grip, or the rear slides
+  // from `slip` to `slide` rad.
+  steer:{over:1.4,speed:9,floor:4,yaw:.2,boost:1.15,limit:[.9,1.3],slip:.07,straight:1/700,slide:.12},
 };
 
 // Assists over a racing line. apply() mutates and returns c; with both off
 // it returns c untouched.
 export function createAssists(line){
   const state={braking:0,steering:false};
-  // analog: the player last steered with a stick or wheel (as the model's
-  // own car.pad), so a centred stick is not taken for hands off. The held
-  // key's time lives in a typed array: a closure variable holding a
-  // fraction would box a new number on every step.
-  let engaged=false,lastKey=0,analog=false;
-  const held=new Float64Array(1);
+  // (Only booleans and small integers live in closure variables: one
+  // holding a fraction would box a new number on every step.)
+  let engaged=false,lastKey=0,shaping=false;
   const B=ASSIST.brake,S=ASSIST.steer;
 
   function autoBrake(c,car,dt){
@@ -304,16 +303,15 @@ export function createAssists(line){
   }
 
   function steerHelp(c,car,dt){
-    const key=Math.sign(c.keySteer||0),stick=Math.abs(c.steer||0)>.02;
+    const key=Math.sign(c.keySteer||0);
     state.steering=false;
-    held[0]=key&&key===lastKey?held[0]+dt:0;lastKey=key;
-    if(key)analog=false;else if(stick)analog=true;
+    if(!key||key!==lastKey)shaping=false;
+    lastKey=key;
     const v=car.speed;
-    // Analog steering, low speed and a sliding car stay the driver's.
-    if(stick||analog||v<S.speed||Math.abs(rearTravel(car))>S.slide)return;
-    const lock=lockAt(v);
-    // Course angle against the road: body heading plus its sideslip.
-    const course=car.relativeYaw+Math.atan2(car.lateral||0,v);
+    // Analog input, walking pace and a sliding car stay the driver's.
+    if(!key||Math.abs(c.steer||0)>.02||v<S.speed)return;
+    const slide=Math.abs(rearTravel(car));
+    if(slide>S.slide){shaping=false;return;}
     // The line here and its bend half a second ahead, signed, read from the
     // arrays in place: steerHelp is past V8's inlining budget, so a call to
     // at() would box its argument on every step.
@@ -322,35 +320,30 @@ export function createAssists(line){
     const here=offset[i]+(offset[i+1]-offset[i])*t,bend=curvature[i]+(curvature[i+1]-curvature[i])*t;
     const heading=Math.atan((offset[i+1]-offset[i])/step);
     const ahead=curvature[clamp(Math.round((car.s+.5*v-from)/step),0,n-1)];
-    if(key){
-      // A key against the line's bend keeps full authority (corrections,
-      // countersteer): only a key with the bend, or on a straight, is shaped.
-      if(key*ahead<0&&Math.abs(ahead)>S.straight)return;
-      // What an ideal driver would ask for now: the line's bend plus a
-      // pursuit back onto it over a speed-scaled distance.
-      const look=Math.max(10,.8*v);
-      const pursue=bend+2*((here-car.offset)+look*(heading-course))/(look*look);
-      // A yaw rate to hold: that curvature, never past the grip. The lock
-      // for it (kinematic angle plus the tyres' slip) is corrected by how far
-      // the car's own yaw rate is off it, so a car already rotating faster
-      // gets less lock (no over-rotation) and one pushing wide gets more.
-      // Never past centre: the key still decides which way.
-      const want=Math.min(S.boost*Math.max(key*ahead,key*pursue),table(CAR.lateral,v)/(v*v));
-      const k=Math.max(S.floor/(v*v),want),a=k*v*v;
-      const input=clamp((Math.atan(WB*k)+CAR.understeer*a+S.yaw*(k*v-key*car.yawRate))/lock,0,1);
-      c.steer=key*input*Math.min(1,(held[0]+dt)/S.ramp);
-      c.keySteer=0;
-      state.steering=true;
-      return;
-    }
-    // Hands off on a straight: settle the heading parallel to the road
-    // (the player chose the lane; the help does not pull to the line).
-    const road=Math.abs(ahead)<S.straight&&Math.abs(bend)<S.straight;
-    if(!road||Math.abs(course)>.2)return;
-    const k=-course/(v*S.settle);
-    const input=clamp(Math.atan(WB*k)/lock,-S.damp,S.damp);
-    if(Math.abs(input)<.021)return;
-    c.steer=input;
+    // A key against the line's bend keeps full authority (corrections,
+    // countersteer): only a key with the bend, or on a straight, is shaped.
+    if(key*ahead<0&&Math.abs(ahead)>S.straight){shaping=false;return;}
+    // How much turning the held key is worth: the line's bend, or a pursuit
+    // back onto it over a speed-scaled distance if that asks for more, at
+    // least `floor` and never past the grip, as a yaw rate.
+    const course=car.relativeYaw+Math.atan2(car.lateral||0,v);
+    const look=Math.max(10,.8*v);
+    const pursue=bend+2*((here-car.offset)+look*(heading-course))/(look*look);
+    const grip=table(CAR.lateral,v)/(v*v),ask=S.boost*Math.max(key*ahead,key*pursue);
+    const k=Math.max(S.floor/(v*v),Math.min(ask,grip)),a=k*v*v;
+    // The key stays the player's until the car turns faster than that: a
+    // tap, or a hold that is not over-rotating, goes through as it is. From
+    // then until the key is let go, the lock is the one for that yaw rate
+    // (kinematic angle plus the tyres' slip), corrected by how far the
+    // car's own yaw rate is off it.
+    if(!shaping&&key*car.yawRate>k*v*S.over)shaping=true;
+    if(!shaping)return;
+    let input=clamp((Math.atan(WB*k)+CAR.understeer*a+S.yaw*(k*v-key*car.yawRate))/lockAt(v),0,1);
+    // Fade back to the plain key (full lock) as the ask passes the grip or
+    // the tail starts to step out: past the limit the help has no answer.
+    const fade=Math.max(clamp((ask/grip-S.limit[0])/(S.limit[1]-S.limit[0]),0,1),clamp((slide-S.slip)/(S.slide-S.slip),0,1));
+    c.steer=key*(input+(1-input)*fade);
+    c.keySteer=0;
     state.steering=true;
   }
 
@@ -362,6 +355,6 @@ export function createAssists(line){
       if(on.autoBrake)autoBrake(c,car,dt);else{state.braking=0;engaged=false;}
       return c;
     },
-    reset(){state.braking=0;state.steering=false;engaged=false;held[0]=0;lastKey=0;analog=false;},
+    reset(){state.braking=0;state.steering=false;engaged=false;lastKey=0;shaping=false;},
   };
 }

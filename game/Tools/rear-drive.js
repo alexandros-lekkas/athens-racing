@@ -162,6 +162,7 @@ export function resetHandling(car){
   car.wallScrub=car.scrubRate=car.wallDecel=car.scrape=0;
   car.wallLoss=car.wallQuiet=car.wallCharged=car.wallPenalty=car.penaltyDue=0;
   car.brakeAgo=9; car.wallBraking=false;
+  car.frontLocked=false;
 }
 
 // Speed-sensitive lock, the 150 ms key ramp, the castoring front wheels,
@@ -436,8 +437,17 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     // ABS cycles the pressure at Z4.brakes.absHz: the front works between
     // 96% and 99% of its limit while it regulates.
     let ratioF=(stop-brakeR)/(frontPeak*tune.brakeGrip);
-    if(ratioF>=.97){absOn=1;ratioF=Math.min(ratioF,.992-.015*(P.absPhase<.5?0:1));}
-    const sxF=-Math.sign(rollF)*slipFor(ratioF)*Math.min(1,Math.abs(rollF)/.5);
+    // ABS off (opt-in `car.absOff`, feel lane; unset is the car as built):
+    // a demand past the tyre's peak locks the fronts, and they stay locked
+    // until the pedal comes back under 90% of it. A locked tyre slides at
+    // full slip, so its force points along the road and the combined-slip
+    // curve leaves almost nothing to steer with.
+    if(car.absOff){
+      if(ratioF>=1&&speed>1.5)car.frontLocked=true;
+      else if(ratioF<.9||speed<=1.5)car.frontLocked=false;
+    }else if(ratioF>=.97){absOn=1;ratioF=Math.min(ratioF,.992-.015*(P.absPhase<.5?0:1));}
+    const sxF=car.absOff&&car.frontLocked ? -Math.sign(rollF)
+      : -Math.sign(rollF)*slipFor(ratioF)*Math.min(1,Math.abs(rollF)/.5);
     const syF=-slideF/refF;
     const sF=Math.hypot(sxF,syF)||1e-9, gF=frontPeak*curve(sF)/sF;
     const flF=gF*sxF*tune.brakeGrip, fsF=gF*syF;
@@ -478,8 +488,10 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
       if(reversing)w=Math.max(w,Math.min(u,0)-allow);
       else w=clamp(w,Math.min(u,0)-allow,Math.max(u,0)+allow);
     }else if(braking){
-      // ABS holds the braked wheel on the rising side of the curve.
-      if(speed>1.5){
+      // ABS holds the braked wheel on the rising side of the curve
+      // (without it, car.absOff, the brakes may stop the wheel).
+      if(car.absOff)w=Math.sign(u)*Math.min(Math.abs(w),speed);
+      else if(speed>1.5){
         if(Math.abs(w)<speed*(1-.8*tune.peakSlip) && brakeR>0)absOn=1;
         w=Math.sign(u)*clamp(Math.abs(w),speed*(1-.8*tune.peakSlip),speed);
       }else w=Math.sign(u)*Math.min(Math.abs(w),speed);
@@ -535,7 +547,7 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const scrub=clamp((Math.max(sF,sR)/tune.peakSlip-.85)/2.4,0,1)*Math.max(moving,spin);
     const blend=1-Math.exp(-h*17);
     car.rearSlip+=(spin-car.rearSlip)*blend;
-    car.lockup+=(Math.max(lock,ratioF>=.98?.13:0)-car.lockup)*blend;
+    car.lockup+=(Math.max(lock,car.absOff&&car.frontLocked?1:ratioF>=.98?.13:0)-car.lockup)*blend;
     car.slip+=(scrub-car.slip)*blend;
     car.frontSlipAngle=Math.atan2(-slideF,Math.max(Math.abs(rollF),.5));
     car.rearSlipAngle=Math.atan2(-rvy,Math.max(speed,.5));

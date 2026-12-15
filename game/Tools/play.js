@@ -1012,6 +1012,8 @@ async function play(){
  // Feel lane: racing line, automatic braking and keyboard steering help.
  drive.points=course.points;
  const aids=trial.game.aids=drivingAids(drive,trial.settings);
+ // A saved assist builds the line while the title shows, not on the first frame of a run.
+ if(trial.settings.line!=='off'||trial.settings.autobrake||trial.settings.steerhelp)(globalThis.requestIdleCallback??setTimeout)(()=>aids.line);
  const lineView=racingLineView(scene,{aids,drive,world,settings:trial.settings,quality});
  installControls(trial); // feel lane: Settings › Controls › Buttons
  // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).

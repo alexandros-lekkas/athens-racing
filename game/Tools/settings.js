@@ -58,6 +58,9 @@ export const SETTINGS = [
     about:'Brakes for you before each bend. Runs with it are not posted.'},
   {id:'steerhelp', label:'Steering help', page:'driving', values:[false,true], format:v=>v?'On':'Off',
     about:'Keyboard steering holds the bend you choose without turning too far. Runs post with a mark.'},
+  // ABS off locks the front wheels under a hard pedal (Tools/rear-drive.js car.absOff): slower, so it posts untagged.
+  {id:'abs', label:'ABS', page:'driving', values:[true,false], format:v=>v?'On':'Off',
+    about:'Off: a hard pedal locks the front wheels and the car stops steering until you ease off.'},
   {id:'stability', label:'DSC', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
@@ -88,7 +91,7 @@ export const PAGES = [
   {id:'controls', label:'Controls', icon:'controls'},
   {id:'access', label:'Accessibility', icon:'access'},
 ];
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, abs:true, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);
@@ -177,6 +180,7 @@ export function applySettings(settings, game, only) {
   if (want('mute')) game.mute ? game.mute(settings.mute) : game.motor?.mute?.(settings.mute);
   if (want('volume')) applyVolume(game.motor, settings.volume);
   if (want('stability') && game.drive) game.drive.stability = settings.stability;
+  if (want('abs') && game.drive) game.drive.absOff = settings.abs === false;
   if (game.drive && 'mode' in game.drive && game.drive.mode !== 'sport') game.drive.mode = 'sport';
   if (want('volume') && game.ambience?.setVolume) game.ambience.setVolume(settings.volume);
   if (want('light') && game.light) game.light(settings.light);

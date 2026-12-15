@@ -8,11 +8,13 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {Drive} from '../Tools/browser-drive.js';
 import {ContactWorld} from '../Tools/contact.js';
 import {lockAt,rearTravel} from '../Tools/rear-drive.js';
-import {rpmAt,Z4} from '../Tools/z4.js';
-import {racingLine,createAssists,courseInside,CAR} from '../Tools/assists.js';
+import {rpmAt} from '../Tools/z4.js';
+import {racingLine,createAssists,courseInside,CAR,ASSIST} from '../Tools/assists.js';
 import {RULES,TIERS} from '../Tools/settings.js';
 
 const args=process.argv.slice(2),arg=k=>{const i=args.indexOf(k);return i<0?null:args[i+1];};
+// --set steer.over=1.2 (repeatable): try an assist tuning without editing it.
+args.forEach((a,i)=>{if(a==='--set'){const [path,value]=args[i+1].split('='),[group,key]=path.split('.');ASSIST[group][key]=+value;}});
 const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url)));
 const P=course.points,at=s=>P[Math.max(0,Math.min(P.length-1,Math.round(s/2)))];
 const half=s=>{const [,,,lanes,div]=at(s);return {lanes,div,width:Math.max(3.5,lanes*3.25+div)};};
@@ -67,46 +69,35 @@ function keys(h){
 function delay(seconds,fps){const n=Math.max(1,Math.round(seconds*fps)),buf=new Array(n).fill(null);let i=0;
   return x=>{buf[i]=x;i=(i+1)%n;return buf[i]??x;};}
 
-// Smooth pedals on the profile: brake for the hardest deceleration the
-// targets ahead ask for, within the grip the corner leaves; feed the
-// throttle in as the corner opens and back off when the tail steps out.
-const Q={};
-function pedals(d,scale=1){
-  const v=d.speed;
-  let need=0;
-  for(let x=0;x<=v*v/16+12;x+=2){
-    const vt=scale*line.at(d.s+x,Q).speed;
-    if(vt<v)need=Math.max(need,(v*v-vt*vt)/(2*(x+.12*v)));
-  }
-  line.at(d.s,Q);
-  const lat=table(CAR.lateral,v),use=clamp(v*v*Math.abs(Q.curvature)/lat,0,1),spare=Math.sqrt(1-use*use);
-  if(need>.5)return {throttle:0,brake:pedal(Math.min(need*1.1,CAR.brake*Math.max(.2,spare)))};
-  const err=scale*Q.speed-v,slide=Math.abs(rearTravel(d))>.07?.3:1;
-  return {throttle:err>0?clamp(.25+.4*err,0,.9)*clamp(1.3-use,.3,1)*slide:0,brake:0};
-}
-const pedal=a=>{const b=Z4.brakes;return a<=0?0:b.jump+(b.full-b.jump)*Math.pow(clamp(a/b.demand,0,1),1/b.curve);};
 const table=(t,x)=>{if(x<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(x<=t[i][0]){const [a,p]=t[i-1],[b,q]=t[i];return p+(q-p)*(x-a)/(b-a);}return t.at(-1)[1];};
 
+// Keyboard feet: W and S as 0/1 on the profile × `scale`, looking
+// `preview` s ahead, after `react` s; W comes off while the tail steps
+// out. feet.late delays the hands by the same reaction time.
+function keyPedals(fps,react,scale,preview){
+  const tail=delay(react,fps),f=d=>{
+    const v=d.speed,vt=scale*line.at(d.s+v*preview,A).speed,loose=Math.abs(tail(rearTravel(d)))>.06;
+    return {throttle:v<vt-.5&&!loose?1:0,brake:v>vt+1?1:0};
+  };
+  f.late=delay(react,fps);
+  return f;
+}
+
 const DRIVERS={
-  // Analog steering on the line, pedals from the profile: the upper bound.
-  ace:()=>d=>({steer:track(d),...pedals(d)}),
+  // Analog steering on the line, instant feet on the profile: the upper bound.
+  ace:(fps)=>{const feet=keyPedals(fps,1/fps,1,.3);return d=>({steer:track(d),...feet(d)});},
   // Digital steer taps and pedals, 0.12 s reactions.
-  'keys-good':(fps)=>{const late=delay(.12,fps),key=keys(.12);return d=>{
-    const v=d.speed,u=late(track(d)),vt=line.at(d.s+v*.45,A).speed;
-    return {keySteer:key(d,u),throttle:v<vt-.5?1:0,brake:v>vt+1?1:0};
-  };},
-  // Digital, 0.3 s reactions, brakes late and aims 10% too fast, wobbly.
-  'keys-novice':(fps)=>{const late=delay(.3,fps),r=rng(7),key=keys(.2);let wob=0;return d=>{
+  'keys-good':(fps)=>{const key=keys(.12),feet=keyPedals(fps,.12,1,.45);return d=>({keySteer:key(d,feet.late(track(d))),...feet(d)});},
+  // A beginner: 0.35 s reactions, a wobbly hand, aims 5% too fast and
+  // brakes late (0.2 s of preview, not the good driver's 0.45).
+  'keys-novice':(fps)=>{const r=rng(7),key=keys(.2),feet=keyPedals(fps,.35,1.05,.2);let wob=0;return d=>{
     wob=clamp(wob+(r()-.5)*.08,-.25,.25);
-    const v=d.speed,u=late(track(d,.05)+wob),vt=1.1*line.at(d.s+v*.1,A).speed;
-    return {keySteer:key(d,u),throttle:v<vt-1?1:0,brake:v>vt+2?1:0};
+    return {keySteer:key(d,feet.late(track(d,.05)+wob)),...feet(d)};
   };},
-  // Extra: holds a key whenever the wish passes a quarter of lock, no
-  // feel for the rack (the over-rotation steerHelp is for).
-  'keys-hold':(fps)=>{const late=delay(.15,fps);return d=>{
-    const v=d.speed,u=late(track(d)),vt=line.at(d.s+v*.45,A).speed;
-    return {keySteer:Math.abs(u)>.25?Math.sign(u):0,throttle:v<vt-.5?1:0,brake:v>vt+1?1:0};
-  };},
+  // Extra: the good driver's feet, but holds a key whenever the wish
+  // passes a quarter of lock with no feel for the rack (the over-rotation
+  // steerHelp is for).
+  'keys-hold':(fps)=>{const feet=keyPedals(fps,.12,1,.45);return d=>{const u=feet.late(track(d));return {keySteer:Math.abs(u)>.25?Math.sign(u):0,...feet(d)};};},
   // Throttle held, own analog steering.
   'flat-out':()=>d=>({steer:track(d),throttle:1}),
   'flat-out-keys':(fps)=>{const late=delay(.12,fps),key=keys(.12);return d=>({keySteer:key(d,late(track(d))),throttle:1});},
@@ -211,16 +202,18 @@ function modelCheck(){
   return out.join('\n');
 }
 
-const trace=+arg('--trace')||0,TRIALS=+(arg('--trials')??11);
+const trialsFor=name=>name==='keys-novice'?3*TRIALS:TRIALS,SHIFT=+(arg('--shift')??0),trace=+arg('--trace')||0,TRIALS=+(arg('--trials')??11);
 const fmt=t=>t==null||!Number.isFinite(t)?'DNF':`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const medal=t=>t==null?'-':(TIERS.find(m=>t<=m.time)?.name??'none');
 const median=a=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);return b.length?b[(b.length-1)>>1]:null;};
 const mean=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
 // The model is chaotic near the limit: one cell is TRIALS runs from the
 // grid nudged 0, 2, 4 ... cm sideways. A DNF counts as slower than any time.
+// The novice is the most chaotic (its unassisted median moves 8:20-9:37
+// with the start shifted 5-11 mm), so its cells get three times the laps.
 function cell(name,assist,opts={}){
-  const runs=[];
-  for(let k=0;k<TRIALS;k++)runs.push(run(name,assist,{...opts,nudge:.02*k}));
+  const runs=[],TRIALS=trialsFor(name);
+  for(let k=0;k<TRIALS;k++)runs.push(run(name,assist,{...opts,nudge:.02*k+SHIFT}));
   const pen=runs.map(r=>r.finished?r.pen:Infinity),raw=runs.map(r=>r.finished?r.time:Infinity);
   const sorted=pen.slice().sort((a,b)=>a-b);
   return {name,assist,fps:opts.fps??60,gearbox:opts.gearbox??'auto',runs,finished:runs.filter(r=>r.finished).length,
@@ -231,7 +224,7 @@ function cell(name,assist,opts={}){
 }
 const rows=[];
 const only=arg('--only'),just=arg('--assist');
-for(const name of Object.keys(DRIVERS))if(!only||only===name)for(const assist of Object.keys(ON))if(!just||just===assist)rows.push(cell(name,assist,{fps:+(arg('--fps')??60)}));
+for(const name of Object.keys(DRIVERS))if(!only||only.split(',').includes(name))for(const assist of Object.keys(ON))if(!just||just===assist)rows.push(cell(name,assist,{fps:+(arg('--fps')??60)}));
 if(!only&&!just){
   // Frame rate: the same cells at 144 Hz (60 above).
   for(const [n,a] of [['ace','none'],['ace','both'],['keys-good','autoBrake'],['flat-out','autoBrake']])rows.push(cell(n,a,{fps:144}));
@@ -239,7 +232,7 @@ if(!only&&!just){
 }
 const head='| driver | assists | fps | box | finished | raw (median) | penalised median | best–worst | medal (median) | penalty units | counted | kerbs | max dev m | ABS s | assist active |';
 const lines=[head,head.replace(/[^|]+/g,'---')];
-for(const r of rows)lines.push(`| ${r.name} | ${r.assist} | ${r.fps} | ${r.gearbox} | ${r.finished}/${TRIALS} | ${fmt(r.raw)} | ${fmt(r.pen)} | ${fmt(r.best)}–${fmt(r.worst)} | ${medal(Number.isFinite(r.pen)?r.pen:null)} | ${r.hits.toFixed(1)} | ${r.counted}/${TRIALS} | ${r.kerbs.toFixed(0)} | ${r.dev?.toFixed(1)} | ${r.abs.toFixed(1)} | ${(100*r.active).toFixed(0)}% |`);
+for(const r of rows)lines.push(`| ${r.name} | ${r.assist} | ${r.fps} | ${r.gearbox} | ${r.finished}/${r.runs.length} | ${fmt(r.raw)} | ${fmt(r.pen)} | ${fmt(r.best)}–${fmt(r.worst)} | ${medal(Number.isFinite(r.pen)?r.pen:null)} | ${r.hits.toFixed(1)} | ${r.counted}/${r.runs.length} | ${r.kerbs.toFixed(0)} | ${r.dev?.toFixed(1)} | ${r.abs.toFixed(1)} | ${(100*r.active).toFixed(0)}% |`);
 const md=lines.join('\n');
 console.log(`racing line: ${line.n} points, built in ${buildMs.toFixed(0)} ms; ${TRIALS} trials a cell`);
 console.log(md);

@@ -30,7 +30,8 @@ const road=setup(false);
 let t=performance.now();
 const line=racingLine(road);
 const ms=performance.now()-t;
-assert.ok(ms<400,`line built in ${ms.toFixed(0)} ms`);
+// A loose bound: the shared server runs many jobs at once (about 0.1 s idle).
+assert.ok(ms<2000,`line built in ${ms.toFixed(0)} ms`);
 assert.equal(line.from,road.startS);
 assert.ok(line.to>=course.finish);
 const again=racingLine(road);
@@ -113,18 +114,20 @@ for(const c of [{steer:.4,keySteer:0},{steer:-.9,keySteer:0},{steer:0,keySteer:-
   for(let i=0;i<30;i++)assists.apply(c,car,1/120,{steerHelp:true});
   assert.deepEqual(c,copy,'untouched '+JSON.stringify(copy));
 }
-// At the profile's speed a held key asks for part of the lock; a car
-// already rotating faster than the bend needs gets less.
+// A key with the bend at the profile's speed goes through untouched while
+// the car turns as the bend asks (a tap, or a good hold); once the car
+// rotates faster, the held key gets less than full lock.
 const vs=line.at(sharp).speed;
-let c,shaped;
-for(const spin of [1,1.5]){
-  onLine(sharp,vs);car.yawRate*=spin;
-  for(let i=0;i<30;i++){c={steer:0,keySteer:side};assists.apply(c,car,1/120,{steerHelp:true});}
-  assert.equal(c.keySteer,0);
-  assert.ok(assists.state.steering);
-  if(spin===1){shaped=c.steer;assert.ok(c.steer*side>.2&&c.steer*side<1,'shaped key '+c.steer);}
-  else assert.ok(c.steer*side<shaped*side,'less lock when over-rotating '+c.steer);
-}
+let c;
+onLine(sharp,vs);
+for(let i=0;i<30;i++){c={steer:0,keySteer:side};assists.apply(c,car,1/120,{steerHelp:true});}
+assert.deepEqual(c,{steer:0,keySteer:side});
+assert.ok(!assists.state.steering);
+onLine(sharp,vs);car.yawRate*=2.2;
+for(let i=0;i<30;i++){c={steer:0,keySteer:side};assists.apply(c,car,1/120,{steerHelp:true});}
+assert.equal(c.keySteer,0);
+assert.ok(assists.state.steering);
+assert.ok(c.steer*side>=0&&c.steer*side<.9,'less lock when over-rotating '+c.steer);
 // At walking pace a key keeps its full lock.
 onLine(sharp,6);c={steer:0,keySteer:side};assists.apply(c,car,1/120,{steerHelp:true});
 assert.equal(c.keySteer,side);
