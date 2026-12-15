@@ -6,6 +6,12 @@ export function choosePaint(players,preferred){
   if(free.includes(preferred))return preferred;
   return free[Math.floor(Math.random()*free.length)];
 }
+// Garage lane: a driver's chosen look rides along in the join message and the
+// roster (part ids, Tools/car-look.js wireLook). Optional: older clients send
+// none and ignore it. Only short strings under known keys are relayed.
+const LOOK_KEYS=['p','f','w','c','t','n'];
+export const lookOK=l=>l&&typeof l==='object'&&!Array.isArray(l)?
+  Object.fromEntries(LOOK_KEYS.filter(k=>typeof l[k]==='string'&&l[k].length<=12).map(k=>[k,l[k]])):undefined;
 export const codeOK = code => typeof code==='string' && /^[0-9A-F]{6}$/.test(code);
 export const nickname = name => String(name||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,16)||'Driver';
 const uid = () => crypto.randomUUID();
@@ -165,7 +171,7 @@ const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.i
 
 export class PeerRoom {
   constructor(name,hooks,seat=null){
-    this.name=nickname(name);this.hooks=hooks;this.id=seat?.id||uid();this.key=seat?.key||uid();
+    this.name=nickname(name);this.hooks=hooks;this.id=seat?.id||uid();this.key=seat?.key||uid();this.look=lookOK(hooks.look);
     // `key` proves a reconnecting host to the directory only; `seat` signs joins.
     this.seat=seatKeys(seat?.seat);this.seat.then(k=>{this.seatJwk=k.jwk;},()=>{});
     this.peers=new Set();this.players=[];this.poses=new Map();
@@ -193,7 +199,7 @@ export class PeerRoom {
   fail(message){if(!this.closed){this.close();this.hooks.error(message);}}
   async create(listed,contact=false,code=uid().slice(0,6).toUpperCase()){
     this.code=code;this.listed=!!listed;this.contact=!!contact;this.host=this.id;this.secret=uid();
-    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([]),lock:(await this.seat).lock}];
+    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([]),lock:(await this.seat).lock,...(this.look?{look:this.look}:{})}];
     if(!this.closed)this.publish();
   }
   // Register as the room's host with the directory. `takeover` replaces a host
@@ -297,8 +303,9 @@ export class PeerRoom {
       // The same driver on a new connection: the new one wins.
       for(const c of this.peers)if(c!==peer&&c.id===m.id){c.id=null;c.close();}
       peer.id=m.id;peer.accepted();
-      if(player){player.away=false;delete player.left;player.name=nickname(m.name);player.lock=lock;}
-      else this.players.push(player={id:m.id,name:nickname(m.name),ready:false,paint:choosePaint(this.players),lock});
+      const look=lookOK(m.look);
+      if(player){player.away=false;delete player.left;player.name=nickname(m.name);player.lock=lock;if(look)player.look=look;else delete player.look;}
+      else this.players.push(player={id:m.id,name:nickname(m.name),ready:false,paint:choosePaint(this.players),lock,...(look?{look}:{})});
       this.advertise();this.roster();
       if(this.goAt!=null)peer.post({type:'go',round:this.round,at:this.goAt});
     }
@@ -347,7 +354,7 @@ export class PeerRoom {
   async signedJoin(nonce){
     const k=await this.seat;
     const sig=b64(await crypto.subtle.sign(SIGN,k.priv,said(`${nonce}|${this.id}`)));
-    return {type:'join',version:VERSION,id:this.id,name:this.name,pub:k.pub,sig};
+    return {type:'join',version:VERSION,id:this.id,name:this.name,pub:k.pub,sig,...(this.look?{look:this.look}:{})};
   }
   // Guest: a message from the host.
   heardHost(peer,m){

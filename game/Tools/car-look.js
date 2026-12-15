@@ -260,22 +260,66 @@ export function carLook(shell,{windscreen}={}){
   plate.userData.set(look.plate);
   return look;
  }
- // A rival's copy (Tools/rooms.js): its own paint material is made there;
- // give it this look's values, and its own caliper colours.
- function dress(copy,look,paintMaterial){
+ // A rival's copy (Tools/rooms.js; its body paint is made there): its own
+ // rim colour and caliper colours. Returns what to dispose with the copy.
+ function dress(copy,look){
   look=cleanLook(look);
-  if(paintMaterial)setPaint(paintMaterial,look);
+  const w=find('wheels',look.wheels),own=new Map(),made=[];
   copy.traverse(o=>{
-   if(!o.isMesh||!calipers||o.geometry!==calipers.source&&!o.userData.garageCalipers)return;
-   if(!o.userData.garageCalipers){
-    o.geometry=o.geometry.clone();o.userData.garageCalipers=true;
+   if(!o.isMesh)return;
+   const m=o.material;
+   if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold'){
+    if(!own.has(m)){
+     const c=m.clone();made.push(c);own.set(m,c);
+     if(w.id!=='ferric'){c.color.copy(w.color).multiplyScalar(m.name==='Z4_FerricFold'?1.35:1);c.metalness=w.metal;c.roughness=w.rough;}
+    }
+    o.material=own.get(m);
    }
-   paintCalipers(o.geometry.attributes.color,calipers.mask,calipers.blue,look);
+   if(calipers&&(o.geometry===calipers.source||o.userData.garageCalipers)){
+    if(!o.userData.garageCalipers){o.geometry=o.geometry.clone();o.userData.garageCalipers=true;made.push(o.geometry);}
+    paintCalipers(o.geometry.attributes.color,calipers.mask,calipers.blue,look);
+   }
   });
-  return look;
+  return made;
  }
- return {get look(){return state.look;},apply,dress,plate,
+ // In a room the player's own car may have to drive the room paint instead.
+ function room(entry){
+  if(entry&&!entry.own)for(const m of paint)paintRoom(m,entry);
+  else for(const m of paint)setPaint(m,state.look);
+ }
+ return {get look(){return state.look;},apply,dress,room,plate,
   get exteriorOpacity(){return exterior.opacity;},
   // The batched wheels on Low and Potato (Tools/wheel-batch.js) re-read their colours.
   set wheels(handle){wheelBatch=handle;handle?.refresh();}};
+}
+
+// ---- Rooms (Tools/rooms.js, Tools/peer-room.js) -------------------------------
+// A look on the wire: part ids only, about 90 bytes of JSON.
+export function wireLook(look){
+ const l=cleanLook(look);
+ return {p:l.paint,f:l.finish,w:l.wheels,c:l.calipers,t:l.tint,n:l.plate};
+}
+export function readWire(w,rude){
+ if(!w||typeof w!=='object'||Array.isArray(w))return null;
+ return cleanLook({paint:w.p,finish:w.f,wheels:w.w,calipers:w.c,tint:w.t,plate:typeof w.n==='string'?w.n:''},rude);
+}
+// Each driver's car in a room, by id. Roster order (the host, then drivers
+// in the order they joined) decides: a driver who sent no look, or whose
+// paint an earlier driver already has, drives the host's distinct room paint
+// (`palette[player.paint]`) with their own wheels, calipers and plate.
+// Every client computes the same answer from the same roster.
+export function roomLooks(players,palette,rude){
+ const taken=new Set(),out=new Map();
+ for(const p of players){
+  const l=readWire(p.look,rude);
+  if(l&&!taken.has(l.paint)){taken.add(l.paint);out.set(p.id,{look:l,swatch:paintOf(l).swatch,own:true});}
+  else out.set(p.id,{look:l??{...DEFAULT_LOOK},swatch:palette[p.paint],own:false});
+ }
+ return out;
+}
+// Paint a body material for a room entry: the driver's own paint and finish,
+// or the room paint as a gloss solid.
+export function paintRoom(material,entry){
+ setPaint(material,entry.own?entry.look:{paint:'marble',finish:'solid'});
+ if(!entry.own)material.color.set(entry.swatch);
 }

@@ -3,8 +3,12 @@ import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
 import {roomShow} from './room-show.js';
+import {roomLooks,paintRoom,wireLook} from './car-look.js';
+import {rude} from './leaderboard/worker.js';
 
-export function installRooms({trial,scene,exterior,T}){
+// Garage lane: `look` (Tools/car-look.js carLook) dresses rival copies and
+// the player's car; `profile` (Tools/profile.js) gives the chosen look and name.
+export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const invite=new URLSearchParams(location.search).get('room')?.toUpperCase();
   // A reload during a room offers the same seat back for a short while.
   const seat=savedSeat();
@@ -85,6 +89,7 @@ export function installRooms({trial,scene,exterior,T}){
   el('public').onclick=()=>{listed=!listed;publicLabel();keep();};
   if(codeOK(invite))el('code').value=invite;
   else if(seat){el('code').value=seat.code;el('name').value=seat.name;}
+  if(!seat&&profile?.name)el('name').value=profile.name;
   let room,browse;
   const cars=new Map(),tracks=remoteCars();
   const checks=course?roomChecks({start:course.start,finish:course.finish}):null;
@@ -127,17 +132,20 @@ export function installRooms({trial,scene,exterior,T}){
     const pose=drive.pose();
     drive.world?.impact(drive,'car',Math.hypot(dvx,dvy),pose.x,pose.y,pose.z+.45,'car');
   }
-  const body=new Map(),trim=new Map();
+  const body=new Set(),trim=new Map();
+  // Each driver's car by id: their own look, or the host's distinct paint (Tools/car-look.js roomLooks).
+  let looks=new Map();
+  const lookOf=p=>looks.get(p.id)??{look:null,swatch:PAINTS[p.paint],own:false};
+  const signature=p=>{const e=lookOf(p);return p.paint+(e.own?'':'r')+JSON.stringify(e.look);};
   exterior.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=false;
-    for(const m of [o.material].flat()){
-      if(m.name==='Z4_CarbonBlack'&&!body.has(m))body.set(m,m.color.clone());
-    }
+    for(const m of [o.material].flat())if(m.name==='Z4_CarbonBlack')body.add(m);
   });
-  function rival(index){
-    const car=exterior.clone(true);
-    const paint=new T.MeshStandardMaterial({color:PAINTS[index],roughness:.32,metalness:.12});
+  function rival(player){
+    const car=exterior.clone(true),entry=lookOf(player);
+    const paint=new T.MeshStandardMaterial({color:PAINTS[player.paint],roughness:.32,metalness:.12});
+    if(entry.look)paintRoom(paint,entry);
     function material(source){
       if(body.has(source))return paint;
       if(!trim.has(source))trim.set(source,source.clone());
@@ -153,25 +161,26 @@ export function installRooms({trial,scene,exterior,T}){
     });
     // Contact rooms draw a car you cannot hit (late packets, after a reset, paused,
     // finished) as a pale shell in its paint, like the solo ghost.
-    const ghost=new T.MeshBasicMaterial({color:PAINTS[index],transparent:true,opacity:.3,depthWrite:false});
+    const ghost=new T.MeshBasicMaterial({color:entry.swatch,transparent:true,opacity:.3,depthWrite:false});
     let pale=false;
     const fade=on=>{
       if(on===pale)return;pale=on;
       for(const [mesh,mat] of meshes)mesh.material=on?(Array.isArray(mat)?mat.map(()=>ghost):ghost):mat;
     };
-    return {car,paint,index,fade,dispose(){ghost.dispose();paint.dispose();}};
+    const made=style&&entry.look?style.dress(car,entry.look):[];
+    return {car,paint,fade,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
   }
   function clean(){
     // No race, no horns: a horn held when the race ended or the driver left stops now.
     if(!room?.round)show.silence();
-    for(const [id,entry] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===entry.index)){
+    looks=room?roomLooks(room.players,PAINTS,rude):new Map();
+    for(const [id,entry] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&signature(p)===entry.sig)){
       scene.remove(entry.car);entry.dispose();cars.delete(id);
     }
     for(const id of [...tracks.ids()])if(!room?.round||!room.players.some(p=>p.id===id&&!p.away))tracks.delete(id);
     if(!room){for(const m of trim.values())m.dispose();trim.clear();}
-    for(const [m,black] of body){
-      if(room?.me)m.color.set(PAINTS[room.me.paint]);else m.color.copy(black);
-    }
+    // The player's own car: their look, unless an earlier driver has the same paint.
+    style?.room(room?.me?lookOf(room.me):null);
     gapLabel.textContent='';
   }
   function render(){
@@ -197,7 +206,7 @@ export function installRooms({trial,scene,exterior,T}){
     el('drivers').replaceChildren(...[...room.players].sort((a,b)=>(a.time||Infinity)-(b.time||Infinity)).map(p=>{
       const line=document.createElement('div');
       line.classList.toggle('mine',p.id===room.id);
-      line.style.setProperty('--paint',PAINTS[p.paint]);
+      line.style.setProperty('--paint',lookOf(p).swatch);
       line.textContent=nickname(p.name)+(p.id===room.id?' (you)':'');
       const state=document.createElement('span');
       state.textContent=
@@ -230,7 +239,7 @@ export function installRooms({trial,scene,exterior,T}){
     let entered=false;
     // The saved seat only applies to the room it came from.
     const same=!host&&seat&&seat.code===code?seat:null;
-    room=new PeerRoom(el('name').value,{
+    room=new PeerRoom(el('name').value,{look:profile?wireLook(profile.look):undefined,
       change(){
         if(!entered&&room.live){entered=true;trial.menu();trial.roomOpen();}
         render();
@@ -303,7 +312,7 @@ export function installRooms({trial,scene,exterior,T}){
       if(!b)continue;
       let entry=cars.get(player.id);
       if(!entry){
-        entry=rival(player.paint);
+        entry=rival(player);
         scene.add(entry.car);cars.set(player.id,entry);
       }
       const {car}=entry;
@@ -317,7 +326,7 @@ export function installRooms({trial,scene,exterior,T}){
       const gap=Math.round(b.s-p.s);
       if(Math.abs(gap)<nearest){
         nearest=Math.abs(gap);
-        gapLabel.style.borderLeftColor=PAINTS[player.paint];
+        gapLabel.style.borderLeftColor=lookOf(player).swatch;
         label=nickname(player.name)+'  '+(player.time?'Finished':(gap>0?'+':'')+gap+' m');
       }
     }

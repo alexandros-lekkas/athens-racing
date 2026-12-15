@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {driverProfile,readProfile,PROFILE_KEY,GOALS,medalFor} from '../Tools/profile.js';
 import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PARTS} from '../Tools/car-look.js';
 import {rude} from '../Tools/leaderboard/worker.js';
+import {wireLook,readWire,roomLooks} from '../Tools/car-look.js';
+import {lookOK,PAINTS as ROOM} from '../Tools/peer-room.js';
 
 const memory=(data={})=>{const m=new Map(Object.entries(data));return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),map:m};};
 globalThis.performance??={now:()=>Date.now()};
@@ -69,4 +71,22 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'crimson'}})).look.paint,'c
 }
 // No storage at all still works.
 {const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);assert.equal(medalFor(300),'author');}
-console.log('garage: profile, goals and plates ok');
+// Rooms: the wire keeps part ids only; the host relays known short strings.
+assert.deepEqual(wireLook({paint:'crimson',plate:'ika 1'}),{p:'crimson',f:'solid',w:'ferric',c:'blue',t:'clear',n:'IKA 1'});
+assert.deepEqual(lookOK({p:'crimson',x:'evil',n:'A'.repeat(40),w:3}),{p:'crimson'});
+assert.equal(lookOK('crimson'),undefined);assert.equal(lookOK([1]),undefined);
+assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'obsidian');assert.equal(readWire({n:'μαλακ'},rude).plate,'');
+// Same paint: the earlier driver keeps it; the later one and anyone without a look drive their room paint.
+{
+ const players=[{id:'h',paint:2,look:wireLook({paint:'aegean'})},{id:'g',paint:5,look:wireLook({paint:'aegean',wheels:'gold'})},
+  {id:'o',paint:1},{id:'c',paint:7,look:wireLook({paint:'crimson'})}];
+ const r=roomLooks(players,ROOM,rude);
+ assert.equal(r.get('h').own,true);assert.equal(r.get('h').swatch,'#1b5aa3');
+ assert.equal(r.get('g').own,false);assert.equal(r.get('g').swatch,ROOM[5]);assert.equal(r.get('g').look.wheels,'gold');
+ assert.equal(r.get('o').own,false);assert.equal(r.get('o').swatch,ROOM[1]);
+ assert.equal(r.get('c').own,true);
+ assert.equal(new Set([...r.values()].map(e=>e.swatch)).size,4,'four distinct body colours');
+ // Every client gets the same answer; when the first leaves, the second keeps their own paint.
+ assert.deepEqual([...roomLooks(players.slice(1),ROOM,rude)].map(([id,e])=>[id,e.own]),[['g',true],['o',false],['c',true]]);
+}
+console.log('garage: profile, goals, plates and room looks ok');
