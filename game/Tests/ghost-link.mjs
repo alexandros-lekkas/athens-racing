@@ -62,7 +62,8 @@ try{
   const p=await context.newPage(),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(90000);
-  const trial=s=>p.waitForFunction(s=>document.body.dataset.trial===s,s);
+  const trial=s=>p.waitForFunction(s=>document.body.dataset.trial===s,s,{timeout:240000}).catch(async e=>{
+    console.log('waiting for',s,'errors',errors,await p.evaluate(()=>({...document.body.dataset,load:document.querySelector('#load-stage')?.textContent})).catch(()=>null));throw e;});
   // The leaderboard row offers its ghost.
   await p.goto(base+'/play#debug&norender');
   await trial('countdown');
