@@ -2047,6 +2047,8 @@ export function trialMenu(course,onReset,hooks={}){
     if(e.code==='Tab'){e.preventDefault();if(!stale)moveFocus(e.shiftKey?-1:1);return;}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&!typing)e.preventDefault();
     if(stale)return;
+    // Multiplayer lane: spectating and reactions take their keys first in the room view.
+    if(ui==='rooms'&&!typing&&game.rooms?.key?.(e.code,e.repeat)){e.preventDefault();return;}
     if(e.code==='KeyP'&&ui==='finished'&&!e.repeat&&!typing){photo();return;}
     // In the name field the arrows move the caret and Esc leaves it.
     if((e.target===nameInput||ui==='rooms'&&typing)&&(e.code==='ArrowLeft'||e.code==='ArrowRight'||e.code==='Home'||e.code==='End'))return;
@@ -2111,6 +2113,8 @@ export function trialMenu(course,onReset,hooks={}){
     // line) waits for release.
     if(padBlock&&dir)return pad;
     padBlock=false;
+    // Multiplayer lane: spectating takes the bumpers, the d-pad and B in the room view.
+    if(ui==='rooms'&&game.rooms?.pad?.({lb,rb,a,b,dir:dir!==repeatDir?dir:null})){repeatDir=dir;return pad;}
     repeatAt-=dt;
     if(dir&&(dir!==repeatDir||repeatAt<=0)){
       repeatAt=dir===repeatDir?.12:.38;

@@ -2,6 +2,7 @@ import {PAINTS,PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from '.
 import {attachCarContact} from './car-contact-room.js';
 import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
+import {roomShow} from './room-show.js';
 
 export function installRooms({trial,scene,exterior,T}){
   const invite=new URLSearchParams(location.search).get('room')?.toUpperCase();
@@ -66,7 +67,7 @@ export function installRooms({trial,scene,exterior,T}){
     </section>
     <section id="peer-lobby" hidden>
       <strong id="peer-key"></strong>
-      <nav class="tower">${button('action','start','Ready')}${button('mode','settings','Ghost cars')}${button('copy','runs','Copy invite')}${button('leave','menu','Leave room')}</nav>
+      <nav class="tower">${button('action','start','Ready')}${button('watch','start','Watch race')}${button('retire','flag','Retire')}${button('mode','settings','Ghost cars')}${button('copy','runs','Copy invite')}${button('leave','menu','Leave room')}</nav>
       <div id="peer-drivers"></div>
     </section>
     <nav class="tower">${button('close','menu','Back')}</nav>
@@ -84,8 +85,10 @@ export function installRooms({trial,scene,exterior,T}){
   let room,browse;
   const cars=new Map(),tracks=remoteCars();
   const checks=course?roomChecks({start:course.start,finish:course.finish}):null;
+  // Spectating, the podium, reactions and the horn (Tools/room-show.js).
+  const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render()});
   // Room clock at the last drawn frame, advanced per physics step for contact.
-  let clock=0,hornUntil=0;
+  let clock=0;
   const racing=()=>!!room?.round&&!room.spectator&&(trial.state==='running'||trial.state==='countdown'||trial.state==='paused');
   const contact=attachCarContact(drive,{
     enabled:()=>!!room?.contact&&racing()&&trial.state!=='paused',
@@ -158,6 +161,10 @@ export function installRooms({trial,scene,exterior,T}){
     mode.hidden=!room.live;
     mode.disabled=!room.leader||!!room.round;
     mode.querySelector('.lab').textContent=room.contact?'Contact':'Ghost cars';
+    const me=room.me,over=!!room.round&&(room.spectator||!!me?.time||!!me?.retired);
+    el('watch').hidden=!room.live||!over||!show.racers().length;
+    el('retire').hidden=!room.live||!room.round||over||!room.startAt;
+    if(room.done&&show.watching)show.stop();
     el('drivers').replaceChildren(...[...room.players].sort((a,b)=>(a.time||Infinity)-(b.time||Infinity)).map(p=>{
       const line=document.createElement('div');
       line.classList.toggle('mine',p.id===room.id);
@@ -172,7 +179,8 @@ export function installRooms({trial,scene,exterior,T}){
       line.append(state);return line;
     }));
     status(room.recovering?'Reconnecting…':room.live?'':'Connecting…');
-    trial.roomFocus('action');
+    show.render();
+    trial.roomFocus(over&&!el('watch').hidden?'watch':'action');
   }
   function open(){
     trial.roomOpen();
@@ -203,6 +211,7 @@ export function installRooms({trial,scene,exterior,T}){
       watch(){trial.menu();open();},
       lobby(){trial.menu();open();},
       pose(id,pose,now){tracks.update(id,pose,now);},
+      react(id,r){show.react(id,r);},
       checks
     },same);
     render();
@@ -228,6 +237,8 @@ export function installRooms({trial,scene,exterior,T}){
     });
   };
   el('leave').onclick=()=>leave();
+  el('watch').onclick=()=>show.watch();
+  el('retire').onclick=()=>{room?.retire();trial.menu();open();};
   // Remembered for the next room this page hosts.
   let contactMode=false;
   el('mode').onclick=()=>{if(room?.leader&&!room.round){contactMode=!room.contact;room.setContact(contactMode);}};
@@ -252,7 +263,7 @@ export function installRooms({trial,scene,exterior,T}){
   function frame(t,p){
     if(!room?.round)return;
     clock=room.now();
-    room.flags=(t<hornUntil?FLAG.horn:0)|(contact.ghosting||p.submerged?FLAG.ghost:0)|(trial.state==='paused'?FLAG.paused:0);
+    room.flags=(show.horn(t,p)?FLAG.horn:0)|(contact.ghosting||p.submerged?FLAG.ghost:0)|(trial.state==='paused'?FLAG.paused:0);
     if(!room.spectator)room.frame(t,p);
     let nearest=Infinity,label='';
     for(const player of room.players){
@@ -279,8 +290,10 @@ export function installRooms({trial,scene,exterior,T}){
       }
     }
     if(gapLabel.textContent!==label)gapLabel.textContent=label;
+    show.frame(t,p,clock);
   }
   return {open,frame,invited,get active(){return !!room;},get modal(){return trial.view==='rooms';},
+    camera:(camera,dt)=>show.camera(camera,dt),key:(code,repeat)=>show.key(code,repeat),pad:e=>show.pad(e),
     // Contact changes lap times: such runs stay off the public leaderboard and the local best.
     get unranked(){return !!room?.round&&!!room.contact;},
     get room(){return room;},

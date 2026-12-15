@@ -1301,6 +1301,8 @@ async function play(){
   if(!inspecting)replay.camera(camera,p);
   if(!inspecting&&replay.active)trial.frameFinish(camera,p);
   if(!inspecting&&!waiting)intro.frame(camera,car,p.yaw,dt,state,trial.remaining,mode,active,!bench&&!ghost.disabled,state==='countdown'&&!grid.open);
+  // Multiplayer lane: watching another driver after the finish moves the camera to their car.
+  if(!inspecting)rooms.camera(camera,dt);
   if(mode===1&&!inspecting&&intro.active)person.fade(intro.figure);
   // Use the final camera owner and post-tick state, including the finish cut.
   fx.protectChase(trial.state==='running'&&mode===0&&!inspecting&&!bench&&
