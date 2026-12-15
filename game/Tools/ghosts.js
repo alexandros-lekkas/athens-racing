@@ -31,12 +31,14 @@ export class Ghosts extends Ghost {
       const saved=JSON.parse(this.storage?.getItem(this.key));
       if(saved&&Number.isFinite(saved.time))this.best={time:saved.time,samples:decode(saved.samples),motionEnd:saved.motionEnd};
     }catch{}
-    this.tiers=run.id==='full'?TIERS:TIERS.map(t=>({...t,time:this.medalFor(t.id).time}));
+    this.tiers=this.tiersFor(run);
     this.loadRecent();
     this.begin();
   }
-  medalFor(id){
-    const run=this.course,full=!run||run.id==='full';
+  // Medal times of any run, for the menus.
+  tiersFor(run){return !run||run.id==='full'?TIERS:TIERS.map(t=>({...t,time:this.medalFor(t.id,run).time}));}
+  medalFor(id,run=this.course){
+    const full=!run||run.id==='full';
     return this.medals[(full?'':run.id+'.')+id]??=full?medalGhost(recordings[id],this.drive):stageMedal(medalGhost(recordings[id],this.drive),run);
   }
   loadRecent(){

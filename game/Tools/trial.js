@@ -1,8 +1,9 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
-import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,runById} from './modes.js';
+import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById} from './modes.js';
 import {minimap} from './minimap.js';
+import {modeSelect} from './mode-select.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
@@ -364,7 +365,7 @@ body[data-camera=chase] #trial-help{left:calc(50% - 5rem)}
 #trial-help.gone{opacity:0}
 body[data-trial=menu] #trial-help{display:none}
 /* A narrow strip of smoked glass keeps the orbit visible beside the type. */
-#trial-menu,#trial-pause,#trial-practice{--e:43rem}
+#trial-menu,#trial-pause,#trial-modes{--e:43rem}
 #trial #trial-pause{background:radial-gradient(ellipse at 53% 61%,transparent 18%,#050b175e 75%)}
 #trial-pause::before{content:"";position:absolute;inset:0;backdrop-filter:brightness(1.38);mask-image:radial-gradient(ellipse 29% 42% at 51% 60%,#000,transparent)}
 #trial .wedge{width:var(--e);background:linear-gradient(115deg,#273545bc,#090d14e0 53%,#121e2ea6);backdrop-filter:blur(1rem) saturate(.72)}
@@ -542,25 +543,25 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial #trial-settings::before,#trial #trial-runs::before,#trial-history{backdrop-filter:none}
 #trial-pause .wedge{background:linear-gradient(110deg,#0d1829be,#080e1ad4 44%,#4f668360);backdrop-filter:blur(.6rem)}
 #trial-pause .tower .item:not(:focus){--h:5rem}
-#trial :is(#trial-pause,#trial-practice) .tower .item:not(:focus){background:none}
-#trial :is(#trial-pause,#trial-practice) .tower .item:focus{background:linear-gradient(100deg,#160b129e,#100e18bf 42%,#c2d7ff32)}
-#trial :is(#trial-pause,#trial-practice) .tower .item:focus::before{left:3.95rem;width:.82rem;background:var(--accent);transform:skewX(-10deg)}
-#trial #trial-practice .tower .item:focus .lab{color:white}
-#trial #trial-practice .tower .item:focus .ico{color:var(--accent)}
+#trial :is(#trial-pause,#trial-modes) .tower .item:not(:focus){background:none}
+#trial :is(#trial-pause,#trial-modes) .tower .item:focus{background:linear-gradient(100deg,#160b129e,#100e18bf 42%,#c2d7ff32)}
+#trial :is(#trial-pause,#trial-modes) .tower .item:focus::before{left:3.95rem;width:.82rem;background:var(--accent);transform:skewX(-10deg)}
+#trial #trial-modes .tower .item:focus .lab{color:white}
+#trial #trial-modes .tower .item:focus .ico{color:var(--accent)}
 /* Keep each row still while the sheet appears. */
-#trial :is(#trial-settings,#trial-practice,#trial-confirm) .sheet .item{animation:none}
-#trial #trial-practice .tower .item{--h:5.25rem}
-#trial #trial-practice :is(.wedge,.stripe){animation:trial-in .16s cubic-bezier(.22,.6,.32,1) both}
-#trial :is(#trial-practice,#trial-pause) .wedge,#trial #trial-settings::before{
+#trial :is(#trial-settings,#trial-modes,#trial-confirm) .sheet .item{animation:none}
+#trial #trial-modes .tower .item{--h:5.25rem}
+#trial #trial-modes :is(.wedge,.stripe){animation:trial-in .16s cubic-bezier(.22,.6,.32,1) both}
+#trial :is(#trial-modes,#trial-pause) .wedge,#trial #trial-settings::before{
  background:linear-gradient(155deg,#95bce624,transparent 28%),linear-gradient(112deg,#16283de8,#060b12df 45%,#132338cf 80%,#4765818c);mask-image:linear-gradient(100deg,#000 69%,#000b 93%,#0006)}
-#trial :is(#trial-settings,#trial-practice) .sheet .item:focus-within{box-shadow:inset 0 .11rem #e2f2ff40,inset 0 -.16rem #02081352}
-#trial :is(#trial-practice,#trial-pause) .tower .item:focus::after{opacity:.25}
+#trial :is(#trial-settings,#trial-modes) .sheet .item:focus-within{box-shadow:inset 0 .11rem #e2f2ff40,inset 0 -.16rem #02081352}
+#trial :is(#trial-modes,#trial-pause) .tower .item:focus::after{opacity:.25}
 /* Keep solid red for Start and Retry. The selection bar is painted
    inside each secondary action so it cannot change the measured hit box. */
 #trial{--selection:linear-gradient(100deg,transparent 1.1rem,var(--accent) 1.13rem 1.75rem,transparent 1.78rem),radial-gradient(ellipse 78% 95% at 12% 0%,#ccecff38,transparent),linear-gradient(158deg,#304961ed,#102337ef)}
-#trial :is(#trial-pause,#trial-practice,#trial-confirm) .tower .item:focus,
+#trial :is(#trial-pause,#trial-modes,#trial-confirm) .tower .item:focus,
 #trial #trial-settings .sheet .item:focus-within{background:var(--selection);box-shadow:inset 0 .12rem #e2f2ff61,inset 0 -.16rem #02081352;color:white}
-#trial :is(#trial-pause,#trial-practice,#trial-confirm) .item:focus::before{display:none}
+#trial :is(#trial-pause,#trial-modes,#trial-confirm) .item:focus::before{display:none}
 #trial #trial-confirm .item:focus :is(.lab,.ico){color:white}
 #trial .actions .item:not(.big):focus{background:linear-gradient(150deg,#314a64,#101f31 68%);box-shadow:inset 0 -.5rem var(--accent),inset 0 .13rem #d3ecff73;color:white}
 #trial .actions .item:not(.big):focus::after{opacity:.12}
@@ -568,12 +569,12 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial #trial-settings .acts #trial-back .pb .kb{width:2.55rem;display:flex;justify-content:center}
 #trial[data-input=pad] #trial-settings .acts #trial-back .pb .kb{display:none}
 #trial #trial-settings .acts #trial-back .pb{gap:1.45rem}
-#trial #trial-settings::before,#trial :is(#trial-pause,#trial-practice) .wedge{
+#trial #trial-settings::before,#trial :is(#trial-pause,#trial-modes) .wedge{
  mask-image:linear-gradient(100deg,#000 70%,#000b 88%,#0004 99%),linear-gradient(black 80%,transparent);mask-composite:intersect}
 #trial #trial-settings::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--e);pointer-events:none;
  clip-path:polygon(calc(100% - .2rem) 0,100% 0,calc(100% - 11.9rem) 100%,calc(100% - 12.1rem) 100%);
  background:linear-gradient(transparent,#def1ff99 20%,#accbea55 62%,transparent 94%)}
-#trial :is(#trial-practice,#trial-pause) .stripe{background:linear-gradient(transparent,#def1ffb3 22%,#accbea55 60%,transparent 93%)}
+#trial :is(#trial-modes,#trial-pause) .stripe{background:linear-gradient(transparent,#def1ffb3 22%,#accbea55 60%,transparent 93%)}
 /* Let the road carry through under the actions. Keep the prompts on dark glass. */
 #trial #trial-results{background:none}
 /* Results and the sector breakdown occupy the same space. */
@@ -693,8 +694,8 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
  font:600 max(12px,1.9rem)/1.2 "Barlow Condensed","Inter",sans-serif!important;letter-spacing:.03em;font-variant-numeric:tabular-nums;clip-path:polygon(0 0,100% 0,calc(100% - 1rem) 100%,1rem 100%);border-top:.45rem solid var(--accent)}
 /* Leave the road visible below the last action. The edge falls away
    behind the selected row while the heading stays on the same glass. */
-#trial :is(#trial-pause,#trial-confirm,#trial-practice) .stripe{display:none}
-#trial :is(#trial-pause,#trial-confirm,#trial-practice) .wedge{
+#trial :is(#trial-pause,#trial-confirm,#trial-modes) .stripe{display:none}
+#trial :is(#trial-pause,#trial-confirm,#trial-modes) .wedge{
  inset:1.55rem auto auto 0;width:46rem;height:38.5rem;clip-path:polygon(0 0,100% 0,85% 100%,0 100%);
  background:linear-gradient(154deg,#91b6dc44,transparent 39%),linear-gradient(110deg,#08101bf7,#0f2030df 70%,#273c519a);
  box-shadow:inset 0 .14rem #d3ecffa3;mask-image:linear-gradient(black 88%,transparent);
@@ -753,9 +754,9 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
  #trial #trial-pause .tower{animation:menu-reveal .205s var(--out) .035s backwards}
  #trial #trial-menu .tower .item:not(.big){animation:menu-reveal .22s var(--out) .04s backwards}
  #trial #trial-menu #trial-head{animation:menu-lift .26s var(--out) backwards}
- #trial :is(#trial-settings,#trial-keys-screen,#trial-runs,#trial-credits,#trial-practice,#trial-confirm) :is(.sheet,.back,#trial-device,#trial-rules){
+ #trial :is(#trial-settings,#trial-keys-screen,#trial-runs,#trial-credits,#trial-modes,#trial-confirm) :is(.sheet,.back,#trial-device,#trial-rules){
   animation:menu-reveal .21s var(--out) backwards}
- #trial :is(#trial-settings,#trial-keys-screen,#trial-runs,#trial-credits,#trial-practice,#trial-confirm) .headbar{
+ #trial :is(#trial-settings,#trial-keys-screen,#trial-runs,#trial-credits,#trial-modes,#trial-confirm) .headbar{
   animation:menu-enter .21s var(--out) backwards}
 }
 @keyframes glass-open{from{translate:-2rem .65rem;scale:.96;opacity:.65}}
@@ -807,7 +808,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-prompts[data-set=menu]{background:none;top:56rem;height:4.5rem;bottom:auto;left:var(--menu-x);right:auto;padding:0;gap:2.6rem;color:#e3eaf3;text-shadow:0 .15rem .35rem #000;font-size:2rem}
 /* Leave the camera in place while opening the garage screens. Pause
    still uses its original left edge and the live driving view. */
-body[data-trial=menu] #trial :is(#trial-settings,#trial-practice){left:calc(50% - 3rem);--e:63rem;background:none}
+body[data-trial=menu] #trial :is(#trial-settings,#trial-modes){left:calc(50% - 3rem);--e:63rem;background:none}
 body[data-trial=menu] #trial #trial-settings{overflow:visible}
 body[data-trial=menu] #trial #trial-settings::before{top:0;height:calc(25.55rem + var(--rows)*var(--pitch));left:-8rem;width:calc(var(--e) + 8rem);clip-path:none;
  mask-image:linear-gradient(95deg,transparent 5.8rem,#000 16.3rem),linear-gradient(#000 88%,transparent);mask-composite:intersect;
@@ -826,7 +827,7 @@ body[data-trial=menu] #trial #trial-settings::before{top:0;height:calc(25.55rem 
  height:calc(var(--run-end) + 11rem);width:calc(var(--e) + 8rem);clip-path:none;border:0;
  mask-image:linear-gradient(95deg,#000 calc(100% - 16.5rem),transparent calc(100% - 6rem)),linear-gradient(#000 calc(100% - 5rem),transparent);mask-composite:intersect;box-shadow:inset 0 1px #d3ecff82}
 body[data-trial=menu] #trial #trial-settings::after{display:none}
-body[data-trial=menu] #trial #trial-practice{left:var(--menu-x)}
+body[data-trial=menu] #trial #trial-modes{left:var(--menu-x)}
 /* Keep the canopy clear. Local light falls off around Start, while
    the Controls glass fades diagonally over 10.5 rem (57 px at 640). */
 #trial #trial-menu::before{content:"";position:absolute;inset:15rem 0 auto auto;width:72rem;height:49rem;pointer-events:none;
@@ -853,7 +854,7 @@ body[data-trial=menu] #trial-keys-screen{--bindings-left:50%}
 #trial-rules::before{display:none}
 #trial-rules .fees{white-space:nowrap;margin-right:1rem;padding-right:1rem;border-right:.17rem solid #aeb8c4;font-weight:800}
 /* Carry the Pause lens edge into the existing submenu focus fill. */
-#trial :is(#trial-settings,#trial-practice,#trial-confirm,#trial-runs,#trial-credits,#trial-keys-screen) :is(.sheet .item,.back,#trial-device):focus-within{
+#trial :is(#trial-settings,#trial-modes,#trial-confirm,#trial-runs,#trial-credits,#trial-keys-screen) :is(.sheet .item,.back,#trial-device):focus-within{
  clip-path:none;border-radius:1.8rem;box-shadow:inset 0 .13rem .09rem #fff9,inset 0 -.1rem .1rem #d3f1ff66}
 /* Paused Settings and Controls share the same composition. Keep the
    car to the right of both panels and return on Back to Pause. */
@@ -1266,7 +1267,9 @@ export function trialMenu(course,onReset,hooks={}){
   // Keep desktop specificity out of the phone layout. The shared HUD and
   // typefaces still come from the base layer on touch devices.
   const touch=document.documentElement.hasAttribute('data-touch');
-  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+'}'+touchCss+boardTouchCss:css+boardCss}</style>
+  // Lane modes: the mode-select screen's design (Tools/mode-select.js).
+  const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,shortTime,medalDisc:m=>disc(m),touch});
+  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}</style>
 <div id="trial-hud">
  <div id="trial-top">${topSvg(fractions)}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
  <div id="trial-hold" role="status" aria-atomic="true"></div>
@@ -1281,15 +1284,11 @@ export function trialMenu(course,onReset,hooks={}){
  <div id="trial-brand">${MARK}ATHENS RACING</div>
  <div id="trial-head"><h1><span>Vouliagmeni</span> <span>Coast</span></h1><div id="trial-event">Time trial<i> · </i>10.3 km<i> · </i>BMW Z4 M40i</div></div>
  <nav class="tower sheet">
-  ${word('start','start','Start',' big')}${word('online','flag','Multiplayer')}${word('runs-open','runs','Runs')}${word('board-open','rank','Leaderboard')}${word('open','settings','Settings')}${word('practice-open','flag','Practice')}${word('credits-open','credits','Credits')}
+  ${word('start','start','Start',' big')}${word('online','flag','Multiplayer')}${word('runs-open','runs','Runs')}${word('board-open','rank','Leaderboard')}${word('open','settings','Settings')}${word('modes-open','flag','Modes')}${word('credits-open','credits','Credits')}
  </nav>
  <div class="facts" id="trial-facts"></div></div>
 <div class="screen dark" id="trial-rooms">${head('flag','<h2>Multiplayer</h2>')}</div>
-<div class="screen" id="trial-practice"><i class="wedge"></i><i class="stripe"></i>
- ${head('flag','<h2>Practice</h2>')}
- <nav class="tower sheet" data-tower="12,43,5.25,5.25,.45,2,1.3">
-  ${spans.map((sp,i)=>word('sector'+(i+1),null,sp.name)).join('')}<button class="item" id="trial-practice-back"><span class="lab">${back}</span></button>
- </nav></div>
+<div class="screen" id="trial-modes">${modeUi.html}</div>
 <div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
  ${head('pause','<h2>Paused</h2>')}
  <nav class="tower sheet" data-tower="13,43,5,6,.45,2,1.3">
@@ -1363,8 +1362,8 @@ export function trialMenu(course,onReset,hooks={}){
   if(map)get('hud').append(map.element);
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   const target=get('target');
-  const screens={rooms:get('rooms'),practice:get('practice'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
-  const defaults={practice:'sector1',menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
+  const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
+  const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
   // Screens other modules add (Tools/theatre.js: replay and photo mode). Each
   // may take keys, left and right, the pad and Back before the menus do.
   const external={};
@@ -1557,6 +1556,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='menu')renderTitle();
     if(view==='settings')renderSettings();
     if(view==='runs')renderHistory();
+    if(view==='modes')modeUi.render(modeEntries(),run.id,screens.modes);
     // The prompt bar names what the pad or the keys do on this screen.
     prompts(view);
     updateHelp();
@@ -1564,7 +1564,7 @@ export function trialMenu(course,onReset,hooks={}){
   function prompts(view){
     const bar=get('prompts'),item=current();
     let set=view==null?null:PROMPTS[view]?view:'back';
-    if(view==='practice'||view==='rooms')set='actions';
+    if(view==='modes'||view==='rooms')set='actions';
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
     if(view==='settings'){
       if(item?.matches('.act'))set='actions';
@@ -1572,7 +1572,7 @@ export function trialMenu(course,onReset,hooks={}){
       if(item?.dataset.id==='volume')set=settings.mute?'muted':'volume';
     }
     if(item?.matches('#trial-pad-done'))set='navigate';
-    if(item?.matches('#trial-back,#trial-practice-back'))set='navigate';
+    if(item?.matches('#trial-back,#trial-modes-back'))set='navigate';
     bar.toggleAttribute('hidden',!PROMPTS[set]);
     if(set&&bar.dataset.set!==set){bar.dataset.set=set;bar.innerHTML=PROMPTS[set];labelButtons(bar);}
   }
@@ -1586,7 +1586,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(touch&&screen)screen.scrollTop=0;
     actions=screen?[...screen.querySelectorAll('.item:not([hidden])')]:[];
     if(name==='menu'&&document.body.dataset.ready)board.probe();
-    const want=focusId?root.querySelector('#'+focusId):defaults[name]?get(defaults[name]):null;
+    const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):null;
     focusOn(want&&actions.includes(want)?want:actions[0]);
   }
   function show(next,focusId){
@@ -1716,6 +1716,18 @@ export function trialMenu(course,onReset,hooks={}){
   const medal=m=>`<span class="medal ${m.id}"><i>${DISC}</i>${m.name}</span>`;
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
+  // What the mode screen lists (Tools/mode-select.js contract).
+  function modeEntries(){
+    return RUNS.map(r=>{
+      const full=r.id==='full',mine=r===run;
+      const saved=mine?best:read(full?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.id}.v1`,full?ordered:times(1));
+      const t=saved?.at(-1)??null,list=mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
+      const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
+      const i=won?list.indexOf(won):list.length;
+      return {id:r.id,kind:full?'full':'stage',name:r.name,stage:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
+        best:t,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:'',soon:false};
+    });
+  }
   function renderHead(){
     const stage=run.stage;
     get('head').querySelector('h1').innerHTML=stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
@@ -1977,9 +1989,14 @@ export function trialMenu(course,onReset,hooks={}){
     leave();
   });
   on('start',start);
-  on('practice-open',()=>enter('practice','trial-practice-open'));
-  on('practice-back',leave);
-  for(let n=1;n<=SN;n++)on('sector'+n,()=>game.practice(n));
+  on('modes-open',()=>enter('modes','trial-modes-open'));
+  // Choosing a way to drive starts it. The design may draw Back with the entries.
+  screens.modes.addEventListener('click',e=>{
+    if(e.target.closest('#trial-modes-back'))return leave();
+    const item=e.target.closest('[data-run]');
+    if(!item||item.disabled||!game.useRun(item.dataset.run))return;
+    start();
+  });
   on('open',()=>enter('settings','trial-open'));
   on('runs-open',()=>enter('runs','trial-runs-open'));
   on('history',e=>{
