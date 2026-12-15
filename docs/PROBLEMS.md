@@ -1,11 +1,15 @@
 # Vouliagmeni issues
 
-- Some networks block direct WebRTC. Verify connectivity across home, mobile and restricted networks. There is no paid relay fallback.
-- Leaving a room explicitly transfers hosting. A closed tab or broken connection can end the session.
-- Multiplayer results are self-reported. Use the room for friendly races.
+- Some networks block direct WebRTC. Verify connectivity across home, mobile and restricted networks. A TURN relay can be configured but is off, so blocked networks still cannot join.
+- Multiplayer results are self-reported. The host flags implausible ones but cannot prove a time. Use the room for friendly races.
+- Contact is decided by each browser for its own car. Under heavy lag the two drivers can disagree briefly about a hit.
+- A lost host is replaced after its heartbeat stops. A host whose network hangs without closing takes up to about 15 seconds to replace.
+- A rear grid slot in a Contact room starts up to 28 m behind the front.
 - During Cloudflare rollout, some locations briefly returned 404 for new assets. Verify both pages and all shared files after propagation.
 
 ## Fixed
+
+- Contact rooms: cars collide, each browser authoritative for its own car. A crashed host tab no longer ends the room; the next driver takes over and the race keeps its clock and results. Dropped and reloaded drivers can rejoin.
 
 - Potato now uses simpler car and building geometry and shorter scenery distances. The build skips fully buried ground triangles under the hand-modelled banks.
 - The car and chase camera follow the visible hillside around the first kilometre. The lower terrain beneath it could bury the car or trigger sinking on dry land.

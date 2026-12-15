@@ -20,21 +20,50 @@ Map data © OpenStreetMap contributors, ODbL 1.0. Elevations from EU-DEM v1.1 vi
 
 ## Multiplayer
 
-Pause with Escape, open Multiplayer and choose Host race. Rooms are private by default. Share the invite or code, or enable Public room before hosting. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch. Leaving via Leave room offers hosting to the next driver. An abrupt host disconnect can end the room.
+Pause with Escape, open Multiplayer and choose Host race. Rooms are private by default. Share the invite or code, or enable Public room before hosting. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch.
+
+The host chooses Ghost cars (cars pass through each other, one shared grid spot) or Contact. Contact rooms line up on a staggered two-wide grid in a new random order each race. Each browser simulates only its own car: another car's position is aged on a shared room clock and extrapolated with its velocity, and a collision pushes only your own car while the other browser pushes theirs. Cars that overlap after a grid placement, tow, reset or reconnect, and cars whose packets run more than 0.6 s late, pass through until they separate. Contact charges no time and causes no damage. Contact runs stay off the public leaderboard and do not replace your best ghost. The response lives in [Tools/car-contact.js](Tools/car-contact.js), which other car modules can share.
+
+If the host leaves or its tab closes, the first connected driver after it in the room list takes the room over and everyone reconnects to them. The race keeps its round, clock and results. A dropped driver keeps their seat and paint, and a reloaded page can take its seat back for 90 seconds. Rejoining a race already under way means watching it.
+
+After finishing or choosing Retire, Watch race follows the drivers still racing. Switch with ← → (pad LB RB, touch arrows). The final order with gaps appears when everyone is done. Press 1 to 4 (pad d-pad while watching) for a quick reaction, and N (pad B) for the horn.
 
 The host randomly assigns each driver a distinct Z4 paint. The colour appears beside the driver in the room and on the nearest-rival gap. Leaving restores the original black paint.
 
-Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown and self-reported results. Cars pass through each other. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol.
+Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown, reactions and self-reported results. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol. The host flags, but keeps, a result faster than the Z4 can cover the course, one that skipped part of the course, or one shorter than the time the host saw the car moving.
 
-The packaged Worker uses a hibernating SQLite-backed Durable Object for discovery and WebRTC signaling at /play/api/rooms. No account, game server, TURN fallback or persistent room database is required. Solo play does not contact this endpoint. The browser uses Cloudflare STUN and direct peers may learn each other's network addresses. Some networks prevent a direct connection. Keep the Worker on a free plan if charges are unacceptable. Quotas and outages can prevent creating or joining rooms.
+The packaged Worker uses a hibernating SQLite-backed Durable Object for discovery and WebRTC signaling at /play/api/rooms. Hosts send a heartbeat every 4 seconds that the object answers without waking. A room member may take a code over with the room secret only after the host has been silent for 10 seconds. No account, game server or persistent room database is required. Solo play does not contact this endpoint. The browser uses Cloudflare STUN and direct peers may learn each other's network addresses. Some networks prevent a direct connection. Keep the Worker on a free plan if charges are unacceptable. Quotas and outages can prevent creating or joining rooms.
 
 From the repository root run `npm start`, then `npm run test:rooms` in a
 second terminal. The test uses the local Worker and two Chromium sessions.
+`node tools/with-worker.mjs <port> node game/Tests/rooms-three.mjs http://127.0.0.1:<port>`
+runs three sessions in a Contact room with simulated latency and loss, a crashed
+host tab, flagged results and a reload. `node game/Tests/car-contact.mjs` checks
+the contact response between two simulated browsers.
+
+### Relay fallback
+
+Some networks block direct WebRTC. The Worker can hand out TURN relay credentials at
+`/play/api/rooms/ice`. It is off by default and returns only STUN. To turn it on,
+set Worker variables and secrets:
+
+- Cloudflare Realtime TURN: `RELAY=cloudflare`, `TURN_KEY_ID`, and the secret
+  `TURN_KEY_API_TOKEN`, from Realtime > TURN Server > Create TURN key in the
+  Cloudflare dashboard. Egress costs $0.05 per GB after 1,000 GB a month free,
+  shared with the SFU. An eight-driver room relaying every link sends about 0.2 GB
+  an hour.
+- A coturn server with `use-auth-secret`: `RELAY=coturn`, `TURN_URLS` (comma
+  separated `turn:` and `turns:` URLs) and the secret `TURN_SECRET`.
+
+Credentials last an hour. Anyone who can load the page can request them.
 
 ### Multiplayer transport and hosted assets
 
-Both browsers need protocol v2. Reliable room events use JSON. The unordered
-channel carries a 4-byte round tag and 17 bytes per car, up to 20 Hz. The host
+All browsers need protocol 3. The directory turns away a page whose version differs and
+tells the player who must reload. Reliable room events use JSON. The unordered
+channel carries a 4-byte round tag and 25 bytes per car, up to 20 Hz: protocol 2's
+pose plus ground velocity, yaw rate, horn and ghost flags, and a 16-bit room-clock
+stamp in milliseconds. The host
 uses the connection to verify the paint slot. Each packet is independently
 decodable. Still cars refresh once a second unless forwarding a larger room.
 Positions use centimetres, road distance uses 20 cm steps, and pitch and roll

@@ -155,7 +155,7 @@ export function installRooms({trial,scene,exterior,T}){
     const action=el('action');
     action.hidden=!room.live||!!room.round&&!room.leader;
     action.disabled=room.leader&&!room.round&&!room.canStart;
-    action.querySelector('.lab').textContent=room.round?'End race':room.leader?'Start race':room.me?.ready?'Unready':'Ready';
+    action.querySelector('.lab').textContent=room.round?(room.done?'Rematch':'End race'):room.leader?'Start race':room.me?.ready?'Unready':'Ready';
     // The host's room option. Guests see it but cannot change it.
     const mode=el('mode');
     mode.hidden=!room.live;
