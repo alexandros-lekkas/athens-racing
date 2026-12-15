@@ -120,7 +120,7 @@ assert.ok(Math.abs(seaC - clearSea) < 1e-12 && Math.abs(windC - clearWind) < 1e-
 assert.equal(bedC, 0); assert.equal(surfC, 0);
 const [seaO, , bedO] = place('overcast');
 const [seaS, windS, bedS, surfS] = place('storm');
-assert.ok(seaO > seaC && seaS > 1.6*seaC, `sea ${seaC} ${seaO} ${seaS}`);
+assert.ok(seaO > seaC && seaS > 1.5*seaC, `sea ${seaC} ${seaO} ${seaS}`);
 assert.ok(windS > windC && bedS > bedO && bedO > 0 && surfS > 0);
 assert.ok(T[world.voices.sea.rate] < 1, 'a heavier surf in a storm');
 console.log('PASS sea and wind follow the weather');

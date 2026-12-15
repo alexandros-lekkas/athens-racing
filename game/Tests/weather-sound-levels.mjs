@@ -83,10 +83,10 @@ try {
         }
         return {rms: db(Math.sqrt(sum/(chs.length*(b - a)))), peak: db(peak)};
       };
-      return {main: stat([0, 1]), ...Object.fromEntries(TAPS.map((k, i) => [k, stat([2 + i]).rms]))};
+      return {main: stat([0, 1]), ...Object.fromEntries(TAPS.map((k, i) => [k, stat([2 + i]).rms])), wxPeak: stat([2 + TAPS.indexOf('wx')]).peak};
     }
     const states = {
-      idle: {v: 0, gas: 0, inside: false}, cruise: {v: 25, gas: .35, inside: false},
+      idle: {v: 0, gas: 0, inside: false}, 'idle in': {v: 0, gas: 0, inside: true}, cruise: {v: 25, gas: .35, inside: false},
       cockpit: {v: 25, gas: .35, inside: true}, fast: {v: 50, gas: .85, inside: false},
     };
     const voices = {rain: ['outside', 'muffled', 'roof', 'glass'], hiss: ['hiss'], gusts: ['wind'], surf: ['surf'], puddle: ['spray']};
@@ -105,7 +105,7 @@ try {
         const strike = {time: 1, distance, seed: .37};
         const alone = await render({weather: 'storm', v: 0, gas: 0, inside, solo: [], strike});
         const mix = await render({weather: 'storm', v: 25, gas: .35, inside, strike});
-        thunder.push({distance, inside, delay: +(distance/343).toFixed(2), alone: alone.wx, mixPeak: mix.main.peak, mixRms: mix.main.rms});
+        thunder.push({distance, inside, delay: +(distance/343).toFixed(2), alone: alone.wx, alonePeak: alone.wxPeak, mixPeak: mix.main.peak, mixRms: mix.main.rms});
       }
     return {rows, thunder};
   }, PRESETS);
@@ -116,7 +116,7 @@ try {
     console.log(r.state.padEnd(9) + r.weather.padEnd(9) + [r.main.rms, r.main.peak, r.engine, r.tyres, r.wind, r.place, r.wx, r.rain, r.hiss, r.gusts, r.surf, r.puddle].map(fmt).join(''));
   console.log('thunder: solo weather-bus RMS from the arrival; full mix at 90 km/h');
   for (const t of result.thunder)
-    console.log(`  ${String(t.distance).padStart(5)} m ${t.inside ? 'cockpit' : 'chase  '} delay ${t.delay}s  solo ${fmt(t.alone)}  mix rms ${fmt(t.mixRms)} peak ${fmt(t.mixPeak)}`);
+    console.log(`  ${String(t.distance).padStart(5)} m ${t.inside ? 'cockpit' : 'chase  '} delay ${t.delay}s  solo ${fmt(t.alone)} peak ${fmt(t.alonePeak)}  mix rms ${fmt(t.mixRms)} peak ${fmt(t.mixPeak)}`);
   if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify(result, null, 1));
 } finally {
   await browser.close();

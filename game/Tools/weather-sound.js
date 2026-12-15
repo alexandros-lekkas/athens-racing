@@ -207,7 +207,7 @@ export class WeatherSound {
   thunder(distance, seed, inside) {
     const m = this.motor, c = m.ctx, at = m.now ?? c.currentTime, rnd = seeded(Math.floor(seed*1e9) + 1);
     const near = 1 - ramp(distance, 900, 3000);
-    const level = .62*Math.min(1, (900/distance)**.7)*(inside ? .75 : 1);
+    const level = 1.2*Math.min(1, (900/distance)**.7)*(inside ? .75 : 1);
     const length = 4 + 5*ramp(distance, 800, 6000) + 2*rnd();
     const curve = new Float32Array(96), rolls = [];
     for (let k = 0, n = 3 + Math.floor(4*rnd()); k < n; k++)
@@ -301,20 +301,23 @@ export class WeatherSound {
       }
     }
     // Rain on the car.
+    // Levels from Tests/weather-sound-levels.mjs: a Storm stays under the
+    // idling engine outside and about 10 dB under it at a cruise inside.
     const out = inside ? 0 : 1;
-    T[S.outside] = .3*rain*out;
-    T[S.muffled] = .2*rain*(1 - out);
-    T[S.roof] = rain*(inside ? .55 : .07);
-    T[S.glass] = inside ? .26*rain*(.45 + .9*speed) : 0;
+    T[S.outside] = .14*rain*out;
+    T[S.muffled] = .12*rain*(1 - out);
+    T[S.roof] = rain*(inside ? .2 : .03);
+    T[S.glass] = inside ? .16*rain*(.45 + .9*speed) : 0;
     // Wet tyres: speed, the wheels on the road and how wet it is.
     const moving = p.submerged ? 0 : ramp(v, 0, 4);
     let road = 0;
     for (let i = 0; i < 4; i++) if ((p.surface?.[i] ?? 0) <= 2) road++;
     const wet = unit(p.wet ?? w.wet ?? 0), puddle = unit(p.puddle ?? 0)*wet;
     const tread = moving*Math.sqrt(road/4)*(inside ? .62 : 1);
-    T[S.hiss] = wet*tread*(.04 + 1.1*speed**1.3);
+    // A few dB over the dry tread roar, always well under the engine.
+    T[S.hiss] = wet*tread*(.03 + .45*speed**.9);
     T[S.hissHz] = 1100 + 3200*speed;
-    T[S.spray] = puddle*tread*(.15 + 1.6*speed);
+    T[S.spray] = puddle*tread*(.15 + speed);
     T[S.sprayHz] = 420 + 900*speed;
     // Gusts on the driving clock: deeper and faster the rougher it is.
     const t = this.clock;
@@ -324,12 +327,12 @@ export class WeatherSound {
     T[S.wind] = .5*sea**1.5*(.35 + .9*gust)*(inside ? .7 : 1);
     T[S.windHz] = 300 + 420*gust;
     const distance = Math.max(12, env.shoreDistance ?? Infinity);
-    T[S.surf] = 1.2*sea*sea*air*Math.sqrt(12/distance)*(1 - ramp(distance, 140, 340))*(.6 + .4*swell);
+    T[S.surf] = .7*sea*sea*air*Math.sqrt(12/distance)*(1 - ramp(distance, 140, 340))*(.6 + .4*swell);
     T[S.surfPan] = .6*(env.seaSide ?? 1);
     // The recorded sea and the speed wind, louder in rough weather.
     const a = this.world?.voices;
     if (a?.sea) {
-      T[a.sea.level] *= 1 + 1.2*sea*sea*(.8 + .4*swell);
+      T[a.sea.level] *= 1 + .7*sea*sea*(.8 + .4*swell);
       T[a.sea.rate] = 1 - .08*sea;
     }
     if (a?.wind) T[a.wind.level] *= 1 + .6*sea*gust;
