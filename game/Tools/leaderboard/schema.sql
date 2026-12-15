@@ -137,3 +137,21 @@ CREATE TABLE IF NOT EXISTS ghost_limits(
 
 -- Estimated D1 rows written by accepted ghost uploads per UTC day.
 CREATE TABLE IF NOT EXISTS ghost_budget(day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
+
+-- ---- Leaderboard categories (Tools/leaderboard/worker.js, Categories) ----
+-- Additive: none of the tables above change. Production gets these from
+-- migrations/0001-categories.sql; keep the two in step.
+-- One row per category, name and device class: that name's best on it.
+CREATE TABLE IF NOT EXISTS board(
+  id INTEGER PRIMARY KEY,
+  category TEXT NOT NULL,        -- Tools/modes.js boardRules: stage-<id> | reverse | daily-YYYY-MM-DD | drift-<id>
+  name TEXT NOT NULL,            -- as typed, trimmed (2 to 16 characters)
+  name_key TEXT NOT NULL,        -- lower case, for one row per name
+  device TEXT NOT NULL,          -- keyboard | pad | touch
+  value INTEGER NOT NULL,        -- kind time: ms, lower is better; kind points: points, higher is better
+  detail TEXT,                   -- optional JSON: [splits in ms] for time, {name: count} for points
+  build TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL       -- unix ms
+);
+CREATE UNIQUE INDEX IF NOT EXISTS board_name_device ON board(category, name_key, device);
+CREATE INDEX IF NOT EXISTS board_value ON board(category, value);

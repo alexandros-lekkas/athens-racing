@@ -7,6 +7,8 @@ import {relayServers} from './relay.js';
 //
 //   GET  /play/api/scores[?ms=N]  the top 20, and the rank a time of N ms would take
 //   POST /play/api/scores         {name, ms, sectors, device, build}
+//   GET  /play/api/scores?category=C[&value=N]  another way to drive's board (Categories below)
+//   POST /play/api/scores         {category, name, value, detail, device, build}
 //   POST /play/api/perf           anonymous performance summaries (perf.js)
 //   POST /play/api/ghosts?id=ID   a run's tape; GET /play/api/ghosts/ID (ghost-store.js)
 //
@@ -24,6 +26,7 @@ import {relayServers} from './relay.js';
 import {TIERS} from '../settings.js';
 import {perfPost} from './perf.js';
 import {ghostApi,GHOST_ID} from './ghost-store.js';
+import {boardRules} from '../modes.js';
 
 const gold=TIERS.find(t=>t.id==='gold').time;
 export const LIMITS={
@@ -149,6 +152,9 @@ async function daySalt(db,day,now,known){
     db.prepare('DELETE FROM salts WHERE day<>?').bind(day),
     db.prepare('DELETE FROM budget WHERE day<>?').bind(day),
     db.prepare(PRUNE).bind(LIMITS.maxRows)]);
+  // Category boards: past daily boards go. Apart, so that a database without
+  // the `board` table (migrations/0001-categories.sql) still rolls the day over.
+  await db.prepare("DELETE FROM board WHERE category>'daily-' AND category<?").bind('daily-'+dayOf(now-BOARD.keepDays*864e5)).run().catch(()=>{});
   return fresh;
 }
 
@@ -164,6 +170,8 @@ async function api(request,env,ctx,url){
   if(url.pathname!=='/play/api/scores')return json({error:'path'},404);
   const cache=env.CACHE??globalThis.caches?.default??null;
   const later=p=>ctx?.waitUntil?ctx.waitUntil(p):p;
+  if(url.searchParams.has('category')&&(request.method==='GET'||request.method==='HEAD'))
+    return boardGet({db,day,now,url,cache,later});
   const topKey=new Request(url.origin+'/play/api/scores?top');
   async function cachedTop(){
     const hit=await cache?.match(topKey);
@@ -193,27 +201,17 @@ async function api(request,env,ctx,url){
   const text=await request.text();
   if(new TextEncoder().encode(text).length>LIMITS.bodyBytes)return json({error:'size'},413);
   let body;try{body=JSON.parse(text);}catch{return json({error:'body'},400);}
+  if(body&&typeof body==='object'&&!Array.isArray(body)&&Object.hasOwn(body,'category'))
+    return boardPost({db,day,now,url,request,body,cache,later});
   const run=checkRun(body);
   if(run.error)return json({error:run.error},400);
   const r=run.value;
 
-  // The day's budget, then the day's salt (daySalt).
-  const [budget,salted]=await db.batch([
-    db.prepare('SELECT writes FROM budget WHERE day=?').bind(day),
-    db.prepare('SELECT salt FROM salts WHERE day=?').bind(day)]);
-  const writes=budget.results[0]?.writes??0;
-  if(writes>=LIMITS.dailyWrites)return busy(503);
-  const salt=await daySalt(db,day,now,salted.results[0]?.salt);
-  const client=await hash(salt+'|'+(request.headers.get('cf-connecting-ip')??'unknown'));
-  const minute=Math.floor(now/60000);
-  const seen=await db.prepare('SELECT minute,minute_count,day_count FROM limits WHERE client=? AND day=?').bind(client,day).first();
-  if(seen&&(seen.day_count>=LIMITS.perDay||seen.minute===minute&&seen.minute_count>=LIMITS.perMinute))return busy(429);
-
+  const gate=await admit(db,day,now,request);
+  if(gate instanceof Response)return gate;
+  const {writes}=gate;
   const posts=Math.floor(writes/LIMITS.writeCost)+1;
-  const steps=()=>[
-    db.prepare(`INSERT INTO limits(client,day,minute,minute_count,day_count) VALUES(?,?,?,1,1)
-      ON CONFLICT(client,day) DO UPDATE SET minute_count=CASE WHEN minute=excluded.minute THEN minute_count+1 ELSE 1 END,minute=excluded.minute,day_count=day_count+1`).bind(client,day,minute),
-    db.prepare('INSERT INTO budget(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes').bind(day,LIMITS.writeCost),
+  const steps=()=>[...charge(db,gate,day),
     // A faster time without a ghost keeps the row's ghost id (the top list shows
     // it only while its time matches, so it simply stops showing).
     legacy?db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created) VALUES(?,?,?,?,?,?,?)
@@ -235,3 +233,119 @@ async function api(request,env,ctx,url){
   return json({...data,rank:rankFrom(rank.results[0]),ms:stored,improved:stored===r.ms});
 }
 const PRUNE='DELETE FROM scores WHERE id IN (SELECT id FROM scores ORDER BY ms,id LIMIT -1 OFFSET ?)';
+
+// Every post, to any board, passes one gate: the day's budget, then the day's
+// salt (daySalt), then the client's posts this minute and today. Returns the
+// refusal, or {writes, client, minute} for charge().
+async function admit(db,day,now,request){
+  const [budget,salted]=await db.batch([
+    db.prepare('SELECT writes FROM budget WHERE day=?').bind(day),
+    db.prepare('SELECT salt FROM salts WHERE day=?').bind(day)]);
+  const writes=budget.results[0]?.writes??0;
+  if(writes>=LIMITS.dailyWrites)return busy(503);
+  const salt=await daySalt(db,day,now,salted.results[0]?.salt);
+  const client=await hash(salt+'|'+(request.headers.get('cf-connecting-ip')??'unknown'));
+  const minute=Math.floor(now/60000);
+  const seen=await db.prepare('SELECT minute,minute_count,day_count FROM limits WHERE client=? AND day=?').bind(client,day).first();
+  if(seen&&(seen.day_count>=LIMITS.perDay||seen.minute===minute&&seen.minute_count>=LIMITS.perMinute))return busy(429);
+  return {writes,client,minute};
+}
+// The client's counts and the day's budget, written in the post's batch.
+const charge=(db,{client,minute},day)=>[
+  db.prepare(`INSERT INTO limits(client,day,minute,minute_count,day_count) VALUES(?,?,?,1,1)
+    ON CONFLICT(client,day) DO UPDATE SET minute_count=CASE WHEN minute=excluded.minute THEN minute_count+1 ELSE 1 END,minute=excluded.minute,day_count=day_count+1`).bind(client,day,minute),
+  db.prepare('INSERT INTO budget(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes').bind(day,LIMITS.writeCost),
+];
+
+// ---- Categories -------------------------------------------------------------------
+// Boards for the other ways to drive: stages, the reverse course, the day's
+// challenge and drift points. The names and rules come only from
+// Tools/modes.js boardRules: kind 'time' (ms, lower is better) or 'points'
+// (higher is better), with a range. Strictly additive: rows go in `board`
+// (migrations/0001-categories.sql) and `scores` and the full course's
+// requests above never see a category. Posts pass the same gate and pay into
+// the same per-client counts and daily budget, so a category buys no extra writes.
+//  - one row per category, name and device class, keeping the better value;
+//  - each category keeps its best 2,000 rows (pruned on every 50th post of the
+//    day that lands in it); daily boards go 3 days after their day;
+//  - `detail` is optional JSON: up to 8 splits in ms, none over the value, for
+//    a time; up to 4 named counts, e.g. {combo: 12}, for points; 200 bytes at most.
+export const BOARD={maxRows:2000,keepDays:3,detailBytes:200,splits:8,counts:4};
+const better=rules=>rules.kind==='points'?'>':'<';
+const order=rules=>rules.kind==='points'?'value DESC,id':'value,id';
+const boardTop=rules=>`SELECT name,device,value FROM board WHERE category=? ORDER BY ${order(rules)} LIMIT ?`;
+const boardRank=(rules,than='?')=>`SELECT COUNT(*) AS n FROM (SELECT 1 FROM board WHERE category=? AND value${better(rules)}${than} LIMIT ?)`;
+const boardKey=(url,rules)=>new Request(url.origin+'/play/api/scores?top&category='+encodeURIComponent(rules.category));
+
+function checkDetail(detail,rules,value){
+  if(detail===undefined||detail===null)return {value:null};
+  const text=JSON.stringify(detail),count=n=>Number.isSafeInteger(n)&&n>=0;
+  if(text.length>BOARD.detailBytes)return {error:'detail'};
+  if(rules.kind==='time'){
+    if(!Array.isArray(detail)||!detail.length||detail.length>BOARD.splits||!detail.every(t=>count(t)&&t<=value))return {error:'detail'};
+  }else{
+    const keys=typeof detail==='object'&&!Array.isArray(detail)?Object.keys(detail):[];
+    if(!keys.length||keys.length>BOARD.counts||!keys.every(k=>/^[a-z][A-Za-z]{0,15}$/.test(k)&&count(detail[k])&&detail[k]<=rules.max))return {error:'detail'};
+  }
+  return {value:text};
+}
+// Returns {rules, value} or {error}: category, name, time | points, detail, device.
+export function checkEntry(body,now){
+  if(!body||typeof body!=='object'||Array.isArray(body))return {error:'body'};
+  const rules=boardRules(body.category,now);
+  if(!rules)return {error:'category'};
+  const name=cleanName(body.name);
+  if(!name)return {error:'name'};
+  const value=body.value??(rules.kind==='time'?body.ms:undefined);
+  if(!Number.isSafeInteger(value)||value<rules.min||value>rules.max)return {error:rules.kind};
+  const detail=checkDetail(body.detail,rules,value);
+  if(detail.error)return detail;
+  if(!DEVICES.includes(body.device))return {error:'device'};
+  const build=typeof body.build==='string'&&/^[\w.-]{0,40}$/.test(body.build)?body.build:'';
+  return {rules,value:{category:rules.category,name,key:nameKey(name),value,detail:detail.value,device:body.device,build}};
+}
+
+async function boardCached({db,day,url,cache,later},rules){
+  const key=boardKey(url,rules),hit=await cache?.match(key);
+  if(hit)return hit.json();
+  const [top,budget]=await db.batch([
+    db.prepare(boardTop(rules)).bind(rules.category,LIMITS.top),
+    db.prepare('SELECT writes FROM budget WHERE day=?').bind(day)]);
+  const data={top:top.results,open:(budget.results[0]?.writes??0)<LIMITS.dailyWrites};
+  if(cache)later(cache.put(key,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
+  return data;
+}
+async function boardGet(s){
+  const rules=boardRules(s.url.searchParams.get('category'),s.now);
+  if(!rules)return json({error:'category'},400);
+  const data=await boardCached(s,rules);
+  const raw=s.url.searchParams.get('value')??s.url.searchParams.get('ms'),value=Number(raw);
+  if(raw!==null&&Number.isSafeInteger(value)&&value>0&&value<=rules.max)
+    data.rank=rankFrom(await s.db.prepare(boardRank(rules)).bind(rules.category,value,LIMITS.rankScan).first());
+  return json(data,200,'public, max-age='+LIMITS.browserSeconds);
+}
+async function boardPost(s){
+  const {db,day,now,request,url,cache,later}=s;
+  const entry=checkEntry(s.body,now);
+  if(entry.error)return json({error:entry.error},400);
+  const {rules,value:e}=entry;
+  const gate=await admit(db,day,now,request);
+  if(gate instanceof Response)return gate;
+  const posts=Math.floor(gate.writes/LIMITS.writeCost)+1;
+  const mine='(SELECT value FROM board WHERE category=? AND name_key=? AND device=?)';
+  const steps=[...charge(db,gate,day),
+    db.prepare(`INSERT INTO board(category,name,name_key,device,value,detail,build,created) VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(category,name_key,device) DO UPDATE SET name=excluded.name,value=excluded.value,detail=excluded.detail,build=excluded.build,created=excluded.created
+      WHERE excluded.value${better(rules)}board.value`).bind(e.category,e.name,e.key,e.device,e.value,e.detail,e.build,now)];
+  if(posts%LIMITS.pruneEvery===0)steps.push(db.prepare(`DELETE FROM board WHERE id IN
+    (SELECT id FROM board WHERE category=? ORDER BY ${order(rules)} LIMIT -1 OFFSET ?)`).bind(e.category,BOARD.maxRows));
+  const results=await db.batch([...steps,
+    db.prepare(mine.slice(1,-1)).bind(e.category,e.key,e.device),
+    db.prepare(boardRank(rules,mine)).bind(e.category,e.category,e.key,e.device,LIMITS.rankScan),
+    db.prepare(boardTop(rules)).bind(e.category,LIMITS.top)]);
+  const [best,rank,top]=results.slice(-3);
+  const data={top:top.results,open:gate.writes+LIMITS.writeCost<LIMITS.dailyWrites};
+  if(cache)later(cache.put(boardKey(url,rules),json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
+  const stored=best.results[0]?.value??e.value;
+  return json({...data,rank:rankFrom(rank.results[0]),value:stored,...rules.kind==='time'&&{ms:stored},improved:stored===e.value});
+}

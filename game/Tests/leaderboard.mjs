@@ -3,7 +3,10 @@
 //    time and sector checks, same origin, body size, one row per name and
 //    device class, every limit (3 posts a minute and 20 a day per client, the
 //    daily write budget and read-only board, the 5,000-row table, the cached
-//    top list, the bounded rank), and that no address is stored.
+//    top list, the bounded rank), and that no address is stored. Then the
+//    categories (Tools/modes.js boardRules): additive to the full board, their
+//    checks, order, ranks, shared limits, pruning, the migration, and the
+//    client (Tools/scoreboard.js) against the Worker with a stub page.
 // 2. The page in headless Chrome against `wrangler dev` with a local D1 (the
 //    package Tools/leaderboard/package.py writes): the countdown card, the
 //    recover hint, a counted run posted from the results by keyboard, the
@@ -15,7 +18,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawn,execFileSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
-import worker,{LIMITS,cleanName,checkRun,rude} from '../Tools/leaderboard/worker.js';
+import worker,{LIMITS,BOARD,cleanName,checkRun,checkEntry,rude} from '../Tools/leaderboard/worker.js';
+import {STAGES,boardRules,daily,dayOf} from '../Tools/modes.js';
+import {scoreboard,formatPoints} from '../Tools/scoreboard.js';
 
 // ---- A D1 stand-in: prepare/bind/first/all/run and batch in one transaction ----
 export function fakeD1(){
@@ -151,7 +156,243 @@ async function unit(){
   // A rank is counted over at most 1,000 faster rows.
   r=await get('?ms=999999');assert.equal(r.data.rank,null);
   r=await get('?ms=300500');assert.equal(r.data.rank,2);
+  await categories();
   console.log('unit: PASS');
+}
+
+// ---- Categories: other ways to drive, beside the full board and never in it ----
+async function categories(){
+  let now=Date.UTC(2026,11,14,10,0,0);
+  const DB=fakeD1(),cache=fakeCache(),pending=[];
+  const env={DB,CACHE:cache,NOW:()=>now},ctx={waitUntil:p=>pending.push(p)};
+  const origin='https://athensracing.com',url=origin+'/play/api/scores';
+  const call=async(req)=>{const res=await worker.fetch(req,env,ctx);await Promise.all(pending.splice(0));return {status:res.status,data:await res.json().catch(()=>null)};};
+  const get=(q='')=>call(new Request(url+q));
+  const post=(body,ip='203.0.113.7')=>call(new Request(url,{method:'POST',
+    headers:{origin,'content-type':'application/json','cf-connecting-ip':ip,'sec-fetch-site':'same-origin'},body:JSON.stringify(body)}));
+  const split=ms=>{const a=Math.round(ms/3),b=Math.round(ms/3);return [a,b,ms-a-b];};
+  const full=(name,ms)=>({name,ms,sectors:split(ms),device:'keyboard',build:'r1'});
+  const stage='stage-limanakia',drift='drift-varkiza',min=boardRules(stage,now).min;
+  const entry=(category,name,value,extra={})=>({category,name,value,device:'keyboard',build:'r1',...extra});
+  let ip=0;const fresh=()=>'198.18.0.'+(++ip);   // a new client per post unless the limits are the point
+  const count=(sql,...a)=>DB.sql.prepare(sql).get(...a).n;
+
+  // Rules come from Tools/modes.js only.
+  assert.equal(boardRules('full',now),null,'the full course keeps its own board');
+  assert.equal(min,Math.round(STAGES[0].length/55*1000));
+  assert.equal(boardRules(drift,now).kind,'points');
+
+  // The existing board first, then category posts: it answers exactly as before.
+  assert.equal((await post(full('Alex',331400))).status,200);
+  assert.equal((await post(full('Bea',333000),fresh())).status,200);
+  cache.store.clear();
+  const before={get:(await get()).data,rank:(await get('?ms=332000')).data,rows:DB.sql.prepare('SELECT * FROM scores ORDER BY id').all()};
+  // Checks: unknown category, out of range, bad detail, name and device.
+  const refused=[
+    [entry('stage-nowhere','Alex',60000),'category'],[entry('full','Alex',331400),'category'],
+    [entry(null,'Alex',60000),'category'],[entry(42,'Alex',60000),'category'],[entry('x'.repeat(41),'Alex',60000),'category'],
+    [entry(stage,'fuck',60000),'name'],
+    [entry(stage,'Alex',min-1),'time'],[entry(stage,'Alex',20*60000+1),'time'],[entry(stage,'Alex',60000.5),'time'],[entry(stage,'Alex','60000'),'time'],
+    [entry(drift,'Alex',0),'points'],[entry(drift,'Alex',5_000_001),'points'],[entry(drift,'Alex',-5),'points'],[{...entry(drift,'Alex'),ms:1000},'points'],
+    [entry(stage,'Alex',60000,{detail:[1,2,3,4,5,6,7,8,9]}),'detail'],[entry(stage,'Alex',60000,{detail:[30000,60001]}),'detail'],
+    [entry(stage,'Alex',60000,{detail:[-1]}),'detail'],[entry(stage,'Alex',60000,{detail:[1.5]}),'detail'],[entry(stage,'Alex',60000,{detail:[]}),'detail'],
+    [entry(stage,'Alex',60000,{detail:{combo:3}}),'detail'],[entry(stage,'Alex',60000,{detail:'30000'}),'detail'],
+    [entry(drift,'Alex',900,{detail:[3]}),'detail'],[entry(drift,'Alex',900,{detail:{}}),'detail'],[entry(drift,'Alex',900,{detail:{a:1,b:2,c:3,d:4,e:5}}),'detail'],
+    [entry(drift,'Alex',900,{detail:{'bad key':1}}),'detail'],[entry(drift,'Alex',900,{detail:{combo:'3'}}),'detail'],[entry(drift,'Alex',900,{detail:{combo:{deep:1}}}),'detail'],
+    [entry(drift,'Alex',900,{detail:{['k'.repeat(16)]:1,['l'.repeat(16)]:2,['m'.repeat(16)]:3,n:'x'.repeat(100)}}),'detail'],
+    [entry(stage,'Alex',60000,{device:'wheel'}),'device'],
+  ];
+  for(const [body,error] of refused){
+    assert.deepEqual(checkEntry(body,now),{error},JSON.stringify(body).slice(0,90));
+    const r=await post(body,fresh());
+    assert.equal(r.status,400);assert.deepEqual(r.data,{error},JSON.stringify(body).slice(0,90));
+  }
+  assert.equal(count('SELECT COUNT(*) n FROM board'),0,'refused posts write nothing');
+  assert.deepEqual((await get('?category=stage-nowhere')).data,{error:'category'});
+  assert.equal((await get('?category=stage-nowhere')).status,400);
+  assert.equal(checkEntry(entry(stage,'Alex',60000,{detail:[20000,40000,60000]}),now).value.detail,'[20000,40000,60000]');
+  assert.equal(checkEntry(entry(drift,'Alex',900,{detail:{combo:12,longest:4}}),now).value.detail,'{"combo":12,"longest":4}');
+  assert.equal(checkEntry({...entry(stage,'Alex'),ms:60000},now).value.value,60000,'a time may come as ms');
+  assert.equal(checkEntry(entry(stage,'Alex',60000,{build:'x'.repeat(80)}),now).value.build,'');
+
+  // Time: lower first; one row per category, name and device, keeping the better.
+  let r=await get('?category='+stage);
+  assert.equal(r.status,200);assert.deepEqual(r.data,{top:[],open:true});
+  r=await post(entry(stage,'Alex',70000,{detail:[30000,70000]}),fresh());
+  assert.equal(r.status,200);
+  assert.deepEqual(r.data,{top:[{name:'Alex',device:'keyboard',value:70000}],open:true,rank:1,value:70000,ms:70000,improved:true});
+  await post(entry(stage,'Bea',65000),fresh());
+  await post(entry(stage,'Cy',80000),fresh());
+  r=await post(entry(stage,'ALEX',75000),fresh());
+  assert.equal(r.data.value,70000);assert.equal(r.data.ms,70000);assert.equal(r.data.improved,false,'a slower time keeps the best');
+  assert.equal(r.data.rank,2);
+  assert.deepEqual(r.data.top.map(t=>t.name+' '+t.value),['Bea 65000','Alex 70000','Cy 80000']);
+  r=await post(entry(stage,'alex',60000),fresh());
+  assert.equal(r.data.improved,true);assert.equal(r.data.rank,1);assert.equal(r.data.top[0].name,'alex');
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',stage),3);
+  assert.equal(DB.sql.prepare('SELECT detail FROM board WHERE name_key=?').get('alex').detail,null,'the better run brings its own detail');
+  r=await post(entry(stage,'Alex',90000,{device:'touch'}),fresh());
+  assert.equal(r.data.top.length,4,'another device class keeps its own row');assert.equal(r.data.rank,4);
+  r=await get('?category='+stage+'&value=66000');assert.equal(r.data.rank,3,'the rank a time would take');
+  r=await get('?category='+stage+'&ms=59000');assert.equal(r.data.rank,1,'ms works for a time too');
+  assert.equal((await get('?category='+stage+'&value=-1')).data.rank,undefined);
+  // Points: higher first, the better kept, no ms.
+  r=await post(entry(drift,'Alex',12000,{detail:{combo:9}}),fresh());
+  assert.deepEqual(r.data,{top:[{name:'Alex',device:'keyboard',value:12000}],open:true,rank:1,value:12000,improved:true});
+  await post(entry(drift,'Bea',15000),fresh());
+  await post(entry(drift,'Cy',9000),fresh());
+  r=await post(entry(drift,'Alex',11000),fresh());
+  assert.equal(r.data.value,12000);assert.equal(r.data.improved,false,'fewer points keep the best');assert.equal(r.data.rank,2);
+  assert.deepEqual(r.data.top.map(t=>t.name+' '+t.value),['Bea 15000','Alex 12000','Cy 9000']);
+  r=await post(entry(drift,'Alex',20000),fresh());
+  assert.equal(r.data.improved,true);assert.equal(r.data.rank,1);
+  r=await get('?category='+drift+'&value=10000');assert.equal(r.data.rank,3);
+  assert.equal(DB.sql.prepare('SELECT detail FROM board WHERE category=? AND name_key=?').get(drift,'bea').detail,null);
+  // Every way to drive has its own board, the reverse course and each drift stage included.
+  for(const c of ['reverse','stage-ribas','drift-lomvarda',daily(dayOf(now)).category])assert.equal((await post(entry(c,'Dee',c.startsWith('drift')?500:600000),fresh())).status,200,c);
+  assert.equal((await get('?category=drift-lomvarda')).data.top.length,1);
+  // Cached per category: a second GET costs no D1 call; categories never share a list.
+  cache.store.clear();
+  await get('?category='+stage);let calls=DB.calls;await get('?category='+stage);
+  assert.equal(DB.calls,calls,'a cached category list costs no D1 call');
+  assert.notDeepEqual((await get('?category='+drift)).data.top,(await get('?category='+stage)).data.top);
+
+  // The full board is untouched by all of it.
+  cache.store.clear();
+  assert.deepEqual((await get()).data,before.get);
+  assert.deepEqual((await get('?ms=332000')).data,before.rank);
+  assert.deepEqual(DB.sql.prepare('SELECT * FROM scores ORDER BY id').all(),before.rows);
+
+  // Daily boards: yesterday, today and tomorrow (UTC) only.
+  for(const d of [-1,0,1]){
+    const c='daily-'+dayOf(now+d*864e5);
+    assert.ok(boardRules(c,now),c);
+    assert.equal((await get('?category='+c)).status,200,c);
+  }
+  for(const d of [-2,2,-30]){
+    const c='daily-'+dayOf(now+d*864e5);
+    assert.equal(boardRules(c,now),null,c);
+    assert.deepEqual((await post(entry(c,'Alex',600000),fresh())).data,{error:'category'},c);
+    assert.equal((await get('?category='+c)).status,400,c);
+  }
+  assert.equal((await post(entry('daily-2026-13-45','Alex',600000),fresh())).data.error,'category');
+
+  // One gate for every board: 3 posts a minute and 20 a day per client, counted together.
+  now+=60000;
+  const one='192.0.2.9';
+  assert.equal((await post(full('Mix0',340000),one)).status,200);
+  assert.equal((await post(entry(stage,'Mix1',70000),one)).status,200);
+  assert.equal((await post(entry(drift,'Mix2',700),one)).status,200);
+  r=await post(entry('stage-ribas','Mix3',70000),one);
+  assert.equal(r.status,429,'the 4th post of the minute, whichever board');assert.deepEqual(r.data,{busy:true});
+  assert.equal((await post(full('Mix3',340003),one)).status,429);
+  for(let i=3;i<20;i++){now+=60000;assert.equal((await post(i%2?full('Day'+i,350000+i):entry(stage,'Day'+i,70000+i),one)).status,200,'post '+i);}
+  now+=60000;
+  assert.equal((await post(entry(stage,'Day20',71000),one)).status,429,'the 21st post of the day, on a category');
+  assert.equal((await post(full('Day20',351000),one)).status,429,'and on the full board');
+  // The daily write budget is shared: past it, categories are read-only too.
+  const today=dayOf(now);
+  DB.sql.prepare('UPDATE budget SET writes=? WHERE day=?').run(LIMITS.dailyWrites,today);
+  assert.equal((await post(entry(stage,'Over',70000),fresh())).status,503);
+  cache.store.clear();
+  assert.equal((await get('?category='+stage)).data.open,false);
+  // No address is stored in the categories either.
+  assert.ok(!JSON.stringify(DB.sql.prepare('SELECT * FROM board').all()).includes('192.0.2.9'));
+
+  // A new day: daily boards older than 3 days go at the rollover; the rest stay.
+  const insert=DB.sql.prepare("INSERT INTO board(category,name,name_key,device,value,created) VALUES(?,?,?,'keyboard',?,0)");
+  const later=now+24*3600e3,keep=d=>'daily-'+dayOf(later-d*864e5);
+  for(const d of [10,5,4,3,2,1,0])insert.run(keep(d),'Old'+d,'old'+d,500000);
+  const stages=count('SELECT COUNT(*) n FROM board WHERE category NOT LIKE ?','daily-%');
+  const scores=DB.sql.prepare('SELECT * FROM scores ORDER BY id').all();
+  now=later;
+  assert.equal((await post(entry(stage,'Morning',70000),fresh())).status,200);
+  assert.deepEqual(DB.sql.prepare("SELECT DISTINCT category FROM board WHERE category LIKE 'daily-%' ORDER BY category").all().map(r=>r.category),[3,2,1,0].map(keep));
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category NOT LIKE ?','daily-%'),stages+1,'stage and drift rows stay');
+  assert.deepEqual(DB.sql.prepare('SELECT * FROM scores ORDER BY id').all(),scores,'the full board is not touched');
+  // Each category keeps its best 2,000 rows, pruned on the day's 50th post when it lands there.
+  DB.sql.exec('BEGIN');for(let i=0;i<2100;i++)insert.run('stage-ribas','Bulk'+i,'bulk'+i,100000+i);for(let i=0;i<2100;i++)insert.run(drift,'Bulk'+i,'bulk'+i,100+i);DB.sql.exec('COMMIT');
+  DB.sql.prepare('UPDATE budget SET writes=? WHERE day=?').run((LIMITS.pruneEvery-1)*LIMITS.writeCost,dayOf(now));
+  assert.equal((await post(entry('stage-ribas','Fiftieth',99000),fresh())).status,200);
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?','stage-ribas'),BOARD.maxRows);
+  assert.equal(DB.sql.prepare('SELECT MAX(value) m FROM board WHERE category=?').get('stage-ribas').m<102100,true,'the slowest went');
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',drift),2100+4,'other categories wait for their own post');
+  DB.sql.prepare('UPDATE budget SET writes=? WHERE day=?').run((2*LIMITS.pruneEvery-1)*LIMITS.writeCost,dayOf(now));
+  assert.equal((await post(entry(drift,'Hundredth',99),fresh())).status,200);
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',drift),BOARD.maxRows);
+  assert.equal(DB.sql.prepare('SELECT MIN(value) m FROM board WHERE category=?').get(drift).m>=104,true,'for points, the lowest went');
+
+  // Without the `board` table (production before the migration) the full board
+  // and the day's rollover work, and category requests answer busy.
+  const bare=fakeD1();bare.sql.exec('DROP TABLE board');
+  const env2={DB:bare,NOW:()=>now};
+  const call2=async req=>{const log=console.error;console.error=()=>{};   // the Worker logs the missing table
+    try{const res=await worker.fetch(req,env2,{});return {status:res.status,data:await res.json()};}finally{console.error=log;}};
+  const req2=body=>new Request(url,{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.1'},body:JSON.stringify(body)});
+  assert.equal((await call2(req2(full('Alex',331400)))).status,200,'the first post of a day, with its rollover');
+  assert.equal((await call2(req2(entry(stage,'Alex',70000)))).status,503);
+  assert.equal((await call2(new Request(url+'?category='+stage))).status,503);
+  assert.equal(bare.sql.prepare('SELECT day_count FROM limits').get().day_count,1,'a failed category post is not charged');
+  // The migration: idempotent, and the same as schema.sql's statements.
+  const migration=fs.readFileSync('Tools/leaderboard/migrations/0001-categories.sql','utf8');
+  const shape=db=>db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r=>({...r}));
+  const old=new DatabaseSync(':memory:');
+  old.exec(fs.readFileSync('Tools/leaderboard/schema.sql','utf8').split('-- ---- Leaderboard categories')[0]);
+  old.exec("INSERT INTO scores(name,name_key,device,ms,sectors,created) VALUES('Alex','alex','keyboard',331400,'[]',0)");
+  const was=shape(old);
+  old.exec(migration);old.exec(migration);
+  const now2=shape(old);
+  assert.deepEqual(now2.filter(r=>!r.name.startsWith('board')),was,'no existing table or index changes');
+  assert.deepEqual(now2,shape(DB.sql),'the migration matches schema.sql');
+  assert.equal(old.prepare('SELECT COUNT(*) n FROM scores').get().n,1);
+
+  // The client: Tools/scoreboard.js against the Worker, on a stub page.
+  assert.equal(formatPoints(1234567),'1\u2009234\u2009567');assert.equal(formatPoints(999.6),'1\u2009000');assert.equal(formatPoints(12),'12');
+  const sent=[];
+  const element=()=>{const e={hidden:false,innerHTML:'',textContent:'',value:'',attrs:{},classList:{toggle(){},add(){},remove(){}},
+    setAttribute(k,v){e.attrs[k]=v;},getAttribute(k){return e.attrs[k]??null;},querySelector:()=>element(),querySelectorAll:()=>[],
+    addEventListener(){},contains:()=>false,focus(){}};return e;};
+  const els={};const root={querySelector:sel=>els[sel]??=element(),contains:()=>false};
+  globalThis.location={protocol:'https:',origin};
+  globalThis.document={activeElement:null};
+  const realFetch=globalThis.fetch;
+  globalThis.fetch=async(u,o={})=>{
+    sent.push({url:u,body:o.body&&JSON.parse(o.body)});
+    const res=await worker.fetch(new Request(u,{...o,signal:undefined,headers:{...o.headers,origin,'sec-fetch-site':'same-origin','cf-connecting-ip':fresh()}}),env,ctx);
+    await Promise.all(pending.splice(0));return res;
+  };
+  try{
+    const board=scoreboard({root,store:null,touch:false,icon:()=>'',formatTime:s=>s.toFixed(3)+'s',sound:null,refresh(){},menus(){}});
+    const input=els['#trial-name'];
+    // The full run: the same requests as ever.
+    input.value='Client';
+    await board.offer({ms:331400,sectors:split(331400),device:'pad'});
+    await board.submit();
+    assert.deepEqual(sent.map(s=>s.url),[url+'?ms=331400',url]);
+    assert.deepEqual(sent[1].body,{name:'Client',ms:331400,sectors:split(331400),device:'pad',build:'r1'});
+    assert.match(els['#trial-board'].innerHTML,/331\.400s/);
+    // A stage and a drift stage: category, value and detail.
+    sent.length=0;
+    await board.offer({category:stage,ms:61000,detail:[30000,61000],device:'touch'});
+    await board.submit();
+    assert.deepEqual(sent.map(s=>s.url),[url+'?category='+stage+'&value=61000',url]);
+    assert.deepEqual(sent[1].body,{category:stage,name:'Client',value:61000,detail:[30000,61000],device:'touch',build:'r1'});
+    assert.match(els['#trial-board'].innerHTML,/<b>2<\/b><span><\/span><em>61\.000s/);
+    sent.length=0;
+    await board.offer({category:drift,value:1234567,device:'touch'});
+    await board.submit();
+    assert.deepEqual(sent[1].body,{category:drift,name:'Client',value:1234567,device:'touch',build:'r1'});
+    assert.match(els['#trial-board'].innerHTML,/<b>1<\/b><span><\/span><em>1\u2009234\u2009567<\/em>/);
+    // The Leaderboard screen: the full board, or a category's.
+    sent.length=0;
+    await board.openScreen(drift);
+    assert.deepEqual(sent.map(s=>s.url),[url+'?category='+drift]);
+    assert.match(els['#trial-board-list'].innerHTML,/1\u2009234\u2009567[\s\S]*20\u2009000/);
+    await board.openScreen();
+    assert.equal(sent.at(-1).url,url);
+    assert.match(els['#trial-board-list'].innerHTML,/331\.400s/);
+  }finally{globalThis.fetch=realFetch;delete globalThis.location;delete globalThis.document;}
+  console.log('categories: PASS');
 }
 
 // ---- The page against wrangler dev ----

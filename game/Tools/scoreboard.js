@@ -3,8 +3,12 @@
 // beside the page at /play/api/scores. Without it (a file URL, a local server,
 // offline, the board busy at the first call) nothing appears and nothing is
 // reported: the local result stands on its own.
+// A run with a `category` (Tools/modes.js boardRules: a stage, the reverse
+// course, the day's challenge, drift points) posts to that category's board;
+// without one, the full course's board exactly as before.
 import {cleanName} from './leaderboard/worker.js';
 import {GHOST_ID} from './ghost-link.js';
+import {boardRules} from './modes.js';
 
 // The scoring rules this client posts under; bump when the timing changes.
 export const RULES_VERSION='r1';
@@ -22,8 +26,14 @@ async function call(url,options={},ms=5000){
   finally{clearTimeout(timer);}
 }
 // Equal times share a rank (1, 2, 2, 4), as the server counts them.
-const ranked=top=>{let rank=0;return top.map((r,i)=>({...r,rank:i&&r.ms===top[i-1].ms?rank:(rank=i+1)}));};
-const validTop=d=>d&&Array.isArray(d.top)&&d.top.every(r=>r&&typeof r.name==='string'&&Number.isFinite(r.ms));
+// Category rows carry `value` (ms or points) where the full course's carry `ms`.
+const valueOf=r=>r.value??r.ms;
+const ranked=top=>{let rank=0;return top.map((r,i)=>({...r,rank:i&&valueOf(r)===valueOf(top[i-1])?rank:(rank=i+1)}));};
+const validTop=d=>d&&Array.isArray(d.top)&&d.top.every(r=>r&&typeof r.name==='string'&&Number.isFinite(valueOf(r)));
+// Points with thin-space thousands (12 480), no decimals.
+export const formatPoints=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u2009');
+const kindOf=category=>category?boardRules(category)?.kind??'time':'time';
+const query=(category,value)=>category?'?category='+encodeURIComponent(category)+(value==null?'':'&value='+value):value==null?'':'?ms='+value;
 
 // Desktop (rem-scaled like the rest of the trial UI) and phone layers.
 export const boardCss=`
@@ -125,13 +135,14 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   let run=null,token=0,probed=null,sending=false;
   try{input.value=store?.getItem(NAME_KEY)??'';}catch{}
   const DEVICE={keyboard:'keyboard',pad:'controls',touch:'phone'};
-  // A row whose run was uploaded offers its ghost to race.
+  const shown=(r,kind)=>kind==='points'?formatPoints(valueOf(r)):formatTime(valueOf(r)/1000);
+  // A row whose run was uploaded offers its ghost to race (only full-course rows carry one).
   const raceable=r=>!!race&&typeof r.ghost==='string'&&GHOST_ID.test(r.ghost);
-  const rowHtml=(r,rank,me)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${formatTime(r.ms/1000)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
+  const rowHtml=(r,rank,me,kind)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${shown(r,kind)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
     raceable(r)?`<button class="item race" data-ghost="${r.ghost}">${icon('ghost')}</button>`:''}</li>`;
   // Names go in as text, never as markup.
-  function fill(el,rows){
-    el.innerHTML=rows.map(r=>r.gap?'<li class="gap"></li>':rowHtml(r,r.rank,r.me)).join('');
+  function fill(el,rows,kind='time'){
+    el.innerHTML=rows.map(r=>r.gap?'<li class="gap"></li>':rowHtml(r,r.rank,r.me,kind)).join('');
     const named=rows.filter(r=>!r.gap);
     [...el.querySelectorAll('li:not(.gap)')].forEach((li,i)=>{
       li.querySelector('span').textContent=named[i].name;
@@ -148,13 +159,14 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     label.textContent=text;
     send.setAttribute('aria-disabled',String(!!disabled));
   }
-  // A completed run that counts: {ms, sectors:[3 ms], device}.
+  // A completed run that counts: {ms, sectors:[3 ms], device}, or for a
+  // category {category, value (or ms), detail?, device}.
   async function offer(next){
     hide();
     const url=api();
     if(!url)return;
     const mine=++token;
-    const {status,data}=await call(url+'?ms='+next.ms);
+    const {status,data}=await call(url+query(next.category,next.category?next.value??next.ms:next.ms));
     if(mine!==token||status!==200||!validTop(data))return;
     run=next;
     post.hidden=false;box.hidden=send.hidden=false;
@@ -169,8 +181,12 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     if(!name){input.focus({preventScroll:true});return;}
     sending=true;setSend('…',true);
     const mine=token;
-    const {status,data}=await call(api(),{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION,...(ghost?.(run.ms)?{ghost:ghost(run.ms)}:{})})});
+    const {category}=run,value=run.value??run.ms;
+    // Only a full-course run has a tape to share (Tools/theatre.js ghostFor).
+    const ghostId=category?null:ghost?.(run.ms);
+    const body=category?{category,name,value,...run.detail!=null&&{detail:run.detail},device:run.device,build:RULES_VERSION}
+      :{name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION,...(ghostId?{ghost:ghostId}:{})};
+    const {status,data}=await call(api(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     if(mine!==token)return;
     sending=false;
     if(status===200&&validTop(data)){
@@ -179,8 +195,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       box.hidden=send.hidden=true;post.hidden=true;
       const key=name.toLocaleLowerCase('en');
       const rows=ranked(data.top).slice(0,ROWS).map(r=>({...r,me:r.name.toLocaleLowerCase('en')===key&&r.device===run.device}));
-      if(!rows.some(r=>r.me))rows.push({gap:true},{name,ms:data.ms,device:run.device,rank:data.rank,me:true});
-      fill(list,rows);
+      if(!rows.some(r=>r.me))rows.push({gap:true},{name,...category?{value:data.value}:{ms:data.ms},device:run.device,rank:data.rank,me:true});
+      fill(list,rows,kindOf(category));
       list.hidden=false;
       sound?.('select');
       refresh(had);
@@ -199,12 +215,15 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     probed.then(data=>menus(!!data));
     return probed;
   }
-  async function openScreen(){
+  // The Leaderboard screen: the full course's board, or a category's.
+  let screenToken=0;
+  async function openScreen(category){
     let saved='';try{saved=(store?.getItem(NAME_KEY)??'').toLocaleLowerCase('en');}catch{}
-    const draw=data=>{fill(screenList,ranked(data?.top??[]).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})));refresh();};
-    draw((await probed)??null);
+    const mine=++screenToken,kind=kindOf(category);
+    const draw=data=>{if(mine!==screenToken)return;fill(screenList,ranked(data?.top??[]).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})),kind);refresh();};
+    draw(category?null:(await probed)??null);
     const url=api();if(!url)return;
-    const {status,data}=await call(url);
+    const {status,data}=await call(url+query(category));
     if(status===200&&validTop(data))draw(data);
   }
   input.addEventListener('input',()=>box.classList.remove('bad'));
