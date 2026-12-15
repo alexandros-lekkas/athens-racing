@@ -971,6 +971,8 @@ async function play(){
   if(e.code!=='KeyB'||e.repeat)return;
   // Only from the title or the results: B never throws a run away.
   if(trial.state!=='menu'&&trial.state!=='finished')return;
+  // Feel lane: never from a sub-screen (Settings, a key being rebound).
+  if(trial.view!=='menu'&&trial.view!=='finished')return;
   e.preventDefault();e.stopImmediatePropagation();
   startBench();
  },true);
