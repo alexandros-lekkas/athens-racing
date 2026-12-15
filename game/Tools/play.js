@@ -48,6 +48,7 @@ import {courseStreet,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
 import {holdManual} from './gearbox.js';
 import {drivingAids} from './driving-aids.js';
+import {racingLineView} from './racing-line.js';
 import {installKeyboard} from './bindings.js';
 import {installControls} from './controls.js';
 import {throttleToggle,access} from './access.js';
@@ -1009,6 +1010,7 @@ async function play(){
  // Feel lane: racing line, automatic braking and keyboard steering help.
  drive.points=course.points;
  const aids=trial.game.aids=drivingAids(drive,trial.settings);
+ const lineView=racingLineView(scene,{aids,drive,world,settings:trial.settings,quality});
  installControls(trial); // feel lane: Settings › Controls › Buttons
  // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).
  contextGuard({canvas:renderer.domElement,trial,refresh:()=>{probeDue=true;lastMirror=lastSide=-Infinity;renderer.shadowMap.needsUpdate=true;}});
@@ -1261,6 +1263,7 @@ async function play(){
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
   rumble.update(p,motionDt);
+  lineView.update(p,motionDt,state);
   const clock=runClock();
   if(trial.state==='running'&&clock>=0)ghost.record(clock,p);
   if(trial.state==='running')driverFile.drive(Math.abs(p.speed)*dt);
