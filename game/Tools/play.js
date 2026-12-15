@@ -1300,6 +1300,7 @@ async function play(){
   if(!rehearsal.done&&!norender&&profile.first&&!document.hidden&&(state==='menu'||state==='countdown'&&!grid.open)&&!bench&&!inspecting&&startWarm())rehearse(t,p);
   bar.set(warm.done?1:warm.progress);
   if(!norender)switchLight.update(camera,car,brake>0);
+  debugFleet?.update(camera,scene.userData.daylight); // rivals lane: debug fleet
   renderer.shadowMap.needsUpdate=true;
   diagnostic.before();
   if(!norender)ordered.frame(t);
@@ -1438,6 +1439,19 @@ async function play(){
  // Casters built after cullWorld (the hills' deferred meshes, street furniture) join the per-cascade culling.
  quality.world?.adopt?.();
  if(road.userData.relief?.ready)Promise.resolve(road.userData.relief.ready).then(()=>quality.world?.adopt?.(),()=>{});
+ // rivals lane: debug fleet. #rivalcars=N parks N rival Z4s in two columns ahead of the grid (Tests/rival-cars.mjs).
+ let debugFleet=null;
+ if(params.has('rivalcars'))import('./rival-cars.js').then(async({rivalCars,PAINTS})=>{
+  const fleet=rivalCars({scene,exterior,quality,T}),n=Math.min(fleet.max,Number(params.get('rivalcars'))||0);
+  await fleet.ready;
+  for(let i=0;i<n;i++){
+   const s=course.start+12+8*(i>>1),u=drive.laneAt(s)-(i&1?3.5:0),f=drive.at(s),c=drive.axleChord(s);
+   Object.assign(fleet.cars[i],{visible:true,x:f.x-Math.sin(f.yaw)*u,y:f.y+Math.cos(f.yaw)*u,z:c.z,yaw:f.yaw,pitch:c.pitch,roll:0,
+    steer:i?0:.3,spin:0,brake:i%2===1,color:parseInt(PAINTS[i%PAINTS.length].slice(1),16)});
+  }
+  debugFleet=fleet;
+  if(window.__debug)window.__fleet=fleet;
+ });
  const bar=warmBar();
  stats.extra=()=>`${quality.tier} (${quality.reason}) ${renderer.domElement.width}×${renderer.domElement.height}\n${quality.gpu}\nload ${profile.text()}\n${warm.text()}`;
  // 100% only with the first drawn frame (animate).
