@@ -35,6 +35,8 @@ import {trialMenu} from './trial.js';
 import {safeStorage} from './settings.js';
 import {Ghosts} from './ghosts.js';
 import {FinishReplay} from './finish-replay.js';
+import {theatre as makeTheatre} from './theatre.js';
+import {replayScreen} from './replay-screen.js';
 import {Practice} from './practice.js';
 import {courseTerrain} from './course-terrain.js';
 import {courseScenerySteps} from './course-scenery.js';
@@ -947,9 +949,12 @@ async function play(){
  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
  if(touch)document.documentElement.dataset.touch='';
  let race=null; // rivals lane: race (#race; Tools/race.js)
+ // Replays, photo mode and the share card (Tools/theatre.js), made below.
+ let stage=null;
  const trial=trialMenu(course,why=>{
   reset();
   race?.reset(); // rivals lane: race
+  stage?.reset();
   if(why==='menu')practice.sector=null;
   if(practice.sector)practice.reset(drive);
   ghost.disabled=!!practice.sector||params.has('m')||params.has('race'); // rivals lane: no ghost in a race
@@ -959,7 +964,8 @@ async function play(){
  },{
   // rivals lane: a race (#race) counts as practice: never the leaderboard, best, ghost, history or medals.
   practice:()=>location.hash.includes('m=')||params.has('race'),
-  finish:(time,record,walls,date)=>ghost.complete(time,drive.pose(),record,walls,date),
+  finish:(time,record,walls,date,total)=>{ghost.complete(time,drive.pose(),record,walls,date);stage?.finish(total??time,date,record);},
+  replay:()=>stage?.screen?.open(),share:()=>stage?.share?.(),photo:from=>stage?.openPhoto?.(from),
   delta:(time,s)=>ghost.delta(time,s),
   resume:rehold,
   sound:name=>{motor.start();amb.ui(name);},
@@ -1014,6 +1020,16 @@ async function play(){
   // The count's clock and the start gate, for tests and stills.
   get count(){return {state:trial.state,remaining:trial.remaining,open:grid.open,phase:grid.phase,waited:Math.round(grid.waited),rehearsed:rehearsal.done};},
   trace(){const c=camera,q=c.quaternion,p=lastPose??drive.pose();return [c.position.x,c.position.y,c.position.z,q.x,q.y,q.z,q.w,c.fov,car.position.y,p.bodyPitch,p.pitch+p.groundPitch,p.axleUp,p.speed,mode,intro.active?1:0,car.position.x,car.position.z];}};
+ {
+  // The body colour as drawn (black, a room's paint, or the garage's).
+  let paint=null;
+  shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
+  stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),mode:v=>v==null?mode:(mode=v),
+   paint:()=>paint?'#'+paint.color.getHexString():'',light:()=>scene.userData.daylight,
+   jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}}});
+  stage.screen=replayScreen({trial,theatre:stage});
+  window.game.theatre=stage;
+ }
  const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','Space','KeyQ','KeyE','KeyG','KeyX','KeyV'];
  addEventListener('keydown',e=>{if(document.body.dataset.view==='rooms')return;
   if(blockedBinding(e))return;
@@ -1086,7 +1102,7 @@ async function play(){
   // Touch lane: analog steer, pedals and handbrake from the touch controls (Tools/touch-drive.js).
   if(touchPad){const p=touchPad.read(t);if(p.steering)steer=p.steer;throttle=Math.max(throttle,p.throttle);brake=Math.max(brake,p.brake);handbrake=handbrake||p.handbrake;active=active||p.active;}
   if(cycle&&!trial.view)mode=mode===0?1:0;
-  if(restart)trial.retry();
+  if(restart&&!stage.active)trial.retry();
   if(active){motor.start();stopBench();}
   // The benchmark waits at its start for its first kilometre to warm.
   if(!bench)benchFor=0;
@@ -1109,7 +1125,9 @@ async function play(){
   const lights=trial.lights;
   if(lights!==lastLights)setStartLights(lastLights=lights);
   started=state==='running'||state==='finished'||!!bench;
-  if(state!=='paused'&&!replay.active){
+  // A replay or photo mode holds the car: no physics, its own time.
+  const staged=stage.tick(dt);
+  if(state!=='paused'&&!replay.active&&!staged){
    let raw={throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton:false,dscButton}; // owner: always Sport, no mode key
    // Hold the car on the grid, and bring it to rest past the finish line.
    if(state==='finished')raw={throttle:0,brake:drive.speed>.5?.8:0,steer:0,keySteer:0,handbrake:drive.speed<=.5};
@@ -1140,6 +1158,7 @@ async function play(){
    if(state==='countdown'&&trial.state==='running')warm.report.release=performance.now();
    bar.hold(held||benchHeld);
   }else{throttle=brake=0;if(race&&replay.active&&state!=='paused')race.idle(dt);} // rivals lane: the field races on through the finish replay
+  if(staged){brake=stage.brake;throttle=stage.throttle;stage.view();}
   // While the start gate waits for the warm-up, the picture is the chase view at the grid (which the title drew), whatever the player's camera.
   const waiting=state==='countdown'&&!grid.open&&grid.phase==='warm',own=mode;
   {const mode=waiting&&pin<0?0:own;
@@ -1151,6 +1170,7 @@ async function play(){
    replay.start(ghost.camera.run);
   }
   replay.frame(p,state==='finished'?dt:0);
+  stage.pose(p);
   p.lift=drive.lift;p.offset=drive.offset;p.brake=brake;
   a.set(p.x,p.z+.012+p.groundLift,p.y);car.rotation.set(p.groundRoll,-p.yaw,p.pitch+p.groundPitch,'YXZ');
   // Contact lane: each wheel on its own ground (a kerb, the verge).
@@ -1159,16 +1179,17 @@ async function play(){
    for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
   }
   splashed=!!p.submerged;
-  wreck.update(started&&state!=='paused'?dt:0,p);colliders?.update(p.s);
+  wreck.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);colliders?.update(p.s);
   axles.position.set(p.axleForward,p.axleUp,0);
   axles.rotation.z=p.axlePitch;
   sprung.position.y=.42; // The car root already includes suspended road motion.
   sprung.rotation.set(p.bodyRoll,0,p.bodyPitch,'ZXY');
   steering.quaternion.setFromAxisAngle(column,rimAngle(p.steer));
   person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode});
-  wheels.forEach((w,i)=>w.rotation.set(0,replay.active?0:-drive.wheels[i].steer,replay.active?-p.roll:-drive.wheels[i].roll,'YXZ'));
-  dents.update(started&&state!=='paused'?dt:0,p);
-  const motionDt=started && state!=='paused' ? dt : 0;
+  wheels.forEach((w,i)=>{const r=stage.replay.active?stage.wheel(i):null;
+   w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll,'YXZ');});
+  dents.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);
+  const motionDt=staged?stage.motionDt:started && state!=='paused' ? dt : 0;
   animatePaddles(car,p,motionDt);
   axles.updateWorldMatrix(true,false);
   for(let i=0;i<4;i++){
@@ -1180,6 +1201,7 @@ async function play(){
   fx.update(p,patches,motionDt,isDay);
   rumble.update(p,motionDt);
   if(trial.state==='running')ghost.record(drive.clock,p);
+  stage.record(p,brake,throttle);
   rooms.frame(t,p);
   race?.frame(t,trial.state); // rivals lane: race
   const lead=state==='running'&&!rooms.active?ghost.at(drive.clock):null;
@@ -1246,7 +1268,7 @@ async function play(){
   const inside=mode===1&&!intro.outside;
   cabinView=inside&&!inspecting&&!replay.active;
   p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
-   paused:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
+   paused:staged?!stage.audible:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
    throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw),weather:sky.state};
   p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
@@ -1292,7 +1314,7 @@ async function play(){
   const hideSpeed=inspecting||mode===1;
   if(hud('aside').hidden!==hideSpeed)hud('aside').hidden=hideSpeed;
   if(!replay.active&&replay.eye){camera.position.copy(replay.eye);replay.reset();}
-  trial.frame(dt,p,camera,inspecting||!!bench||look.holding||replay.active);
+  trial.frame(dt,p,camera,inspecting||!!bench||look.holding||replay.active||staged);
   if(!inspecting&&!replay.active){
    look.chase(camera,car,p.yaw,dt);
    if(mode===0&&(state==='running'||state==='paused'))follow.clearParked(car,dt,look.obstacles);
@@ -1300,6 +1322,7 @@ async function play(){
   presentTitle(camera,car,trial.state==="menu"&&!bench&&!inspecting&&!replay.active&&!params.has("m")&&!params.has("heading"),look,scene.userData.daylight,trial.view);
   if(!inspecting)replay.camera(camera,p);
   if(!inspecting&&replay.active)trial.frameFinish(camera,p);
+  if(!inspecting)stage.camera(camera,p,dt);
   if(!inspecting&&!waiting)intro.frame(camera,car,p.yaw,dt,state,trial.remaining,mode,active,!bench&&!ghost.disabled,state==='countdown'&&!grid.open);
   // Multiplayer lane: watching another driver after the finish moves the camera to their car.
   if(!inspecting)rooms.camera(camera,dt);

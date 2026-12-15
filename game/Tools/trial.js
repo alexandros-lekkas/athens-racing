@@ -698,11 +698,13 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-pause .tower{--pause-row:0;--nearest:round(nearest,var(--pause-row),1)}
 #trial-pause .tower:has(#trial-restart:focus){--pause-row:1}
 #trial-pause .tower:has(#trial-psettings:focus){--pause-row:2}
-#trial-pause .tower:has(#trial-quit:focus){--pause-row:4}
+#trial-pause .tower:has(#trial-pphoto:focus){--pause-row:4}
+#trial-pause .tower:has(#trial-quit:focus){--pause-row:5}
 #trial-resume{--slot:0}
 #trial-restart{--slot:1}
 #trial-psettings{--slot:2}
-#trial-quit{--slot:4}
+#trial-pphoto{--slot:4}
+#trial-quit{--slot:5}
 #trial-online-pause{--slot:3}
 #trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
 #trial #trial-menu .tower #trial-online{position:absolute;bottom:6.5rem;left:24.6rem;height:7.8rem;padding:0 2.8rem;clip-path:polygon(1.54rem 0,100% 0,calc(100% - 1.54rem) 100%,0 100%);background:linear-gradient(163deg,#45586ceb,#111e30ed)}
@@ -1092,6 +1094,10 @@ ICONS.cloud=CLOUD;
 ICONS.sunrise='<path d="M5.200 17a6.800 6.800 0 0 1 13.600 0z"/><path d="M1 18.400h22v2.400H1z"/><path d="M12 1.200l4.400 4.600h-3v3.300h-2.800V5.800h-3z"/>';
 ICONS.rain='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M7.200 17.200l1.900 1-1.600 4-1.900-1zM12.200 17.200l1.900 1-1.600 4-1.900-1zM17.200 17.200l1.900 1-1.600 4-1.900-1z"/>';
 ICONS.storm='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M12.600 14.600h3.600l-2.200 3.400h2.800L10.600 24l1.600-4.600H9.600z"/>';
+// Replay and share (Tools/theatre.js adds its own with addIcon).
+ICONS.replay=`<path d="M11.500 4.600a7.700 7.700 0 1 1-7.200 10.200" ${LINE} stroke-width="3"/><path d="M12.400 0 5.400 4.600l7 4.600z"/><path d="M10 9.200 16.200 13 10 16.800z"/>`;
+ICONS.share=`<path d="M12 1.200 18.200 7.400h-4.300v7.800h-3.800V7.400H5.800z"/><path d="M3.200 11v10.300h17.600V11" ${LINE} stroke-width="2.600"/>`;
+export function addIcon(name,svg){ICONS[name]=svg;}
 const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{sunrise:'sunrise',day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'},
   weather:{clear:'clear',overcast:'cloud',rain:'rain',storm:'storm'}};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]??''}</svg>`;
@@ -1265,7 +1271,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
  ${head('pause','<h2>Paused</h2>')}
  <nav class="tower sheet" data-tower="13,43,5,6,.45,2,1.3">
-  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('quit','menu','Menu')}
+  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
  </nav></div>
 <div class="screen" id="trial-results">
  <div class="bar"><div id="trial-time"></div><div id="trial-verdict"></div></div>
@@ -1278,7 +1284,7 @@ export function trialMenu(course,onReset,hooks={}){
   <div id="trial-rank-box"><span>Rank</span><b id="trial-rank"></b></div></div>
  <ol class="board" id="trial-board" hidden></ol>
  <div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send">${icon('rank')}<span>Post</span></button></div>
- <div class="actions sheet"><button class="item big" id="trial-retry">${ico('retry')}<span>Retry</span></button><button class="item" id="trial-photo">${ico('photo')}<span>Photo</span></button><button class="item" id="trial-menu-button">${ico('menu')}<span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false">${ico('runs')}<span>Details</span></button></div>
+ <div class="actions sheet"><button class="item big" id="trial-retry">${ico('retry')}<span>Retry</span></button><button class="item" id="trial-replay" hidden>${ico('replay')}<span>Replay</span></button><button class="item" id="trial-photo">${ico('photo')}<span>Photo</span></button><button class="item" id="trial-share" hidden>${ico('share')}<span>Share</span></button><button class="item" id="trial-menu-button">${ico('menu')}<span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false">${ico('runs')}<span>Details</span></button></div>
 </div>
 <div class="screen dark" id="trial-settings" style="--rows:${rows.length+1}">
  ${head('settings','<h2>Settings</h2>')}
@@ -1337,6 +1343,13 @@ export function trialMenu(course,onReset,hooks={}){
   const target=get('target');
   const screens={rooms:get('rooms'),practice:get('practice'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={practice:'sector1',menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
+  // Screens other modules add (Tools/theatre.js: replay and photo mode). Each
+  // may take keys, left and right, the pad and Back before the menus do.
+  const external={};
+  function mount(name,el,{focus=null,keys,horizontal,pad,back}={}){
+    root.append(el);el.hidden=true;
+    screens[name]=el;defaults[name]=focus;external[name]={keys,horizontal,pad,back};
+  }
 
   // ---- Stored runs -------------------------------------------------------------
   const ordered=v=>times(3)(v)&&v[0]<v[1]&&v[1]<v[2];
@@ -1925,6 +1938,10 @@ export function trialMenu(course,onReset,hooks={}){
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
   on('retry',()=>retry(true));
   on('photo',photo);
+  // Tools/theatre.js: replay and share on the results, photo mode on pause.
+  on('replay',()=>hooks.replay?.());
+  on('share',()=>hooks.share?.());
+  on('pphoto',()=>hooks.photo?.('paused'));
   function details(show){
     screens.finished.classList.toggle('expanded',show);
     get('details').querySelector('span').textContent=show?'Back':'Details';
@@ -1984,6 +2001,7 @@ export function trialMenu(course,onReset,hooks={}){
     item.click();
   }
   function goBack(){
+    if(external[visible()]?.back?.())return;
     if(leave())return;
     if(state==='finished')details(false);
     if(state==='paused')pause();
@@ -1996,6 +2014,7 @@ export function trialMenu(course,onReset,hooks={}){
   // next render, before the browser clears its drawing buffer.
   function photo(){
     if(state!=='finished'||photoPending)return;
+    if(hooks.photo?.('finished'))return;
     photoPending=true;
     root.classList.add('shutter');
   }
@@ -2043,6 +2062,7 @@ export function trialMenu(course,onReset,hooks={}){
     // R restarts from the title, pause and results (Tools/play.js calls retry). L still switches the light.
     if(!typing&&(e.code==='KeyR'&&!overlay||e.code==='KeyL'))return;
     e.stopImmediatePropagation();
+    if(external[ui]?.keys?.(e))return;
     const stale=e.repeat&&(downAt.get(e.code)??-Infinity)<openedAt;
     if(e.code==='Tab'){e.preventDefault();if(!stale)moveFocus(e.shiftKey?-1:1);return;}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&!typing)e.preventDefault();
@@ -2109,6 +2129,7 @@ export function trialMenu(course,onReset,hooks={}){
     heldDir=dir;
     if(!root.dataset.input&&(dir||pad.buttons.some(k=>k?.pressed)))inputDevice(true);
     if(!ui)return pad;
+    if(external[ui]?.pad?.(pad,input,dt))return pad;
     // A direction held since before this screen opened (steering over the
     // line) waits for release.
     if(padBlock&&dir)return pad;
@@ -2130,6 +2151,7 @@ export function trialMenu(course,onReset,hooks={}){
     return pad;
   }
   function horizontalInput(x,ui,repeating){
+    if(external[ui]?.horizontal){external[ui].horizontal(x,repeating);return;}
     if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
@@ -2447,7 +2469,7 @@ export function trialMenu(course,onReset,hooks={}){
     }
     if(!practising&&complete){
       const date=Date.now();
-      hooks.finish?.(raw,record&&!wet,pens.slice(),date);
+      hooks.finish?.(raw,record&&!wet,pens.slice(),date,total);
       game.ghosts?.sync(best?.[2],bestWalls);
       history.push({date,time:total,sectors:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
         light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid});
@@ -2677,5 +2699,7 @@ export function trialMenu(course,onReset,hooks={}){
       actions=listActions('rooms').filter(el=>!el.closest('[hidden]')&&!el.disabled);
       if(!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
     },
-    game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings};
+    game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
+    // Tools/theatre.js: its own screens over the results and the pause menu.
+    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch};
 }
