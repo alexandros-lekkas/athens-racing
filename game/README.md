@@ -17,3 +17,20 @@ Open `dist/index.html` for offline play. To generate the public pages locally ru
 The runtime and course data come from Vouliagmeni revision `2097184f`. The four included models in `Generated/` are build inputs. No private photos, agent history or sibling checkout are needed. The cover is a frame from the game.
 
 Map data © OpenStreetMap contributors, ODbL 1.0. Elevations from EU-DEM v1.1 via OpenTopoData. See [credits and model provenance](LICENSING.md) and [audio sources](docs/audio-sources.md).
+
+## Multiplayer
+
+Pause with Escape, open Multiplayer and choose Host race. Rooms are private by default. Share the invite or code, or enable Public room before hosting. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch. Leaving via Leave room offers hosting to the next driver. An abrupt host disconnect can end the room.
+
+Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown and self-reported results. Cars pass through each other. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol.
+
+The packaged Worker uses a hibernating SQLite-backed Durable Object for discovery and WebRTC signaling at /play/api/rooms. No account, game server, TURN fallback or persistent room database is required. Solo play does not contact this endpoint. The browser uses Cloudflare STUN and direct peers may learn each other's network addresses. Some networks prevent a direct connection. Keep the Worker on a free plan if charges are unacceptable. Quotas and outages can prevent creating or joining rooms.
+
+After building and packaging, run these in game/ with Wrangler installed for local testing.
+
+```sh
+wrangler d1 execute DB --local --config .scratch/play-release/wrangler.json --file Tools/leaderboard/schema.sql
+wrangler dev --local --config .scratch/play-release/wrangler.json --port 9647
+# In a second terminal
+bash ../tools/browser-slot.sh node Tests/rooms-browser.mjs http://127.0.0.1:9647
+```

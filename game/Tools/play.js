@@ -1,3 +1,4 @@
+import {installRooms} from './rooms.js';
 import {touchDrive} from "./touch-drive.js";
 import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
@@ -714,7 +715,7 @@ async function play(){
  const blockedBinding=e=>(e.code==='KeyT'||e.code==='KeyV'||e.code==='Backspace')&&
   (e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.target?.isContentEditable||
    e.target?.matches?.('input,textarea,select'));
- addEventListener('keydown',e=>{if(e.code!=='KeyV'&&!e.repeat)physical.add(e.code);},true);
+ addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;if(e.code!=='KeyV'&&!e.repeat)physical.add(e.code);},true);
  addEventListener('keyup',e=>physical.delete(e.code),true);
  addEventListener('blur',()=>physical.clear());
  const rehold=(now=performance.now())=>{for(const code of physical)driver.edge(code,true,now);};
@@ -916,7 +917,7 @@ async function play(){
  }
  // Registered in the capture phase before trial.js, whose menu filter would
  // otherwise swallow B. While it runs, Esc or any driving key stops it.
- addEventListener('keydown',e=>{
+ addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;
   if(e.target.closest?.('input,textarea'))return;
   if(bench&&(e.code==='Escape'||keys.includes(e.code))){e.preventDefault();e.stopImmediatePropagation();stopBench();return;}
   if(e.code!=='KeyB'||e.repeat)return;
@@ -957,6 +958,7 @@ async function play(){
  }
  phantom.visible=false;
  scene.add(phantom);
+ const rooms=trial.game.rooms=installRooms({trial,scene,phantom,T});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  wheelBatches(wheels,quality,probe.texture);
@@ -981,7 +983,7 @@ async function play(){
   get count(){return {state:trial.state,remaining:trial.remaining,open:grid.open,phase:grid.phase,waited:Math.round(grid.waited),rehearsed:rehearsal.done};},
   trace(){const c=camera,q=c.quaternion,p=lastPose??drive.pose();return [c.position.x,c.position.y,c.position.z,q.x,q.y,q.z,q.w,c.fov,car.position.y,p.bodyPitch,p.pitch+p.groundPitch,p.axleUp,p.speed,mode,intro.active?1:0,car.position.x,car.position.z];}};
  const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','Space','KeyQ','KeyE','KeyG','KeyX','KeyV'];
- addEventListener('keydown',e=>{
+ addEventListener('keydown',e=>{if(document.querySelector('#peer dialog[open]'))return;
   if(blockedBinding(e))return;
   if(e.code==='KeyV'&&!e.repeat)physical.add(e.code);
   if(e.code==='KeyT'||e.code==='Backspace'){
@@ -1138,7 +1140,8 @@ async function play(){
   fx.update(p,patches,motionDt,isDay);
   rumble.update(p,motionDt);
   if(trial.state==='running')ghost.record(drive.clock,p);
-  const lead=state==='running'?ghost.at(drive.clock):null;
+  rooms.frame(t,p,drive.clock);
+  const lead=state==='running'&&!rooms.active?ghost.at(drive.clock):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
   if(lead){phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);}
@@ -1286,7 +1289,7 @@ async function play(){
    document.body.dataset.ready='1';
    // The title was display:none while loading. Accept the first arrow key
    // immediately, even when the next software-rendered frame takes seconds.
-   if(trial.view==='menu'&&publicEntry){
+   if(trial.view==='menu'&&publicEntry&&!rooms.invited){
     // The public entry skips Start: the loading screen stays up until the count can begin (the start gate).
     // Resume suspended audio on a real gesture.
     addEventListener('pointerup',()=>motor.start(),{once:true,capture:true});
@@ -1295,7 +1298,8 @@ async function play(){
    }
    else{
     show(1,'Ready');
-    if(trial.view==='menu'&&document.activeElement===document.body)$('#trial-start').focus({preventScroll:true});
+    if(rooms.invited)rooms.open();
+    else if(trial.view==='menu'&&document.activeElement===document.body)$('#trial-start').focus({preventScroll:true});
    }
    checkProbe='first frame';
    profile.first=profile.step('first frame');

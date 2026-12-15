@@ -50,6 +50,8 @@ worker = os.path.relpath(Path('Tools/leaderboard/worker.js').resolve(), base.res
 config = dict(name='vouliagmeni-play', compatibility_date='2026-12-01',
               workers_dev=False, preview_urls=False, main=worker,
               assets=dict(directory='./assets', binding='ASSETS', html_handling='drop-trailing-slash', run_worker_first=['/play/api/*']),
+              durable_objects=dict(bindings=[dict(name='ROOMS', class_name='RoomDirectory')]),
+              migrations=[dict(tag='rooms-v1', new_sqlite_classes=['RoomDirectory'])],
               d1_databases=[DATABASE],
               routes=[dict(pattern=host, custom_domain=True) for host in ('athensracing.com', 'www.athensracing.com')])
 (base/'wrangler.json').write_text(json.dumps(config))

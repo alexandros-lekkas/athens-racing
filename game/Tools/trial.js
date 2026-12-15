@@ -1170,7 +1170,7 @@ export function trialMenu(course,onReset,hooks={}){
     return ghosts.row.options[['best','last','next','off'].indexOf(ghosts.kind)];
   }
   const timing=game.timing={predicted:null};
-  game.practice=sector=>{session.start(sector);retry(true);};
+  game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();session.start(sector);retry(true);};
 
   const GO='<i class="key go" data-k="A"></i>';
   const word=(id,art,label,cls='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${GO}</button>`;
@@ -1568,7 +1568,8 @@ export function trialMenu(course,onReset,hooks={}){
     sound('select');
     retry(false);
   }
-  function retry(quick=true){
+  function retry(quick=true,online=false){
+    if(game.rooms?.active&&!online)return game.rooms.open();
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
@@ -1729,7 +1730,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('resume',pause);
   on('restart',()=>retry(true));
   on('psettings',()=>enter('settings','trial-psettings'));
-  on('quit',()=>ask('Leave this run?',menu,'Leave',null,'menu'));
+  on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
   on('retry',()=>retry(true));
   on('photo',photo);
   function details(show){
@@ -1738,7 +1739,7 @@ export function trialMenu(course,onReset,hooks={}){
     get('details').setAttribute('aria-expanded',String(show));
   }
   on('details',()=>details(!screens.finished.classList.contains('expanded')));
-  on('menu-button',menu);
+  on('menu-button',()=>game.rooms?.active?game.rooms.open():menu());
   function showDevice(pad){
     get('keys-screen').querySelector('.blk').innerHTML=icon(pad?'controls':'keyboard');
     get('keys').dataset.device=pad?'pad':'keys';
@@ -1830,6 +1831,7 @@ export function trialMenu(course,onReset,hooks={}){
   // throttle held over the line) never navigate it by key repeat.
   const held=new Set(),downAt=new Map();
   addEventListener('keydown',e=>{
+    if(game.rooms?.modal)return;
     if(!e.repeat){held.add(e.code);downAt.set(e.code,performance.now());}
     if(root.dataset.input)inputDevice(false);
     const ui=visible(),typing=typingIn(e.target);
@@ -2088,7 +2090,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(state==='countdown'){
       if(!(dt>0))return;
       if(pending){pending=false;beat(String(beatNow()));get('lights').classList.remove('off');}
-      remaining-=dt;
+      remaining=game.rooms?.countdown()??remaining-dt;
       if(remaining<=1e-8){
         drive.timing=true;
         beat('go');
@@ -2210,6 +2212,7 @@ export function trialMenu(course,onReset,hooks={}){
     const budget=hitLimit(raw);
     const invalid=(!practising||index>=0)&&budgetHits()>budget;
     const counts=!practising&&complete&&!invalid;
+    if(counts)game.rooms?.finish(total);
     const record=counts&&(!previous||ms(total)<ms(previous[2]));
     const sectors=index>=0?[0,1,2].map(i=>i===index?total:NaN):marks.map((t,i)=>t-sectorStart(i));
     // Sector colours: purple a best sector, green faster than the last run,
@@ -2373,12 +2376,12 @@ export function trialMenu(course,onReset,hooks={}){
     // A screen always has a focused word: the title's words appear with the
     // first drawn frame, and the title comes back from a benchmark while the
     // interface is still hidden.
-    if(document.body.dataset.ready){
+    if(document.body.dataset.ready&&!game.rooms?.modal){
       const v=visible();
       if(!v||root.contains(document.activeElement))unfocused=0;
       else if(++unfocused>2){unfocused=0;open(v);}
     }
-    pollPad(dt);
+    if(!game.rooms?.modal)pollPad(dt);
     if(state==='finished')resultsAge+=dt;
     if(counting){
       counting.t+=dt;
@@ -2443,5 +2446,5 @@ export function trialMenu(course,onReset,hooks={}){
       if(state==='countdown'||state==='paused'&&prior==='countdown')return pending?0:lightCount();
       return (state==='running'||state==='paused')&&green>0?-1:0;
     },
-    game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,menu,settings};
+    game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings};
 }

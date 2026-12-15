@@ -1,3 +1,4 @@
+export {RoomDirectory} from './rooms.js';
 // The leaderboard API of athensracing.com/play, run in front of the static
 // game by the `vouliagmeni-play` Worker (Tools/leaderboard/package.py writes
 // its wrangler.json: `run_worker_first` covers /play/api/* only, so every other
@@ -99,6 +100,11 @@ export default {
     if(url.hostname!=='athensracing.com'&&url.hostname.endsWith('athensracing.com')||!(url.pathname==='/play'||url.pathname.startsWith('/play/')))
       return Response.redirect('https://athensracing.com/play',302);
     if(!url.pathname.startsWith('/play/api/'))return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
+    if(url.pathname==='/play/api/rooms'){
+      if(request.headers.get('Origin')!==url.origin)return json({error:'origin'},403);
+      if(!env.ROOMS)return busy(503);
+      return env.ROOMS.get(env.ROOMS.idFromName('vouliagmeni-v1')).fetch(request);
+    }
     try{return await api(request,env,ctx,url);}
     catch(e){console.error('api',e?.message);return busy(503);}
   },
