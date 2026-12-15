@@ -166,6 +166,7 @@ export class WorldSound {
     this.body.reset();
     this.nextKerb = this.nextProp = this.nextVent = this.nextPass = 0;
     this.station = null;
+    this.inWater = false;
   }
 
   async decode(get) {
@@ -185,6 +186,15 @@ export class WorldSound {
       const t = i/c.sampleRate;
       const phase = 2*Math.PI*(52*t+2.52*(1-Math.exp(-t/.04)));
       samples[i] = (Math.sin(phase)+.18*Math.sin(3*phase))*ramp(t,0,.008)*(1-ramp(t,.056,.145));
+    }
+    // A short, dark slap opening into finer spray.
+    const splash=this.buffers.splash=c.createBuffer(1,c.sampleRate,c.sampleRate);
+    const spray=splash.getChannelData(0);
+    let low=0;
+    for(let i=0;i<spray.length;i++){
+      const t=i/c.sampleRate;
+      low+=(Math.random()*2-1-low)*(.08+.35*ramp(t,.04,.3));
+      spray[i]=low*ramp(t,0,.009)*(1-ramp(t,.02,.99))*(1.5-ramp(t,.02,.24));
     }
     const at = this.motor.ctx.currentTime;
     for (const [key, {source, name}] of Object.entries(this.voices)) {
@@ -288,7 +298,12 @@ export class WorldSound {
   update(inside, pose, pops) {
     const p = pose || empty, m = this.motor, v = m.v, a = this.voices;
     m.target[this.route] = p.environment?.paused ? 0 : 1;
-    const speed = unit(v/60), moving = ramp(v,0,4);
+    if(p.submerged&&!this.inWater){
+      this.shot('splash','place',.85,1,0);
+      this.shot('pulse','contact',.45,.78,0);
+    }
+    this.inWater=!!p.submerged;
+    const speed = unit(v/60), moving = p.submerged?0:ramp(v,0,4);
     let gravel = 0, dirt = 0, kerb = 0, front = 0, rear = 0;
     let gSide = 0, dSide = 0, kSide = 0;
     // ContactWorld wheel order FL FR RL RR. Paving still rolls, sand and

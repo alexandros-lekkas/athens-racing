@@ -68,6 +68,7 @@ export const KINDS={
   rock:      {mass:Infinity,breakJ:Infinity,e:.03,mu:.6,sound:'wall'},
   // Freestanding filled modules slide and rotate, unlike concrete dividers.
   waterBarrier:{mass:430,breakJ:Infinity,e:.015,mu:.55,dynamic:true,sound:'wall'},
+  rail:      {mass:Infinity,breakJ:Infinity,e:.06,mu:.27,sound:'wall'},
   barrier:   {mass:Infinity,breakJ:Infinity,e:.02,mu:.45,sound:'wall'},
 };
 // The side boundaries (Tools/colliders.js limit and limitKind): guard rail,
@@ -283,6 +284,36 @@ export class ContactWorld{
     return out;
   }
   // A rigid thing. Circle: r; box: yaw, hl (half length along yaw), hw.
+  addRail(lo,hi,a,b){
+    const x=b[0]-a[0],y=b[2]-a[2],length=Math.hypot(x,y);
+    if(length<.01)return;
+    const beam=this.add('rail',(a[0]+b[0])/2,(a[2]+b[2])/2,{
+      yaw:Math.atan2(y,x),hl:length/2+.015,hw:.09,z:(a[1]+b[1])/2,s:(lo+hi)/2,run:true});
+    const last=this.bodies[beam.id-1];
+    if(last?.kind==='rail'&&Math.hypot(last.x+last.hl*last.c-a[0],last.y+last.hl*last.sn-a[2])<.18){
+      last.seam|=2;beam.seam=1;
+    }
+    return beam;
+  }
+  // Yield locally. Only speed into the beam can tear out a span.
+  deformRail(b,C,broken,depth){
+    const radius=broken?4.4:3.2;
+    for(let i=Math.max(0,b.id-12);i<=Math.min(b.id+12,this.bodies.length-1);i++){
+      const q=this.bodies[i];
+      if(q.kind!=='rail'||q.down)continue;
+      const x=q.x-C.px,y=q.y-C.py,d=Math.abs(x*b.c+y*b.sn);
+      if(d>radius||Math.abs(y*b.c-x*b.sn)>.95)continue;
+      if(broken){
+        q.down=true;
+        if(q.seam&1)this.bodies[i-1].seam&=~2;
+        if(q.seam&2)this.bodies[i+1].seam&=~1;
+      }else{
+        const push=depth*(.5+.5*Math.cos(Math.PI*d/radius));
+        q.x-=C.nx*push;q.y-=C.ny*push;
+      }
+    }
+    this.mark(MARK.railDent,C.px,C.py,b.z,-C.nx,-C.ny,depth,broken?1:0);
+  }
   add(kind,x,y,{r=0,yaw=0,hl=0,hw=0,h=1,z=null,s=null,src=null,mass,breakJ,run=false}={}){
     const K=KINDS[kind];
     if(!K)throw Error('unknown collider kind '+kind);
@@ -352,6 +383,7 @@ export class ContactWorld{
       const lo=Math.max(0,Math.floor((b.s-b.reach-1)/BUCKET)),hi=Math.min(count-1,Math.floor((b.s+b.reach+1)/BUCKET));
       for(let k=lo;k<=hi;k++)lists[k].push(b);
     }
+    for(const b of this.bodies)if(b.kind==='rail')b.originalSeam=b.seam;
     this.grid=lists;
     const il=Array.from({length:count},()=>[]);
     for(const b of this.islands){
@@ -367,6 +399,7 @@ export class ContactWorld{
   reset(){
     for(const b of this.bodies){
       if(b.s!==b.s0)this.reindex(b,b.s0);
+      if(b.kind==='rail')b.seam=b.originalSeam;
       b.down=!!b.gone;b.x=b.x0;b.y=b.y0;b.yaw=b.yaw0;b.c=Math.cos(b.yaw);b.sn=Math.sin(b.yaw);
       b.vx=b.vy=b.w=b.rock=0;b.touch=0;
     }
@@ -414,6 +447,7 @@ export class ContactWorld{
     this.clearCar(car);
   }
   clearCar(car){
+    car.coast=null;
     car.kerbs=car.hits=car.knocked=car.recovered=car.recoverPenalty=0;
     this.repair(car);
   }
@@ -523,10 +557,13 @@ export class ContactWorld{
       car.inContact=touching;
     }
     // 3. Rails, walls and banks along the road: the barrier model, last, so a boundary is never crossed.
-    this.edges(car,dt,prior);
+    if(this.terrain){
+      car.onEdge=car.lastContact?.kind==='rail'&&!car.lastContact.down;
+      car.edgeKind=car.onEdge?'rail':'';
+    }else this.edges(car,dt,prior);
     // At a narrowing the edge correction can shove the car through a post.
     // Keep the collision impulses on isolated corrections.
-    if(this.grid&&car.onEdge&&prior.s!=null&&this.overlap(car,this.edgeOverlap).depth>.12){
+    if(!this.terrain&&this.grid&&car.onEdge&&prior.s!=null&&this.overlap(car,this.edgeOverlap).depth>.12){
       car.s=prior.s;car.offset=prior.offset;car.relativeYaw=prior.relativeYaw;
       // A sustained wedge rejects every displacement. Do not let the
       // drivetrain build speed against it and lock out reverse.
@@ -794,7 +831,11 @@ export class ContactWorld{
     const fresh=car.lastContact!==b;
     if(vn<0){
       const stop=-(resting?1:1+b.e)*vn/(kN+(mobile?inv:0));
-      if(b.breakJ<Infinity&&!b.dynamic&&stop>b.breakJ){
+      if(b.kind==='rail'&&vn < -16){
+        // Plastic work takes a fixed share of normal kinetic energy.
+        j=(-vn-Math.sqrt(vn*vn-15*15))/kN;
+        broke=true;
+      }else if(b.breakJ<Infinity&&!b.dynamic&&stop>b.breakJ){
         // It gives way: the car pays to snap it and to throw its mass.
         const free=-(1+b.e)*vn/(kN+inv);
         j=Math.min(stop,b.breakJ+free);
@@ -854,7 +895,13 @@ export class ContactWorld{
       this.stats.hits++;
       const K=KINDS[b.kind];
       if(fresh||dv>.3)this.impact(car,K.sound,dv,C.px,C.py,z,b.kind);
-      if(broke){
+      if(b.kind==='rail'){
+        if(broke||fresh&&vn < -3){
+          this.deformRail(b,C,broke,clamp(-vn*.04,.12,.58));
+          if(broke){this.stats.breaks++;car.knocked++;}
+        }
+        if(!broke&&Math.abs(vt)>2)this.mark(MARK.railScrape,C.px,C.py,b.z+.45,-nx,-ny,Math.abs(vt),dv);
+      }else if(broke){
         b.down=true;this.stats.breaks++;car.knocked++;
         // The thing takes the car's velocity at the point, a little more,
         // and a kick up and a spin from where it was hit.
@@ -1512,6 +1559,7 @@ export class ContactWorld{
       if(b.down)continue;
       if(this.sweep(b)&&this.hit.depth>worst){worst=this.hit.depth;what=b;}
     }
+    if(this.terrain){out.depth=worst;out.what=what;return out;}
     const cy=Math.cos(car.relativeYaw),sy=Math.sin(car.relativeYaw);
     for(let side=-1;side<=1;side+=2)for(let c=0;c<4;c++){
       const lx=c&1?CAR.front:CAR.rear,ly=c&2?CAR.half:-CAR.half;
@@ -1689,6 +1737,7 @@ export class ContactWorld{
       const exit=this.pinExit(car);
       if(exit){s=exit.s;offset=exit.offset;}
     }
+    car.coast=null;
     car.s=s;
     const f=this.frame(car.s);
     const lane=car.laneAt?car.laneAt(car.s):Math.max(1.6,f.w-1.75);

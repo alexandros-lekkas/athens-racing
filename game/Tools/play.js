@@ -962,6 +962,7 @@ async function play(){
  scene.add(phantom);
  const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
+ let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  wheelBatches(wheels,quality,probe.texture);
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
@@ -1121,6 +1122,10 @@ async function play(){
   a.set(p.x,p.z+.012+p.groundLift,p.y);car.rotation.set(p.groundRoll,-p.yaw,p.pitch+p.groundPitch,'YXZ');
   // Contact lane: each wheel on its own ground (a kerb, the verge).
   for(let i=0;i<4;i++)wheels[i].position.y=hubY[i]+(p.wheelLift?.[i]??0);
+  if(p.submerged&&!splashed){
+   for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
+  }
+  splashed=!!p.submerged;
   wreck.update(started&&state!=='paused'?dt:0,p);colliders?.update(p.s);
   axles.position.set(p.axleForward,p.axleUp,0);
   axles.rotation.z=p.axlePitch;
@@ -1180,6 +1185,11 @@ async function play(){
    camera.lookAt(mode===1?place(12,T.MathUtils.lerp(-1.00,-.38,framing),-.05):place(mode===0?3.5:0,.72,0));
    if(mode===1&&!inspecting)look.head(camera,car);
   }
+  if(p.submerged&&!inspecting){
+   // Watch the car disappear from above the waterline, even in cockpit view.
+   camera.position.set(a.x-6*Math.cos(p.yaw),3.2,a.z-6*Math.sin(p.yaw));
+   camera.lookAt(a.x,0,a.z);
+  }
   if(inspecting){
    const bearing=heading*Math.PI/180;
    // Keep the original centreline view available for matching dated panoramas.
@@ -1202,7 +1212,7 @@ async function play(){
   cabinView=inside&&!inspecting&&!replay.active;
   p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
    paused:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
-   throttle:p.finished?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw)};
+   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw)};
   p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
   if(!motor.data)amb.update(p,dt,p.environment); // #synth comparison only. UI stays on amb.ui.

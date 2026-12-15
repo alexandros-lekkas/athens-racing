@@ -96,24 +96,27 @@ export function debris(scene,world,{road,puffs=null}={}){
   }
   // Rails bend where they were hit: the beam and post tops within 3 m pushed back.
   const railMeshes=[];
-  road?.traverse(o=>{if(o.isMesh&&/^(Course edges|Street furniture)/.test(o.name)){o.geometry.computeBoundingBox?.();railMeshes.push(o);}});
+  road?.traverse(o=>{if(o.isMesh&&/^(Course edges|Street furniture|Galvanised steel)/.test(o.name)){o.geometry.computeBoundingBox?.();railMeshes.push(o);}});
   const dents=[];
-  function dentRail(x,y,z,dx,dy,depth){
+  function dentRail(x,y,z,dx,dy,depth,broken){
+    const radius=broken?6.5:3.2;
     const tx=-dy,ty=dx,P=_dp.set(x,z,y);
     for(const mesh of railMeshes){
       const bb=mesh.geometry.boundingBox;
-      if(!bb||P.x<bb.min.x-4||P.x>bb.max.x+4||P.z<bb.min.z-4||P.z>bb.max.z+4)continue;
+      if(!bb||P.x<bb.min.x-radius||P.x>bb.max.x+radius||P.z<bb.min.z-radius||P.z>bb.max.z+radius)continue;
       const pos=mesh.geometry.attributes.position,A=pos.array;
       let lo=Infinity,hi=-1;const saved=[];
       for(let v=0;v<pos.count;v++){
         const ax=A[v*3]-x,ay=A[v*3+2]-y,h=A[v*3+1]-z;
-        if(h<.18||h>1.05)continue;
+        if(h<(broken ? .07 : .18)||h>1.25)continue;
         const along=ax*tx+ay*ty,across=ax*dx+ay*dy;
-        if(Math.abs(along)>3.2||across<-.45||across>.5)continue;
+        if(Math.abs(along)>radius||Math.abs(across)>.85)continue;
         const w=(.5+.5*Math.cos(Math.PI*along/3.2))*(h<.45?(h-.18)/.27*.6:.6+.4*Math.min(1,(h-.45)/.4));
-        const push=depth*w;
+        // Fold the torn beam and posts flat, leaving bent ends at the gap.
+        const fold=broken?Math.min(1,(radius-Math.abs(along))/2):0;
+        const push=broken?fold*h:depth*w;
         saved.push(v,A[v*3],A[v*3+1],A[v*3+2]);
-        A[v*3]+=dx*push;A[v*3+2]+=dy*push;A[v*3+1]-=.15*push;
+        A[v*3]+=dx*push;A[v*3+2]+=dy*push;A[v*3+1]-=broken?fold*(h+.08):.15*push;
         lo=Math.min(lo,v);hi=Math.max(hi,v);
       }
       if(hi>=0){pos.addUpdateRange(lo*3,(hi-lo+1)*3);pos.needsUpdate=true;dents.push([pos,saved]);}
@@ -136,8 +139,8 @@ export function debris(scene,world,{road,puffs=null}={}){
       }
       else if(e.type===MARK.railDent){
         const zr=road?world.frame(world.project(e.x,e.y,p?.s??0,_pr).s,_f).z:e.z;
-        dentRail(e.x,e.y,zr,e.dx,e.dy,e.a);
-        if(puffs)puffs.burst('sparks',5,e.x,zr+.6,e.y,-e.dx*2,2,-e.dy*2,3,zr);
+        dentRail(e.x,e.y,e.z,e.dx,e.dy,e.a,e.b);
+        if(puffs)puffs.burst('sparks',e.b?24:5,e.x,zr+.6,e.y,-e.dx*2,2,-e.dy*2,3,zr);
       }
       else if(e.type===MARK.skid||e.type===MARK.stain){
         const zr=world.frame(world.project(e.x,e.y,p?.s??0,_pr).s,_f).z+.012;

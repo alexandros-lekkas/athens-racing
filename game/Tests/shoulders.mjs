@@ -57,3 +57,38 @@ assert.deepEqual(hit('car','car',9),['crunch','pulse']);
 assert.deepEqual(hit('bollard','cone',.1),['plastic']);
 assert.deepEqual(hit('kerb','kerb',1),['kerbHit']);
 console.log('PASS impact material, pan, scrape, gain and duplicate suppression');
+
+// A straight coastal road with a drop into the sea. A high tangential
+// speed mustn't tear the rail, and a retry must restore its original seams.
+const coastPoints=points.map(([x,y])=>[x,y,4,2]);
+function shoreline(speed,angle,rail=true){
+  const w=new ContactWorld(coastPoints,{urban:()=>false});
+  w.terrain=(x,y)=>y<12?4:-1;
+  w.shore=coastPoints.map(()=>12);
+  if(rail)for(let i=0;i<240;i+=2)w.addRail(i,i+2,[i,4,8],[i+2,4,8]);
+  w.finish();
+  const d=new Drive(coastPoints);
+  d.attachWorld(w);
+  d.s=61;d.offset=4;d.relativeYaw=angle;d.speed=d.wheelSpeed=speed;d.timing=true;
+  return d;
+}
+const skim=shoreline(40,.14);
+for(let i=0;i<180;i++)skim.tick(1/120);
+assert.ok(skim.speed>30&&skim.offset<7.1&&!skim.world.bodies.some(b=>b.down));
+for(const rail of [true,false]){
+  const d=shoreline(rail?28:14,Math.PI/2,rail);
+  const seams=d.world.bodies.map(b=>b.seam);
+  let falling=false,depth=0;
+  for(let i=0;i<950&&!d.recovered;i++){
+    d.tick(1/120,{throttle:1});
+    if(d.coast?.airborne&&d.pose().z>1&&d.offset>12)falling=true;
+    if(d.coast?.wet)depth=Math.max(depth,-d.pose().z);
+  }
+  assert.ok(falling&&depth>2);
+  assert.equal(d.recovered,1);
+  assert.ok(!d.coast&&d.offset<6);
+  assert.equal(d.world.bodies.some(b=>b.down),rail);
+  d.reset();
+  assert.ok(d.world.bodies.every((b,i)=>!b.down&&b.seam===seams[i]));
+}
+console.log('PASS glancing rail, breach, open cliff, fall, sinking, recovery and retry');

@@ -21,7 +21,7 @@ import {VEHICLE_SIZES} from './props.js';
 import {trunkContact} from './course-flora.js';
 import {STREET} from './course-street.js';
 import {capeField,capeLeftKerb} from './road-cape.js';
-import {baked,current,OPPOSING_RANGE,opposingAt,CAPE} from './road-real.js';
+import {baked,current,OPPOSING_RANGE} from './road-real.js';
 import {SLICE_RAIL,sliceMedian} from './road-joins.js';
 import {frameAt} from './road-kit.js';
 import {lotWalls} from './town-ground.js';
@@ -288,7 +288,29 @@ export function courseColliders(road,course,{reach=REACH}={}){
 
   // ------------------------------------------------ street furniture (course-street.js)
   const ST=road.userData.street;
-  for(const it of ST?.solids||[])streetSolid(world,add,meshes,it,counts);
+  for(const it of ST?.solids||[]){
+    if(it.type==='guard_rail'&&!/new jersey|concrete barrier|concrete parapet/i.test(it.detail))continue;
+    streetSolid(world,add,meshes,it,counts);
+  }
+
+  // Two-sided finite beams. A car behind one can drive along its back
+  // and rejoin through a gap. The sampled limits remain for route queries.
+  world.terrain=groundAt;
+  world.shore=course.shore;
+  for(const beams of [CR.beams,ST?.beams])for(const beam of beams||[])world.addRail(...beam);
+  if(world.sliceRail){
+    const point=s=>{
+      const u=world.sliceLimit(s)+.06,f=world.frame(s);
+      return [f.x-u*f.ty,f.z,f.y+u*f.tx];
+    };
+    for(let i=1;i<world.sliceRail.length;i++){
+      const [lo,,steel]=world.sliceRail[i-1],hi=world.sliceRail[i][0];
+      if(steel)for(let a=lo;a<hi;a+=2){
+        const b=Math.min(a+2,hi);
+        world.addRail(a,b,point(a),point(b));
+      }
+    }
+  }
 
   world.finish();
   world.counts=counts;
@@ -381,23 +403,9 @@ function streetSolid(world,add,meshes,it,counts){
 }
 function rowSolid(world,add,it,atoms,pos,minY,foot,src,kind,gap,counts){
   if(kind==='building'||kind==='wall'||kind==='barrier'&&it.type!=='guard_rail'){binned(world,add,it,pos,minY,kind);return;}
-  const edge=it.type==='guard_rail'&&Math.abs(it.u)>world.W[world.index(it.s)]-1.5;
   for(const [v0,v1,i0,i1] of group(atoms,pos,gap)){
     const f=foot(v0,v1,minY);
     if(!f)continue;
-    if(edge){
-      // A rail along the road edge: part of the side's boundary, answered
-      // like the course's own rails (rear-drive.js edgeContact).
-      // The beam's face is 0.1 m inside the item's line (railRun); 6 cm more
-      // for the car's rounded flank at beam height and the beam's chords.
-      const pr=world.project(f.x,f.y,f.s,{s:0,u:0}),k=pr.u<0?0:1,inner=Math.abs(it.u)-.1+.06;
-      for(let t=pr.s-f.hl;t<=pr.s+f.hl;t+=world.step2){
-        const i=world.index(t);
-        if(inner<world.limit[k][i]){world.limit[k][i]=inner;world.limitKind[k][i]=1;}
-      }
-      counts.rail=(counts.rail||0)+1;
-      continue;
-    }
     const s=src(v0,v1,i0,i1);
     if(kind==='bollard'||kind==='delineator'||kind==='sign'||kind==='pole')add(kind,f.x,f.y,{r:Math.max(.04,Math.max(f.hl,f.hw)),s:f.s,src:s});
     else add(kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:Math.max(f.hw,.08),s:f.s,src:kind==='wall'||kind==='barrier'?null:s});
@@ -464,20 +472,6 @@ function capeSolids(world,CR,counts,reach){
       world.limit[0][i]=world.W[i]+.36;world.limitKind[0][i]=1;
     }
     counts.capeRail=(counts.capeRail||0)+1;
-  }
-  // The opposing roadway's pair of rails (behind ours; solid all the same):
-  // 3 m pieces of the beam line, seamed end to end.
-  for(const r of CR.rails||[]){
-    if(r.cape!=='opposing')continue;
-    let last=null;
-    for(let s=r.from+1.5;s<=r.to-1.5;s+=3){
-      const f=frameAt(frames,s),c=opposingAt(baked(s),f.div);
-      if(c===null){last=null;continue;}
-      const u=c+r.side*(CAPE.opposing.half+.36+.05)-f.cs,wf=world.frame(s);
-      const b=world.add('barrier',wf.x-wf.ty*u,wf.y+wf.tx*u,{yaw:Math.atan2(wf.ty,wf.tx),hl:1.55,hw:.08,s,run:true});
-      if(last){last.seam|=2;b.seam|=1;}
-      last=b;counts.capeRail++;
-    }
   }
   const [A,B]=OPPOSING_RANGE.map(current);
   for(let s=Math.ceil(A/step)*step;s<=B;s+=step){

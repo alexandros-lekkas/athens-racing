@@ -820,7 +820,7 @@ export function courseStreet(road,course,data){
  const chunks=new Map();
  const chunk=s=>{const k=Math.max(0,Math.floor(s/STREET.chunk));
   if(!chunks.has(k))chunks.set(k,{k,solid:new Builder(),paint:new Builder()});return chunks.get(k);};
- const log={items:items.length,drawn:0,byType:{},notes:0,onRoad:[],floating:[],skipped:[],labels:[],lamps:[],built:[],solids:[]};
+ const log={beams:[],items:items.length,drawn:0,byType:{},notes:0,onRoad:[],floating:[],skipped:[],labels:[],lamps:[],built:[],solids:[]};
  // Signal phase: one per junction (signals within 90 m share it).
  const signals=items.filter(i=>i.type==='traffic_light'||i.type==='pedestrian_light'||i.type==='crossing');
  const phases=new Map();
@@ -2539,6 +2539,11 @@ export function courseStreet(road,course,data){
   along(it,2,(s0,s1)=>{
    const g0=median?onRoadAt(s0,u)[1]:at(s0,axis(s0))[1],g1=median?onRoadAt(s1,u)[1]:at(s1,axis(s1))[1];
    const f=frameAt(frames,s0);
+   if(it.type==='guard_rail'){
+    const a=onRoadAt(s0,axis(s0)),b=onRoadAt(s1,axis(s1));
+    a[1]=g0;b[1]=g1;
+    log.beams.push([s0,s1,a,b]);
+   }
    for(const sd of sides){
     const P=(s,g,[h,z])=>{const p=onRoadAt(s,axis(s)+sd*z);return [p[0],g+h,p[2]];};
     for(let i=1;i<profile.length;i++){

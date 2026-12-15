@@ -7,7 +7,7 @@
 
 ## Fixed
 
-- Open verges taper before banks. The left and right shoulders now deflect the car consistently.
+- Open shoulders follow the terrain. Steel rails catch cars from either side, bend and break. Water entry ends in a timed recovery.
 - Contact sounds distinguish soil, light objects, scrapes and hard impacts.
 - Dusk has more ambient light and streetlight halos sit at the lens.
 

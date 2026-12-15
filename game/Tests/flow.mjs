@@ -150,6 +150,37 @@ try{
  // second per scored wall to the drive clock (which includes crash costs).
  await load('norender&debug');
  await p.keyboard.press('Enter');await p.keyboard.down('w');
+ // Exercise both sides of a real beam and a breach on the live course.
+ // Reset before the keyboard test, which starts on the grid.
+ const coast=await p.evaluate(()=>{
+  const {drive:d,world:w}=__debug;
+  const strike=(offset,speed,angle)=>{
+   d.reset();d.s=1550;d.offset=offset;d.relativeYaw=angle;d.speed=d.wheelSpeed=speed;
+   let maxDepth=0,peak=d.offset,low=d.offset;
+   for(let i=0;i<(speed>20?900:90)&&!d.recovered;i++){
+    d.tick(1/120,{});
+    peak=Math.max(peak,d.offset);low=Math.min(low,d.offset);
+    if(d.coast?.wet)maxDepth=Math.max(maxDepth,-d.pose().z);
+   }
+   const rails=w.bodies.filter(b=>b.kind==='rail');
+   return {peak,low,maxDepth,broken:rails.filter(b=>b.down).length,
+    bent:rails.some(b=>b.x!==b.x0||b.y!==b.y0),rescued:d.recovered};
+  };
+  const front=strike(4,9,Math.PI/2),back=strike(12,9,-Math.PI/2),hard=strike(3,36,Math.PI/2);
+  d.reset();
+  return {front,back,hard};
+ });
+ console.log('Coastal rail',coast);
+ assert.ok(coast.front.peak<8&&coast.front.bent&&!coast.front.broken);
+ assert.ok(coast.back.low>8&&!coast.back.broken);
+ assert.ok(coast.hard.broken&&coast.hard.maxDepth>2&&coast.hard.rescued===1);
+ // The unsteered scoring stress test requires a bounded track. Use the
+ // sampled edge fixture only for this run so W reaches every gate.
+ await p.evaluate(()=>{
+  const w=__debug.world;
+  window.liveTerrain=w.terrain;w.terrain=null;
+  for(const b of w.bodies)if(b.kind==='rail')b.gone=b.down=true;
+ });
  // A key acts between frames. A blocked-body exit happens inside a physics
  // step and clears the pin evidence before the HUD sees it. Observe both
  // at the common reset without changing the controls or the simulation.
@@ -331,7 +362,12 @@ try{
  assert.equal(await p.locator('#trial-details span').textContent(),'Back');
  await p.keyboard.press('Enter');
  assert.equal(await p.locator('#trial-details').getAttribute('aria-expanded'),'false');
- // The same course steered by the autopilot: a clean run that counts.
+ // Restore the open course for the complete steered run.
+ await p.evaluate(()=>{
+  const w=__debug.world;
+  w.terrain=window.liveTerrain;
+  for(const b of w.bodies)if(b.kind==='rail')b.gone=b.down=false;
+ });
  await p.keyboard.press('ArrowRight');
  await p.keyboard.press('Enter');
  r=await step(.2);assert.equal(r.state,'countdown','Retry from the results');

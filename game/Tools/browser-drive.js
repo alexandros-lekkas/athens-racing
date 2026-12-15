@@ -1,3 +1,4 @@
+import {coastStep} from './coast.js';
 import {rearDrive, steering, resetHandling, edgeContact} from './rear-drive.js';
 import {Z4, powertrain, cluster, setMode, modeIndex} from './z4.js';
 // Browser port of Source/Vouliagmeni/CoastDrive.h. Route.csv axes, metres and radians.
@@ -176,7 +177,8 @@ export class Drive {
     const {s, speed, contacts, finished, steer} = this;
     const f=this.at(s), chord=this.axleChord(s), pitch=chord.pitch+this.roadPitch;
     return {x:f.x-Math.sin(f.yaw)*this.offset, y:f.y+Math.cos(f.yaw)*this.offset,
-      z:chord.z+this.heave, yaw:f.yaw+this.relativeYaw, pitch,
+      z:(this.coast?.z??chord.z)+this.heave, yaw:f.yaw+this.relativeYaw,
+      pitch:this.coast?.pitch??pitch, submerged:this.coast?.wet||0,
       axleForward:-this.heave*Math.sin(pitch), axleUp:-this.heave*Math.cos(pitch),
       axlePitch:-this.roadPitch,
       bodyPitch:this.bodyPitch, bodyRoll:this.bodyRoll, heave:this.heave,
@@ -191,7 +193,7 @@ export class Drive {
   contactPose() {
     const R = this.ride;
     if (!this.world || !R) return {groundRoll:0, groundPitch:0, groundLift:0, wheelLift:null, impact:null, shake:0};
-    return {groundRoll:-R.r, groundPitch:R.p, groundLift:R.z, wheelLift:R.lift, impact:this.impact, shake:this.shake,
+    return {groundRoll:-R.r-(this.coast?.roll||0), groundPitch:R.p, groundLift:R.z, wheelLift:R.lift, impact:this.impact, shake:this.shake,
       surface:R.surf, kerbs:this.kerbs, hits:this.hits, knocked:this.knocked,
       damage:this.damage, rub:this.damage?.rub ?? 0, stuck:this.stuckTime ?? 0, touching:this.inContact, edge:this.onEdge ? this.edgeKind : ''};
   }
@@ -237,6 +239,20 @@ export class Drive {
     if (!Number.isFinite(this.yawRate)) this.yawRate = 0;
     if (!Number.isFinite(this.speed)) this.speed = 0;
     const origin = this.at(this.s);
+    if(this.coast?.wet||this.coast?.airborne){
+      // Momentum dies out in the water. Keep the race clock running.
+      const drag=this.coast.wet?Math.exp(-2.6*step):1;
+      const scale=Math.max(.5,1-wrap(this.at(this.s+.5).yaw-this.at(this.s-.5).yaw)*this.offset);
+      this.speed*=drag;this.lateral*=drag;this.wheelSpeed*=drag;this.yawRate*=drag;
+      this.s=clamp(this.s+(Math.cos(this.relativeYaw)*this.speed-Math.sin(this.relativeYaw)*this.lateral)*step/scale,0,this.length);
+      this.offset+=(Math.sin(this.relativeYaw)*this.speed+Math.cos(this.relativeYaw)*this.lateral)*step;
+      this.relativeYaw=wrap(this.relativeYaw+origin.yaw-this.at(this.s).yaw);
+      this.clock+=step;
+      this.impact.age+=step;
+      this.shake*=Math.exp(-step/.35);
+      coastStep(this,this.world,step);
+      return;
+    }
     // Switches (paddles, lever, modes, DSC, the parking brake switch) and the
     // gearbox; the switch held while moving is an emergency stop, and the
     // brakes override the accelerator.
@@ -282,6 +298,7 @@ export class Drive {
       // What the driver is doing (a car left to itself is put back; one being driven never is).
       this.contactSteer = Math.abs(steer)+Math.abs(keySteer); this.contactBrake = brake;
       this.world.step(this, step, this.prior);
+      if(this.world.terrain)coastStep(this,this.world,step);
     } else {
       const clearance = this.courseWidth ? this.courseWidth(this.s)-.94 : 6.74 + median(this.s) - .94;
       const contact = Math.abs(this.offset) >= clearance;

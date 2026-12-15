@@ -226,7 +226,7 @@ export function* courseRoadSteps(road,course){
  // flanged posts, sunk and flared terminals at both ends. at(s, f, x) is
  // the signed offset of a point x metres behind the beam face (away from
  // traffic); the seaward runs use railFace, the cape adds its own.
- const railLog=[];
+ const railLog=[],beams=[];
  function guardRail(run,at){
   const [lo,hi]=run;
   const marks=[lo];
@@ -240,6 +240,8 @@ export function* courseRoadSteps(road,course){
    const sa=marks[j],sb=marks[j+1];
    if(sb-sa<1e-6)continue;
    const fa=frameAt(frames,sa),fb=frameAt(frames,sb),qq=parts.at(sa).quad;
+   // Collision follows the same chords, excluding the buried tips.
+   if(railDrop((sa+sb)/2,run)<.55)beams.push([sa,sb,rail(fa,sa,.06,0),rail(fb,sb,.06,0)]);
    const strip=(x,h,y,k,color)=>qq(rail(fa,sa,x,h),rail(fa,sa,y,k),rail(fb,sb,y,k),rail(fb,sb,x,h),color);
    strip(.09,.50,0,.585,steel);
    strip(0,.585,.09,.66,[.19,.21,.23]);
@@ -310,7 +312,7 @@ export function* courseRoadSteps(road,course){
   if(child.isMesh&&child.name==='Mainland'&&slice)sunk+=sinkSeaSheets(child,course);
  });
  // bays, urban and railFace: the kerb and rail lines for Tools/colliders.js (contact lane).
- road.userData.courseRoad={rails:railLog,dashes,gates,mouths:mouthLog,furniture,ending,trimmed,cape,bays,urban,
+ road.userData.courseRoad={rails:railLog,beams,dashes,gates,mouths:mouthLog,furniture,ending,trimmed,cape,bays,urban,
   railFace:(s,run)=>railFace(s,frameAt(frames,s),run),runs,
   get sunk(){return sunk;},frames};
  return road;
