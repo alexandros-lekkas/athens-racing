@@ -29,26 +29,49 @@ try{
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});
  await wait(900);console.log(await state());
  assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight]),[390,844]);
- if(!baseline)assert.equal((await state()).tier,'low');await shot('menu');
+ if(!baseline)assert.equal((await state()).tier,'low');
+ // A phone held upright gets the rotate prompt over the title; turning it removes the prompt.
+ if(!baseline)assert.ok(await page.locator('#touch-rotate').isVisible(),'rotate prompt in portrait');
+ await shot('menu');
  await size(844,390);await shot('landscape');
+ if(!baseline)assert.ok(await page.locator('#touch-rotate').isHidden(),'no prompt in landscape');
  await tap('#trial-start');await shot('lights');
  if(!baseline)assert.ok(await page.evaluate(()=>document.body.hasAttribute('data-intro')),'the first countdown lights up and names the controls');
  await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:26000});
  await shot('drive');
  if(!baseline){
- const gas={...await point(button('ArrowUp')),id:1},right={...await point(button('ArrowRight')),id:2};
+ // Gas held, then a thumb lands in the steering zone and slides 45 px right.
+ const gas={...await point(button('ArrowUp')),id:1},steer={...await point(button('steer')),id:2};
  const touch=(type,...touchPoints)=>c.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints});
- await touch('Start',gas);await wait(1100);await touch('Start',gas,right);await wait(220);
- const moving=await state();console.log(moving);
+ const pad=()=>page.evaluate(()=>__debug.game.touchPad.read());
+ await touch('Start',gas);await wait(1100);await touch('Start',gas,steer);await touch('Move',gas,{...steer,x:steer.x+45});await wait(220);
+ const moving=await state(),analog=await pad();console.log(moving,analog);
  await Promise.all([shot('steering'),wait(600).then(()=>touch('Cancel'))]);
  assert(moving.speed>0&&moving.held===2&&moving.steer>0);
+ assert(analog.steer>.3&&analog.steer<.9&&analog.throttle>.5&&analog.active,'analog steer and gas');
  await wait(300);assert.equal((await state()).held,0);
+ assert.deepEqual(await pad(),{steer:0,throttle:0,brake:0,handbrake:false,active:false},'released');
  if(local){
+  // Feathering: light at the bottom edge, full by 70% of the height.
+  const g=await page.locator(button('ArrowUp')).evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,top:r.y,bottom:r.bottom}});
+  await touch('Start',{x:g.x,y:g.bottom-2,id:1});const light=(await pad()).throttle;
+  await touch('Move',{x:g.x,y:g.bottom-(g.bottom-g.top)*.4,id:1});const half=(await pad()).throttle;
+  await touch('Move',{x:g.x,y:g.top+4,id:1});const floor=(await pad()).throttle;
+  console.log('gas',light,half,floor);
+  assert(light>.2&&light<.35&&half>.55&&half<.8&&floor===1,'gas feathers with finger height');
+  // One finger rolls from gas onto the brake, then slides away and lets go.
   const brake={...await point(button('ArrowDown')),id:1};
-  await touch('Start',gas);await touch('Move',brake);
+  await touch('Move',brake);
   await page.locator(button('ArrowDown')+'.held').waitFor({timeout:2000});
+  const rolled=await pad();assert(rolled.throttle===0&&rolled.brake>.5,'rolled onto the brake');
   await touch('Move',{x:420,y:180,id:1});await page.locator('#touch-drive .held').waitFor({state:'detached',timeout:2000});
   await touch('End');
+  // Two fingers: gas and brake together, then the handbrake held.
+  await touch('Start',{...gas,id:1},{...brake,id:2});const both=await pad();await touch('End');
+  assert(both.throttle>0&&both.brake>0,'multi-touch pedals');
+  await touch('Start',{...await point(button('handbrake')),id:3});const hand=await pad();await touch('End');
+  assert(hand.handbrake&&hand.active,'handbrake held');
+  assert.equal((await pad()).handbrake,false);
  }
  await tap(button('recover'));await wait(400);
  console.log('recovery',await state());
@@ -57,9 +80,28 @@ try{
  await tap('#trial-back');await tap('#trial-resume');await wait(650);
  await tap(button('camera'));await shot('cockpit');console.log(await state());
  assert.equal((await state()).camera,1);
- await tap(button('camera'));await size(390,844);await shot('portrait');
+ // Upright: the prompt pauses the solo run; Play upright dismisses it for the session.
+ await tap(button('camera'));await size(390,844);
+ await page.locator('#touch-rotate').waitFor({timeout:3000});assert.equal((await state()).state,'paused');
+ await shot('portrait-rotate');await tap('#touch-rotate .stay');await tap('#trial-resume');await wait(500);
+ assert.ok(await page.locator('#touch-rotate').isHidden());await shot('portrait');
  await tap(button('pause'));await shot('portrait-pause');
  await tap('#trial-psettings');await shot('portrait-settings');
+ await tap('#trial-back');await tap('#trial-resume');assert.equal((await state()).state,'running');
+ // Touch setup from Settings > Controls: choices persist, Escape steps back to Settings.
+ await size(844,390);
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vouliagmeni.touch.v1')));
+ await tap(button('pause'));await tap('#trial-psettings');await tap('#trial-controls');
+ await page.locator('#touch-setup').waitFor({timeout:3000});await shot('setup');
+ await tap('#touch-setup [data-mode=wheel]');assert.equal((await saved()).mode,'wheel');
+ await tap('#touch-setup [data-row=size] [data-step="1"]');assert.equal((await saved()).size,1.15);
+ await tap('#touch-setup [data-act=swap]');assert.equal((await saved()).left,true);
+ await page.keyboard.press('Escape');await wait(300);
+ assert.ok(await page.locator('#touch-setup').isHidden());assert.equal((await state()).view,'settings');
+ assert.equal(await page.evaluate(()=>document.querySelector('[data-control=steer]').closest('#touch-drive').dataset.mode),'wheel');
+ await tap('#trial-controls');await tap('#touch-setup [data-act=reset]');
+ assert.deepEqual(await saved(),{mode:'slider',sens:1,size:1,left:false,pos:{}});
+ await tap('#touch-setup [data-act=done]');assert.ok(await page.locator('#touch-setup').isHidden());
  await tap('#trial-back');await tap('#trial-resume');assert.equal((await state()).state,'running');
  }
  if(local&&!baseline){

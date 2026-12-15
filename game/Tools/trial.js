@@ -1318,7 +1318,7 @@ export function trialMenu(course,onReset,hooks={}){
   // The game's own speed readout and the map join the HUD layer.
   const map=touch?null:minimap(course,fractions);
   if(map)get('hud').append(map.element);
-  get('controls').hidden=touch;
+  get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   const target=get('target');
   const screens={rooms:get('rooms'),practice:get('practice'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={practice:'sector1',menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
@@ -1867,7 +1867,7 @@ export function trialMenu(course,onReset,hooks={}){
     for(const row of screen.querySelectorAll('.row')){
       row.hidden=active&&!['pedals','padLabels'].includes(row.dataset.id);
     }
-    get('controls').hidden=touch||active;
+    get('controls').hidden=active;
     get('goal').hidden=get('back').hidden=active;
     get('pad-preview').hidden=get('pad-done').hidden=!active;
     if(active)previewPad();
@@ -1926,7 +1926,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   const switchDevice=()=>showDevice(get('keys').dataset.device!=='pad');
   on('device',switchDevice);
-  on('controls',()=>{showDevice(root.dataset.input==='pad');enter('controls','trial-controls');});
+  on('controls',()=>{if(touch)return game.touchSetup?.();showDevice(root.dataset.input==='pad');enter('controls','trial-controls');});
   on('keys-back',leave);
   on('back',leave);
   on('reset',()=>ask('Reset best time?',eraseBest,'Reset','runs','reset',best?formatTime(best[2]):''));
@@ -2004,6 +2004,7 @@ export function trialMenu(course,onReset,hooks={}){
   // throttle held over the line) never navigate it by key repeat.
   const held=new Set(),downAt=new Map();
   addEventListener('keydown',e=>{
+    if(document.body.hasAttribute('data-touch-setup'))return; // the touch setup screen takes the keys
     if(!e.repeat){held.add(e.code);downAt.set(e.code,performance.now());}
     if(root.dataset.input)inputDevice(false);
     const ui=visible(),typing=typingIn(e.target);
@@ -2055,6 +2056,7 @@ export function trialMenu(course,onReset,hooks={}){
   const readMenuPad=controllerReader();let repeatAt=0,repeatDir=null,padBlock=false,heldDir=null;
   function pollPad(dt){
     const pad=connectedPad(),input=readMenuPad(pad);
+    if(document.body.hasAttribute('data-touch-setup'))return pad; // and the pad
     if(pad&&(pad.id??'')!==padId)updateLabels(pad.id??'');
     if(timedFrame)recoveryHint(pad);
     timedFrame=false;

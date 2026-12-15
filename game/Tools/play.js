@@ -954,7 +954,7 @@ async function play(){
    light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench}
  });
  if(window.__debug)window.__debug.game=trial.game;
- touchDrive(driver,trial);
+ const touchPad=touchDrive(driver,trial);
  // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).
  contextGuard({canvas:renderer.domElement,trial,refresh:()=>{probeDue=true;lastMirror=lastSide=-Infinity;renderer.shadowMap.needsUpdate=true;}});
  // Mobile lane: the second visit starts from disk and solo play works offline (Tools/offline.js).
@@ -1067,6 +1067,8 @@ async function play(){
   grid.note(elapsed);
   const dt=Math.min(.1,elapsed/1000);
   let {throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton,dscButton,camera:cycle,restart,active}=readControls();
+  // Touch lane: analog steer, pedals and handbrake from the touch controls (Tools/touch-drive.js).
+  if(touchPad){const p=touchPad.read(t);if(p.steer)steer=p.steer;throttle=Math.max(throttle,p.throttle);brake=Math.max(brake,p.brake);handbrake=handbrake||p.handbrake;active=active||p.active;}
   if(cycle&&!trial.view)mode=mode===0?1:0;
   if(restart)trial.retry();
   if(active){motor.start();stopBench();}
