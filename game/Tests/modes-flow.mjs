@@ -12,7 +12,7 @@ try{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  await p.addInitScript(()=>{
   let fn,n=0;window.requestAnimationFrame=f=>{fn=f;return 1;};
-  window.ok=()=>Boolean(fn&&document.body.dataset.ready==='1');
+  window.ok=()=>Boolean(fn&&fn.name!=='tick'&&document.querySelector('#boot[aria-valuenow="100"]')&&document.querySelector('#trial-clock'));
   for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(n)Object.defineProperty(e,'timeStamp',{value:n});},true);
   window.results=[];addEventListener('athens:result',e=>window.results.push(e.detail));
   const q=s=>document.querySelector(s);
