@@ -1,4 +1,11 @@
 // A star of direct browser links. The directory never receives driving data.
+// Only palette indices travel over the wire. The host draws without replacement.
+export const PAINTS=['#fa3832','#2386ff','#ffd034','#00d8ac','#bf77ff','#ff821e','#f0f5ff','#ff62ae'];
+export function choosePaint(players,preferred){
+  const free=PAINTS.map((_,i)=>i).filter(i=>!players.some(p=>p.paint===i));
+  if(free.includes(preferred))return preferred;
+  return free[Math.floor(Math.random()*free.length)];
+}
 export const codeOK = code => typeof code==='string' && /^[0-9A-F]{6}$/.test(code);
 export const nickname = name => String(name||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,16)||'Driver';
 const uid = () => crypto.randomUUID();
@@ -74,7 +81,7 @@ export class PeerRoom {
   fail(message){if(!this.closed){this.close();this.hooks.error(message);}}
   create(listed,code=uid().slice(0,6).toUpperCase()){
     this.code=code;this.listed=listed;this.host=this.id;
-    this.players=[{id:this.id,name:this.name,ready:true}];
+    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([])}];
     this.publish();
   }
   publish(){
@@ -107,9 +114,10 @@ export class PeerRoom {
         if(this.players.length>=8||this.players.some(p=>p.id===m.id)||this.round&&!this.returning?.has(m.id)){
           peer.post({type:'error',message:'Room full or already racing.'});return;
         }
+        const paint=choosePaint(this.players,this.returning?.get(m.id));
         this.returning?.delete(m.id);
         peer.id=m.id;peer.accepted();
-        this.players.push({id:m.id,name:nickname(m.name),ready:false});
+        this.players.push({id:m.id,name:nickname(m.name),ready:false,paint});
         this.advertise();this.roster();
         if(this.startAt)peer.post({type:'go',round:this.round,at:this.startAt});
         return;
@@ -125,9 +133,10 @@ export class PeerRoom {
     },peer=>{
       this.peers.delete(peer);
       if(this.closed||!peer.id)return;
+      const previous=this.players.find(p=>p.id===peer.id);
       this.players=this.players.filter(p=>p.id!==peer.id);
       this.poses.delete(peer.id);
-      (this.returning??=new Set()).add(peer.id);
+      (this.returning??=new Map()).set(peer.id,previous?.paint);
       setTimeout(()=>this.returning.delete(peer.id),30000);
       this.advertise();this.roster();this.launch();
     });
@@ -145,8 +154,8 @@ export class PeerRoom {
       if(m.type==='error')return this.fail(m.message);
       if(m.type==='pong'&&Number.isFinite(m.now)&&Number.isFinite(m.sent))this.offset=m.now-(Date.now()+m.sent)/2;
       if(m.type==='players'){
-        if(!Array.isArray(m.players)||!m.players.every(p=>typeof p?.id==='string'&&typeof p.name==='string'))return peer.close();
-        if(m.players.length>8||!m.players.some(p=>p.id===this.id)||m.host===this.id)return peer.close();
+        if(!Array.isArray(m.players)||!m.players.every(p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&PAINTS[p.paint]))return peer.close();
+        if(new Set(m.players.map(p=>p.paint)).size!==m.players.length||m.players.length>8||!m.players.some(p=>p.id===this.id)||m.host===this.id)return peer.close();
         peer.accepted();this.attempt=0;this.live=true;
         this.players=m.players;this.host=m.host;this.listed=m.listed;
         if(m.round!==this.round)this.setRound(m.round);
@@ -159,7 +168,7 @@ export class PeerRoom {
       if(m.type==='transfer'&&this.live&&this.upstream===peer&&this.players.some(p=>p.id===m.next)){
         this.upstream=null;peer.close();
         if(m.next===this.id){
-          this.returning=new Set(this.players.map(p=>p.id));
+          this.returning=new Map(this.players.map(p=>[p.id,p.paint]));
           this.offset=0;this.live=false;
           this.host=this.id;this.players=[{...this.me,ready:true}];
           this.poses.clear();this.change();this.launch();

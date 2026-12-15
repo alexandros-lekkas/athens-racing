@@ -949,16 +949,18 @@ async function play(){
  if(window.__debug)window.__debug.game=trial.game;
  touchDrive(driver,trial);
  // The selected run, drawn as a pale shell of the same car.
- const phantom=new T.Group();
+ const phantom=new T.Group(),exterior=new T.Group();
  const pale=new T.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:.2,depthWrite:false});
  for(const part of [shell.getObjectByName('Body'),...wheels]){
   const copy=part.clone(true);
+  // Keep pristine geometry and material groups separate from the batched solo ghost.
+  exterior.add(copy.clone(true));
   copy.traverse(o=>{if(o.isMesh){o.material=pale;o.castShadow=o.receiveShadow=false;}});
   phantom.add(copy);
  }
  phantom.visible=false;
  scene.add(phantom);
- const rooms=trial.game.rooms=installRooms({trial,scene,phantom,T});
+ const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  wheelBatches(wheels,quality,probe.texture);
@@ -1148,7 +1150,7 @@ async function play(){
   updateSea(t,a);
   // Capture the sky probe after a jump or state change, and refresh it face by face along the route.
   // The warm-up asks for a full capture once its programs are ready.
-  if(viewReady){
+  if(viewReady&&!norender){
    if(probeDue){probeDue=false;scene.environment=null;}
    if(!scene.environment)renderer.shadowMap.needsUpdate=true;
    switchLight.capture(cube,a,car);
@@ -1211,11 +1213,11 @@ async function play(){
   // linear light. Approximate this in the canvas's sRGB blend space.
   windscreen.opacity=T.MathUtils.lerp(exteriorOpacity,.10,mode===1?(intro.active?intro.enter:1):0);
   mirror.visible=mode===1;
-  if(mode===1){
+  if(mode===1&&!norender){
    updateScreens(t,p,motor);
   }
   // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
-  const mirrorsWarm=warm.offReady?.(300)??true;
+  const mirrorsWarm=!norender&&(warm.offReady?.(300)??true);
   // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
   const cabin=mode===1&&(!intro.active||intro.close);
   if(cabin&&viewReady&&mirrorsWarm){
@@ -1273,10 +1275,10 @@ async function play(){
   // The start's rehearsal, one view a frame, as soon as its programs are in: on the title too, so Start finds it done.
   if(!rehearsal.done&&!norender&&profile.first&&!document.hidden&&(state==='menu'||state==='countdown'&&!grid.open)&&!bench&&!inspecting&&startWarm())rehearse(t,p);
   bar.set(warm.done?1:warm.progress);
-  switchLight.update(camera,car,brake>0);
+  if(!norender)switchLight.update(camera,car,brake>0);
   renderer.shadowMap.needsUpdate=true;
   diagnostic.before();
-  ordered.frame(t);
+  if(!norender)ordered.frame(t);
   // Ultra draws the same scene plus one post pass.
   if(film.active)film.render(scene,camera,{dt,mode:inspecting?-1:mode,cockpit:mode===1&&!inspecting,speed:Math.abs(p.speed),
    still:!bench&&!inspecting&&(state==='menu'||state==='finished')});

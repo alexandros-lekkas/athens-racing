@@ -42,7 +42,11 @@ try{
   await guest.waitForSelector('#peer-action:visible');
   await guest.click('#peer-action');
   await host.waitForSelector('#peer-action:enabled');
-  console.log('both ready');
+  const colors=p=>p.locator('#peer-drivers div').evaluateAll(rows=>rows.map(r=>r.style.getPropertyValue('--paint')));
+  const paints=await colors(host);
+  assert.equal(new Set(paints).size,2);
+  assert.deepEqual(await colors(guest),paints);
+  console.log('both ready',paints);
   await capture(guest,'lobby');
   await host.click('#peer-action');
   for(const p of [host,guest])await p.waitForSelector('body[data-trial=running]',{state:'attached'});

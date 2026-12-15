@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {signal} from '../Tools/leaderboard/rooms.js';
 import worker from '../Tools/leaderboard/worker.js';
-import {PeerRoom,validPose,nickname,codeOK} from '../Tools/peer-room.js';
+import {PAINTS,choosePaint,PeerRoom,validPose,nickname,codeOK} from '../Tools/peer-room.js';
 const sockets=[];
 function connection(){
   const s={readyState:1,queue:[],close(){this.readyState=3;},
@@ -51,3 +51,14 @@ assert.equal(room.poses.get('b').pose[0],1);
 room.finish(257);assert.equal(room.me.time,257);
 room.lobby();assert(!room.round&&!room.canStart);
 console.log('PASS directory privacy, signaling, validation, ready, countdown, motion, results and reset');
+
+const drivers=[];
+for(let i=0;i<8;i++){
+  const paint=choosePaint(drivers);
+  assert(PAINTS[paint]);
+  drivers.push({paint});
+}
+assert.equal(new Set(drivers.map(p=>PAINTS[p.paint])).size,8);
+const departed=drivers.splice(3,1)[0];
+assert.equal(choosePaint(drivers,departed.paint),departed.paint);
+console.log('PASS eight distinct Z4 paints and returning driver');

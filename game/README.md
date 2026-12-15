@@ -22,6 +22,8 @@ Map data © OpenStreetMap contributors, ODbL 1.0. Elevations from EU-DEM v1.1 vi
 
 Pause with Escape, open Multiplayer and choose Host race. Rooms are private by default. Share the invite or code, or enable Public room before hosting. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch. Leaving via Leave room offers hosting to the next driver. An abrupt host disconnect can end the room.
 
+The host randomly assigns each driver a distinct Z4 paint. The colour appears beside the driver in the room and on the nearest-rival gap. Leaving restores the original black paint.
+
 Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown and self-reported results. Cars pass through each other. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol.
 
 The packaged Worker uses a hibernating SQLite-backed Durable Object for discovery and WebRTC signaling at /play/api/rooms. No account, game server, TURN fallback or persistent room database is required. Solo play does not contact this endpoint. The browser uses Cloudflare STUN and direct peers may learn each other's network addresses. Some networks prevent a direct connection. Keep the Worker on a free plan if charges are unacceptable. Quotas and outages can prevent creating or joining rooms.

@@ -1,6 +1,6 @@
-import {PeerRoom,discover,codeOK,nickname} from './peer-room.js';
+import {PAINTS,PeerRoom,discover,codeOK,nickname} from './peer-room.js';
 
-export function installRooms({trial,scene,phantom,T}){
+export function installRooms({trial,scene,exterior,T}){
   const invite=new URLSearchParams(location.search).get('room')?.toUpperCase();
   const invited=codeOK(invite);
   const panel=trial.roomPanel;
@@ -24,7 +24,8 @@ export function installRooms({trial,scene,phantom,T}){
   #peer-status{color:#ffcc99}
   #peer-drivers,#peer-list{position:absolute;left:62rem;top:0;width:min(49rem,calc(100vw - 65rem));max-height:44rem;overflow:auto}
   #peer-drivers div,#trial #peer-list .item{display:flex;align-items:center;justify-content:space-between;padding:0 2.5rem;border-bottom:.12rem solid #ffffff30;height:5.3rem;background:#0a1320df;font:italic 800 2.7rem/1 var(--display)}
-  #peer-drivers span{color:#c5d6e9;font-size:2.25rem}
+  #peer-drivers div::before{content:"";width:2.4rem;height:1.55rem;background:var(--paint);transform:skew(-12deg);margin-right:1.5rem}
+  #peer-drivers span{margin-left:auto;color:#c5d6e9;font-size:2.25rem}
   #peer-drivers div.mine{border-left:.5rem solid var(--accent);background:#243347ed}
   #trial #peer-list .item{width:100%}
   #trial #peer-list .item:focus{background:var(--accent)}
@@ -41,7 +42,7 @@ export function installRooms({trial,scene,phantom,T}){
     #trial-rooms .room-body{padding-bottom:8rem}
     #peer-drivers,#peer-list{position:static;width:100%;max-height:20vh;overflow:auto}
     #peer-drivers div,#trial #peer-list .item{min-height:36px;font-size:18px}
-    #peer-drivers span{font-size:16px}
+  #peer-drivers span{margin-left:auto;font-size:16px}
   }
   </style>
   <div class="room-body sheet">
@@ -72,10 +73,37 @@ export function installRooms({trial,scene,phantom,T}){
   if(invited)el('code').value=invite;
   let room,browse;
   const cars=new Map();
-  const paint=new T.MeshBasicMaterial({color:0x9ddcff,transparent:true,opacity:.64});
+  const body=new Map(),trim=new Map();
+  exterior.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=o.receiveShadow=false;
+    for(const m of [o.material].flat()){
+      if(m.name==='Z4_CarbonBlack'&&!body.has(m))body.set(m,m.color.clone());
+    }
+  });
+  function rival(index){
+    const car=exterior.clone(true);
+    const paint=new T.MeshStandardMaterial({color:PAINTS[index],roughness:.32,metalness:.12});
+    function material(source){
+      if(body.has(source))return paint;
+      if(!trim.has(source))trim.set(source,source.clone());
+      return trim.get(source);
+    }
+    car.traverse(o=>{
+      if(!o.isMesh)return;
+      // The third brake light and its housing share a mesh with two groups.
+      const source=o.material;
+      o.material=Array.isArray(source)?source.map(material):material(source);
+    });
+    return {car,paint,index};
+  }
   function clean(){
-    for(const [id,car] of cars)if(!room?.round||!room.players.some(p=>p.id===id)){
-      scene.remove(car);cars.delete(id);
+    for(const [id,{car,paint,index}] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===index)){
+      scene.remove(car);paint.dispose();cars.delete(id);
+    }
+    if(!room){for(const m of trim.values())m.dispose();trim.clear();}
+    for(const [m,black] of body){
+      if(room?.me)m.color.set(PAINTS[room.me.paint]);else m.color.copy(black);
     }
     gapLabel.textContent='';
   }
@@ -93,6 +121,7 @@ export function installRooms({trial,scene,phantom,T}){
     el('drivers').replaceChildren(...[...room.players].sort((a,b)=>(a.time||Infinity)-(b.time||Infinity)).map(p=>{
       const line=document.createElement('div');
       line.classList.toggle('mine',p.id===room.id);
+      line.style.setProperty('--paint',PAINTS[p.paint]);
       line.textContent=nickname(p.name)+(p.id===room.id?' (you)':'');
       const state=document.createElement('span');
       state.textContent=
@@ -165,15 +194,17 @@ export function installRooms({trial,scene,phantom,T}){
       if(player.id===room.id)continue;
       const data=room.poses.get(player.id);
       if(!data)continue;
-      let car=cars.get(player.id);
-      if(!car){
-        car=phantom.clone(true);car.traverse(o=>{if(o.isMesh)o.material=paint;});
-        scene.add(car);cars.set(player.id,car);
+      let entry=cars.get(player.id);
+      if(!entry){
+        entry=rival(player.paint);
+        scene.add(entry.car);cars.set(player.id,entry);
       }
+      const {car}=entry;
       const {pose:b,previous:a,at}=data;
       const f=Math.min(1,Math.max(0,(t-at)/60)),mix=i=>a[i]+(b[i]-a[i])*f;
       const delta=b[4]-a[4],yaw=a[4]+Math.atan2(Math.sin(delta),Math.cos(delta))*f;
-      car.visible=t-at<1600&&Math.hypot(b[1]-p.x,b[2]-p.y)>4.7;
+      // Membership tracks disconnects. A slow frame alone must not hide a parked car.
+      car.visible=Math.hypot(b[1]-p.x,b[2]-p.y)>4.7;
       if(car.visible){
         car.position.set(mix(1),mix(3)+.012,mix(2));
         car.rotation.set(mix(6),-yaw,mix(5),'YXZ');
@@ -181,7 +212,8 @@ export function installRooms({trial,scene,phantom,T}){
       const gap=Math.round(b[7]-p.s);
       if(Math.abs(gap)<nearest){
         nearest=Math.abs(gap);
-        label=nickname(player.name)+'  '+(player.time?'Finished':t-at>1600?'Disconnected':(gap>0?'+':'')+gap+' m');
+        gapLabel.style.borderLeftColor=PAINTS[player.paint];
+        label=nickname(player.name)+'  '+(player.time?'Finished':(gap>0?'+':'')+gap+' m');
       }
     }
     if(gapLabel.textContent!==label)gapLabel.textContent=label;
