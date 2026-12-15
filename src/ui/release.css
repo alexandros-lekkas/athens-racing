@@ -1,6 +1,0 @@
-/* Release screens (src/ui/release-screens.js): the backdrop behind each page. Their layout, panels and rows are the kit's
-   templates and components (src/ui/ui.css). */
-
-#ui.s-whatsNew, #ui.s-credits, #ui.s-creditFile { background: radial-gradient(140% 100% at 50% 0%, rgba(8,12,17,.72), rgba(3,5,7,.9) 70%); }
-/* a release photo, full screen */
-#ui.s-releaseImage { background: var(--ui-surface); }

@@ -1,9 +1,0 @@
-{
-  "identityNote": "Authenticated source identities retained in manifest; metadata.world normalized to composed Athens frame for cross-source seam comparison. No geometry, limits or topology altered.",
-  "revision": "ab10608899f7ac2f44fa4255604a24812f8760198809318a31a92cfc581ed8fc",
-  "edges": 72,
-  "samples": 169878,
-  "maxDelta": 0.00002167809163111656,
-  "changedToOriginal": 36,
-  "failures": []
-}

@@ -1,3 +1,0 @@
-[browser-slot] slot 4 acquired (ticket 861, waited 21s)
-BUILD after
-CAPTURE after bridge {"calls":219,"triangles":1536266,"rails":{"runs":28,"metres":2532,"chunks":31},"railTriangles":17724,"railChunks":31,"width":7.199999809265137,"carWidth":1.727,"camera":[637.328215071299,456.9529039443005,-333.4098868602271],"target":[664.7999877929688,449.7549877166748,-327.9599914550781]}

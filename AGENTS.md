@@ -1,6 +1,6 @@
 # Agent rules for this repo
 
-For athensracing.com/play and the current BMW Z4 game, work in `game/` and read `game/README.md`. The root src, server, worker and tools belong to the legacy game. Check the active Git branch before following the historical release instructions below. This checkout uses staging.
+The game lives in game/. Read game/README.md. Work on staging and use its current commit for the private index. The shared checkout may be stale.
 
 Many agents work in this checkout at once, on a shared 145 GB VPS. Worktrees, temp copies and evidence folders have filled the disk before and crashed everything. Follow these rules on every task.
 
@@ -20,24 +20,24 @@ Many agents work in this checkout at once, on a shared 145 GB VPS. Worktrees, te
 
 - Never commit third-party or copyrighted media: Street View, Google Maps or Google Earth captures, web images, photos, downloaded images, map-service tiles, or audio/video without a recorded licence.
 - Put such material in `.reference/` (git-ignored, local-only; only `.reference/README.md` is tracked). See `.reference/README.md`.
-- Committed audio or images need their source and licence recorded (`docs/audio-sources.md` already exists for audio).
+- Committed audio or images need their source and licence recorded (`game/docs/audio-sources.md` already exists for audio).
 - Evidence screenshots of our own game are fine in `.scratch/`.
 
 ## Git
 
 - Never touch the shared index or working tree of the main checkout. The shared working tree is stale.
 - Commit with a private index:
-  1. `export GIT_INDEX_FILE=$(mktemp); git read-tree prod`
+  1. `export GIT_INDEX_FILE=$(mktemp); git read-tree staging`
   2. Add only your own files.
-  3. Check `git diff --cached --stat prod`.
-  4. `git commit-tree -p prod`.
-  5. `git update-ref refs/heads/prod <new> <old>`. Retry on a race.
-- `main` is a symref to `prod`. Contributor PRs target `staging` (see CONTRIBUTING.md).
-- Never push or deploy. The release train (`athens-release` systemd timer) tests `prod` and deploys staging, then production.
+  3. Check `git diff --cached --stat staging`.
+  4. `git commit-tree -p staging`.
+  5. `git update-ref refs/heads/staging <new> <old>`. Retry on a race.
+- Contributor PRs target staging. See CONTRIBUTING.md.
+- Never push or deploy.
 
 ## Gates
 
-Run these on a clean `git archive` of your exact candidate, inside your temp dir:
+Run `npm ci`, `npm run build` and these on a clean `git archive` of your exact candidate, inside your temp dir:
 
 - `npm test`
 - `node --import ./tools/physics-test/register.mjs tools/physics-test/regress.mjs`

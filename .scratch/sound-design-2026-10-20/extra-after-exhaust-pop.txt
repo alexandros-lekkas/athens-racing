@@ -1,1 +1,0 @@
-extra-after: exhaust-pop — -45.5 LUFS, -26.7 dBFS peak; spectrogram and waveform at default mix, no normalization.

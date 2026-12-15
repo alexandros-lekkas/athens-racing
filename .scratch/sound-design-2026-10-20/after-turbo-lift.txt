@@ -1,1 +1,0 @@
-after: turbo-lift — -19.5 LUFS, -8.4 dBFS peak; spectrogram and waveform at default mix, no normalization.

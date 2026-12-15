@@ -1,1 +1,0 @@
-extra-before: voice-scream — -20.9 LUFS, -14.1 dBFS peak; spectrogram and waveform at default mix, no normalization.

@@ -1,1 +1,0 @@
-before: engine-v6 — -19.9 LUFS, -12.7 dBFS peak; spectrogram and waveform at default mix, no normalization.

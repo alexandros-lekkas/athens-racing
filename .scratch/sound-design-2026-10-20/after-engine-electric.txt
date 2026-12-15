@@ -1,1 +1,0 @@
-after: engine-electric — -32.5 LUFS, -21.5 dBFS peak; spectrogram and waveform at default mix, no normalization.

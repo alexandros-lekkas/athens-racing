@@ -1,9 +1,0 @@
-[
-  "src/vehicle-cabin.js",
-  "tools/cabin-floor.test.mjs",
-  "tools/cabin-render-benchmark.mjs",
-  "tools/cockpit-structure.test.mjs",
-  "tools/pov-camera-mask.mjs",
-  "tools/pov-mask-evidence.mjs",
-  "tools/pov-owner-lock.test.mjs"
-]

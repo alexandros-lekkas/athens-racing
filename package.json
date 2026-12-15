@@ -2,23 +2,14 @@
   "name": "athens-racing",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.13" },
   "scripts": {
-    "start": "node server/index.mjs",
-    "test": "node tools/run-tests.mjs",
-    "test:full": "node tools/run-tests.mjs --full",
-    "check:bundle": "bash tools/browser-slot.sh node tools/check-bundle.mjs"
+    "postinstall": "npm --prefix game ci --no-audit --no-fund",
+    "test": "npm --prefix game test && node tools/physics-test/regress.mjs",
+    "build": "npm --prefix game run build && cd game && python3 Tools/leaderboard/package.py",
+    "start": "npm run build && npm run serve",
+    "serve": "wrangler d1 execute DB --local --config game/.scratch/play-release/wrangler.json --file game/Tools/leaderboard/schema.sql && wrangler dev --local --config game/.scratch/play-release/wrangler.json --port 9647",
+    "check": "node tools/check-syntax.mjs && node tools/check-browser-imports.mjs"
   },
-  "engines": {
-    "node": ">=22"
-  },
-  "dependencies": {
-    "ws": "^8.18.3"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2",
-    "playwright": "1.64.0",
-    "three": "0.170.0",
-    "wrangler": "^4.150.0"
-  },
-  "description": "ATHENS RACING \u2014 race real Athens roads in your browser."
+  "devDependencies": { "wrangler": "4.173.1" }
 }

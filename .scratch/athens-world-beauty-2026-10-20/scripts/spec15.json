@@ -1,1 +1,0 @@
-[{"name": "syntagma-paved-street", "car": [521, 531], "eye": [470, 560, 2.6], "look": [614, 527, 125], "far": 850, "wait": 10000}, {"name": "syntagma-paved-above", "car": [521, 531], "eye": [421, 501, 40], "look": [8000, 1500, 420], "far": 850, "wait": 10000}, {"name": "garden-edge", "car": [521, 531], "eye": [600, 600, 2.6], "look": [760, 640, 8], "far": 850, "wait": 10000}]

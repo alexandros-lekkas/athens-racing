@@ -1,7 +1,0 @@
-/* In-race notices: placement and visibility only. The notice, its badge and its buttons are kit components
-   (src/ui/ui.css "in-race notice"); src/ui/notification-queue.js keeps them out of the driving view. */
-#notification-lane{position:fixed;z-index:46;display:flex;flex-direction:column;gap:6px;pointer-events:none;font:500 13px/1.3 Barlow,system-ui,sans-serif;box-sizing:border-box}
-#notification-lane[hidden],#notification-lane [hidden]{display:none!important}
-#input-toast,#wrongWay,#police-hud,#police-big,#drivingHints,#drivingTip,#pops,#banner,#msg,.toasts{display:none!important}
-body.ui-open #notification-lane,body.menu #notification-lane,body:has(#multiplayer:not([hidden])) #notification-lane,body:has(#loading.open) #notification-lane,body:has(.modal-scrim) #notification-lane{display:none!important}
-body:is(.racing,.counting):not(.ui-open):not(.menu):not(:has(#multiplayer:not([hidden]))):not(:has(#loading.open)) #accounts-offline{display:none!important}

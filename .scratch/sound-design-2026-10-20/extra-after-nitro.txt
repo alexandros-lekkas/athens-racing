@@ -1,1 +1,0 @@
-extra-after: nitro — -34.5 LUFS, -20.1 dBFS peak; spectrogram and waveform at default mix, no normalization.

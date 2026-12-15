@@ -1,1 +1,0 @@
-before: peers — -41.8 LUFS, -27.2 dBFS peak; spectrogram and waveform at default mix, no normalization.

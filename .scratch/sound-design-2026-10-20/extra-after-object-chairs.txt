@@ -1,1 +1,0 @@
-extra-after: object-chairs — -42.9 LUFS, -26.3 dBFS peak; spectrogram and waveform at default mix, no normalization.

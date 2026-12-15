@@ -1,1 +1,0 @@
-after: tow-reset — -54.2 LUFS, -35.8 dBFS peak; spectrogram and waveform at default mix, no normalization.

@@ -1,1 +1,0 @@
-after: city — -57.4 LUFS, -43.3 dBFS peak; spectrogram and waveform at default mix, no normalization.

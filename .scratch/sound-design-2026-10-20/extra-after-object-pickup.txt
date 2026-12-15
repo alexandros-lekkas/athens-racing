@@ -1,1 +1,0 @@
-extra-after: object-pickup — -52.4 LUFS, -30.5 dBFS peak; spectrogram and waveform at default mix, no normalization.

@@ -9,3 +9,7 @@ __pycache__/
 
 .deploy/
 .wrangler/
+
+game/dist/
+.dev.vars*
+.env*

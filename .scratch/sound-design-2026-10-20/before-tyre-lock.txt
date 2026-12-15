@@ -1,1 +1,0 @@
-before: tyre-lock — -31.5 LUFS, -22.6 dBFS peak; spectrogram and waveform at default mix, no normalization.

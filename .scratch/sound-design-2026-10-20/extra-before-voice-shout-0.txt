@@ -1,1 +1,0 @@
-extra-before: voice-shout-0 — -32.2 LUFS, -17.9 dBFS peak; spectrogram and waveform at default mix, no normalization.

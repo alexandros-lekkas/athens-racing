@@ -1,1 +1,0 @@
-impacts: impact-fallback — -29.5 LUFS, -15.2 dBFS peak; spectrogram and waveform at default mix, no normalization.

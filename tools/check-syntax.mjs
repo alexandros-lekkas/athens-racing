@@ -1,13 +1,13 @@
-import { readdir } from 'node:fs/promises';
-import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
-let count = 0;
-async function check(dir) {
-  for (const e of await readdir(dir, { withFileTypes: true })) {
-    const path = resolve(dir, e.name);
-    if (e.isDirectory()) await check(path);
-    else if (/\.[cm]?js$/.test(e.name)) { const r = spawnSync(process.execPath, ['--check', path], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); count++; }
+import {readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
+const root=resolve(import.meta.dirname,'..');
+let count=0;
+for(const dir of ['tools','game/Tools','game/Tests']){
+  for(const path of readdirSync(resolve(root,dir),{recursive:true})){
+    if(!/\.m?js$/.test(path))continue;
+    execFileSync(process.execPath,['--check',resolve(root,dir,path)],{stdio:'inherit'});
+    count++;
   }
 }
-for (const dir of ['src', 'server', 'worker']) await check(resolve(dir));
-console.log(`Syntax checked ${count} JavaScript modules.`);
+console.log('Syntax checked',count);

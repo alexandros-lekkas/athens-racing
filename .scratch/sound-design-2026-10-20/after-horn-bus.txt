@@ -1,1 +1,0 @@
-after: horn-bus — -30.9 LUFS, -21.8 dBFS peak; spectrogram and waveform at default mix, no normalization.

@@ -1,1 +1,0 @@
-Read-only source audit and numeric receipts. See [report](../../docs/reports/riviera-source-fidelity.md). Nine selected Riviera panoramas plus one Tower construction view were actually inspected; no third-party captures were saved. Matched own-game views are prepared only, not yet rendered.
