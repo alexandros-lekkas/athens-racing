@@ -5,7 +5,8 @@ import {contextGuard} from './context-guard.js';
 import {registerOffline} from './offline.js';
 import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
-import {effects,warmEffects,padRumble} from './effects.js';
+import {effects,warmEffects} from './effects.js';
+import {feelRumble} from './rumble.js';
 import {chaseCamera} from './chase-camera.js';
 import {lookAround} from './look.js';
 import {startCamera} from './start-camera.js';
@@ -759,7 +760,7 @@ async function play(){
  // Weather lane: lightning in the deck, the sea state, falling rain.
  const weatherFx=weatherLook({weather:sky,atmosphere:updateSea.atmosphere,rain:rainOnDemand(scene,quality,renderer),drive,puddleZones});
  // Effects lane: the pad's rumble (Gamepad API; Chrome and Edge). dt 0 in menus and the pause stops it.
- const rumble=padRumble();
+ const rumble=feelRumble();
  // Move the mouse, drag, pinch, wheel or right stick to look around (Tools/look.js). Drags
  // start on the canvas or a menu screen's background, never on its panel.
  const look=lookAround(renderer.domElement,{contacts:world,ground:world.terrain,storage:safeStorage(),canStart:el=>{

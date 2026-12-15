@@ -60,8 +60,9 @@ export const SETTINGS = [
   // Effects lane (Tools/chase-camera.js shake, Tools/effects.js padRumble). Hidden for the same reason.
   {id:'shake', label:'Camera shake', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Low',0:'Off'},
     about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed.'},
-  {id:'vibration', label:'Vibration', page:'controls', values:[1,0], names:{1:'On',0:'Off'},
-    about:'The controller rumbles on kerbs, hits and wheelspin.'},
+  // Feel lane: a strength, not a switch (Tools/rumble.js). Old saves of 1 and 0 still read.
+  {id:'vibration', label:'Vibration', page:'controls', values:[0,.25,.5,.75,1], format:percent, clamp:true,
+    about:'Kerbs, hits and rail scrapes in the body; wheelspin, the limiter and gear changes in the hands; ABS and wheelspin in the triggers where the pad has trigger motors.'},
 ];
 // Settings › Driving, Controls and Accessibility (feel lane): rows with a `page`
 // live on that page; the main page keeps the everyday rows and links to these.
