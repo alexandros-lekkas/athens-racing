@@ -321,6 +321,14 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial #trial-banner em.gh{display:flex;align-items:center;gap:.55rem;margin-left:2rem;font-size:3.1rem}
 #trial #trial-banner em.gh :is(.ic,.md){width:2.6rem;height:2.6rem;flex:none}#trial #trial-banner em.gh .ic{color:var(--soft)}
 #trial #trial-banner em.gh .mdi{display:contents}
+#trial #trial-banner em.gh{margin-left:1.64rem;font-size:3.5rem}
+/* A fixed plate: the chip lands in the same place at every line. */
+#trial #trial-banner{width:33rem}
+#trial #trial-banner small{font-size:2.6rem;color:#9fb0c3}
+#trial #trial-banner b[data-vs]::after{font:700 1.95rem/1 var(--face);color:#dfe5ecb3;margin-top:.25rem}
+@media(max-width:1280px){#trial #trial-banner{width:24rem}}
+/* Runs: each sector column's best in purple. */
+#trial #trial-history>span.purple{color:var(--purple)}
 #trial-pen,#trial-hold{--h:5.2rem;left:calc(50% + 11.25rem);height:var(--h);padding:0 1.8rem 0 calc(var(--h)*var(--k) + 1.3rem);gap:.8rem;background:linear-gradient(110deg,#223145ed,#090e17f5);color:white;font:italic 800 3.6rem/1 var(--display);
  clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%)}
 #trial-pen .ic{font-size:2.3rem}
@@ -598,10 +606,10 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 /* Details: one row per landmark sector, its colour on the chip and the gap. */
 #trial-results.expanded{--action-top:34rem}
 #trial-results #trial-table{top:9.6rem;flex-direction:column;gap:.5rem}
-#trial-results #trial-table>div{width:auto;display:grid;grid-template-columns:4.8rem 14.5rem 13rem 9rem;align-items:baseline}
+#trial-results #trial-table>div{width:auto;display:grid;grid-template-columns:4.4rem 12rem 12.5rem 8.6rem;align-items:baseline}
 #trial-results #trial-table :is(.chip,span,b,em){grid-row:1;height:auto;padding:0}
 #trial-results #trial-table .chip{grid-column:1;font-size:2.9rem}
-#trial-results #trial-table span{grid-column:2;font:600 2.2rem/1 var(--face);letter-spacing:.02em;color:#c7d4e4}
+#trial-results #trial-table span{grid-column:2;font:italic 700 2.7rem/1 var(--display);letter-spacing:.02em;color:#c7d4e4}
 #trial-results #trial-table b{grid-column:3;justify-self:end}
 #trial-results #trial-table em{grid-column:4;display:block;justify-self:end;font-size:2.5rem;color:var(--soft)}
 #trial-results #trial-table :is(.chip,em).purple{color:var(--purple)}#trial-results #trial-table :is(.chip,em).ahead{color:var(--ahead)}#trial-results #trial-table :is(.chip,em).behind{color:var(--behind)}
@@ -1786,10 +1794,11 @@ export function trialMenu(course,onReset,hooks={}){
     // Equal times leave the first counted winner highlighted.
     const top=history.reduce((best,r)=>r.valid!==false&&(!best||r.time<best.time)?r:best,null);
     let lastLight=null;
+    const columnBest=spans.map((_,i)=>Math.min(...history.filter(r=>r.valid!==false&&r.splits).map(r=>ms(r.splits[i]))));
     const rows=[...history].reverse().map(r=>{
       const d=new Date(r.date),won=r.valid!==false?medalFor(r.time):null;
       const cls=r.valid===false?' class="void"':r===top?' class="best"':'';
-      const s=r.splits?r.splits.map(t=>`<span>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
+      const s=r.splits?r.splits.map((t,i)=>`<span${r.valid!==false&&ms(t)===columnBest[i]?' class="purple"':''}>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
       const light=r.light!==lastLight&&Object.hasOwn(lights,r.light)
         ?`<i role="img" aria-label="${lights[r.light]}">${icon(CHOICES.light[r.light])}</i>`:'';
       lastLight=r.light;
@@ -2334,7 +2343,7 @@ export function trialMenu(course,onReset,hooks={}){
     const d=ms(t)-ms(best);
     if(d<0)return {tone:'purple',diff:d/1000};
     if(session?.sector)return {tone:d?'behind':'',diff:d/1000};
-    const last=history.findLast?.(r=>r.valid!==false&&Array.isArray(r.sectors))?.sectors?.[i];
+    const last=history.findLast?.(r=>r.valid!==false&&Array.isArray(r.splits))?.splits?.[i];
     const e=Number.isFinite(last)?ms(t)-ms(last):d;
     return {tone:e<0?'ahead':e>0?'behind':'',diff:e/1000,reference:Number.isFinite(last)?'Last':'Best'};
   }
@@ -2352,20 +2361,22 @@ export function trialMenu(course,onReset,hooks={}){
     const {tone}=sectorCompare(n-1,sector);
     el.className=practice?'':tone;
     const pb=practice||!Number.isFinite(bestSplits?.[n-1])?null:stamp-bestSplits[n-1];
-    const mark=ghostGap==null?null:ghostMark();
+    const mark=pb==null&&ghostGap!=null?ghostMark():null;
     const diff=(d,cls='')=>`<em class="${cls} ${ms(d)===0?'':d<0?'ahead':'behind'}">${signed(d,2)}</em>`;
-    // Against the best run, or the sector's own time on a first run.
-    el.innerHTML=`<div><b>S${n}</b>`+(pb!=null?diff(pb,'pb'):`<span>${formatTime(sector)}</span>`)+
-      (mark?diff(ghostGap,'gh').replace('">',`">${mark.art}`):'')+'</div>';
+    // One gap: to the best run, or on a first run to the ghost (with its
+    // mark), else the sector's own time. The pill under the clock keeps the
+    // live gap to the ghost.
+    el.innerHTML=`<div><b>S${n}</b>`+(pb!=null?diff(pb,'pb'):mark?diff(ghostGap,'gh').replace('">',`">${mark.art}`):`<span>${formatTime(sector)}</span>`)+'</div>';
     if(pb!=null){
       el.querySelector('b').dataset.vs='PB';
+      el.querySelector('em.pb').dataset.vs='PB';
       el.querySelector('em.pb').setAttribute('aria-label',signed(pb)+' versus personal best');
     }
     if(mark)el.querySelector('em.gh').setAttribute('aria-label',signed(ghostGap)+' versus '+mark.name);
     get('seg'+n)?.setAttribute('class','seg '+(practice?'':tone));
     if(timing.predicted!=null){
       // Match the clock's quieter fractions without rounding the prediction.
-      const [whole,fraction]=formatTime(timing.predicted).split('.');
+      const [whole,fraction]=formatTime(Math.round(timing.predicted*10)/10).slice(0,-2).split('.');
       el.insertAdjacentHTML('beforeend',`<small>→ ${whole}<i>.${fraction}</i></small>`);
     }
     return tone;
