@@ -256,8 +256,7 @@ html[data-touch] #trial-gxgoals .gx-head{display:grid;gap:8px}
 html[data-touch] #trial-gxgoals .gx-who{display:block;font:italic 900 30px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-best{display:flex;gap:10px;font:italic 800 22px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-stats{display:flex;gap:14px;font:600 14px/1 var(--display);color:#c6d2df}
-html[data-touch] #trial-gxgoals .gx-head{display:grid;gap:1.15rem}
-#trial-gxgoals .gx-list{display:flex;gap:4px;margin-top:8px}
+html[data-touch] #trial-gxgoals .gx-list{display:flex;gap:4px;margin-top:8px}
 html[data-touch] #trial #trial-gxgoals .gx-goal{display:grid;height:48px;min-height:0;grid-template-columns:18px 1fr auto 46px;gap:10px;padding:0 10px;clip-path:none;justify-content:stretch;background:#ffffff0a}
 html[data-touch] #trial-gxgoals .gx-goal .n{display:block;font:italic 800 18px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-goal .p{display:block;font:600 14px/1 var(--display)}
