@@ -89,7 +89,7 @@ try {
       idle: {v: 0, gas: 0, inside: false}, 'idle in': {v: 0, gas: 0, inside: true}, cruise: {v: 25, gas: .35, inside: false},
       cockpit: {v: 25, gas: .35, inside: true}, fast: {v: 50, gas: .85, inside: false},
     };
-    const voices = {rain: ['outside', 'muffled', 'roof', 'glass'], hiss: ['hiss'], gusts: ['wind'], surf: ['surf'], puddle: ['spray']};
+    const voices = {rain: ['wash', 'body', 'glass'], hiss: ['hiss'], gusts: ['wind'], surf: ['surf'], puddle: ['spray']};
     const rows = [];
     for (const [label, s] of Object.entries(states))
       for (const weather of ['clear', 'overcast', 'rain', 'storm']) {

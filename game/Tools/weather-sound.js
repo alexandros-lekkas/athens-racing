@@ -8,8 +8,11 @@
 // Thunder follows each lightning strike by distance/343 s on the weather's
 // driving clock, which stops while paused.
 //
-// Inside the cockpit the rain is a drum on the roof and ticks on the glass,
-// with the wider hiss outside muffled; from the chase camera it is the hiss.
+// The Z4 always runs with its roof down, so the rain is open-air in both
+// views: the wide wash all round plus drops on the car. In the cockpit they
+// are close (ticks on the windscreen, taps on the dash and the door tops) and
+// the wind is louder; from the chase camera the wash leads, with drops on
+// the bodywork further off and no glass.
 // The wet hiss follows speed and the wheels on the road, louder through
 // puddles when the pose reports one (pose.puddle, 0 to 1).
 
@@ -85,9 +88,9 @@ export const beds = {
       for (let i = 0; i < x.length; i++) x[i] = b = .997*b + .06*(2*rnd() - 1);
     });
   },
-  // Rain on the road and the bodywork around a listener outside: a bright
-  // hiss of countless fine drops over a softer pink wash.
-  outside(n, rnd, sampleRate) {
+  // Rain falling all round: a bright hiss of countless fine drops on the
+  // road over a softer pink wash.
+  wash(n, rnd, sampleRate) {
     return seamless(n, 2048, x => {
       const fine = new Float32Array(x.length);
       drops(fine, 2600, rnd, 3, sampleRate);
@@ -103,14 +106,15 @@ export const beds = {
       }
     });
   },
-  // Drops drumming on the soft top: a few low panel modes per drop.
-  roof(n, rnd, sampleRate) {
+  // Separate drops on the car: painted panels, the dash and the door tops.
+  // Short, mid-pitched taps, a few modes each.
+  body(n, rnd, sampleRate) {
     return seamless(n, 4096, x => {
       const hits = new Float32Array(x.length);
-      drops(hits, 110, rnd, 2.2, sampleRate);
-      for (const [hz, decay, gain] of [[185, .034, 1], [262, .026, .85], [395, .017, .6], [690, .009, .35]])
-        resonate(hits, x, hz*(.97 + .06*rnd()), decay, gain, sampleRate);
-      for (let i = 0; i < x.length; i++) x[i] += .02*hits[i];
+      drops(hits, 170, rnd, 2.4, sampleRate);
+      for (const [hz, decay, gain] of [[520, .012, 1], [880, .009, .8], [1450, .006, .6], [2400, .004, .4]])
+        resonate(hits, x, hz*(.94 + .12*rnd()), decay, gain, sampleRate);
+      for (let i = 0; i < x.length; i++) x[i] += .03*hits[i];
     });
   },
   // Ticks on the windscreen: short, bright and many.
@@ -153,7 +157,7 @@ export class WeatherSound {
     // Loop lengths are mutually prime-ish so the layers never repeat together.
     const b = this.buffers = {
       white: buffer(1, 2.03, beds.white), brown: buffer(1, 4.31, beds.brown, 4),
-      outside: buffer(2, 3.37, beds.outside), roof: buffer(2, 2.89, beds.roof, 4), glass: buffer(2, 2.27, beds.glass, 2),
+      wash: buffer(2, 3.37, beds.wash), body: buffer(2, 2.89, beds.body, 2), glass: buffer(2, 2.27, beds.glass, 2),
     };
     const bus = this.bus = c.createGain();
     bus.connect(this.output);
@@ -179,9 +183,9 @@ export class WeatherSound {
       s.start(m.now ?? c.currentTime, offset);
       return s;
     };
-    // Rain: the open hiss outside, the same hiss muffled through the cabin.
-    loop(b.outside, [gain('outside', .25), filter('lowpass', 1400, .5, gain('muffled', .25))]);
-    loop(b.roof, gain('roof', .25));
+    // Rain: the wash all round, drops on the car, ticks on the windscreen.
+    loop(b.wash, gain('wash', .25));
+    loop(b.body, gain('body', .25));
     loop(b.glass, gain('glass', .25));
     // Tyre hiss and puddle swish share one white noise source.
     loop(b.white, [filter('bandpass', 2000, .7, gain('hiss', .06), 'hissHz'),
@@ -300,19 +304,19 @@ export class WeatherSound {
         }
       }
     }
-    // Rain on the car.
-    // Levels from Tests/weather-sound-levels.mjs: a Storm stays under the
-    // idling engine outside and about 10 dB under it at a cruise inside.
-    const out = inside ? 0 : 1;
-    T[S.outside] = .14*rain*out;
-    T[S.muffled] = .12*rain*(1 - out);
-    T[S.roof] = rain*(inside ? .2 : .03);
-    T[S.glass] = inside ? .16*rain*(.45 + .9*speed) : 0;
+    // Rain on the open car. Levels from Tests/weather-sound-levels.mjs: a
+    // Storm stays under the idling engine outside and about 10 dB under it
+    // at a cruise inside. The windscreen shields a little of the wash.
+    T[S.wash] = rain*(inside ? .11 : .14);
+    T[S.body] = rain*(inside ? .15 : .045);
+    T[S.glass] = inside ? .15*rain*(.45 + .9*speed) : 0;
     // Wet tyres: speed, the wheels on the road and how wet it is.
     const moving = p.submerged ? 0 : ramp(v, 0, 4);
     let road = 0;
     for (let i = 0; i < 4; i++) if ((p.surface?.[i] ?? 0) <= 2) road++;
-    const wet = unit(p.wet ?? w.wet ?? 0), puddle = unit(p.puddle ?? 0)*wet;
+    // pose().puddle is standing water under a wheel, pose().aquaplane the
+    // grip it took (Tools/wet-grip.js): a tyre riding on water swishes too.
+    const wet = unit(p.wet ?? w.wet ?? 0), puddle = unit(Math.max(p.puddle ?? 0, p.aquaplane ?? 0))*wet;
     const tread = moving*Math.sqrt(road/4)*(inside ? .62 : 1);
     // A few dB over the dry tread roar, always well under the engine.
     T[S.hiss] = wet*tread*(.03 + .45*speed**.9);
@@ -324,7 +328,8 @@ export class WeatherSound {
     const gust = unit(.5 + .26*Math.sin(.29*t + 1.3) + .17*Math.sin(.77*t + 4.1) + .12*Math.sin(1.93*t*(.6 + .6*sea)));
     const swell = .5 + .5*Math.sin(2*Math.PI*t/7.3);
     const air = (paused ? 0 : 1)/(1 + (v/13)**2)*(1 - .54*(m.load || 0));
-    T[S.wind] = .5*sea**1.5*(.35 + .9*gust)*(inside ? .7 : 1);
+    // Louder in the open cockpit, nearer the windscreen's turbulence.
+    T[S.wind] = .5*sea**1.5*(.35 + .9*gust)*(inside ? 1.25 : 1);
     T[S.windHz] = 300 + 420*gust;
     const distance = Math.max(12, env.shoreDistance ?? Infinity);
     T[S.surf] = .7*sea*sea*air*Math.sqrt(12/distance)*(1 - ramp(distance, 140, 340))*(.6 + .4*swell);

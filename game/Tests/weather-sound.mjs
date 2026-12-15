@@ -38,9 +38,9 @@ const sound = new WeatherSound(motor, world.output, world);
 const T = motor.target, base = sources;
 
 // One frame as Motor.sound() runs it: the world first, then the weather.
-function frame({state, v = 0, inside = false, paused = false, surface, puddle, shore = 30}) {
+function frame({state, v = 0, inside = false, paused = false, surface, puddle, aquaplane, shore = 30}) {
   motor.v = v; motor.now += motor.dt;
-  const pose = {s: 100, speed: v, surface, puddle,
+  const pose = {s: 100, speed: v, surface, puddle, aquaplane,
     environment: {shoreDistance: shore, town: 0, pines: 0, daylight: true, paused, seaSide: 1, weather: state}};
   world.update(inside, pose, 0);
   sound.update(inside, pose);
@@ -50,7 +50,7 @@ function frame({state, v = 0, inside = false, paused = false, surface, puddle, s
 const sky = weather({random: () => .5});
 const at = (name, opts = {}) => { sky.set(name); return frame({state: sky.state, ...opts}); };
 const S = () => sound.slots;
-const rainLevel = () => T[S().outside] + T[S().muffled] + T[S().roof] + T[S().glass];
+const rainLevel = () => T[S().wash] + T[S().body] + T[S().glass];
 
 // Clear builds nothing and plays nothing.
 for (let i = 0; i < 30; i++) at('clear', {v: 30});
@@ -75,20 +75,21 @@ for (const inside of [false, true]) {
 }
 console.log('PASS rain ordered Clear, Overcast, Rain, Storm');
 
-// Inside: the roof drum and the glass, the hiss outside muffled. Outside: the hiss.
+// Roof down: the wash in both views. Inside, close drops on the dash and the
+// door tops and ticks on the windscreen; outside, the wash leads.
 at('rain', {v: 30, inside: true});
-const cabin = {outside: T[S().outside], muffled: T[S().muffled], roof: T[S().roof], glass: T[S().glass]};
+const cabin = {wash: T[S().wash], body: T[S().body], glass: T[S().glass], wind: T[S().wind]};
 at('rain', {v: 30, inside: false});
-const open = {outside: T[S().outside], muffled: T[S().muffled], roof: T[S().roof], glass: T[S().glass]};
-assert.equal(cabin.outside, 0);
-assert.equal(open.muffled, 0);
-assert.ok(cabin.muffled > 0 && open.outside > cabin.muffled);
-assert.ok(cabin.roof > 3*open.roof && cabin.glass > 0 && open.glass === 0);
+const open = {wash: T[S().wash], body: T[S().body], glass: T[S().glass], wind: T[S().wind]};
+assert.ok(cabin.wash > 0 && open.wash >= cabin.wash);
+assert.ok(cabin.body > 3*open.body && open.body > 0);
+assert.ok(cabin.glass > 0 && open.glass === 0);
+assert.ok(cabin.wind > open.wind, 'more wind in the open cockpit');
 // More drops meet the windscreen at speed.
 at('rain', {v: 5, inside: true});
 const slowGlass = T[S().glass];
 assert.ok(cabin.glass > slowGlass);
-console.log('PASS cockpit drum and glass against the open hiss');
+console.log('PASS open cockpit drops and glass against the chase wash');
 
 // Wet tyre hiss: zero stopped or dry, rising with speed, quieter off the road.
 const hiss = (name, v, opts = {}) => { at(name, {v, ...opts}); return T[S().hiss]; };
@@ -111,6 +112,8 @@ at('rain', {v: 30, puddle: 1});
 assert.ok(T[S().spray] > 0);
 at('rain', {v: 0, puddle: 1});
 assert.equal(T[S().spray], 0);
+at('rain', {v: 30, aquaplane: .5});
+assert.ok(T[S().spray] > 0, 'a tyre riding on water swishes');
 console.log('PASS wet hiss follows speed, the road and puddles');
 
 // Sea and wind: louder in rough weather, untouched in Clear.
@@ -176,7 +179,7 @@ console.log('PASS sea and wind follow the weather');
 // Back to Clear: every weather voice falls silent; nothing new is built.
 const count = sources;
 at('clear', {v: 30, puddle: 1});
-for (const name of ['outside', 'muffled', 'roof', 'glass', 'hiss', 'spray', 'wind', 'surf']) assert.equal(T[S()[name]], 0, name);
+for (const name of ['wash', 'body', 'glass', 'hiss', 'spray', 'wind', 'surf']) assert.equal(T[S()[name]], 0, name);
 assert.equal(sources, count);
 // The real Motor adds two slots per engine loop and fifteen of its own.
 const loops = JSON.parse(fs.readFileSync(new URL('../Content/engine/manifest.json', import.meta.url))).loops.length;
