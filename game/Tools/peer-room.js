@@ -34,12 +34,13 @@ function link(open,receive,closed){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
   const control=pc.createDataChannel('race',{negotiated:true,id:0});
   const motion=pc.createDataChannel('poses',{negotiated:true,id:1,ordered:false,maxRetransmits:0});
+  motion.binaryType='arraybuffer';
   let done=false,since=0,count=0;
   const peer={pc,close,accepted(){clearTimeout(timer);},post(m,fast=false){
     const ch=fast?motion:control;
     if(done||ch.readyState!=='open')return;
-    if(ch.bufferedAmount>65536){if(!fast)close();return;}
-    ch.send(JSON.stringify(m));
+    if(ch.bufferedAmount>(fast?1024:65536)){if(!fast)close();return;}
+    ch.send(fast?m:JSON.stringify(m));
   }};
   function close(){
     if(done)return;
@@ -53,20 +54,40 @@ function link(open,receive,closed){
     ch.onmessage=e=>{
       const now=performance.now();
       if(now-since>1000){count=0;since=now;}
-      if(++count>180||typeof e.data!=='string'||e.data.length>8192)return close();
+      if(++count>180)return close();
       try{
-        const m=JSON.parse(e.data);
-        if((m.type==='motion')!==(ch===motion))return close();
-        receive(peer,m);
+        if(ch===motion){
+          if(!(e.data instanceof ArrayBuffer)||e.data.byteLength>4+8*STRIDE)return close();
+          receive(peer,e.data);
+        }else{
+          if(typeof e.data!=='string'||e.data.length>8192)return close();
+          receive(peer,JSON.parse(e.data));
+        }
       }catch{close();}
     };
   }
   return peer;
 }
 
-// [sequence, x, y, height, yaw, pitch, roll, road station, elapsed seconds]
-export const validPose = p => Array.isArray(p)&&p.length===9&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<100000)
-  &&Number.isSafeInteger(p[0])&&p[0]>=0&&p[7]>=-50&&p[7]<12000&&p[8]>=0;
+// A round tag followed by independent, absolute poses. No delta chains to
+// lose on the unordered channel. The roster already gives each car a unique paint.
+const STRIDE=17, ANGLE=32768/Math.PI;
+function writePose(v,i,slot,p){
+  v.setUint8(i,slot);v.setUint16(i+1,p[0]);
+  // Signed 24-bit centimetres. The fourth byte is overwritten by the next field.
+  v.setInt32(i+3,Math.round(p[1]*100)<<8);
+  v.setInt32(i+6,Math.round(p[2]*100)<<8);
+  v.setInt16(i+9,Math.round(p[3]*100));
+  v.setInt16(i+11,Math.round(p[4]*ANGLE));
+  v.setInt8(i+13,Math.max(-128,Math.min(127,Math.round(p[5]*100))));
+  v.setInt8(i+14,Math.max(-128,Math.min(127,Math.round(p[6]*100))));
+  v.setUint16(i+15,Math.round((p[7]+50)*5));
+}
+function readPose(v,i){
+  return [v.getUint16(i+1),(v.getInt32(i+3)>>8)/100,(v.getInt32(i+6)>>8)/100,
+    v.getInt16(i+9)/100,v.getInt16(i+11)/ANGLE,v.getInt8(i+13)/100,
+    v.getInt8(i+14)/100,v.getUint16(i+15)/5-50];
+}
 export class PeerRoom {
   constructor(name,hooks){
     this.name=nickname(name);this.hooks=hooks;this.id=uid();
@@ -110,7 +131,7 @@ export class PeerRoom {
   accept(offer,ws){
     const c=link(()=>{},(peer,m)=>{
       if(!peer.id){
-        if(m.type!=='join'||m.version!==1||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return peer.close();
+        if(m.type!=='join'||m.version!==2||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return peer.close();
         if(this.players.length>=8||this.players.some(p=>p.id===m.id)||this.round&&!this.returning?.has(m.id)){
           peer.post({type:'error',message:'Room full or already racing.'});return;
         }
@@ -124,11 +145,11 @@ export class PeerRoom {
       }
       const player=this.players.find(p=>p.id===peer.id);
       if(!player)return;
+      if(m instanceof ArrayBuffer)return this.motion(m,player);
       if(m.type==='ping')peer.post({type:'pong',sent:m.sent,now:Date.now()});
       if(m.type==='ready'&&!this.round&&player.ready!==!!m.ready){player.ready=!!m.ready;this.roster();}
       if(!this.round||m.round!==this.round)return;
       if(m.type==='warm'){player.warm=true;this.launch();}
-      if(m.type==='motion')this.record(peer.id,m.pose);
       if(m.type==='finish')this.finishPlayer(player,m.time);
     },peer=>{
       this.peers.delete(peer);
@@ -148,9 +169,10 @@ export class PeerRoom {
     const ws=this.ws=socket();
     let answered=false;
     const c=this.upstream=link(peer=>{
-      peer.post({type:'join',version:1,id:this.id,name:this.name});
+      peer.post({type:'join',version:2,id:this.id,name:this.name});
       peer.post({type:'ping',sent:Date.now()});
     },(peer,m)=>{
+      if(m instanceof ArrayBuffer)return this.motion(m);
       if(m.type==='error')return this.fail(m.message);
       if(m.type==='pong'&&Number.isFinite(m.now)&&Number.isFinite(m.sent))this.offset=m.now-(Date.now()+m.sent)/2;
       if(m.type==='players'){
@@ -163,8 +185,6 @@ export class PeerRoom {
         this.change();
       }
       if(m.type==='go'&&m.round===this.round&&Number.isFinite(m.at))this.startAt=m.at-this.offset;
-      if(m.type==='motion'&&m.round===this.round&&Array.isArray(m.poses)&&m.poses.length<=8)
-        for(const [id,p] of m.poses)if(id!==this.id&&this.players.some(d=>d.id===id))this.record(id,p);
       if(m.type==='transfer'&&this.live&&this.upstream===peer&&this.players.some(p=>p.id===m.next)){
         this.upstream=null;peer.close();
         if(m.next===this.id){
@@ -196,6 +216,8 @@ export class PeerRoom {
     this.setRound(uid());this.advertise();this.roster();
   }
   setRound(round){
+    this.lastPacket=null;this.lastSend=-Infinity;
+    this.tag=round?parseInt(round.slice(0,8),16):0;
     this.round=round;this.startAt=null;this.warm=false;this.poses.clear();
     if(round)this.hooks.start();else this.hooks.lobby();
   }
@@ -226,20 +248,47 @@ export class PeerRoom {
     if(this.leader)this.finishPlayer(this.me,time);
     else this.upstream?.post({type:'finish',round:this.round,time});
   }
-  record(id,pose){
-    if(!validPose(pose))return;
-    const last=this.poses.get(id);
-    if(last&&last.pose[0]>=pose[0])return;
-    this.poses.set(id,{pose,previous:last?.pose||pose,at:performance.now()});
+  motion(buffer,sender){
+    const size=buffer.byteLength;
+    if(!this.round||size<4+STRIDE||size>4+8*STRIDE||(size-4)%STRIDE||sender&&size!==4+STRIDE)return;
+    const v=new DataView(buffer);
+    if(v.getUint32(0)!==this.tag)return;
+    for(let i=4;i<size;i+=STRIDE){
+      const slot=v.getUint8(i),player=sender||this.players.find(p=>p.paint===slot);
+      if(!player||player.paint!==slot||player.id===this.id)continue;
+      const last=this.poses.get(player.id);
+      if(last){
+        const advance=(v.getUint16(i+1)-last.pose[0])&65535;
+        if((!advance||advance>=32768)&&performance.now()-last.at<5000)continue;
+      }
+      const pose=readPose(v,i);
+      if(pose[7]>=12000)continue;
+      this.poses.set(player.id,{pose,previous:last?.pose||pose,at:performance.now()});
+    }
   }
-  frame(t,p,clock){
+  frame(t,p){
     if(!this.round||t-this.lastSend<50)return;
     this.lastSend=t;
-    const pose=[++this.sequence,p.x,p.y,p.z,p.yaw,p.pitch||0,p.groundRoll||0,p.s,clock];
-    if(this.leader){
-      this.record(this.id,pose);
-      this.broadcast({type:'motion',round:this.round,poses:Array.from(this.poses,([id,v])=>[id,v.pose])},true);
-    }else this.upstream?.post({type:'motion',round:this.round,pose},true);
+    const me=this.me;
+    if(!me)return;
+    const relay=this.leader&&this.players.length>2;
+    const v=new DataView(new ArrayBuffer(4+STRIDE*(relay?this.players.length:1)));
+    v.setUint32(0,this.tag);
+    writePose(v,4,me.paint,[++this.sequence,p.x,p.y,p.z,p.yaw,p.pitch,p.groundRoll,p.s]);
+    // A parked car only needs a periodic refresh for losses and reconnects.
+    // In bigger rooms the host must still forward the other cars' movement.
+    if(!relay){
+      const bytes=new Uint8Array(v.buffer);
+      if(this.lastPacket&&t-this.sentAt<1000&&bytes.subarray(7).every((n,i)=>n===this.lastPacket[i+7]))return;
+      this.lastPacket=bytes;this.sentAt=t;
+    }
+    if(!this.leader)return this.upstream?.post(v.buffer,true);
+    let end=4+STRIDE;
+    if(relay)for(const player of this.players){
+      const data=this.poses.get(player.id);
+      if(data&&player!==me){writePose(v,end,player.paint,data.pose);end+=STRIDE;}
+    }
+    this.broadcast(end===v.byteLength?v.buffer:v.buffer.slice(0,end),true);
   }
   close(){
     if(this.closed)return;

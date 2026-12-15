@@ -248,7 +248,7 @@ async function page(file){
     // No API (a file URL): no field, no list, no entry, no errors.
     const offline=await b.newPage({viewport:{width:1280,height:720}}),offErrors=[];
     offline.on('pageerror',e=>offErrors.push(e.message));
-    await offline.goto('file://'+process.cwd()+'/'+dir+'/release/assets/play/embed.html#debug&norender');
+    await offline.goto('file://'+process.cwd()+'/'+file+'#debug&norender');
     await offline.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});
     assert.ok(await offline.locator('#trial-board-open').isHidden());
     await offline.locator('#trial-start').click();

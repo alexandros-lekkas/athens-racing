@@ -85,9 +85,9 @@ async function runSliced(value,progress=()=>{},budget=8){
  }
 }
 const UNPACK=`self.onmessage=async({data:{id,text}})=>{try{
- const bin=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(text):new Uint8Array(await (await fetch('data:application/octet-stream;base64,'+text)).arrayBuffer());
+ const source=typeof text!=='string'?(await fetch(text.url)).body:typeof Uint8Array.fromBase64==='function'?new Blob([Uint8Array.fromBase64(text)]).stream():(await fetch('data:application/octet-stream;base64,'+text)).body;
  text=null;
- const reader=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const reader=source.pipeThrough(new DecompressionStream('gzip')).getReader();
  const parts=[];let size=0,sent=0;
  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;if(size-sent>=1<<18){self.postMessage({id,progress:size-sent});sent=size;}}
  self.postMessage({id,progress:size-sent});
@@ -98,7 +98,7 @@ const UNPACK=`self.onmessage=async({data:{id,text}})=>{try{
 function take(id){
  const block=document.getElementById(id);
  if(!block)return null;
- const text=block.textContent;block.remove();
+ const text=block.dataset.src?{url:new URL(block.dataset.src,location.href).href}:block.textContent;block.remove();
  return text;
 }
 function unpacker(){
@@ -1142,7 +1142,7 @@ async function play(){
   fx.update(p,patches,motionDt,isDay);
   rumble.update(p,motionDt);
   if(trial.state==='running')ghost.record(drive.clock,p);
-  rooms.frame(t,p,drive.clock);
+  rooms.frame(t,p);
   const lead=state==='running'&&!rooms.active?ghost.at(drive.clock):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;

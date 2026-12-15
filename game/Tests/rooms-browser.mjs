@@ -10,6 +10,14 @@ async function load(url){
   page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,200));});
   page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
   page.on('websocket',s=>s.on('framereceived',e=>console.log('signal',JSON.parse(e.payload).type)));
+  await page.addInitScript(()=>{
+    window.poseSizes=[];
+    const send=RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send=function(data){
+      if(this.label==='poses')window.poseSizes.push(data.byteLength);
+      return send.call(this,data);
+    };
+  });
   await page.goto(url);
   await page.waitForSelector('body[data-ready="1"]',{state:'attached'});
   return page;
@@ -55,6 +63,11 @@ try{
   await guest.waitForFunction(()=>/Alex\s+\+([1-9]\d+) m/.test(document.querySelector('#peer-gap').textContent));
   await host.keyboard.up('w');
   console.log(await guest.textContent('#peer-gap'));
+  for(const p of [host,guest]){
+    const sizes=await p.evaluate(()=>window.poseSizes);
+    assert.ok(sizes.length&&sizes.every(n=>n===21));
+    console.log('21-byte updates',sizes.length);
+  }
   await capture(guest,'race');
   await host.keyboard.press('Escape');
   await host.click('#trial-online-pause');

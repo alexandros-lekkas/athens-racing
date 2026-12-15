@@ -6,5 +6,7 @@
 
 ## Fixed
 
+- Multiplayer uses compact binary position updates. Hosted pages share content-hashed game assets across visits.
+
 - The root commands and CI build and test the current Z4 game. The previous multi-map implementation and its evidence remain in Git history.
 - Drivers can host and join accountless races from the menu and pause screen.

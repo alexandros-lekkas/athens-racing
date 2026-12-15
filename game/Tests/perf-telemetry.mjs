@@ -281,7 +281,7 @@ async function page(file){
       await x.close({runBeforeUnload:true});await c.close();
     }
     const f=await b.newPage();watch(f);
-    await f.goto('file://'+process.cwd()+'/'+dir+'/release/assets/play/embed.html#debug&norender');
+    await f.goto('file://'+process.cwd()+'/'+file+'#debug&norender');
     await f.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});
     await f.waitForTimeout(1500);await f.close({runBeforeUnload:true});
     await wait(1500);

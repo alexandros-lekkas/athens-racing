@@ -186,9 +186,9 @@ export function installRooms({trial,scene,exterior,T}){
     try{await navigator.clipboard.writeText(link);status('Invite copied');}catch{status(link);}
   };
   addEventListener('pagehide',()=>room?.close());
-  function frame(t,p,clock){
+  function frame(t,p){
     if(!room?.round)return;
-    room.frame(t,p,clock);
+    room.frame(t,p);
     let nearest=Infinity,label='';
     for(const player of room.players){
       if(player.id===room.id)continue;

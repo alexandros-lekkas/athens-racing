@@ -36,3 +36,16 @@ wrangler dev --local --config .scratch/play-release/wrangler.json --port 9647
 # In a second terminal
 bash ../tools/browser-slot.sh node Tests/rooms-browser.mjs http://127.0.0.1:9647
 ```
+
+### Multiplayer transport and hosted assets
+
+Both browsers need protocol v2. Reliable room events use JSON. The unordered
+channel carries a 4-byte round tag and 17 bytes per car, up to 20 Hz. The host
+uses the connection to verify the paint slot. Each packet is independently
+decodable. Still cars refresh once a second unless forwarding a larger room.
+Positions use centimetres, road distance uses 20 cm steps, and pitch and roll
+use hundredths of a radian. This format targets the Vouliagmeni course.
+
+The standalone file remains self-contained. Deploy the entire packaged assets
+directory together. Both hosted pages use the same immutable files under
+`/play/static/`. A first visit still downloads the models and scenery.

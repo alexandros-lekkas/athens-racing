@@ -21,8 +21,8 @@ import {packLate,fillLate} from './late-json.js';
 import {capeGrid} from './road-cape.js';
 const evaluated=performance.timeOrigin+performance.now();
 async function inflateText(text){
-  const bin=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(text):new Uint8Array(await (await fetch('data:application/octet-stream;base64,'+text)).arrayBuffer());
-  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ const source=typeof text!=='string'?(await fetch(text.url)).body:typeof Uint8Array.fromBase64==='function'?new Blob([Uint8Array.fromBase64(text)]).stream():(await fetch('data:application/octet-stream;base64,'+text)).body;
+  return new Response(source.pipeThrough(new DecompressionStream('gzip'))).text();
 }
 self.onmessage=async({data:{course,terrain}})=>{
   try{

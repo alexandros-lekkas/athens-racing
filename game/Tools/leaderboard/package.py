@@ -13,7 +13,7 @@ page loads (default all).
 Set ATHENS_D1_ID for a real database. The default is a local placeholder.
 """
 from pathlib import Path
-import json, os, sys
+import base64, hashlib, json, os, re, sys
 
 DATABASE = dict(binding='DB', database_name='vouliagmeni-leaderboard',
                 database_id=os.getenv('ATHENS_D1_ID', '00000000-0000-0000-0000-000000000000'))
@@ -30,6 +30,38 @@ sample = float(os.environ.get('PERF_SAMPLE', '1'))
 assert 0 <= sample <= 1
 assert html.count("const perfUrl='',perfSample=1;") == 1
 html = html.replace("const perfUrl='',perfSample=1;", f"const perfUrl='/play/api/perf',perfSample={sample:g};")
+# Keep the standalone build intact. Both hosted entry points share these
+# immutable files, so a menu change does not invalidate the course or models.
+static = assets/'static'
+static.mkdir(exist_ok=True)
+generated = set()
+
+def resource(name, content, ext):
+    digest = hashlib.sha256(content).hexdigest()[:24]
+    path = static/f'{name}-{digest}.{ext}'
+    generated.add(path)
+    if not path.exists():
+        path.write_bytes(content)
+    return '/play/static/'+path.name
+
+def binary(match):
+    name, data = match.groups()
+    url = resource(name, base64.b64decode(data, validate=True), 'bin')
+    return f'<script type="application/octet-stream" id="{name}" data-src="{url}"></script>'
+
+def script(match):
+    code = match.group(1)
+    name = 'sound' if code.startswith('window.engineLoops=') else 'course' if code.startswith('window.course=') else 'app'
+    url = resource(name, code.encode(), 'js')
+    return f'<script src="{url}"></script>'
+
+html = re.sub(r'<script type="application/octet-stream" id="([\w-]+)">([^<]+)</script>', binary, html)
+html = re.sub(r'<script>((?:window.engineLoops=|window.course=).*?)</script>', script, html, flags=re.S)
+html = re.sub(r'<script id="race-app">(.*?)</script>', script, html, flags=re.S)
+for old in static.iterdir():
+    if old not in generated and re.fullmatch(r'[\w-]+-[a-f0-9]{24}\.(bin|js)', old.name):
+        old.unlink()
+
 notices = '\n'.join(f.read_text() for f in [Path('node_modules/meshoptimizer/LICENSE.md'), *Path('Tools/fonts').glob('*OFL.txt')])
 assert '-->' not in notices
 (assets/'embed.html').write_text(html+'\n<!--\n'+notices+'\n-->')
@@ -39,7 +71,9 @@ desc = 'Race 10.3 km along the Athens coast. Play in your browser with touch con
 meta = {'twitter:card': 'player', 'twitter:site': '@aflekkas_', 'twitter:title': title, 'twitter:description': desc, 'twitter:image': url+'/cover.jpg', 'twitter:player': url+'/embed', 'twitter:player:width': '800', 'twitter:player:height': '450', 'og:title': title, 'og:type': 'website', 'og:url': url, 'og:image': url+'/cover.jpg', 'og:description': desc}
 tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}" content="{v}">\n' for k, v in meta.items())
 (base/'assets/play.html').write_text((assets/'embed.html').read_text().replace('<style>', tags+'<style>', 1))
-(base/'assets/_headers').write_text("""/play
+(base/'assets/_headers').write_text("""/play/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/play
   Referrer-Policy: no-referrer
   Content-Security-Policy: frame-ancestors 'none'
 /play/embed

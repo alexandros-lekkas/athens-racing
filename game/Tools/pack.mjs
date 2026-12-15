@@ -253,7 +253,7 @@ const face=(family,file,weight,style='normal')=>`@font-face{font-family:"${famil
 const fonts=[face('Inter','Inter.woff2','100 900'),face('Inter','Inter-Italic.woff2','100 900','italic'),
  face('Barlow Condensed','BarlowCondensed-Medium.woff2',500),face('Barlow Condensed','BarlowCondensed-SemiBold.woff2',600),
  face('Barlow Condensed','BarlowCondensed-SemiBoldItalic.woff2',600,'italic')].join('');
-const page=fs.readFileSync('Tools/player.html','utf8').replace('<style>',()=>'<style>'+fonts).replace('</body>',()=>blocks.join('')+soundScript()+'<script>window.course='+course+';window.models='+JSON.stringify(models)+';window.bakes='+JSON.stringify({id:'bakes',bytes:bakes.length})+';window.late='+JSON.stringify(late)+';'+app+'<\/script></body>');
+const page=fs.readFileSync('Tools/player.html','utf8').replace('<style>',()=>'<style>'+fonts).replace('</body>',()=>blocks.join('')+soundScript()+'<script>window.course='+course+';window.models='+JSON.stringify(models)+';window.bakes='+JSON.stringify({id:'bakes',bytes:bakes.length})+';window.late='+JSON.stringify(late)+';</script><script id="race-app">'+app+'<\/script></body>');
 // Hash the complete UTF-8 artifact with the ID slot still set to its marker.
 const marker='__PACK_BUILD_ID__';
 const html=page+'<!-- '+fs.readFileSync(depsDir+'/three/LICENSE','utf8')+' -->';
