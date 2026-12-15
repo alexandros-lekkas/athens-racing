@@ -64,13 +64,29 @@ for old in static.iterdir():
 
 notices = '\n'.join(f.read_text() for f in [Path('node_modules/meshoptimizer/LICENSE.md'), *Path('Tools/fonts').glob('*OFL.txt')])
 assert '-->' not in notices
-(assets/'embed.html').write_text(html+'\n<!--\n'+notices+'\n-->')
+# Mobile lane: the landing page at /, the web app manifest, icons, robots.txt and each page's
+# title and metadata come from Tools/leaderboard/site.py (loaded by path: `import site` is
+# Python's own module). Without it the pages keep the tags below.
+site_py = Path('Tools/leaderboard/site.py')
+site = None
+if site_py.exists():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('athens_site', site_py)
+    site = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(site)
+    site.write_site(base/'assets')
+    assert html.count('<title>Vouliagmeni</title>') == 1
+    html = html.replace('<title>Vouliagmeni</title>', '<title>Athens Racing · Vouliagmeni</title>')
+embed = html if site is None else html.replace('<style>', site.head_tags('embed')+'<style>', 1)
+(assets/'embed.html').write_text(embed+'\n<!--\n'+notices+'\n-->')
 url = 'https://athensracing.com/play'
 title = 'Athens Racing · Vouliagmeni'
 desc = 'Race 10.3 km along the Athens coast. Play in your browser with touch controls or a keyboard.'
 meta = {'twitter:card': 'player', 'twitter:site': '@aflekkas_', 'twitter:title': title, 'twitter:description': desc, 'twitter:image': url+'/cover.jpg', 'twitter:player': url+'/embed', 'twitter:player:width': '800', 'twitter:player:height': '450', 'og:title': title, 'og:type': 'website', 'og:url': url, 'og:image': url+'/cover.jpg', 'og:description': desc}
 tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}" content="{v}">\n' for k, v in meta.items())
-(base/'assets/play.html').write_text((assets/'embed.html').read_text().replace('<style>', tags+'<style>', 1))
+if site is not None:
+    tags = site.head_tags('play')
+(base/'assets/play.html').write_text(html.replace('<style>', tags+'<style>', 1)+'\n<!--\n'+notices+'\n-->')
 # Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /, /play and
 # /play/embed. It is revalidated on every check so a new release reaches it at once.
 (base/'assets/sw.js').write_text(Path('Tools/site/sw.js').read_text())
@@ -84,7 +100,7 @@ tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}"
 /play/embed
   Content-Security-Policy: frame-ancestors 'self' https://x.com https://*.x.com https://twitter.com https://*.twitter.com; connect-src 'self' data: blob:
   Referrer-Policy: no-referrer
-""")
+"""+(site.HEADERS if site is not None else ''))
 worker = os.path.relpath(Path('Tools/leaderboard/worker.js').resolve(), base.resolve())
 config = dict(name='vouliagmeni-play', compatibility_date='2026-12-01',
               workers_dev=False, preview_urls=False, main=worker,
