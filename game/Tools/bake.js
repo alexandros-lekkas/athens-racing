@@ -32,12 +32,16 @@ export function provide(name,value){(shipped??={})[name]=value;}
 const checking=()=>typeof location!=='undefined'&&location.hash.includes('bakecheck');
 // {float32:true}: non-integer numbers are shipped as 32-bit floats (for
 // positions in metres: 0.5 mm at 10 km, what GPU matrices hold anyway).
-export function baked(name,compute,{float32=false}={}){
+// {quantize:{key:step|[step,'delta']}}: in arrays of plain objects, that numeric column
+// (or fixed-length tuple) ships as whole multiples of `step`, optionally as differences from
+// the previous row (positions along the route). The page sees the rounded values, and so
+// does #bakecheck, which rounds a fresh computation the same way.
+export function baked(name,compute,{float32=false,quantize=null}={}){
   if(shipped&&name in shipped){
     const value=shipped[name];
     if(checking()){
-      const computed=compute(),fresh=encodeValue(computed,[],float32);
-      const same=equal(fresh,encodeValue(value,[],float32));
+      const computed=compute(),fresh=encodeValue(computed,[],float32,quantize);
+      const same=equal(fresh,encodeValue(value,[],float32,quantize));
       let where='';
       if(!same&&Array.isArray(computed)&&Array.isArray(value)){
         const round=x=>JSON.stringify(x,(k,v)=>typeof v==='number'&&float32&&!Number.isInteger(v)?Math.fround(v):v);
@@ -49,8 +53,11 @@ export function baked(name,compute,{float32=false}={}){
     return value;
   }
   const value=compute();
-  if(record)record.set(name,encodeValue(value,[],float32));
-  return value;
+  if(!record)return value;
+  const encoded=encodeValue(value,[],float32,quantize);
+  record.set(name,encoded);
+  // The page draws the rounded plan: so does the build that baked it.
+  return quantize?dec(encoded.tree,encoded.chunks):value;
 }
 // A cheap fingerprint of the Content/ inputs (FNV-1a over the numbers).
 export function fingerprint(...arrays){
@@ -68,7 +75,7 @@ export function fingerprint(...arrays){
 // encodeValue -> {tree, chunks}: a JSON-able tree whose large numeric parts
 // are typed-array chunks. pack() writes [json length][json][aligned chunks].
 const TYPED={Float64Array,Float32Array,Int32Array,Uint32Array,Int16Array,Uint16Array,Int8Array,Uint8Array,Uint8ClampedArray};
-let lossy=false;
+let lossy=false,steps=null;
 function narrowest(nums){
   let int=true,min=Infinity,max=-Infinity,f32=true;
   for(const x of nums){
@@ -83,10 +90,10 @@ function narrowest(nums){
   }
   return f32||lossy?Float32Array:Float64Array;
 }
-function encodeValue(v,chunks=[],float32=false){
-  lossy=float32;
+function encodeValue(v,chunks=[],float32=false,quantize=null){
+  lossy=float32;steps=quantize;
   let tree;
-  try{tree=enc(v,chunks);}finally{lossy=false;}
+  try{tree=enc(v,chunks);}finally{lossy=false;steps=null;}
   return {tree,chunks};
 }
 function chunk(chunks,array){chunks.push(array);return chunks.length-1;}
@@ -119,7 +126,16 @@ function columns(rows,chunks){
     const col={};
     if(!has.every(Boolean))col.has=chunk(chunks,Uint8Array.from(has,Number));
     // Keys in the order each row had them, if it differs from `keys`.
-    if(present.every(x=>typeof x==='number')){const T=narrowest(present);col.num=T.name;col.c=chunk(chunks,T.from(present));}
+    const q=steps?.[k];
+    if(q&&(present.every(x=>typeof x==='number')||present.length&&present.every(x=>Array.isArray(x)&&x.length===present[0].length&&x.every(y=>typeof y==='number')))){
+      const [step,mode]=Array.isArray(q)?q:[q],w=Array.isArray(present[0])?present[0].length:0;
+      const flat=w?present.flat():present,ints=flat.map(x=>Math.round(x/step)||0);
+      if(mode==='delta')for(let i=ints.length-1;i>=(w||1);i--)ints[i]-=ints[i-(w||1)];
+      const T=narrowest(ints);
+      if(T===Float32Array||T===Float64Array)throw new Error('bake: '+k+' does not fit whole steps of '+step);
+      Object.assign(col,{q:step,d:mode==='delta'?1:undefined,tuple:w||undefined,num:T.name,c:chunk(chunks,T.from(ints))});
+    }
+    else if(present.every(x=>typeof x==='number')){const T=narrowest(present);col.num=T.name;col.c=chunk(chunks,T.from(present));}
     else if(present.every(x=>typeof x==='string')){const dict=[...new Set(present)];col.dict=dict;col.c=chunk(chunks,(dict.length<256?Uint8Array:Uint16Array).from(present,x=>dict.indexOf(x)));}
     else if(present.length&&present.every(x=>Array.isArray(x)&&x.length===present[0].length&&x.every(y=>typeof y==='number'))){
       const flat=present.flat(),T=narrowest(flat);col.tuple=present[0].length;col.num=T.name;col.c=chunk(chunks,T.from(flat));
@@ -145,7 +161,14 @@ function dec(t,chunks){
     for(const k of t.keys){
       const col=t.cols[k],has=col.has!=null?chunks[col.has]:null;
       let vals;
-      if(col.tuple){const a=chunks[col.c],w=col.tuple;vals=Array.from({length:a.length/w},(_,i)=>Array.from(a.subarray(i*w,i*w+w)));}
+      if(col.q){
+        // Whole steps (summed exactly as integers for differences), then scaled once.
+        const a=chunks[col.c],w=col.tuple||1,f=Float64Array.from(a);
+        if(col.d)for(let i=w;i<f.length;i++)f[i]+=f[i-w];
+        for(let i=0;i<f.length;i++)f[i]*=col.q;
+        vals=col.tuple?Array.from({length:f.length/w},(_,i)=>Array.from(f.subarray(i*w,i*w+w))):f;
+      }
+      else if(col.tuple){const a=chunks[col.c],w=col.tuple;vals=Array.from({length:a.length/w},(_,i)=>Array.from(a.subarray(i*w,i*w+w)));}
       else if(col.num)vals=chunks[col.c];
       else if(col.dict){const ix=chunks[col.c];vals=Array.from(ix,i=>col.dict[i]);}
       else vals=col.list.map(x=>dec(x,chunks));

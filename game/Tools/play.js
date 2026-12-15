@@ -1,6 +1,7 @@
 import {carDetail} from './car-detail.js';
 import {installRooms} from './rooms.js';
 import {touchDrive} from "./touch-drive.js";
+import {contextGuard} from './context-guard.js';
 import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
 import {effects,warmEffects,padRumble} from './effects.js';
@@ -953,6 +954,8 @@ async function play(){
  });
  if(window.__debug)window.__debug.game=trial.game;
  touchDrive(driver,trial);
+ // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).
+ contextGuard({canvas:renderer.domElement,trial,refresh:()=>{probeDue=true;lastMirror=lastSide=-Infinity;renderer.shadowMap.needsUpdate=true;}});
  // The selected run, drawn as a pale shell of the same car.
  const phantom=new T.Group(),exterior=new T.Group();
  const pale=new T.MeshBasicMaterial({color:0xcfe6ff,transparent:true,opacity:.2,depthWrite:false});

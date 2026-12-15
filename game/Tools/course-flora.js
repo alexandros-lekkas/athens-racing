@@ -1700,7 +1700,10 @@ function soilTint(x,z,keep=.6){
 }
 const KIOSKS=[185,2200,2420,2580,2730];
 // Deterministic plant list: {kind, v, x, y, z, s, yaw, lean, tilt, tint, i}.
-export function floraPlan(course){return packBake('flora-plan',()=>planFlora(course),{float32:true});}
+// Shipped in whole steps (Tools/bake.js quantize): 5 mm positions, 0.09 degree angles, 0.2% scales.
+// Rows run along the route, so positions travel as differences. 3.1 MB of gzip becomes 1.5 MB.
+const PLAN_STEPS={x:[.005,'delta'],z:[.005,'delta'],y:[.005,'delta'],s:.002,sy:.002,yaw:.0015,lean:.0005,tilt:.0015,tint:.001,r:.005,gn:.001};
+export function floraPlan(course){return packBake('flora-plan',()=>planFlora(course),{float32:true,quantize:PLAN_STEPS});}
 function planFlora(course){
   const {points,shore}=course;
   const lib=floraLibrary();
