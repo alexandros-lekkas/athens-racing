@@ -110,6 +110,10 @@ export function boardRules(category,now=Date.now()){
 // rolling (Tools/practice.js) and is timed from `from`.
 export const FULL={id:'full',name:'Vouliagmeni Coast',from:COURSE.start,to:COURSE.finish};
 export const RUNS=[FULL,...STAGES.map(s=>({id:'stage-'+s.id,name:s.name,from:s.from,to:s.to,stage:STAGES.indexOf(s)+1,category:'stage-'+s.id}))];
+// Drift: points on the Lomvarda stage (the headland hairpins and the cape),
+// its own board (kind points). Tools/drift.js scores it.
+export const DRIFT={...RUNS[4],id:'drift',name:'Drift',store:'drift-lomvarda',category:'drift-lomvarda',drift:true};
+RUNS.push(DRIFT);
 export const runById=(id,now=Date.now())=>id==='daily'?dailyRun(now):RUNS.find(r=>r.id===id)??null;
 // The day's challenge as a run: the drawn run's road and medals, its own
 // records and board for the day (`store`, `category`) and the drawn light.

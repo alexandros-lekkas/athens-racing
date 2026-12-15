@@ -115,7 +115,7 @@ export class Ghosts extends Ghost {
     return true;
   }
   get reference(){
-    if(this.disabled)return null;
+    if(this.disabled||this.course?.drift)return null;
     if(this.pinned)return this.pinned;
     if(this.kind==='best')return this.best;
     if(this.kind==='last')return this.recent[0];

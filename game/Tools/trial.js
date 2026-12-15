@@ -5,6 +5,7 @@ import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById,dailyRun}
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
 import {recordResult,currentStreak} from './results.js';
+import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
@@ -1386,7 +1387,7 @@ export function trialMenu(course,onReset,hooks={}){
     splitKey=main?'vouliagmeni.splits.v1.'+id:full?k('splits'):null;
     wallKey=main?'vouliagmeni.walls.v1.'+id:k('walls');
     historyKey=main?'vouliagmeni.history.v1.'+id:k('history');
-    tiers=byTime(full?TIERS:ghosts?.tiers??TIERS);
+    tiers=run.drift?[]:byTime(full?TIERS:ghosts?.tiers??TIERS);
     best=read(key,full?ordered:times(1));
     bestSectors=sectorKey&&read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
     // Cumulative sector stamps of the best run, for the splits against it.
@@ -1435,7 +1436,7 @@ export function trialMenu(course,onReset,hooks={}){
   let lastServed=0,blocked=0,hint='',padThrottle=false;
   let recoveryUnits=0,recoveries=0,towUnits=0,seenTows=0;
   let pens=[],seenContacts=0,seenHits=0,seenRecovered=0,lastWall=0,lastSpeed=0,resultsAge=0,openedAt=0,confirmAction=null,photoPending=false,mouseIdle=0;
-  let penaltySeen=false,counting=null,lastGear='',pending=false;
+  let penaltySeen=false,counting=null,lastGear='',pending=false,drift=null;
   try{introDone=!!store?.getItem(introKey);penaltySeen=!!store?.getItem(penaltyKey);}catch{}
   const help=get('help');
   // Even returning players get the guide on the first start of a page.
@@ -1724,20 +1725,21 @@ export function trialMenu(course,onReset,hooks={}){
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
   // Still to come: listed so the screen is laid out for them.
   const LIGHT_NAMES={day:'Day',golden:'Golden hour',dusk:'Dusk',night:'Night'};
-  const MORE=[{id:'reverse',kind:'reverse',name:'Reverse',note:''},{id:'drift',kind:'drift',name:'Drift',note:''}];
+  const MORE=[{id:'reverse',kind:'reverse',name:'Reverse',note:''}];
   // What the mode screen lists (Tools/mode-select.js contract).
   function modeEntries(){
     return [...RUNS,dailyRun()].map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
       const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
-      const t=saved?.at(-1)??null,list=mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
+      const t=saved?.at(-1)??null,list=r.drift?[]:mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
       const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
       const i=won?list.indexOf(won):list.length;
       const today=r.id==='daily'?[r.stage?spans[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
       const streak=r.id==='daily'?currentStreak(store,r.day):0;
       if(streak>1)today.push(streak+' days');
-      return {id:r.id,kind:r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
-        best:t,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:today.join(' · '),streak,soon:false};
+      if(r.drift)today.push(spans[r.stage-1].name);
+      return {id:r.id,kind:r.drift?'drift':r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
+        best:r.drift?null:t,points:r.drift?t:null,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:today.join(' · '),streak,soon:false};
     }).concat(MORE.map(m=>({...m,stage:null,km:m.kind==='reverse'?10.3:null,best:null,medal:null,next:null,soon:true})));
   }
   function renderHead(){
@@ -1835,6 +1837,7 @@ export function trialMenu(course,onReset,hooks={}){
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
     seenContacts=seenHits=seenRecovered=lastWall=lastSpeed=blocked=0;hint='';
     tenth=-1;from=null;
+    drift=run.drift?new DriftScore():null;
     // The numeral, its sound and the gantry's lamps wait for the first tick of the clock:
     // play.js holds the count at its start gate until the start can be drawn smoothly.
     lit=0;pending=true;
@@ -2489,6 +2492,14 @@ export function trialMenu(course,onReset,hooks={}){
     reverseHint(drive,dt);
     rescueHint(drive,dt);
     const pen=pens.length*RULES.penalty,time=raw+pen;
+    if(sectorRun&&drift){
+      // Drift: the clock housing shows the banked points, the plate the open chain.
+      drift.update(dt,drive,game.drive?.courseWidth);
+      showDrift();
+      if(sectorRun.done)finishDrift(drive,sectorRun.seconds+pen+dueAtGate(drive,session.exit,servedThisFrame));
+      lastS=drive.s;
+      return;
+    }
     if(sectorRun){
       setClock(sectorRun.seconds+pen);
       if(sectorRun.done)finish(drive,sectorRun.seconds+pen+dueAtGate(drive,session.exit,servedThisFrame));
@@ -2545,6 +2556,56 @@ export function trialMenu(course,onReset,hooks={}){
       const cls=over?'void':gap==null||level||!text?'':gap<0?'ahead':'behind';
       if(live.className!==cls)live.className=cls;
     }
+  }
+  // ---- Drift (Tools/drift.js) -----------------------------------------------------
+  let shownDrift='';
+  function showDrift(){
+    const text=formatPoints(drift.score);
+    if(clockMain.textContent!==text){clockMain.textContent=text;clockFrac.textContent='';}
+    const live=get('gap'),open=drift.pending;
+    const chain=open?`×${drift.multiplier.toFixed(1).replace('.0','')} ${formatPoints(open)}`:drift.event==='lost'?'Lost':'';
+    if(drift.event==='lost'){shownDrift='Lost';penUntil=Math.max(penUntil,0);}
+    if(chain&&chain!==shownDrift||!chain&&shownDrift&&shownDrift!=='Lost'){
+      shownDrift=chain;live.textContent=chain;live.className=drift.event==='lost'?'behind':chain?'ahead':'';
+    }
+  }
+  function finishDrift(drive,total){
+    drive.penaltyDue=0;
+    const points=drift.finish(),previous=best?.[0]??null,practising=isPractice();
+    const invalid=!practising&&budgetHits()>hitLimit(total-pens.length*RULES.penalty);
+    const counts=!practising&&!invalid&&points>0;
+    const record=counts&&(previous==null||points>previous);
+    const date=Date.now();
+    if(record){best=[points];write(key,best);}
+    if(!practising){
+      history.push({date,time:total,points,hits:pens.length,impacts:pens.length-recoveryUnits,contacts:drive.contacts??0,light:game.lightName?.()??settings.light,valid:!invalid});
+      history=history.slice(-10);write(historyKey,history);
+      recordResult(store,{run:'drift',category:run.category,date,time:+total.toFixed(3),points,counted:counts,record,medal:null,sectors:null,hits:pens.length-recoveryUnits,light:game.lightName?.()??settings.light});
+    }
+    sound(record?'best':'finish');
+    const time=get('time');
+    time.textContent=formatPoints(points);
+    counting=calm?.matches||!points?null:{to:points,t:0,fmt:formatPoints};
+    screens.finished.classList.toggle('rolling',!!counting);
+    time.dataset.show=counting?'0':time.textContent;
+    time.classList.toggle('record',record);
+    const strap=[];
+    if(invalid)strap.push('<span class="tag behind">Not counted</span>');
+    else if(record)strap.push('<span class="tag ahead">New best'+(previous?`<span>+${formatPoints(points-previous)}</span>`:'')+'</span>');
+    else if(previous)strap.push(`<span class="vs behind">${MINUS}${formatPoints(previous-points)}<span>${formatPoints(previous)}</span></span>`);
+    get('verdict').innerHTML=strap.join('');
+    get('table').classList.remove('single');
+    get('table').innerHTML=[['Best chain',formatPoints(drift.best)],['Chains',String(drift.chains)],['Lost',String(drift.lost)]]
+      .map(([k,v])=>`<div><i class="chip"></i><span>${k}</span><b>${v}</b><em></em></div>`).join('');
+    get('details').hidden=false;
+    get('walls').textContent=String(pens.length-recoveryUnits);get('walls-pen').textContent='';
+    get('recovery-box').hidden=true;get('possible').hidden=true;get('target-box').hidden=true;get('rank-box').hidden=true;
+    get('top-speed').innerHTML=Math.round(top*KPH)+'<small> km/h</small>';
+    get('average').innerHTML=Math.round((session.exit-session.entry)/Math.max(1e-3,total)*KPH)+'<small> km/h</small>';
+    if(counts)board.offer({category:run.category,value:points,device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard'});
+    get('lights').classList.add('off');get('pen').classList.add('off');
+    details(false);
+    show('finished');
   }
   function finish(drive,sectorTime){
     const index=(session?.sector??0)-1;
@@ -2753,7 +2814,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(counting){
       counting.t+=dt;
       const k=Math.min(1,counting.t/.6),done=k>=1;
-      get('time').dataset.show=formatTime(done?counting.to:counting.to*(1-(1-k)**3));
+      get('time').dataset.show=(counting.fmt??formatTime)(done?counting.to:counting.to*(1-(1-k)**3));
       if(done){counting=null;screens.finished.classList.remove('rolling');}
     }
     if(mouseIdle>0&&(mouseIdle-=dt)<=0)delete document.body.dataset.mouse;
