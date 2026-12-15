@@ -17,12 +17,15 @@ export const SECTORS=[
 
 // The sector boundaries of a run from `from` to `to`, as cumulative gate
 // stations (the last is the finish).
+// The reversed route (Tools/reverse.js) meets the same landmarks in the
+// opposite order, at stations measured from the other end.
 export function sectorGates(course){
+  if(course.reversed)return [...SECTORS.slice(0,-1).map(s=>course.length-s.to).reverse(),course.finish];
   return SECTORS.map(s=>s.to??course.finish);
 }
 export function sectorSpans(course){
-  const gates=sectorGates(course);
-  return gates.map((to,i)=>({...SECTORS[i],from:i?gates[i-1]:course.start,to}));
+  const gates=sectorGates(course),names=course.reversed?[...SECTORS].reverse():SECTORS;
+  return gates.map((to,i)=>({...names[i],from:i?gates[i-1]:course.start,to}));
 }
 
 // Every station the full run stamps, in order: the sector gates and the two
@@ -114,6 +117,9 @@ export const RUNS=[FULL,...STAGES.map(s=>({id:'stage-'+s.id,name:s.name,from:s.f
 // its own board (kind points). Tools/drift.js scores it.
 export const DRIFT={...RUNS[4],id:'drift',name:'Drift',store:'drift-lomvarda',category:'drift-lomvarda',drift:true};
 RUNS.push(DRIFT);
+// The course backwards: a page of its own (#reverse, Tools/play.js), timed
+// over the same 10.3 km between the two gantries.
+export const REVERSE={id:'reverse',name:'Reverse',store:'reverse',category:'reverse',reversed:true};
 export const runById=(id,now=Date.now())=>id==='daily'?dailyRun(now):RUNS.find(r=>r.id===id)??null;
 // The day's challenge as a run: the drawn run's road and medals, its own
 // records and board for the day (`store`, `category`) and the drawn light.

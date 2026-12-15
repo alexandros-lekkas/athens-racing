@@ -100,3 +100,14 @@ assert.equal(sum.daily.streak,2);assert.equal(heard.at(-1).streak,2);assert.equa
 assert.equal(currentStreak(store,'2026-12-16'),2);assert.equal(currentStreak(store,'2026-12-17'),0,'a missed day ends the streak');
 assert.ok(JSON.parse(box.get(RESULTS_KEY)).v===1);
 console.log('PASS results summary, event and daily streak');
+
+// ---- The reverse course meets the landmarks the other way round ----
+{
+ const {reverseCourse}=await import('../Tools/reverse.js');
+ const back=reverseCourse(course),rs=sectorSpans(back);
+ assert.deepEqual(rs.map(s=>s.name),['Lomvarda','Ribas','Varkiza','Limanakia']);
+ assert.ok(Math.abs(back.finish-back.start-(course.finish-course.start))<1e-6,'the same 10.3 km between the gantries');
+ assert.ok(rs.every((s,i)=>Math.abs((s.to-s.from)-(spans[3-i].to-spans[3-i].from))<1e-6),'mirrored sector lengths');
+ assert.equal(timingPlan(back).stations.length,6);
+ console.log('PASS reverse sectors',rs.map(s=>s.name).join(' › '));
+}

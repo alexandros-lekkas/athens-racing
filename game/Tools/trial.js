@@ -1,7 +1,7 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
-import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById,dailyRun} from './modes.js';
+import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,REVERSE as REVERSE_RUN,RUNS,STAGES,runById,dailyRun} from './modes.js';
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
 import {recordResult,currentStreak} from './results.js';
@@ -1363,6 +1363,8 @@ export function trialMenu(course,onReset,hooks={}){
   const map=touch?null:minimap(course,fractions);
   if(map)get('hud').append(map.element);
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
+  // Rooms race the forward course.
+  if(course.reversed)for(const k of ['online','online-pause'])get(k).hidden=true;
   const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
@@ -1405,7 +1407,10 @@ export function trialMenu(course,onReset,hooks={}){
     hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
     weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false})).slice(-10);
   let titleFacts,shownHistory;
-  loadRun(COURSE_RUN);
+  // The reverse page (Tools/play.js #reverse) drives only the reverse course.
+  const home=course.reversed?{...REVERSE_RUN,from:course.start,to:course.finish}:COURSE_RUN;
+  if(course.reversed)ghosts?.use?.(home);
+  loadRun(home);
   // Lane modes: drive the full course or a stage (Tools/modes.js runById).
   game.useRun=runId=>{
     const next=runById(runId);
@@ -1421,6 +1426,8 @@ export function trialMenu(course,onReset,hooks={}){
     return true;
   };
   game.run=()=>run;
+  // A mode chosen across a reload (#run=, from the reverse page) is chosen again.
+  {const want=params.get('run');if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
   // A stored target that does not parse is dropped (it would block nothing,
   // but it would show as an error the player never typed).
   let goal=null;
@@ -1723,30 +1730,30 @@ export function trialMenu(course,onReset,hooks={}){
   const medal=m=>`<span class="medal ${m.id}"><i>${DISC}</i>${m.name}</span>`;
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
-  // Still to come: listed so the screen is laid out for them.
   const LIGHT_NAMES={day:'Day',golden:'Golden hour',dusk:'Dusk',night:'Night'};
-  const MORE=[{id:'reverse',kind:'reverse',name:'Reverse',note:''}];
-  // What the mode screen lists (Tools/mode-select.js contract).
+  // What the mode screen lists (Tools/mode-select.js contract): the full
+  // course, its stages, the day's challenge, the reverse course and drift.
   function modeEntries(){
-    return [...RUNS,dailyRun()].map(r=>{
+    const list=[...RUNS.filter(r=>!r.drift),dailyRun(),{...REVERSE_RUN,from:0,to:10307},...RUNS.filter(r=>r.drift)];
+    return list.map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
       const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
       const t=saved?.at(-1)??null,list=r.drift?[]:mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
       const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
       const i=won?list.indexOf(won):list.length;
-      const today=r.id==='daily'?[r.stage?spans[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
+      const today=r.id==='daily'?[r.stage?STAGES[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
       const streak=r.id==='daily'?currentStreak(store,r.day):0;
       if(streak>1)today.push(streak+' days');
-      if(r.drift)today.push(spans[r.stage-1].name);
-      return {id:r.id,kind:r.drift?'drift':r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
+      if(r.drift)today.push(STAGES[r.stage-1].name);
+      return {id:r.id,kind:r.drift?'drift':r.reversed?'reverse':r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
         best:r.drift?null:t,points:r.drift?t:null,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:today.join(' · '),streak,soon:false};
-    }).concat(MORE.map(m=>({...m,stage:null,km:m.kind==='reverse'?10.3:null,best:null,medal:null,next:null,soon:true})));
+    });
   }
   function renderHead(){
     const stage=run.stage,km=((run.to-run.from)/1000).toFixed(1)+' km',dot='<i> · </i>';
     get('head').querySelector('h1').innerHTML=run.id==='daily'?'<span>Daily</span>':stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
-    get('event').innerHTML=run.id==='daily'?[stage?spans[stage-1].name:'Full course',LIGHT_NAMES[run.light],km].join(dot)
-      :stage?`Stage ${stage}${dot}${km}${dot}BMW Z4 M40i`:`Time trial${dot}10.3 km${dot}BMW Z4 M40i`;
+    get('event').innerHTML=run.id==='daily'?[stage?STAGES[stage-1].name:'Full course',LIGHT_NAMES[run.light],km].join(dot)
+      :run.reversed?`Reverse${dot}10.3 km${dot}BMW Z4 M40i`:stage?`Stage ${stage}${dot}${km}${dot}BMW Z4 M40i`:`Time trial${dot}10.3 km${dot}BMW Z4 M40i`;
   }
   function renderTitle(){
     const facts=[];
@@ -1827,7 +1834,7 @@ export function trialMenu(course,onReset,hooks={}){
   function retry(quick=true,online=false){
     if(game.rooms?.active&&!online)return game.rooms.open();
     runWet=game.condition?.()==='wet';
-    if(online&&run!==COURSE_RUN){session?.use?.(COURSE_RUN);ghosts?.use?.(COURSE_RUN);loadRun(COURSE_RUN);renderHead();}
+    if(online&&run!==home){session?.use?.(home);ghosts?.use?.(home);loadRun(home);renderHead();}
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
@@ -2010,7 +2017,17 @@ export function trialMenu(course,onReset,hooks={}){
   screens.modes.addEventListener('click',e=>{
     if(e.target.closest('#trial-modes-back'))return leave();
     const item=e.target.closest('[data-run]');
-    if(!item||item.disabled||!game.useRun(item.dataset.run))return;
+    if(!item||item.disabled)return;
+    const back=item.dataset.run==='reverse';
+    if(back!==!!course.reversed){
+      const h=new URLSearchParams(location.hash.slice(1));
+      if(back)h.set('reverse','');else h.delete('reverse');
+      h.set('run',item.dataset.run);
+      location.hash=h.toString().replace(/=(?=&|$)/g,'');location.reload();
+      return;
+    }
+    if(back){start();return;}
+    if(!game.useRun(item.dataset.run))return;
     start();
   });
   on('open',()=>enter('settings','trial-open'));

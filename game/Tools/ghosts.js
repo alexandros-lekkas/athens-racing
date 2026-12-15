@@ -115,7 +115,8 @@ export class Ghosts extends Ghost {
     return true;
   }
   get reference(){
-    if(this.disabled||this.course?.drift)return null;
+    // Drift races no ghost; the medal recordings only run forwards.
+    if(this.disabled||this.course?.drift||this.course?.reversed&&this.kind==='next'&&!this.pinned)return null;
     if(this.pinned)return this.pinned;
     if(this.kind==='best')return this.best;
     if(this.kind==='last')return this.recent[0];

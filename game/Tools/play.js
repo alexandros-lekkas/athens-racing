@@ -20,6 +20,7 @@ import * as T from 'three';
 import {aegean,shoreFieldSteps} from './aegean.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Drive} from './browser-drive.js';
+import {reverseDrive} from './reverse.js';
 import {instruments} from './instruments.js';
 import {autopilot,Benchmark,benchLine,benchPanel,BENCH} from './lap.js';
 import {Motor} from './motor.js';
@@ -687,8 +688,15 @@ async function play(){
   const [,,,lanes,div]=course.points[Math.max(0,Math.min(course.points.length-1,Math.round(s/2)))];
   return {lanes,div,width:Math.max(3.5,lanes*3.25+div)};
  };
- const drive=new Drive(course.points),motor=new Motor();
+ // Lane modes: #reverse drives Lomvarda to Vouliagmeni on the reversed route
+ // (Tools/reverse.js). `route` is the course the car and the timing follow;
+ // `along(s)` turns its station into the forward one the world is indexed by.
+ const reversed=new URLSearchParams(location.hash.slice(1)).has('reverse');
+ const drive=reversed?reverseDrive(course,world):new Drive(course.points),motor=new Motor();
+ const route=reversed?{...drive.route,mainland:course.mainland,finishName:'Vouliagmeni'}:course;
+ const along=s=>reversed?drive.length-s:s;
  const amb=ambience(()=>motor.ctx),around=surroundings(course,townData);
+ if(!reversed){
  drive.courseWidth=s=>half(s).width;
  drive.attachWorld(world);
  // Centre of the outermost right-hand lane, clear of the lane lines.
@@ -697,6 +705,7 @@ async function play(){
  drive.finishS=course.finish; // weather lane: puddles stay in the timed range (wet-grip.js)
  drive.startOffset=drive.laneAt(drive.startS);
  drive.reset();
+ }
  // Small, horizontally flipped rear view. Refresh independently of steering.
  const rear=new T.PerspectiveCamera(23,4,.15,8000);
  const view=new T.WebGLRenderTarget(384,96);
@@ -713,7 +722,7 @@ async function play(){
  const mirror=new T.Mesh(lens,new T.MeshBasicMaterial({map:view.texture}));
  mirror.position.set(-.162,1.141,0);mirror.rotation.y=-Math.PI/2-Math.PI/12;
  shell.add(mirror);
- const updateScreens=instruments(shell,drive.knots,course.finish,{course,drive,scene});
+ const updateScreens=instruments(shell,drive.knots,route.finish,{course:route,drive,scene});
  // A fixed inspection view (Tools/town-shots.mjs inspect: views).
  // Heading is clockwise from north, local +X points south and +Z west.
  const params=new URLSearchParams(location.hash.slice(1));
@@ -914,7 +923,7 @@ async function play(){
   grid.arm();
  }
  reset();
- const ghost=new Ghosts(drive,safeStorage()),practice=new Practice(course),replay=new FinishReplay(drive);
+ const ghost=new Ghosts(drive,safeStorage()),practice=new Practice(route),replay=new FinishReplay(drive);
  // The clock ghosts use: a stage's starts at its first timed metre (-1 before).
  const runClock=()=>practice.sector?(practice.zero==null?-1:drive.clock-practice.zero):drive.clock;
  // The owner's benchmark: B from any screen, or Settings › Benchmark. A fixed
@@ -953,7 +962,7 @@ async function play(){
  let race=null; // rivals lane: race (#race; Tools/race.js)
  // Replays, photo mode and the share card (Tools/theatre.js), made below.
  let stage=null;
- const trial=trialMenu(course,why=>{
+ const trial=trialMenu(route,why=>{
   stage?.reset();
   reset();
   race?.reset(); // rivals lane: race
@@ -1009,7 +1018,7 @@ async function play(){
  const presentTitle=titleScene(shell);
  if(params.get('damage'))drive.damageSetting=params.get('damage');
  if(window.__debug)Object.assign(window.__debug,{dents,wreck,puffs:sparkle});
- $('progress').max=course.finish-course.start;
+ $('progress').max=route.finish-route.start;
  // C and the pad's Y toggle chase and cockpit. The side (2) and rear-side (3)
  // views are for tools only: #view=side|rear, or game.mode(n) from a script.
  const pin={side:2,rear:3}[params.get('view')]??-1;
@@ -1169,7 +1178,7 @@ async function play(){
    // The engine free-revs on the grid while the car is held.
    throttle=state==='countdown'&&!(practice.sector&&!practice.standing)?trial.rev(throttle):pedals(current,drive.speed).throttle;
    brake=current.brake;
-   const gate=practice.sector?practice.exit:course.finish;
+   const gate=practice.sector?practice.exit:route.finish;
    // A stage's recordings and ghosts run from its first timed metre.
    ghost.offset=practice.sector?practice.zero??0:0;
    if(state==='running'&&drive.s>=gate)ghost.cross(gate);
@@ -1200,7 +1209,7 @@ async function play(){
    for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
   }
   splashed=!!p.submerged;
-  wreck.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);colliders?.update(p.s);
+  wreck.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,reversed?{...p,s:along(p.s)}:p);colliders?.update(along(p.s));
   axles.position.set(p.axleForward,p.axleUp,0);
   axles.rotation.z=p.axlePitch;
   sprung.position.y=.42; // The car root already includes suspended road motion.
@@ -1289,9 +1298,9 @@ async function play(){
   // Inside the car only once the start sequence has pushed into the cabin.
   const inside=mode===1&&!intro.outside;
   cabinView=inside&&!inspecting&&!replay.active;
-  p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
+  p.environment={...around.at(along(p.s),reversed?-drive.offset:drive.offset),cockpit:inside,daylight:isDay,
    paused:staged?!stage.audible:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
-   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw),weather:sky.state};
+   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw)*(reversed?-1:1),weather:sky.state};
   p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
   if(!motor.data)amb.update(p,dt,p.environment); // #synth comparison only. UI stays on amb.ui.
@@ -1329,8 +1338,8 @@ async function play(){
   if(hud('aside b').textContent!==kmh)hud('aside b').textContent=kmh;
   const gear=p.speed<-.01?'R':String(motor.gear+1);
   if(hud('#gear').textContent!==gear)hud('#gear').textContent=gear;
-  const along=p.s-course.start,route=hud('progress');
-  if(route.value!==Math.min(route.max,Math.max(0,along)))route.value=along;
+  const done=p.s-route.start,bar=hud('progress');
+  if(bar.value!==Math.min(bar.max,Math.max(0,done)))bar.value=done;
   if(!mainCleared&&hud('main').textContent)hud('main').textContent='';
   mainCleared=true;
   const hideSpeed=inspecting||mode===1;
@@ -1363,7 +1372,7 @@ async function play(){
   // first visible draw. The title programs have their own preparation below.
   // Nothing is compiled or uploaded in the background through the count and the first three seconds of a run.
   const quiet=!bench&&(state==='countdown'&&grid.open||state==='running'&&drive.clock<3);
-  if(profile.first&&!quiet)warm.frame(p.s,state==='countdown'?'gate':state==='running'||bench&&!benchHeld?'drive':'title');
+  if(profile.first&&!quiet)warm.frame(reversed?Math.max(0,along(p.s)-1000):p.s,state==='countdown'?'gate':state==='running'||bench&&!benchHeld?'drive':'title');
   // The start's rehearsal, one view a frame, as soon as its programs are in: on the title too, so Start finds it done.
   if(!rehearsal.done&&!norender&&profile.first&&!document.hidden&&(state==='menu'||state==='countdown'&&!grid.open)&&!bench&&!inspecting&&startWarm())rehearse(t,p);
   bar.set(warm.done?1:warm.progress);
@@ -1489,7 +1498,7 @@ async function play(){
   // On slow compilers begin polling inputs while Boot stays up.
   // Reveal Start with the first draw, without a fade from an empty canvas.
   const wait=Number(params.get('titlewait')??2500);
-  const title=warm.title(drive.s,{capture,progress:f=>show(.85+.11*f),poses,fov:46,aspect:innerWidth/innerHeight,hidden:[car,phantom],later:[phantom,mirror]});
+  const title=warm.title(reversed?Math.max(0,along(drive.s)-1000):drive.s,{capture,progress:f=>show(.85+.11*f),poses,fov:46,aspect:innerWidth/innerHeight,hidden:[car,phantom],later:[phantom,mirror]});
   if(await Promise.race([title.then(()=>true),new Promise(r=>setTimeout(r,wait,false))]))profile.step('compile (title view)');
   else{
    viewReady=false;

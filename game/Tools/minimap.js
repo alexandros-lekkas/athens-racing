@@ -77,7 +77,7 @@ export function minimap(course, splits = [1 / 3, 2 / 3]) {
   g.font = 'bold 35px sans-serif';
   g.textAlign = 'right';
   g.fillStyle = '#fff';
-  g.fillText('Lomvarda', fx - 60, fy - 50);
+  g.fillText(course.finishName ?? 'Lomvarda', fx - 60, fy - 50);
   el.append(canvas);
   // The plate behind the map is drawn by Tools/trial.js (#trial-map).
   const marker = cls => {
