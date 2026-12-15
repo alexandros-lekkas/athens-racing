@@ -55,6 +55,7 @@ export const boardCss=`
 #trial .board li b{height:100%;display:grid;place-items:center;background:var(--ink3);color:#fff;font-weight:900}
 #trial .board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #trial .board li em{font-style:italic;color:#fff;letter-spacing:.01em}
+#trial .board li em .aid{display:inline-grid;vertical-align:-.15em;margin-right:.5rem;font-size:.85em;color:var(--mute)}
 #trial .board li i{display:grid;place-items:center;color:#7d8996;font-size:1.7rem}
 #trial .board li.me{background:#eef3f8;color:var(--ink)}
 #trial .board li.me em{color:var(--ink)}
@@ -135,10 +136,13 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   let run=null,token=0,probed=null,sending=false;
   try{input.value=store?.getItem(NAME_KEY)??'';}catch{}
   const DEVICE={keyboard:'keyboard',pad:'controls',touch:'phone'};
+  // Feel lane: a run driven with an assist that may post (line, steering help, manual) carries a mark.
+  const AIDS={line:'racing line',steer:'steering help',manual:'manual gearbox'};
+  const aid=r=>typeof r.assists==='string'&&r.assists?`<i class="aid" role="img" aria-label="Assisted: ${r.assists.split(',').map(a=>AIDS[a]??a).join(', ')}">${icon('assist')}</i>`:'';
   const shown=(r,kind)=>kind==='points'?formatPoints(valueOf(r)):formatTime(valueOf(r)/1000);
   // A row whose run was uploaded offers its ghost to race (only full-course rows carry one).
   const raceable=r=>!!race&&typeof r.ghost==='string'&&GHOST_ID.test(r.ghost);
-  const rowHtml=(r,rank,me,kind)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${shown(r,kind)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
+  const rowHtml=(r,rank,me,kind)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${aid(r)}${shown(r,kind)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
     raceable(r)?`<button class="item race" data-ghost="${r.ghost}">${icon('ghost')}</button>`:''}</li>`;
   // Names go in as text, never as markup.
   function fill(el,rows,kind='time'){
@@ -185,7 +189,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     // Only a full-course run has a tape to share (Tools/theatre.js ghostFor).
     const ghostId=category?null:ghost?.(run.ms);
     const body=category?{category,name,value,...run.detail!=null&&{detail:run.detail},device:run.device,build:RULES_VERSION}
-      :{name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION,...(ghostId?{ghost:ghostId}:{})};
+      :{name,ms:run.ms,sectors:run.sectors,device:run.device,build:RULES_VERSION,...(ghostId?{ghost:ghostId}:{}),...(run.assists?{assists:run.assists}:{})};
     const {status,data}=await call(api(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
     if(mine!==token)return;
     sending=false;
@@ -195,7 +199,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       box.hidden=send.hidden=true;post.hidden=true;
       const key=name.toLocaleLowerCase('en');
       const rows=ranked(data.top).slice(0,ROWS).map(r=>({...r,me:r.name.toLocaleLowerCase('en')===key&&r.device===run.device}));
-      if(!rows.some(r=>r.me))rows.push({gap:true},{name,...category?{value:data.value}:{ms:data.ms},device:run.device,rank:data.rank,me:true});
+      if(!rows.some(r=>r.me))rows.push({gap:true},{name,...category?{value:data.value}:{ms:data.ms},device:run.device,assists:run.assists,rank:data.rank,me:true});
       fill(list,rows,kindOf(category));
       list.hidden=false;
       sound?.('select');

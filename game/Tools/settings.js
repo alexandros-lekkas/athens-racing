@@ -51,6 +51,13 @@ export const SETTINGS = [
   // Feel lane: automatic (the default) or manual sequential, the selector held in M
   // (paddles Q E, bumpers; held on the limiter in Sport, as the real car).
   {id:'gearbox', label:'Gearbox', page:'driving', values:['auto','manual'], names:{auto:'Automatic',manual:'Manual'}},
+  // Feel lane assists (Tools/driving-aids.js). Automatic braking keeps a run off the board.
+  {id:'line', label:'Racing line', page:'driving', values:['off','on'], names:{off:'Off',on:'On'},
+    about:'The line through each bend drawn on the road, red where to brake. Runs post with a mark.'},
+  {id:'autobrake', label:'Auto brake', page:'driving', values:[false,true], format:v=>v?'On':'Off',
+    about:'Brakes for you before each bend. Runs with it are not posted.'},
+  {id:'steerhelp', label:'Steering help', page:'driving', values:[false,true], format:v=>v?'On':'Off',
+    about:'Keyboard steering holds the bend you choose without turning too far. Runs post with a mark.'},
   {id:'stability', label:'DSC', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
@@ -81,7 +88,7 @@ export const PAGES = [
   {id:'controls', label:'Controls', icon:'controls'},
   {id:'access', label:'Accessibility', icon:'access'},
 ];
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);

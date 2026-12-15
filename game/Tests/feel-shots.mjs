@@ -84,7 +84,7 @@ const SCENES={
     const g=await open('controls');
     await g.key('ArrowDown');await g.key('ArrowDown');await g.key('ArrowDown');await g.key('ArrowDown');
     await g.page.click('#trial-open');await g.shot('settings');
-    await g.page.click('#trial-controls');await g.shot('keys');
+    await g.page.click('[data-page=controls]');await g.page.click('#trial-controls');await g.shot('keys');
     await g.page.click('#trial-device');await g.shot('pad');
     await g.context.close();
   },
@@ -159,7 +159,7 @@ const SCENES={
     const g=await open('bindings',{store});
     await g.page.click('#trial-open');await g.page.click('[data-page=controls]');await g.page.click('#trial-controls');await g.shot('keys');
     await g.key('Escape');await g.key('Escape');await g.key('Escape');
-    await g.key('Enter');await g.until(()=>document.body.dataset.trial==='running');
+    await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
     await g.page.keyboard.down('KeyW');await g.page.waitForTimeout(1500);await g.page.keyboard.up('KeyW');
     const w=await g.state();
     await g.page.keyboard.down('KeyI');await g.page.waitForTimeout(1500);
@@ -202,6 +202,27 @@ const SCENES={
     console.log('manual',JSON.stringify(first),'->',JSON.stringify(second));
     if(!(first.gear===1&&first.label==='M1'&&second.gear===2))errors.push('gearbox: manual did not hold first and shift on E');
     await g.context.close();
+  },
+  // Automatic braking: throttle held through the opening stretch, steering by the bot.
+  async assists(){
+    const peak=async autobrake=>{
+      const g=await open('assists-'+(autobrake?'on':'off'),{store:{'vouliagmeni.settings.v1':{autobrake,line:'on'},'vouliagmeni.lesson.v1':'1'}});
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.evaluate(()=>{window.bot.start('pad',99);});
+      let worst=0;
+      for(let i=0;i<120;i++){
+        await g.page.waitForTimeout(500);
+        const st=await g.page.evaluate(()=>({s:__debug.drive.s-241,v:__debug.drive.speed,hits:__debug.drive.hits??0,brake:__debug.game?.aids?.braking??0}));
+        if(st.s>1150&&st.s<1300)worst=Math.max(worst,st.v);
+        if(i===24||(st.brake>0&&!g.braked)){g.braked=st.brake>0;await g.shot('t'+i,0);}
+        if(st.s>1450){console.log('autobrake',autobrake,'peak in the R41 bend',worst.toFixed(1),'m/s, hits',st.hits);break;}
+      }
+      await g.page.evaluate(()=>window.bot.stop());
+      await g.context.close();
+      return worst;
+    };
+    const off=await peak(false),on=await peak(true);
+    if(!(on>0&&on<off-3))errors.push('assists: auto brake did not slow the car for the R41 bend ('+on+' vs '+off+')');
   },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});

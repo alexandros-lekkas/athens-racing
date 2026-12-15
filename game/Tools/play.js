@@ -47,6 +47,7 @@ import {courseDressingSteps} from './course-dressing.js';
 import {courseStreet,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
 import {holdManual} from './gearbox.js';
+import {drivingAids} from './driving-aids.js';
 import {installKeyboard} from './bindings.js';
 import {installControls} from './controls.js';
 import {throttleToggle,access} from './access.js';
@@ -1005,6 +1006,9 @@ async function play(){
  });
  if(window.__debug)window.__debug.game=trial.game;
  const touchPad=touchDrive(driver,trial);
+ // Feel lane: racing line, automatic braking and keyboard steering help.
+ drive.points=course.points;
+ const aids=trial.game.aids=drivingAids(drive,trial.settings);
  installControls(trial); // feel lane: Settings › Controls › Buttons
  // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).
  contextGuard({canvas:renderer.domElement,trial,refresh:()=>{probeDue=true;lastMirror=lastSide=-Infinity;renderer.shadowMap.needsUpdate=true;}});
@@ -1197,9 +1201,9 @@ async function play(){
    const held=state==='countdown'&&!grid.open;
    if(practice.sector&&!practice.standing&&state==='countdown'){
     if(!held)raw=practice.roll(drive,dt);
-   }else if(race&&!bench&&!practice.sector)race.tick(dt,state,state==='running'?(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step):raw); // rivals lane: race
+   }else if(race&&!bench&&!practice.sector)race.tick(dt,state,state==='running'?(remaining,step)=>aids.apply(driver.sample(t-remaining*1000,raw,drive.speed,step),step):raw); // rivals lane: race
    else if(bench||state!=='running')drive.tick(dt,raw);
-   else drive.tick(dt,(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step));
+   else drive.tick(dt,(remaining,step)=>aids.apply(driver.sample(t-remaining*1000,raw,drive.speed,step),step));
    const current=bench||state!=='running'?raw:driver.merge(raw);
    trial.game.controls=current; // feel lane: the lesson reads what the player is doing
    // The engine free-revs on the grid while the car is held.
@@ -1219,7 +1223,7 @@ async function play(){
   // While the start gate waits for the warm-up, the picture is the chase view at the grid (which the title drew), whatever the player's camera.
   const waiting=state==='countdown'&&!grid.open&&grid.phase==='warm',own=mode;
   {const mode=waiting&&pin<0?0:own;
-  updateLamps(brake>0);
+  updateLamps(brake>0||aids.braking>0);
   const p=lastPose=drive.pose(),a=car.position;
   if(state==='running'&&trial.state==='finished'){
    race?.results($('#trial-results')); // rivals lane: race

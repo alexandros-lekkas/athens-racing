@@ -6,7 +6,7 @@ import {relayServers} from './relay.js';
 // path is a static asset and never runs this script).
 //
 //   GET  /play/api/scores[?ms=N]  the top 20, and the rank a time of N ms would take
-//   POST /play/api/scores         {name, ms, sectors, device, build}
+//   POST /play/api/scores         {name, ms, sectors, device, build, ghost, assists}
 //   GET  /play/api/scores?category=C[&value=N]  another way to drive's board (Categories below)
 //   POST /play/api/scores         {category, name, value, detail, device, build}
 //   POST /play/api/perf           anonymous performance summaries (perf.js)
@@ -41,6 +41,14 @@ export const LIMITS={
   bodyBytes:1024,cacheSeconds:45,browserSeconds:30,
 };
 export const DEVICES=['keyboard','pad','touch'];
+// Feel lane: assists a posted run may carry (sorted, comma separated); others are refused.
+export const ASSISTS=['line','manual','steer'];
+const cleanAssists=v=>{
+  if(v==null||v==='')return '';
+  if(typeof v!=='string'||v.length>40)return null;
+  const list=[...new Set(v.split(','))].sort();
+  return list.every(a=>ASSISTS.includes(a))?list.join(','):null;
+};
 
 // ---- Names ------------------------------------------------------------------------
 // A small filter, not a moderation system: common English and Greek (Latin and
@@ -86,7 +94,9 @@ export function checkRun(body){
   const build=typeof body.build==='string'&&/^[\w.-]{0,40}$/.test(body.build)?body.build:'';
   // Optional: the id of this run's ghost (ghost-store.js), uploaded alongside.
   const ghost=typeof body.ghost==='string'&&GHOST_ID.test(body.ghost)?body.ghost:null;
-  return {value:{name,key:nameKey(name),ms,sectors,device,build,ghost}};
+  const assists=cleanAssists(body.assists);
+  if(assists==null)return {error:'assists'};
+  return {value:{name,key:nameKey(name),ms,sectors,device,build,ghost,assists}};
 }
 
 // ---- HTTP --------------------------------------------------------------------------
@@ -97,22 +107,44 @@ const dayOf=now=>new Date(now).toISOString().slice(0,10);
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function hash(text){return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))).slice(0,32);}
 
-// A row's ghost is listed only once a ghost with that id has landed, with the
-// same time, and passed the check (ghost-store.js keeps top-20 ghosts alive).
-const TOP=`SELECT s.name,s.device,s.ms,g.id AS ghost FROM scores s
-  LEFT JOIN ghosts g ON g.id=s.ghost AND g.ms=s.ms AND g.verdict='ok' ORDER BY s.ms,s.id LIMIT ?`;
-const rows=top=>top.results.map(({ghost,...r})=>ghost?{...r,ghost}:r);
-// A database without ghosts.sql (no ghosts table or scores.ghost column) gets
-// the board as before: the first failure switches this Worker to the old
-// statements, so the scores API never goes down over the migration's order.
-const TOP_OLD='SELECT name,device,ms FROM scores ORDER BY ms,id LIMIT ?';
-let legacy=false;
+// Two migrations add to `scores`, in either order: ghosts.sql (the ghosts table
+// and scores.ghost, lane replay) and assists.sql (scores.assists, lane feel). A
+// database without one of them gets the board without that part: the first
+// failure over a missing table or column reads the schema once and this Worker
+// leaves out what is not there, so the scores API never goes down over the
+// order the migrations run in. A run's tag or ghost is then simply not stored.
+const schema={ghosts:true,assists:true};
 const missing=e=>/no such (table|column)|has no column/i.test(e?.message??'');
+const has=(db,sql)=>db.prepare(sql).all().then(()=>true,e=>{if(missing(e))return false;throw e;});
+async function probe(db){
+  const [ghost,ghosts,assists]=await Promise.all(['SELECT ghost FROM scores LIMIT 0','SELECT id FROM ghosts LIMIT 0','SELECT assists FROM scores LIMIT 0'].map(q=>has(db,q)));
+  const next={ghosts:ghost&&ghosts,assists};
+  const changed=next.ghosts!==schema.ghosts||next.assists!==schema.assists;
+  if(changed)console.error(`scores: serving the board${next.ghosts?'':' without ghosts'}${next.assists?'':' without assist tags'}`);
+  Object.assign(schema,next);
+  return changed;
+}
 async function batch(db,make){
   try{return await db.batch(make());}
-  catch(e){if(legacy||!missing(e))throw e;legacy=true;console.error('scores: ghosts not migrated, serving the board without them');return db.batch(make());}
+  catch(e){if(!missing(e)||!await probe(db))throw e;return db.batch(make());}
 }
-const topSql=()=>legacy?TOP_OLD:TOP;
+// A row's ghost is listed only once a ghost with that id has landed, with the
+// same time, and passed the check (ghost-store.js keeps top-20 ghosts alive).
+const topSql=()=>`SELECT s.name,s.device,s.ms${schema.assists?',s.assists':''}${schema.ghosts?',g.id AS ghost':''} FROM scores s${
+  schema.ghosts?" LEFT JOIN ghosts g ON g.id=s.ghost AND g.ms=s.ms AND g.verdict='ok'":''} ORDER BY s.ms,s.id LIMIT ?`;
+const rows=top=>top.results.map(({ghost,...r})=>ghost?{...r,ghost}:r);
+// One row per name and device, kept only when faster. A faster time without a
+// ghost keeps the row's ghost id (the top list shows it only while its time
+// matches, so it simply stops showing).
+function insertScore(db,r,now){
+  const cols=['name','name_key','device','ms','sectors','build','created'],args=[r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now];
+  const set=['name=excluded.name','ms=excluded.ms','sectors=excluded.sectors','build=excluded.build','created=excluded.created'];
+  if(schema.assists){cols.push('assists');args.push(r.assists);set.push('assists=excluded.assists');}
+  if(schema.ghosts){cols.push('ghost');args.push(r.ghost);set.push('ghost=COALESCE(excluded.ghost,scores.ghost)');}
+  return db.prepare(`INSERT INTO scores(${cols.join(',')}) VALUES(${cols.map(()=>'?').join(',')})
+    ON CONFLICT(name_key,device) DO UPDATE SET ${set.join(',')}
+    WHERE excluded.ms<scores.ms`).bind(...args);
+}
 const RANK='SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE ms<? LIMIT ?)';
 const rankFrom=row=>row&&row.n<LIMITS.rankScan?row.n+1:null;
 
@@ -212,14 +244,7 @@ async function api(request,env,ctx,url){
   const {writes}=gate;
   const posts=Math.floor(writes/LIMITS.writeCost)+1;
   const steps=()=>[...charge(db,gate,day),
-    // A faster time without a ghost keeps the row's ghost id (the top list shows
-    // it only while its time matches, so it simply stops showing).
-    legacy?db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created) VALUES(?,?,?,?,?,?,?)
-      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created
-      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now):
-    db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created,ghost) VALUES(?,?,?,?,?,?,?,?)
-      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created,ghost=COALESCE(excluded.ghost,scores.ghost)
-      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now,r.ghost),
+    insertScore(db,r,now),
     ...(posts%LIMITS.pruneEvery===0?[db.prepare(PRUNE).bind(LIMITS.maxRows)]:[]),
   ];
   const results=await batch(db,()=>[...steps(),

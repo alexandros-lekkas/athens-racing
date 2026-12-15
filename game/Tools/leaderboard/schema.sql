@@ -8,6 +8,9 @@
 -- (safe to re-run) and ghosts-column.sql (once):
 --   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts.sql
 --   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts-column.sql
+-- and (made before assist tags) Tools/leaderboard/assists.sql (once; in either order with
+-- the ghost files). The Worker serves the board without whichever is missing.
+--   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/assists.sql
 
 -- One row per name and device class: that name's best time on it.
 CREATE TABLE IF NOT EXISTS scores(
@@ -18,6 +21,7 @@ CREATE TABLE IF NOT EXISTS scores(
   ms INTEGER NOT NULL,           -- total time with penalties, milliseconds
   sectors TEXT NOT NULL,         -- JSON [s1, s2, s3] in ms, summing to ms
   build TEXT NOT NULL DEFAULT '',
+  assists TEXT NOT NULL DEFAULT '', -- feel lane: comma list of line|steer|manual, '' unassisted (assists.sql migrates)
   created INTEGER NOT NULL,      -- unix ms
   ghost TEXT                     -- the run's ghost id (ghosts.id), if it sent one
 );

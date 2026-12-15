@@ -66,6 +66,11 @@ async function unit(){
   assert.equal(checkRun(run(331400,split(331400),{device:'wheel'})).error,'device');
   assert.equal(checkRun(run(331400,split(331400),{build:'x'.repeat(80)})).value.build,'');
   assert.equal(checkRun([]).error,'body');
+  // Feel lane: assist tags, normalised; automatic braking never posts.
+  assert.equal(checkRun(run(331400,split(331400))).value.assists,'');
+  assert.equal(checkRun(run(331400,split(331400),{assists:'steer,line,line'})).value.assists,'line,steer');
+  assert.equal(checkRun(run(331400,split(331400),{assists:'autobrake'})).error,'assists');
+  assert.equal(checkRun(run(331400,split(331400),{assists:['line']})).error,'assists');
 
   // The handler
   let now=Date.UTC(2026,11,14,10,0,0);
@@ -96,7 +101,7 @@ async function unit(){
   // A post, a better and a worse time for the same name and device; another device keeps its own row.
   r=await post(good('Alex',331400));
   assert.equal(r.status,200);assert.equal(r.data.rank,1);assert.equal(r.data.improved,true);
-  assert.deepEqual(r.data.top,[{name:'Alex',device:'keyboard',ms:331400}]);
+  assert.deepEqual(r.data.top,[{name:'Alex',device:'keyboard',ms:331400,assists:''}]);
   r=await post(good('alex',329000));
   assert.equal(r.data.ms,329000);assert.equal(r.data.top.length,1,'one row per name and device class');
   now+=60000;

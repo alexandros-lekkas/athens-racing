@@ -228,7 +228,7 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   // The top list: a ghost appears once a matching ok ghost exists.
   const early=newGhostId();
   r=await score('Early',ms,early);
-  assert.equal(r.status,200);assert.deepEqual(r.data.top.find(x=>x.name==='Early'),{name:'Early',device:'keyboard',ms},'no ghost yet');
+  assert.equal(r.status,200);assert.deepEqual(r.data.top.find(x=>x.name==='Early'),{name:'Early',device:'keyboard',ms,assists:''},'no ghost yet');
   assert.deepEqual((await upload(early,legitBytes,{ip:'192.0.2.41'})).data,{id:early,verdict:'ok'});
   assert.equal((await top()).find(x=>x.name==='Early').ghost,early,'the ghost lands later and the cached list shows it');
   r=await score('Flagged',ms,flagged);

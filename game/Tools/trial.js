@@ -744,6 +744,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-online-pause{--slot:3}
 #trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
 #trial-skip-lesson{--slot:3}
+#trial-history .aid{display:inline-grid;margin-left:.6rem;vertical-align:-.15em;color:var(--mute)}
 aside.manual .rev{opacity:1}
 aside.limit .rev{animation:shift-flash .125s steps(1) infinite}
 @keyframes shift-flash{0%{fill:var(--accent)}50%{fill:#3b4654}}
@@ -1132,6 +1133,7 @@ const ICONS={
 };
 // Drawn choices for a setting's values: the time of day as a sun, a low sun,
 // a half-set sun with a star, a crescent moon.
+ICONS.assist=`<path d="M3 20c3-7 6-9 9-9s5-3 9-8" ${LINE} stroke-width="2.6" stroke-dasharray="3.2 2.6" stroke-linecap="round"/>`;
 ICONS.access=`<circle cx="12" cy="12" r="10" ${LINE} stroke-width="2.2"/><circle cx="12" cy="6.6" r="1.9"/><path d="M6.4 9.4h11.2v2.2h-3.9v3l2.1 5.2-2.1.8-1.7-4.4-1.7 4.4-2.1-.8 2.1-5.2v-3H6.4z"/>`;
 ICONS.phone='<path d="M6.500 1.500h11v21h-11z" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M10 18.500h4v2h-4z"/>';
 ICONS.silent='<path d="M1 8h4l6-5v18l-6-5H1zM13 9l2-2 3 3 3-3 2 2-3 3 3 3-2 2-3-3-3 3-2-2 3-3z"/>';
@@ -1281,6 +1283,7 @@ export function trialMenu(course,onReset,hooks={}){
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
   let setup=false,asked=settings.padReady,settingsPage=null,rescueReady=false,keyCapture=null;
+  const runAids=new Set();
   const rows=[...SETTINGS.filter(r=>!r.hidden&&!r.page),ghostRow,...SETTINGS.filter(r=>!r.hidden&&r.page)];
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
@@ -1454,7 +1457,7 @@ export function trialMenu(course,onReset,hooks={}){
     // Legacy hits include recovery charges. Only show measured impacts.
     impacts:Number.isSafeInteger(r.impacts)&&r.impacts>=0?r.impacts:undefined,
     hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
-    weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false})).slice(-10);
+    weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false,assists:typeof r.assists==='string'?r.assists:''})).slice(-10);
   let titleFacts,shownHistory;
   // The reverse page (Tools/play.js #reverse) drives only the reverse course.
   const home=course.reversed?{...REVERSE_RUN,from:course.start,to:course.finish}:COURSE_RUN;
@@ -1897,7 +1900,7 @@ export function trialMenu(course,onReset,hooks={}){
       const cell=ghosts.recent.some(run=>run.date===r.date)
         ?`<button class="item" data-date="${r.date}" aria-label="Race ghost ${time}">${icon('ghost')}${time}</button>`
         :time;
-      return `<span class="left muted">${day.format(d)} ${clock.format(d)}</span><span${cls}>${won?`<i class="mb ${won.id}">${DISC}</i>`:r.valid===false?'<svg class="invalid-mark" role="img" aria-label="Not counted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9.5"/><path d="M5 19 19 5"/></svg>':''}${cell}</span>${s}<span>${r.impacts??'—'}</span><span class="left muted">${light}</span>`;
+      return `<span class="left muted">${day.format(d)} ${clock.format(d)}</span><span${cls}>${won?`<i class="mb ${won.id}">${DISC}</i>`:r.valid===false?'<svg class="invalid-mark" role="img" aria-label="Not counted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9.5"/><path d="M5 19 19 5"/></svg>':''}${cell}</span>${s}<span>${r.impacts??'—'}</span><span class="left muted">${light}${r.assists?`<i class="aid" role="img" aria-label="Assisted">${icon('assist')}</i>`:''}</span>`;
     });
     get('runs').style.setProperty('--records',rows.length);
     get('history').innerHTML=rows.length?head+rows.join(''):'<span>No recent runs</span>';
@@ -1942,6 +1945,7 @@ export function trialMenu(course,onReset,hooks={}){
     timing.predicted=null;
     game.ghosts?.sync(best?.at(-1),bestWalls);
     if(lessonOn&&game.ghosts)game.ghosts.disabled=true;
+    runAids.clear();
     if(lessonOn){root.dataset.lesson='';get('skip-lesson').hidden=false;get('online-pause').hidden=true;lesson.start();}
     remaining=quick||lessonOn?QUICK:FULL;
     marks=[];pens=[];recoveryUnits=recoveries=towUnits=seenTows=0;
@@ -2602,6 +2606,9 @@ export function trialMenu(course,onReset,hooks={}){
       return;
     }
     if(state!=='running')return;
+    // Feel lane: every assist used at any point of the run tags it.
+    if(settings.autobrake)runAids.add('autobrake');if(settings.steerhelp)runAids.add('steer');
+    if(settings.line&&settings.line!=='off')runAids.add('line');if(settings.gearbox==='manual')runAids.add('manual');
     if(guide){
       movingFor=Math.abs(drive.speed)>1?movingFor+dt:0;
       if(movingFor>=1.25){guide=false;updateHelp();}
@@ -2767,7 +2774,8 @@ export function trialMenu(course,onReset,hooks={}){
     get('recovery-box').hidden=true;get('possible').hidden=true;get('target-box').hidden=true;get('rank-box').hidden=true;
     get('top-speed').innerHTML=Math.round(top*KPH)+'<small> km/h</small>';
     get('average').innerHTML=Math.round((session.exit-session.entry)/Math.max(1e-3,total)*KPH)+'<small> km/h</small>';
-    if(counts)board.offer({category:run.category,value:points,device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard'});
+    // A drift board carries no assist tag: an assisted run stays off it (feel lane).
+    if(counts&&!runAids.size)board.offer({category:run.category,value:points,device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard'});
     get('lights').classList.add('off');get('pen').classList.add('off');
     details(false);
     show('finished');
@@ -2817,7 +2825,7 @@ export function trialMenu(course,onReset,hooks={}){
       hooks.finish?.(raw,record&&!wet,pens.slice(),date,total);
       game.ghosts?.sync(best?.at(-1),bestWalls);
       history.push({date,time:total,sectors:stage?null:durationsOf(thirds).map(t=>+t.toFixed(3)),splits:stage?null:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
-        light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid});
+        light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid,assists:[...runAids].sort().join(',')});
       history=history.slice(-10);
       saved=write(historyKey,history)&&saved;
     }
@@ -2854,6 +2862,8 @@ export function trialMenu(course,onReset,hooks={}){
       get('target-diff').textContent=signed(total-goal);
     }
     if(!saved)chips.push('<span class="muted">Not saved</span>');
+    if(runAids.has('autobrake'))chips.push('<span class="muted">Auto brake · not posted</span>');
+    else if(runAids.size&&run.id!=='full'&&run.category&&counts)chips.push('<span class="muted">Assisted · not posted</span>');
     for(const node of [get('time'),get('details')]){
       if(invalid)node.setAttribute('aria-describedby','trial-events trial-charge trial-basis');
       else node.removeAttribute('aria-describedby');
@@ -2892,15 +2902,18 @@ export function trialMenu(course,onReset,hooks={}){
       clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,medal:run.id==='full'?won?.id??null:null,date};
     for(const f of runListeners)try{f(summary);}catch(e){console.warn(e);}
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
-    const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard';
+    const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',assists=[...runAids].sort().join(',');
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
+    // Feel lane: automatic braking keeps a run off every board; other assists post
+    // to the full-course board with their tag.
     if(ranked&&!wet&&run.id==='full'){
       const t=ms(total),[a,b]=durationsOf(thirds).map(ms);
-      board.offer({ms:t,sectors:[a,b,t-a-b],device,condition});
+      if(!runAids.has('autobrake'))board.offer({ms:t,sectors:[a,b,t-a-b],device,condition,assists});
     }
     // Other runs post to their own boards (Tools/leaderboard/worker.js categories).
     // Wet runs and Contact rooms stay off these boards too (weather and multiplayer lanes).
-    else if(ranked&&!wet&&run.category)board.offer({category:run.category,ms:ms(total),device});
+    // Category boards carry no assist tag, so any assisted run stays off them (feel lane).
+    else if(ranked&&!wet&&run.category&&!assists)board.offer({category:run.category,ms:ms(total),device});
     get('lights').classList.add('off');
     get('pen').classList.add('off');
     details(false);
