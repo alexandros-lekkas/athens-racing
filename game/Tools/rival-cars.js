@@ -233,7 +233,7 @@ export function rivalCars({scene,exterior,quality,T}){
    n++;
   }
   caster.count=n;
-  if(n){touch(caster.instanceMatrix,16*n);bound(caster,3.2,true);}
+  if(n){touch(caster.instanceMatrix);bound(caster,3.2,true);}
   filledFor=null;
   fill(camera);
   if(!warmed&&shown)warm(camera);
@@ -244,7 +244,7 @@ export function rivalCars({scene,exterior,quality,T}){
   viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(viewProjection);
   const main=camera===mainCamera,dark=light==='dusk'||light==='night';
-  for(const m of meshes)m.count=0;
+  for(let l=0;l<meshes.length;l++)meshes[l].count=0;
   const shade=extras.shade,lamps=extras.lamps,lampData=lamps.geometry.attributes.lamp.array,aimData=lamps.geometry.attributes.aim.array;
   shade.count=0;lamps.count=0;
   let near=0,mid=0,far=0;
@@ -282,20 +282,21 @@ export function rivalCars({scene,exterior,quality,T}){
     }
    }
   }
-  for(const mesh of meshes){
+  for(let l=0;l<meshes.length;l++){
+   const mesh=meshes[l];
    mesh.visible=mesh.count>0;
    if(!mesh.count)continue;
-   touch(mesh.instanceMatrix,16*mesh.count);touch(mesh.instanceColor,3*mesh.count);touch(mesh.geometry.attributes.rig,4*mesh.count);
+   touch(mesh.instanceMatrix);touch(mesh.instanceColor);touch(mesh.geometry.attributes.rig);
    bound(mesh,2.9);
   }
   shade.visible=shade.count>0;
-  if(shade.count){touch(shade.instanceMatrix,16*shade.count);bound(shade,3.2);}
+  if(shade.count){touch(shade.instanceMatrix);bound(shade,3.2);}
   lamps.visible=lamps.count>0;
-  if(lamps.count){touch(lamps.geometry.attributes.lamp,4*lamps.count);touch(lamps.geometry.attributes.aim,4*lamps.count);}
+  if(lamps.count){touch(lamps.geometry.attributes.lamp);touch(lamps.geometry.attributes.aim);}
   if(main){
    info.near=near;info.mid=mid;info.far=far;
    let draws=0,triangles=0;
-   meshes.forEach((mesh,l)=>{if(mesh.count){draws++;triangles+=mesh.count*built.tris[l];}});
+   for(let l=0;l<meshes.length;l++)if(meshes[l].count){draws++;triangles+=meshes[l].count*built.tris[l];}
    if(shade.count){draws++;triangles+=2*shade.count;}
    if(lamps.count){draws++;triangles+=2*lamps.count;}
    info.draws=draws;info.triangles=triangles;
@@ -336,9 +337,8 @@ export function rivalCars({scene,exterior,quality,T}){
   get triangles(){return built?.tris.slice()??null;}};
 }
 
-function touch(attribute,count){
- attribute.clearUpdateRanges();
- attribute.addUpdateRange(0,count);
+// The whole buffer (at most 80 instances) goes up: update ranges allocate.
+function touch(attribute){
  attribute.needsUpdate=true;
 }
 // The shadow caster sits a little inside the drawn body so the coarse level
