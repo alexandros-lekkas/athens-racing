@@ -211,11 +211,12 @@ function plateMesh(){
  const position=[],uv=[],index=[];
  for(const {x,y:[y0,y1],dir} of PLATES){
   const k=position.length/3;
-  // Seen from outside, +z is on the viewer's left at the front, right at the rear.
+  // Seen from outside, +z is on the viewer's left at the front, right at the
+  // rear: the texture runs left to right either way, and both face outwards.
   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-   position.push(x,y0+(y1-y0)*v,dir*PLATE_HALF*(2*u-1));uv.push(u,v);
+   position.push(x,y0+(y1-y0)*v,-dir*PLATE_HALF*(2*u-1));uv.push(u,v);
   }
-  index.push(...(dir>0?[k,k+2,k+1,k,k+3,k+2]:[k,k+1,k+2,k,k+2,k+3]));
+  index.push(k,k+1,k+2,k,k+2,k+3);
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(position,3));
