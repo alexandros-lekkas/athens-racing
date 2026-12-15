@@ -47,6 +47,9 @@ export const SETTINGS = [
   {id:'pedals',label:'Gas & brake',page:'controls',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
   {id:'padLabels',label:'Button labels',page:'controls',values:['auto','switch','xbox','ps'],
     names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
+  // Feel lane: automatic (the default) or manual sequential, the selector held in M
+  // (paddles Q E, bumpers; held on the limiter in Sport, as the real car).
+  {id:'gearbox', label:'Gearbox', page:'driving', values:['auto','manual'], names:{auto:'Automatic',manual:'Manual'}},
   {id:'stability', label:'DSC', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
@@ -67,7 +70,7 @@ export const PAGES = [
   {id:'controls', label:'Controls', icon:'controls'},
   {id:'access', label:'Accessibility', icon:'access'},
 ];
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', weather:'clear', damage:'full', shake:1, vibration:1};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', weather:'clear', damage:'full', shake:1, vibration:1};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);

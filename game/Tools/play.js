@@ -45,6 +45,7 @@ import {settleFloraSteps} from './course-flora.js';
 import {courseDressingSteps} from './course-dressing.js';
 import {courseStreet,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
+import {holdManual} from './gearbox.js';
 import {sliceFitSteps} from './slice-fit.js';
 import {courseColliders} from './colliders.js';
 import {debris,colliderView} from './debris.js';
@@ -1170,6 +1171,8 @@ async function play(){
   if(staged&&replay.active)replay.reset();
   if(state!=='paused'&&!replay.active&&!staged){
    let raw={throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton:false,dscButton}; // owner: always Sport, no mode key
+   // Feel lane: a manual gearbox keeps the selector in M (no lever, no return to D).
+   if(trial.settings.gearbox==='manual')holdManual(drive,raw);
    // Hold the car on the grid, and bring it to rest past the finish line.
    // The reverse run-off has a bend 80 m past the line: follow the road while braking there.
    if(state==='finished')raw={throttle:0,brake:drive.speed>.5?.8:0,steer:reversed&&drive.speed>2?autopilot(drive).steer:0,keySteer:0,handbrake:drive.speed<=.5};
