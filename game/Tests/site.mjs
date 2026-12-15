@@ -161,6 +161,13 @@ try {
         innerHeight, innerWidth, play: box(play), h1: box(h1), fact: box(document.querySelector('p')), href: play.getAttribute('href'),
         imageLoaded: img.complete && img.naturalWidth === 1200, fonts: [...document.fonts].filter(f => f.status === 'loaded').length,
         visible: getComputedStyle(play).visibility === 'visible' && getComputedStyle(play).opacity === '1',
+        factSize: parseFloat(getComputedStyle(document.querySelector('p')).fontSize), headingSize: parseFloat(getComputedStyle(h1).fontSize),
+        // The front tyre's lowest point is at (684, 510) in the 1200x676 frame; find it on screen.
+        wheel: (() => {
+          const r = img.getBoundingClientRect(), s = Math.max(r.width / 1200, r.height / 676);
+          const [px, py] = getComputedStyle(img).objectPosition.split(' ').map(v => parseFloat(v) / 100);
+          return {x: r.left + (r.width - 1200 * s) * px + 684 * s, bottom: r.top + (r.height - 676 * s) * py + 510 * s};
+        })(),
       };
     });
     const where = `${width}x${height}`;
@@ -175,6 +182,19 @@ try {
     for (const [name, r] of [['Play', state.play], ['heading', state.h1], ['fact line', state.fact]])
       check(r.top >= 0 && r.left >= 0 && r.bottom <= height && r.right <= width, `${name} leaves the viewport ${JSON.stringify(r)}`);
     check(state.h1.bottom <= state.play.top + 1 || state.h1.right <= state.play.left + 1, 'heading overlaps Play');
+    // Placement: Play's outer corners line up with the heading's edge (bounding boxes include the slant).
+    const left = state.h1.left, near = (a, b) => Math.abs(a - b) <= 1.5;
+    if (width >= height) {
+      if (width >= 1024 && height > 540) {
+        check(near(state.play.left, left), `Play left ${state.play.left} is not on the heading's left ${left}`);
+        check(state.play.top >= state.fact.bottom, 'Play is not under the fact line');
+      } else {
+        check(near(width - state.play.right, left), `Play right margin ${width - state.play.right} differs from the left margin ${left}`);
+        check(near(state.play.bottom, state.fact.bottom), `Play bottom ${state.play.bottom} is not on the text bottom ${state.fact.bottom}`);
+      }
+    } else {
+      check(near(state.play.left, left) && near(width - state.play.right, left), `Play spans ${state.play.left}..${state.play.right}, margins should be ${left}`);
+    }
     check(!foreign.length, `cross-origin requests ${foreign.join(', ')}`);
     check(!errors.length, `errors ${errors.join(' | ')}`);
     await page.screenshot({path: join(shots, `${where}.jpg`), type: 'jpeg', quality: 82});
@@ -187,7 +207,8 @@ try {
     check(focus.isPlay, 'Tab does not reach Play first');
     check(focus.visible && focus.outline !== 'none' && focus.width >= 2, `focus ring ${JSON.stringify(focus)}`);
     if (where === '1366x768') await page.screenshot({path: join(shots, '1366x768-focus.jpg'), type: 'jpeg', quality: 82});
-    console.log(`${failed ? 'checked' : 'pass'} ${where}: no scroll, Play ${Math.round(state.play.height)}px tall at ${Math.round(state.play.left)},${Math.round(state.play.top)}, heading ${Math.round(state.h1.height)}px, focus ring ${focus.width}px ${focus.outline}`);
+    const rect = r => [r.left, r.top, r.right - r.left, r.height].map(v => Math.round(v * 10) / 10).join(',');
+    console.log(`${failed ? 'checked' : 'pass'} ${where}: no scroll, Play x,y,w,h ${rect(state.play)}, heading ${state.headingSize.toFixed(1)}px at x ${state.h1.left.toFixed(1)} top ${state.h1.top.toFixed(1)}, fact ${state.factSize.toFixed(1)}px (${state.fact.top.toFixed(1)} to ${state.fact.bottom.toFixed(1)}), front wheel bottom ${state.wheel.bottom.toFixed(1)}, focus ring ${focus.width}px ${focus.outline}`);
     await context.close();
   }
   // Without JavaScript the page is identical: nothing depends on it.

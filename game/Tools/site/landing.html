@@ -14,12 +14,18 @@
 html{background:var(--bg);color:#fff;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
 main{position:relative;height:100vh;height:100dvh;overflow:hidden;isolation:isolate;background:var(--bg)}
-.shot{position:absolute;inset:0;z-index:-2;display:block;width:100%;height:100%;object-fit:cover;object-position:60% 88%;background:#141b24}
+/* The frame is a little larger than the screen: the left edge (a tree) and some sky fall outside, so the car sits higher, clear of the text. */
+.band{position:absolute;inset:0;z-index:-2;overflow:hidden}
+.shot{position:absolute;top:-8%;left:-4%;display:block;width:104%;height:108%;max-width:none;object-fit:cover;object-position:30% 88%;background:#141b24}
 main::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to top,rgba(7,11,17,.94),rgba(7,11,17,.78) 17%,rgba(7,11,17,.3) 36%,rgba(7,11,17,0) 52%)}
-.copy{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(28px,4vw,72px);padding:0 max(var(--x),env(safe-area-inset-right)) max(var(--y),env(safe-area-inset-bottom)) max(var(--x),env(safe-area-inset-left))}
-h1{margin:0;font-style:italic;font-weight:900;font-size:min(9.4vw,14vh);line-height:.84;letter-spacing:.004em;text-transform:uppercase;white-space:nowrap;padding-right:.06em}
-p{margin:.62em 0 0;font-weight:500;font-size:max(15px,min(2vw,3vh,28px));line-height:1.2;letter-spacing:.012em;color:rgba(255,255,255,.74)}
-.play{display:inline-flex;align-items:center;justify-content:center;gap:.5em;flex:none;height:clamp(52px,9.4vh,92px);min-width:clamp(150px,15vw,300px);padding:0 1.25em 0 1.35em;border-radius:3px;background:var(--red);color:#fff;font-style:italic;font-weight:900;font-size:clamp(23px,4vh,38px);letter-spacing:.045em;text-transform:uppercase;text-decoration:none;transform:skewX(-11deg);transition:background-color .18s,box-shadow .18s;box-shadow:0 10px 32px -12px rgba(255,59,47,.7)}
+.copy{--hs:min(9.4vw,14vh);--fx:clamp(56px,11vw,200px);--fy:clamp(32px,7vh,90px);position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(24px,3.6vh,44px);padding:0 max(var(--x),env(safe-area-inset-right)) max(var(--y),env(safe-area-inset-bottom)) max(var(--x),env(safe-area-inset-left))}
+/* A dark field behind the heading and fact line only, feathered up and to the right, so the lane marking never shows through. */
+.text{position:relative}
+.text::before{content:"";position:absolute;z-index:-1;pointer-events:none;top:calc(-1*var(--fy));left:-100vw;right:calc(-1*var(--fx));bottom:-100vh;background:linear-gradient(rgba(7,11,17,0),rgba(7,11,17,.9) var(--fy));-webkit-mask-image:linear-gradient(to left,transparent,#000 var(--fx));mask-image:linear-gradient(to left,transparent,#000 var(--fx))}
+h1{margin:0;font-style:italic;font-weight:900;font-size:var(--hs);line-height:.84;letter-spacing:.004em;text-transform:uppercase;white-space:nowrap;padding-right:.06em}
+p{margin:calc(var(--hs)*.336) 0 0;font-weight:500;font-size:max(15px,min(1.354vw,2.407vh));line-height:1.2;letter-spacing:.012em;color:rgba(255,255,255,.76)}
+/* Play is slanted; the margins put its outermost corners on the same lines as the heading's edge. */
+.play{--ph:clamp(52px,9.4vh,92px);--k:.0972;display:inline-flex;align-items:center;justify-content:center;gap:.5em;flex:none;height:var(--ph);min-width:clamp(150px,15vw,300px);margin-right:calc(var(--ph)*var(--k));padding:0 1.25em 0 1.35em;border-radius:0;background:var(--red);color:#fff;font-style:italic;font-weight:900;font-size:clamp(23px,4vh,38px);letter-spacing:.045em;text-transform:uppercase;text-decoration:none;transform:skewX(-11deg);transition:background-color .18s;box-shadow:0 6px 14px -8px rgba(255,59,47,.55)}
 .play>span{display:block;transform:skewX(11deg);padding-top:.06em}
 .play svg{display:block;width:.56em;height:.56em;transform:skewX(11deg);transition:translate .18s}
 .play:focus{outline:none}
@@ -27,14 +33,24 @@ p{margin:.62em 0 0;font-weight:500;font-size:max(15px,min(2vw,3vh,28px));line-he
 .play:active{background:#e5291e}
 @media (hover:hover){.play:hover{background:#ff5246}.play:hover svg{translate:.14em 0}}
 @media (orientation:landscape) and (max-height:540px){:root{--y:clamp(16px,6vh,28px)}}
+/* Laptops and desktops: one left column, heading, fact line, then Play. */
+@media (orientation:landscape) and (min-width:1024px) and (min-height:541px){
+  :root{--y:clamp(20px,5.2vh,64px)}
+  .copy{--hs:min(8vw,11.2vh);flex-direction:column;align-items:flex-start;justify-content:flex-end}
+  .play{--ph:clamp(68px,calc(2.888vw + 40.55px),104px);width:clamp(240px,calc(10.83vw + 132px),380px);min-width:0;margin:0 0 0 calc(var(--ph)*var(--k));padding:0;font-size:calc(var(--ph)*.4)}
+}
+/* Phones upright: the frame on top, cropped to the headlight and front wheel, its road fading out behind the heading. */
 @media (orientation:portrait){
-  .shot{inset:0 0 auto;height:min(124vw,58%);object-position:39% 50%;-webkit-mask-image:linear-gradient(#000 64%,transparent);mask-image:linear-gradient(#000 64%,transparent)}
+  main{display:flex;flex-direction:column}
   main::after{display:none}
-  .copy{flex-direction:column;align-items:stretch;gap:clamp(24px,4.4vh,44px);--y:clamp(20px,3.6vh,36px)}
-  h1{font-size:min(23vw,10.4vh);line-height:.82}
+  .band{position:relative;inset:auto;flex:1 1 0;min-height:0;overflow:visible}
+  /* Sized from the band so the wheel (at 75.4% of the frame's height) ends 40px above the heading. */
+  .shot{top:0;left:0;width:100%;height:calc(132.6% - 53px);object-position:48% 50%;-webkit-mask-image:linear-gradient(#000 72%,transparent 90%);mask-image:linear-gradient(#000 72%,transparent 90%)}
+  .copy{--hs:min(23vw,10.4vh);--fx:0px;--fy:clamp(24px,4vh,40px);position:relative;inset:auto;flex-direction:column;align-items:stretch;gap:clamp(24px,4.4vh,44px);--y:clamp(20px,3.6vh,36px)}
+  h1{line-height:.82}
   h1 span{display:block}
-  p{font-size:clamp(16px,4.6vw,22px);margin-top:.7em}
-  .play{width:100%;height:clamp(56px,7.6vh,68px);font-size:clamp(24px,7vw,30px);transform:skewX(-8deg)}
+  p{font-size:clamp(16px,4.6vw,22px);margin-top:calc(var(--hs)*.328)}
+  .play{--ph:clamp(56px,7.6vh,68px);--k:.0703;width:auto;margin:0 calc(var(--ph)*var(--k));font-size:clamp(24px,7vw,30px);transform:skewX(-8deg)}
   .play>span,.play svg{transform:skewX(8deg)}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -49,9 +65,9 @@ p{margin:.62em 0 0;font-weight:500;font-size:max(15px,min(2vw,3vh,28px));line-he
 </head>
 <body>
 <main>
-<img class="shot" src="/play/cover.jpg" width="1200" height="676" fetchpriority="high" alt="A black BMW Z4 M40i at the start line on the coast road at Vouliagmeni">
+<div class="band"><img class="shot" src="/play/cover.jpg" width="1200" height="676" fetchpriority="high" alt="A black BMW Z4 M40i at the start line on the coast road at Vouliagmeni"></div>
 <div class="copy">
-<div><h1>Athens <span>Racing</span></h1><p>Time trial on 10.3 km of real Athens coast road</p></div>
+<div class="text"><h1>Athens <span>Racing</span></h1><p>A 10.3 km time trial on the Athens coast</p></div>
 <a class="play" href="/play"><span>Play</span><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0L10 6L0 12Z" fill="currentColor"/></svg></a>
 </div>
 </main>
