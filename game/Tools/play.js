@@ -1158,7 +1158,8 @@ async function play(){
   if(state!=='paused'&&!replay.active&&!staged){
    let raw={throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton:false,dscButton}; // owner: always Sport, no mode key
    // Hold the car on the grid, and bring it to rest past the finish line.
-   if(state==='finished')raw={throttle:0,brake:drive.speed>.5?.8:0,steer:0,keySteer:0,handbrake:drive.speed<=.5};
+   // The reverse run-off has a bend 80 m past the line: follow the road while braking there.
+   if(state==='finished')raw={throttle:0,brake:drive.speed>.5?.8:0,steer:reversed&&drive.speed>2?autopilot(drive).steer:0,keySteer:0,handbrake:drive.speed<=.5};
    // On the grid the foot brake holds the car and the player's accelerator
    // and switches (G, V, X, paddles) go through, so launch control
    // (TRACTION, S, brake and W) can arm. A brake held since the reset never
