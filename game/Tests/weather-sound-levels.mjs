@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
 import {soundJs} from '../Tools/sound-pack.mjs';
+import {PRESETS} from '../Tools/weather.js';
 
 const arg = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? null : process.argv[i + 1]; };
 const chrome = process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -30,9 +31,9 @@ try {
   await page.route('http://levels.test/', route => route.fulfill({contentType: 'text/html', body: '<!doctype html><title>levels</title>'}));
   await page.goto('http://levels.test/');
   await page.addScriptTag({content: soundJs(path.join(root, 'Content/engine'))});
-  const result = await page.evaluate(async () => {
+  // weather.js pulls in three.js, so its presets come from here.
+  const result = await page.evaluate(async PRESETS => {
     const {Motor} = await import('/Tools/motor.js');
-    const {PRESETS} = await import('/Tools/weather.js');
     const rate = 48000, fps = 30;
     const TAPS = ['engine', 'tyres', 'wind', 'place', 'wx'];
     const db = x => x > 0 ? +(20*Math.log10(x)).toFixed(1) : -Infinity;
@@ -107,7 +108,7 @@ try {
         thunder.push({distance, inside, delay: +(distance/343).toFixed(2), alone: alone.wx, mixPeak: mix.main.peak, mixRms: mix.main.rms});
       }
     return {rows, thunder};
-  });
+  }, PRESETS);
   const fmt = x => (x === -Infinity || x == null ? '-' : x.toFixed(1)).padStart(7);
   console.log('dBFS RMS (pre-master taps; main = limited output)');
   console.log(['state', 'weather', 'main', 'peak', 'engine', 'tyres', 'wind', 'place', 'wthr', 'rain', 'hiss', 'gusts', 'surf', 'puddle'].map((s, i) => i < 2 ? s.padEnd(9) : s.padStart(7)).join(''));
