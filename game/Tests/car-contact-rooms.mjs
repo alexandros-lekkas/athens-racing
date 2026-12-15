@@ -1,0 +1,142 @@
+// Two Z4s on the real course, each simulated by its own "browser", seeing the
+// other only through 20 Hz pose packets with latency, jitter and loss.
+// Checks that contact is solid, fair (equal and opposite), smooth (no position
+// jumps of the local car) and calm (no spins from a nudge).
+// Usage: node Tests/car-contact-rooms.mjs [--report]   (prints the metrics as JSON with --report)
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Drive} from '../Tools/browser-drive.js';
+import {attachCarContact,overlap,touch,contactPairs,CAR} from '../Tools/car-contact-room.js';
+import {remoteCars,ageOf} from '../Tools/remote-cars.js';
+const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url),'utf8'));
+const report=process.argv.includes('--report');
+const STEP=1/120;
+
+// Pure geometry first.
+{
+  const a={x:0,y:0,yaw:0},b={x:4,y:0,yaw:0};
+  const o=overlap(a,b);
+  assert.ok(o&&Math.abs(o.depth-(2*CAR.half-4))<1e-9&&o.nx===-1,'nose to tail overlap');
+  assert.equal(overlap(a,{x:0,y:2,yaw:0}),null,'side by side with a gap');
+  const side=overlap(a,{x:0,y:1.7,yaw:0});
+  assert.ok(side&&side.ny===-1&&Math.abs(side.depth-.16)<1e-9,'door to door');
+  // A pair that starts overlapped stays ghost until it has been clear.
+  const pairs=contactPairs(),me={...a,vx:10,vy:0,w:0},them={id:'b',x:4,y:0,yaw:0,vx:0,vy:0,w:0};
+  assert.equal(touch(me,them,pairs,STEP),null);
+  for(let i=0;i<60;i++)touch(me,{...them,x:8},pairs,STEP);
+  assert.ok(pairs.solid('b'));
+  const h=touch(me,them,pairs,STEP);
+  assert.ok(h.dvx<0&&Math.abs(h.dvx+10*1.18/2)<1e-6,'half of the closing speed with restitution');
+  assert.equal(ageOf(65530,65540-65536+65536),.01);
+  console.log('PASS overlap, ghost until clear, equal-mass impulse, clock stamps');
+}
+
+// Two simulated browsers. `lag` in ms, `jitter` in ms, `loss` 0..1.
+function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
+  let r=seed;const rand=()=>((r=(r*16807)%2147483647)-1)/2147483646;
+  const cars=[a,b].map((spec,i)=>{
+    const drive=new Drive(course.points);
+    drive.s=spec.s;drive.offset=spec.offset;drive.speed=drive.wheelSpeed=spec.speed;
+    const view=remoteCars(),inbox=[];
+    return {i,spec,drive,view,inbox,trace:[],jumps:0,maxJump:0,hits:0,dv:[0,0]};
+  });
+  let now=1e6; // room clock, ms
+  for(const c of cars){
+    const other=cars[1-c.i];
+    c.contact=attachCarContact(c.drive,{
+      others:()=>{
+        const p=c.view.at('o',now);
+        return p?[{id:'o',...p}]:[];
+      },
+      hit:h=>{c.hits++;c.dv[0]+=h.dvx;c.dv[1]+=h.dvy;}
+    });
+    c.send=()=>{
+      const d=c.drive,p=d.pose(),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
+      if(rand()<loss)return;
+      other.inbox.push({at:now+lag+(rand()-.5)*2*jitter,pose:[0,p.x,p.y,p.z,p.yaw,p.pitch,0,p.s,
+        p.speed*cy-p.lateral*sy,p.speed*sy+p.lateral*cy,p.yawRate,0,Math.round(now)&65535]});
+    };
+  }
+  const steps=Math.round(seconds/STEP);
+  for(let k=0;k<steps;k++){
+    now+=STEP*1000;
+    for(const c of cars){
+      for(const m of c.inbox.filter(m=>m.at<=now).sort((x,y)=>x.at-y.at))c.view.update('o',m.pose,now);
+      c.inbox=c.inbox.filter(m=>m.at>now);
+      const before=c.drive.pose();
+      c.drive.tick(STEP,c.spec.control(c.drive,k*STEP));
+      const after=c.drive.pose();
+      // Travel beyond what the velocities explain is a jump.
+      const v=Math.max(Math.hypot(before.speed,before.lateral),Math.hypot(after.speed,after.lateral));
+      const extra=Math.hypot(after.x-before.x,after.y-before.y)-v*STEP;
+      c.maxJump=Math.max(c.maxJump,extra);
+      if(extra>.05)c.jumps++;
+      c.trace.push({t:k*STEP,s:after.s,offset:c.drive.offset,speed:after.speed,yawRate:after.yawRate,x:after.x,y:after.y,yaw:after.yaw});
+      if(k%6===c.i*3)c.send();
+    }
+  }
+  // True overlap between the two real cars over time.
+  let deepest=0,overlapped=0;
+  for(let k=0;k<steps;k++){
+    const [p,q]=cars.map(c=>c.trace[k]);
+    const o=overlap(p,q);
+    if(o){deepest=Math.max(deepest,o.depth);overlapped++;}
+  }
+  return {cars,deepest,overlapped:overlapped*STEP};
+}
+// Hold a lane and a speed.
+const pilot=(lane,target,brakeAt=Infinity)=>(d,t)=>{
+  const err=lane-d.offset,want=Math.max(-.2,Math.min(.2,.12*err));
+  const steer=Math.max(-1,Math.min(1,2.2*(want-d.relativeYaw)-.25*d.yawRate));
+  const v=t>brakeAt?0:target;
+  // Cruise control that never brakes, so a push shows up in the speed.
+  return {steer,throttle:d.speed<v?Math.min(1,(v-d.speed)*.5):0,brake:t>brakeAt?1:0};
+};
+const S=2400,lane=d=>new Drive(course.points);
+const L=(()=>{const P=course.points,k=P[Math.round(S/2)];return Math.max(3.5,k[3]*3.25+k[4])-(k[5]||0)-1.75;})();
+const metrics={};
+// 1. Rear end: A at 30 m/s catches B at 20 m/s in the same lane and stays on the throttle.
+{
+  const {cars:[A,B],deepest,overlapped}=race({a:{s:S,offset:L,speed:30,control:pilot(L,30)},b:{s:S+25,offset:L,speed:20,control:pilot(L,20)}});
+  const passed=A.trace.some((p,k)=>p.s>B.trace[k].s);
+  const hitAt=A.trace.findIndex((p,k)=>B.trace[k].s-p.s<CAR.half*2+.05);
+  const dA=A.trace[hitAt+24].speed-A.trace[hitAt-12].speed,dB=B.trace[hitAt+24].speed-B.trace[hitAt-12].speed;
+  // Impulse each browser applied to its own car, in the ground plane.
+  const imbalance=Math.hypot(A.dv[0]+B.dv[0],A.dv[1]+B.dv[1])/Math.hypot(...A.dv);
+  metrics.rearEnd={passed,deepest:+deepest.toFixed(3),overlapSeconds:+overlapped.toFixed(2),dA:+dA.toFixed(2),dB:+dB.toFixed(2),
+    imbalance:+imbalance.toFixed(2),jumpsA:A.jumps,jumpsB:B.jumps,maxJump:+Math.max(A.maxJump,B.maxJump).toFixed(3),hits:[A.hits,B.hits]};
+  if(process.env.DEBUG)console.log(metrics.rearEnd);
+  assert.ok(!passed,'A must not drive through B');
+  assert.ok(deepest<.6,`overlap stays shallow (${deepest.toFixed(2)} m)`);
+  assert.ok(dA<-2&&dB>2,'the hit slows A and pushes B');
+  assert.ok(imbalance<.35,`equal and opposite within latency error (${imbalance.toFixed(2)})`);
+  assert.equal(A.jumps+B.jumps,0,'no position jumps');
+}
+// 2. Side swipe: B drifts into A's lane at the same speed.
+{
+  const {cars:[A,B],deepest}=race({a:{s:S,offset:L,speed:25,control:pilot(L,25)},b:{s:S+1,offset:L-3.25,speed:25,control:(d,t)=>pilot(t<1.5?L-3.25:L-1.2,25)(d,t)}});
+  const spin=Math.max(...A.trace.map(p=>Math.abs(p.yawRate)),...B.trace.map(p=>Math.abs(p.yawRate)));
+  const pushed=Math.max(...A.trace.map(p=>p.offset))-L;
+  metrics.sideSwipe={deepest:+deepest.toFixed(3),spin:+spin.toFixed(2),pushedA:+pushed.toFixed(2),jumps:A.jumps+B.jumps,hits:[A.hits,B.hits]};
+  assert.ok(A.hits>0&&B.hits>0,'both feel the swipe');
+  assert.ok(deepest<.5,'door to door stays shallow');
+  assert.ok(spin<1.6,`a swipe at 90 km/h does not spin either car (${spin.toFixed(2)} rad/s)`);
+  assert.equal(A.jumps+B.jumps,0,'no position jumps');
+}
+// 3. Same as 1 with heavy lag and loss: still no pass-through and no jumps.
+{
+  const {cars:[A,B],deepest}=race({lag:180,jitter:60,loss:.25,a:{s:S,offset:L,speed:30,control:pilot(L,30)},b:{s:S+25,offset:L,speed:20,control:pilot(L,20)}});
+  const passed=A.trace.some((p,k)=>p.s>B.trace[k].s);
+  metrics.rearEndBadNetwork={passed,deepest:+deepest.toFixed(3),jumps:A.jumps+B.jumps,maxJump:+Math.max(A.maxJump,B.maxJump).toFixed(3)};
+  if(process.env.DEBUG)console.log(metrics.rearEndBadNetwork,metrics.sideSwipe);
+  assert.ok(!passed&&deepest<1,'still solid at 180 ms and 25% loss');
+  assert.equal(A.jumps+B.jumps,0,'no position jumps');
+}
+// 4. Grid: two cars spawned on top of each other stay ghosts and separate without a kick.
+{
+  const {cars:[A,B]}=race({seconds:4,a:{s:S,offset:L,speed:0,control:pilot(L,25)},b:{s:S+1,offset:L,speed:0,control:pilot(L,18)}});
+  metrics.spawnOverlap={hits:[A.hits,B.hits]};
+  assert.equal(A.hits+B.hits,0,'overlapping spawns never collide');
+}
+if(report)console.log(JSON.stringify(metrics));
+console.log('PASS rear end, side swipe, bad network, overlapping spawn',JSON.stringify(metrics));

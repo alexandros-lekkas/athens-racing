@@ -1,4 +1,5 @@
 export {RoomDirectory} from './rooms.js';
+import {relayServers} from './relay.js';
 // The leaderboard API of athensracing.com/play, run in front of the static
 // game by the `vouliagmeni-play` Worker (Tools/leaderboard/package.py writes
 // its wrangler.json: `run_worker_first` covers /play/api/* only, so every other
@@ -100,6 +101,11 @@ export default {
     if(url.hostname!=='athensracing.com'&&url.hostname.endsWith('athensracing.com')||!(url.pathname==='/play'||url.pathname.startsWith('/play/')))
       return Response.redirect('https://athensracing.com/play',302);
     if(!url.pathname.startsWith('/play/api/'))return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
+    // Room connections ask for ICE servers only when hosting or joining (Tools/leaderboard/relay.js).
+    if(url.pathname==='/play/api/rooms/ice'){
+      if(request.headers.get('Origin')!==url.origin&&request.headers.get('Sec-Fetch-Site')!=='same-origin')return json({error:'origin'},403);
+      try{return json(await relayServers(env));}catch{return json({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}],relay:false});}
+    }
     if(url.pathname==='/play/api/rooms'){
       if(request.headers.get('Origin')!==url.origin)return json({error:'origin'},403);
       if(!env.ROOMS)return busy(503);

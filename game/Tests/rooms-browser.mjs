@@ -65,8 +65,8 @@ try{
   console.log(await guest.textContent('#peer-gap'));
   for(const p of [host,guest]){
     const sizes=await p.evaluate(()=>window.poseSizes);
-    assert.ok(sizes.length&&sizes.every(n=>n===21));
-    console.log('21-byte updates',sizes.length);
+    assert.ok(sizes.length&&sizes.every(n=>n===29));
+    console.log("29-byte updates",sizes.length);
   }
   await capture(guest,'race');
   await host.keyboard.press('Escape');

@@ -1,8 +1,14 @@
-import {PAINTS,PeerRoom,discover,codeOK,nickname} from './peer-room.js';
+import {PAINTS,PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
+import {attachCarContact} from './car-contact-room.js';
+import {remoteCars} from './remote-cars.js';
+import {roomChecks} from './room-checks.js';
 
 export function installRooms({trial,scene,exterior,T}){
   const invite=new URLSearchParams(location.search).get('room')?.toUpperCase();
-  const invited=codeOK(invite);
+  // A reload during a room offers the same seat back for a short while.
+  const seat=savedSeat();
+  const invited=codeOK(invite)||!!seat;
+  const drive=trial.game.drive,course=window.course;
   const panel=trial.roomPanel;
   const el=id=>panel.querySelector('#peer-'+id);
   const status=text=>{el('status').textContent=text;};
@@ -27,6 +33,8 @@ export function installRooms({trial,scene,exterior,T}){
   #peer-drivers div::before{content:"";width:2.4rem;height:1.55rem;background:var(--paint);transform:skew(-12deg);margin-right:1.5rem}
   #peer-drivers span{margin-left:auto;color:#c5d6e9;font-size:2.25rem}
   #peer-drivers div.mine{border-left:.5rem solid var(--accent);background:#243347ed}
+  #peer-drivers div.away{opacity:.55}
+  #peer-drivers span.flagged::after{content:"?";display:inline-block;margin-left:.6rem;width:2rem;height:2rem;border-radius:50%;background:#ffcc99;color:#101929;font:800 1.5rem/2rem var(--face);text-align:center;vertical-align:.15em}
   #trial #peer-list .item{width:100%}
   #trial #peer-list .item:focus{background:var(--accent)}
   #peer-gap:not(:empty){position:absolute;right:4rem;top:30%;background:#101929dc;padding:1rem 2rem;font:italic 800 2.5rem/1 var(--display);border-left:.4rem solid var(--accent)}
@@ -54,11 +62,11 @@ export function installRooms({trial,scene,exterior,T}){
         ${button('public','settings','Private room')}${button('find','rank','Browse rooms')}
       </nav>
       <div id="peer-list"></div>
-      <small>Up to 8 drivers · No collisions<br>Direct connections may reveal your IP to peers.</small>
+      <small>Up to 8 drivers<br>Direct connections may reveal your IP to peers.</small>
     </section>
     <section id="peer-lobby" hidden>
       <strong id="peer-key"></strong>
-      <nav class="tower">${button('action','start','Ready')}${button('copy','runs','Copy invite')}${button('leave','menu','Leave room')}</nav>
+      <nav class="tower">${button('action','start','Ready')}${button('mode','settings','Ghost cars')}${button('copy','runs','Copy invite')}${button('leave','menu','Leave room')}</nav>
       <div id="peer-drivers"></div>
     </section>
     <nav class="tower">${button('close','menu','Back')}</nav>
@@ -71,9 +79,34 @@ export function installRooms({trial,scene,exterior,T}){
     listed=!listed;
     el('public').querySelector('.lab').textContent=listed?'Public room':'Private room';
   };
-  if(invited)el('code').value=invite;
+  if(codeOK(invite))el('code').value=invite;
+  else if(seat){el('code').value=seat.code;el('name').value=seat.name;}
   let room,browse;
-  const cars=new Map();
+  const cars=new Map(),tracks=remoteCars();
+  const checks=course?roomChecks({start:course.start,finish:course.finish}):null;
+  // Room clock at the last drawn frame, advanced per physics step for contact.
+  let clock=0,hornUntil=0;
+  const racing=()=>!!room?.round&&!room.spectator&&(trial.state==='running'||trial.state==='countdown'||trial.state==='paused');
+  const contact=attachCarContact(drive,{
+    enabled:()=>!!room?.contact&&racing()&&trial.state!=='paused',
+    others(step){
+      clock+=step*1000;
+      const list=[];
+      for(const player of room.players){
+        if(player.id===room.id||player.away||player.time||player.retired)continue;
+        const p=tracks.at(player.id,clock);
+        if(!p)continue;
+        list.push({id:player.id,x:p.x,y:p.y,yaw:p.yaw,vx:p.vx,vy:p.vy,w:p.w,
+          solid:p.solid&&!(p.flags&FLAG.ghost),share:p.flags&FLAG.paused?1:.5});
+      }
+      return list;
+    },
+    hit(h){
+      // Sound, shake and rumble come from the car's impact record. No time charge, no damage.
+      const dv=Math.hypot(h.dvx,h.dvy);
+      if((h.speed>.6||dv>.3)&&drive.world)drive.world.impact(drive,'car',dv,h.px,h.py,drive.pose().z+.45,'car');
+    }
+  });
   const body=new Map(),trim=new Map();
   exterior.traverse(o=>{
     if(!o.isMesh)return;
@@ -102,6 +135,7 @@ export function installRooms({trial,scene,exterior,T}){
     for(const [id,{car,paint,index}] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===index)){
       scene.remove(car);paint.dispose();cars.delete(id);
     }
+    for(const id of [...tracks.ids()])if(!room?.round||!room.players.some(p=>p.id===id&&!p.away))tracks.delete(id);
     if(!room){for(const m of trim.values())m.dispose();trim.clear();}
     for(const [m,black] of body){
       if(room?.me)m.color.set(PAINTS[room.me.paint]);else m.color.copy(black);
@@ -119,6 +153,11 @@ export function installRooms({trial,scene,exterior,T}){
     action.hidden=!room.live||!!room.round&&!room.leader;
     action.disabled=room.leader&&!room.round&&!room.canStart;
     action.querySelector('.lab').textContent=room.round?'End race':room.leader?'Start race':room.me?.ready?'Unready':'Ready';
+    // The host's room option. Guests see it but cannot change it.
+    const mode=el('mode');
+    mode.hidden=!room.live;
+    mode.disabled=!room.leader||!!room.round;
+    mode.querySelector('.lab').textContent=room.contact?'Contact':'Ghost cars';
     el('drivers').replaceChildren(...[...room.players].sort((a,b)=>(a.time||Infinity)-(b.time||Infinity)).map(p=>{
       const line=document.createElement('div');
       line.classList.toggle('mine',p.id===room.id);
@@ -126,10 +165,13 @@ export function installRooms({trial,scene,exterior,T}){
       line.textContent=nickname(p.name)+(p.id===room.id?' (you)':'');
       const state=document.createElement('span');
       state.textContent=
-        (p.time?Number(p.time).toFixed(3)+' s':room.round?'Racing':p.id===room.host?'Host':p.ready?'Ready':'Waiting');
+        (p.time?Number(p.time).toFixed(3)+' s':p.retired?'Retired':p.away?'Away':room.round?'Racing':p.id===room.host?'Host':p.ready?'Ready':'Waiting');
+      // A result the host could not verify keeps its place and gets a mark.
+      if(p.flag){state.classList.add('flagged');state.title={fast:'Faster than the course allows',distance:'Part of the course was skipped',time:'Shorter than the time seen driving'}[p.flag]||'Unverified';}
+      line.classList.toggle('away',!!p.away);
       line.append(state);return line;
     }));
-    status(room.live?'':'Connecting…');
+    status(room.recovering?'Reconnecting…':room.live?'':'Connecting…');
     trial.roomFocus('action');
   }
   function open(){
@@ -149,17 +191,22 @@ export function installRooms({trial,scene,exterior,T}){
     if(!host&&!codeOK(code))return status('Enter a six-character room code.');
     browse?.close();browse=null;
     let entered=false;
+    // The saved seat only applies to the room it came from.
+    const same=!host&&seat&&seat.code===code?seat:null;
     room=new PeerRoom(el('name').value,{
       change(){
         if(!entered&&room.live){entered=true;trial.menu();trial.roomOpen();}
         render();
       },
       error(message){open();leave(message);},
-      start(){trial.roomStart();},
-      lobby(){trial.menu();open();}
-    });
+      start(){trial.roomStart();toGrid();},
+      watch(){trial.menu();open();},
+      lobby(){trial.menu();open();},
+      pose(id,pose,now){tracks.update(id,pose,now);},
+      checks
+    },same);
     render();
-    if(host)room.create(listed);else room.join(code);
+    if(host)room.create(listed,contactMode);else room.join(code);
   }
   el('close').onclick=trial.roomBack;
   el('host').onclick=()=>connect(true);
@@ -181,36 +228,50 @@ export function installRooms({trial,scene,exterior,T}){
     });
   };
   el('leave').onclick=()=>leave();
+  // Remembered for the next room this page hosts.
+  let contactMode=false;
+  el('mode').onclick=()=>{if(room?.leader&&!room.round){contactMode=!room.contact;room.setContact(contactMode);}};
   el('action').onclick=()=>room.round?room.lobby():room.leader?room.start():room.ready();
   el('copy').onclick=async()=>{
     const link=location.origin+'/play?room='+room.code;
     try{await navigator.clipboard.writeText(link);status('Invite copied');}catch{status(link);}
   };
-  addEventListener('pagehide',()=>room?.close());
+  // A reload keeps the seat for a short while (savedSeat); Leave room gives it up.
+  addEventListener('pagehide',()=>room?.close(false));
+  // Contact rooms line up two by two, 8 m between rows, the right-hand column a car length ahead.
+  function toGrid(){
+    contact.reset();
+    const slot=room?.contact?room.me?.grid??0:0;
+    if(!slot)return;
+    const row=Math.floor(slot/2),left=slot%2;
+    drive.s=drive.startS-row*8-left*4;
+    drive.offset=drive.laneAt(drive.s)-left*3.25;
+    drive.relativeYaw=0;
+    drive.world?.clearCar(drive);
+  }
   function frame(t,p){
     if(!room?.round)return;
-    room.frame(t,p);
+    clock=room.now();
+    room.flags=(t<hornUntil?FLAG.horn:0)|(contact.ghosting||p.submerged?FLAG.ghost:0)|(trial.state==='paused'?FLAG.paused:0);
+    if(!room.spectator)room.frame(t,p);
     let nearest=Infinity,label='';
     for(const player of room.players){
-      if(player.id===room.id)continue;
-      const data=room.poses.get(player.id);
-      if(!data)continue;
+      if(player.id===room.id||player.away)continue;
+      const b=tracks.at(player.id,clock);
+      if(!b)continue;
       let entry=cars.get(player.id);
       if(!entry){
         entry=rival(player.paint);
         scene.add(entry.car);cars.set(player.id,entry);
       }
       const {car}=entry;
-      const {pose:b,previous:a,at}=data;
-      const f=Math.min(1,Math.max(0,(t-at)/60)),mix=i=>a[i]+(b[i]-a[i])*f;
-      const delta=b[4]-a[4],yaw=a[4]+Math.atan2(Math.sin(delta),Math.cos(delta))*f;
-      // Membership tracks disconnects. A slow frame alone must not hide a parked car.
-      car.visible=Math.hypot(b[1]-p.x,b[2]-p.y)>4.7;
+      // Ghost rooms hide a car sitting on top of ours (the shared grid spot). Contact rooms always draw it.
+      car.visible=room.contact&&!room.spectator?!b.stale||Math.hypot(b.x-p.x,b.y-p.y)>4.7:Math.hypot(b.x-p.x,b.y-p.y)>4.7;
       if(car.visible){
-        car.position.set(mix(1),mix(3)+.012,mix(2));
-        car.rotation.set(mix(6),-yaw,mix(5),'YXZ');
+        car.position.set(b.x,b.z+.012,b.y);
+        car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');
       }
-      const gap=Math.round(b[7]-p.s);
+      const gap=Math.round(b.s-p.s);
       if(Math.abs(gap)<nearest){
         nearest=Math.abs(gap);
         gapLabel.style.borderLeftColor=PAINTS[player.paint];
@@ -220,5 +281,8 @@ export function installRooms({trial,scene,exterior,T}){
     if(gapLabel.textContent!==label)gapLabel.textContent=label;
   }
   return {open,frame,invited,get active(){return !!room;},get modal(){return trial.view==='rooms';},
+    // Contact changes lap times: such runs stay off the public leaderboard and the local best.
+    get unranked(){return !!room?.round&&!!room.contact;},
+    get room(){return room;},
     countdown:()=>room?.round?room.countdown():null,finish:time=>room?.round&&room.finish(time)};
 }

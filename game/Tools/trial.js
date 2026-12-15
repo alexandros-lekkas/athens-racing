@@ -2422,7 +2422,9 @@ export function trialMenu(course,onReset,hooks={}){
     // leaves the dry best, sectors, ghost and leaderboard alone.
     const wet=runWet||game.condition?.()==='wet',condition=wet?'wet':'dry';
     const wetBest=wet?read(key+'.'+condition,ordered):null;
-    const record=counts&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
+    // Multiplayer lane: a Contact room run reports to the room only, not to the board or the best ghost.
+    const ranked=counts&&!game.rooms?.unranked;
+    const record=ranked&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
     const sectors=index>=0?[0,1,2].map(i=>i===index?total:NaN):marks.map((t,i)=>t-sectorStart(i));
     // Sector colours: purple a best sector, green faster than the last run,
     // amber slower. A run that does not count gets none.
@@ -2509,7 +2511,7 @@ export function trialMenu(course,onReset,hooks={}){
     renderRank(counts?history[history.length-1]:null);
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
-    if(counts&&!wet){
+    if(ranked&&!wet){
       const t=ms(total),[a,b]=sectors.map(ms);
       board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',condition});
     }

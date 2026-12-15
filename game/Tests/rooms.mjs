@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import {signal} from '../Tools/leaderboard/rooms.js';
+import {signal,QUIET} from '../Tools/leaderboard/rooms.js';
+import {relayServers} from '../Tools/leaderboard/relay.js';
+import {roomChecks} from '../Tools/room-checks.js';
 import worker from '../Tools/leaderboard/worker.js';
 import {PAINTS,choosePaint,PeerRoom,nickname,codeOK} from '../Tools/peer-room.js';
 const sockets=[];
+let pings=new Map();
 function connection(){
   const s={readyState:1,queue:[],close(){this.readyState=3;},
     serializeAttachment(a){this.state=structuredClone(a);},deserializeAttachment(){return structuredClone(this.state);},
-    send(text){this.queue.push(JSON.parse(text));},submit(m){signal(this,JSON.stringify(m),()=>sockets);}};
+    send(text){this.queue.push(text==='pong'?text:JSON.parse(text));},submit(m){signal(this,typeof m==='string'?m:JSON.stringify(m),()=>sockets,ws=>pings.get(ws)??null);}};
   sockets.push(s);return s;
 }
 const host=connection(),guest=connection(),code='123ABC';
@@ -15,7 +18,7 @@ host.submit(publish);
 const list=()=>{const s=connection();s.submit({type:'list'});return s.queue[0].rooms;};
 assert.deepEqual(list(),[]);
 host.submit({...publish,public:true});
-assert.deepEqual(list(),[{name:'Alex',size:1,code}]);
+assert.deepEqual(list(),[{name:'Alex',size:1,code,version:2,contact:false}]);
 const other=connection();
 other.submit(publish);
 assert.equal(other.queue[0].type,'error');
@@ -48,6 +51,45 @@ room.finish(257);assert.equal(room.me.time,257);
 room.lobby();assert(!room.round&&!room.canStart);
 console.log('PASS directory privacy, signaling, validation, ready, countdown, motion, results and reset');
 
+// Protocol 3 directory: versions, heartbeat, takeover with the room secret.
+{
+  const realNow=Date.now;
+  let now=realNow();Date.now=()=>now;
+  try{
+    const code='ABC123',secret='s-'+crypto.randomUUID(),hostId=crypto.randomUUID();
+    const v3={type:'publish',code,name:'Host',size:3,version:3,secret,id:hostId,public:true,contact:true};
+    const h=connection();h.submit(v3);
+    assert.equal(h.queue.at(-1).type,'published');
+    assert.deepEqual(list().find(r=>r.code===code),{code,name:'Host',size:3,version:3,contact:true});
+    h.submit('ping');assert.equal(h.queue.at(-1),'pong');
+    // An old page meets a new room, and a new page meets an old room: both told who must reload.
+    const old=connection();old.submit({type:'offer',code,sdp:'v=0 x'});
+    assert.match(old.queue[0].message,/newer version.*Reload/);assert.equal(old.readyState,3);
+    const oldHost=connection();oldHost.submit({type:'publish',code:'0A0A0A',name:'Old',size:1});
+    const fresh=connection();fresh.submit({type:'offer',code:'0A0A0A',sdp:'v=0 x',version:3});
+    assert.match(fresh.queue[0].message,/older version.*Ask them to reload/);assert.equal(fresh.queue[0].outdated,true);
+    // A stranger cannot take the code; a member cannot take it while the host is heard from.
+    const stranger=connection();stranger.submit({...v3,id:crypto.randomUUID(),secret:'nope',takeover:true});
+    assert.match(stranger.queue[0].message,/Code in use/);
+    pings.set(h,now);now+=6000;
+    const member=connection();member.submit({...v3,id:crypto.randomUUID(),takeover:true});
+    assert.equal(member.queue[0].busy,true);assert.equal(h.readyState,1);
+    // Once the host has been quiet for longer than the limit, a member with the secret takes over.
+    now+=QUIET;
+    const offerBefore=connection();offerBefore.submit({type:'offer',code,sdp:'v=0 x',version:3});
+    assert.match(offerBefore.queue[0].message,/Room unavailable/);
+    const next=connection();next.submit({...v3,id:crypto.randomUUID(),takeover:true});
+    assert.equal(next.queue.at(-1).type,'published');
+    assert.equal(h.queue.at(-1).type,'displaced');assert.equal(h.readyState,3);
+    const guest=connection();guest.submit({type:'offer',code,sdp:'v=0 y',version:3});
+    assert.equal(next.queue.at(-1).type,'offer');
+    // The same driver reconnecting their own directory socket replaces it at once.
+    const again=connection();again.submit({...v3,id:next.deserializeAttachment().id,takeover:true});
+    assert.equal(again.queue.at(-1).type,'published');assert.equal(next.readyState,3);
+  }finally{Date.now=realNow;}
+  console.log('PASS versions, heartbeat, quiet-host takeover, displaced host, same-driver reconnect');
+}
+
 const drivers=[];
 for(let i=0;i<8;i++){
   const paint=choosePaint(drivers);
@@ -71,7 +113,7 @@ let packet;
 for(const c of clients.slice(1)){
   c.upstream={post(b){packet=b;leader.motion(b,c.me);}};
   c.frame(0,sample);
-  assert.equal(packet.byteLength,21);
+  assert.equal(packet.byteLength,29);
   assert.equal(leader.poses.get(c.id).pose[0],1);
 }
 let sends=0,snapshot;
@@ -81,7 +123,7 @@ for(const c of clients.slice(1))leader.peers.add({id:c.id,post(b){
 }});
 leader.frame(0,sample);
 assert.equal(sends,7);
-assert.equal(snapshot.byteLength,140);
+assert.equal(snapshot.byteLength,204);
 assert.equal(guest1.poses.size,7);
 const decoded=guest1.poses.get(leader.id).pose;
 for(const [i,n] of [1,...Object.values(sample)].entries())assert.ok(Math.abs(decoded[i]-n)<(i===7?.101:.006));
@@ -89,12 +131,12 @@ const old=players.map((p,i)=>[p.id,[18351+i, -1147.512537625341,-3891.0837206632
   -2.49572344125741,.025447528651234,-.07462152345678,8276.384743222458,917.53995578239]]);
 const legacyBytes=JSON.stringify({type:'motion',round,poses:old}).length;
 console.log('Full snapshot bytes, JSON and binary',legacyBytes,snapshot.byteLength);
-assert.ok(legacyBytes>snapshot.byteLength*10);
+assert.ok(legacyBytes>snapshot.byteLength*6);
 const stale=packet,driver=clients.at(-1);
 driver.frame(50,{...sample,x:0});leader.motion(stale,driver.me);
 assert.equal(leader.poses.get(driver.id).pose[0],2);
 leader.poses.clear();
-for(const bad of [packet.slice(0,10),snapshot,new ArrayBuffer(21)])leader.motion(bad,driver.me);
+for(const bad of [packet.slice(0,10),snapshot,new ArrayBuffer(29)])leader.motion(bad,driver.me);
 leader.motion(packet,guest1.me);
 assert.equal(leader.poses.size,0);
 driver.sequence=65534;driver.frame(100,sample);driver.frame(150,{...sample,x:0});
@@ -105,3 +147,89 @@ driver.frame(1150,{...sample,x:0});assert.notEqual(packet,parked);
 leader.setRound(crypto.randomUUID());leader.motion(packet,driver.me);
 assert.equal(leader.poses.size,0);
 console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollover and rematch');
+
+// Velocity, yaw rate, flags and the clock stamp survive the codec.
+{
+  const a=new PeerRoom('A',hooks),b=new PeerRoom('B',hooks),r=crypto.randomUUID();
+  const roster=[{id:a.id,paint:0},{id:b.id,paint:1}];
+  for(const c of [a,b]){c.host=a.id;c.players=roster;c.setRound(r);}
+  let got;b.hooks={...hooks,pose:(id,pose,now)=>{got={id,pose,now};}};
+  a.peers.add({id:b.id,post(buf){b.motion(buf);}});
+  a.flags=1;a.offset=12345;
+  a.frame(0,{x:1,y:2,z:3,yaw:.5,pitch:0,groundRoll:0,s:500,speed:30,lateral:-1,yawRate:.4});
+  const p=got.pose;
+  assert.equal(got.id,a.id);
+  assert.ok(Math.abs(p[8]-(30*Math.cos(.5)+Math.sin(.5)))<.01&&Math.abs(p[9]-(30*Math.sin(.5)-Math.cos(.5)))<.01,'ground velocity');
+  assert.ok(Math.abs(p[10]-.4)<.03&&p[11]===1,'yaw rate and horn flag');
+  assert.ok(Math.abs(((Date.now()+12345)&65535)-p[12])<50,'room clock stamp');
+  console.log('PASS velocity, yaw rate, flags and room clock in each pose');
+}
+// Every member names the same successor; a successor that never answers is skipped.
+{
+  const ids=['h','a','b','c'].map(()=>crypto.randomUUID());
+  const roster=()=>ids.map((id,paint)=>({id,paint,name:'D'}));
+  const picks=[];
+  for(const me of ids.slice(1)){
+    const r=new PeerRoom('D',{...hooks,error(){}});
+    r.id=me;r.host=ids[0];r.players=roster();r.live=true;r.code='ABCDEF';
+    r.players[1].away=false;r.players[2].away=true; // b dropped earlier: not a candidate
+    let claimed=false;r.claim=()=>{claimed=true;};r.join=()=>{};
+    r.recover();
+    picks.push({me,claimed});
+    clearTimeout(r.retry);
+  }
+  assert.deepEqual(picks.map(p=>p.claimed),[true,false,false],'the first connected driver after the host claims');
+  const r=new PeerRoom('D',{...hooks,error(){}});
+  r.id=ids[3];r.host=ids[0];r.players=roster();r.live=true;r.code='ABCDEF';
+  let claimed=false;r.claim=()=>{claimed=true;};r.join=()=>{};
+  for(let i=0;i<5&&!claimed;i++){clearTimeout(r.retry);r.recover();}
+  for(let i=0;i<5&&!claimed;i++){clearTimeout(r.retry);r.recover();}
+  clearTimeout(r.retry);
+  assert.ok(claimed,'after the next two never appear, the last driver claims');
+  console.log('PASS deterministic successor and skipping a silent one');
+}
+// Relay is off unless configured; coturn and Cloudflare credentials are minted correctly.
+{
+  const off=await relayServers({});
+  assert.deepEqual(off,{iceServers:[{urls:'stun:stun.cloudflare.com:3478'}],relay:false});
+  const t=Date.UTC(2026,11,15)/1;
+  const co=await relayServers({RELAY:'coturn',TURN_SECRET:'secret',TURN_URLS:'turn:turn.example.org:3478?transport=udp, turns:turn.example.org:5349'},t);
+  const turn=co.iceServers[1];
+  assert.equal(turn.username,`${t/1000+3600}:athens`);
+  const {createHmac}=await import('node:crypto');
+  assert.equal(turn.credential,createHmac('sha1','secret').update(turn.username).digest('base64'));
+  assert.equal(turn.urls.length,2);
+  let asked;
+  const cf=await relayServers({RELAY:'cloudflare',TURN_KEY_ID:'kid',TURN_KEY_API_TOKEN:'tok'},t,async(url,init)=>{
+    asked={url,init};
+    return new Response(JSON.stringify({iceServers:[{urls:['stun:stun.cloudflare.com:3478']},{urls:['turn:turn.cloudflare.com:3478?transport=udp'],username:'u',credential:'c'}]}),{status:201});
+  });
+  assert.equal(asked.url,'https://rtc.live.cloudflare.com/v1/turn/keys/kid/credentials/generate-ice-servers');
+  assert.equal(asked.init.headers.authorization,'Bearer tok');
+  assert.equal(cf.relay,true);
+  const down=await relayServers({RELAY:'cloudflare',TURN_KEY_ID:'kid',TURN_KEY_API_TOKEN:'tok'},t,async()=>new Response('',{status:500}));
+  assert.equal(down.relay,false);
+  console.log('PASS relay off by default, coturn REST credentials, Cloudflare TURN request');
+}
+// Host-side result checks flag, never drop.
+{
+  const C={start:241,finish:10548},go=1e6;
+  const honest=roomChecks(C);honest.reset(go);
+  // 30 m/s with a 20 s pause half way, 20 packets a second, 10% loss.
+  let s=C.start,t=go,paused=0;
+  while(s<C.finish){t+=50;if(s>5000&&paused<20000){paused+=50;}else s+=1.5;if(Math.random()>.1)honest.observe('a',s,t);}
+  const driven=(t-go-paused)/1000;
+  assert.equal(honest.judge('a',driven,t),null,'an honest run with a pause and loss passes');
+  assert.equal(honest.judge('a',100,t),'fast','faster than the Z4 can cover the course');
+  assert.equal(honest.judge('a',driven*.8,t),'time','claims less time than it was seen driving');
+  const jumper=roomChecks(C);jumper.reset(go);
+  s=C.start;t=go;
+  while(s<C.finish){t+=50;s+=s>3000&&s<3002?2000:1.5;jumper.observe('j',s,t);}
+  assert.equal(jumper.judge('j',(t-go)/1000,t),'distance','a jump along the course');
+  // A host that took over mid-race only checks what it saw.
+  const late=roomChecks(C);late.reset(go);
+  s=6000;t=go+200000;
+  while(s<C.finish){t+=50;s+=1.5;late.observe('l',s,t);}
+  assert.equal(late.judge('l',330,t),null,'a takeover does not flag the part it never saw');
+  console.log('PASS result checks: pause, loss, too fast, time, distance, late host');
+}
