@@ -52,6 +52,7 @@ import {carDamage} from './damage.js';
 import {puffs} from './puffs.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {highOutput} from './high-output.js';
+import {weather} from './weather.js';
 const $=s=>document.querySelector(s), V=T.Vector3;
 // The HUD's fixed elements, looked up once (again only if one was replaced).
 const hudElements=new Map();
@@ -486,7 +487,7 @@ async function play(){
  // Map size and reach of both cascades follow the tier (Tools/quality.js).
  // The near map keeps its normal offset at the same fraction of a texel as
  // the original 2048² over ±29 m.
- let switchLight=null;
+ let switchLight=null,sky=null;
  function shadows(s){
   // Keep the local car contact patch. Removing both casting lights also
   // removes shadow lookups from the main and mirror shaders.
@@ -574,6 +575,8 @@ async function play(){
  surfaces(road,grain);
  // The game opens at golden hour: low warm sun along the sea.
  switchLight=daylight(renderer,scene,road,sun,updateSea,'golden');
+ // Weather lane: Clear, Overcast, Rain, Storm (Tools/weather.js).
+ sky=weather({switchLight,quality});
  shadows(quality.settings);
  quality.onChange(s=>{shadows(s);resize();});
  let isDay=false;
@@ -709,7 +712,7 @@ async function play(){
  const params=new URLSearchParams(location.hash.slice(1));
  const diagnostic=roadDiagnostic(renderer,scene,camera,probe,switchLight,params.has('diag'));
  // Review tools read the live scene through this when the page is opened with #debug.
- if(location.hash.includes('debug'))window.__debug={renderer,scene,camera,drive,world};
+ if(location.hash.includes('debug'))window.__debug={renderer,scene,camera,drive,world,weather:sky};
  const lane=params.get("lane");
  const heading=Number(params.get('heading')), horizontal=Number(params.get('fov'));
  let inspecting=params.has('heading') && Number.isFinite(heading) && horizontal>=20 && horizontal<=110;
@@ -954,7 +957,8 @@ async function play(){
   sound:name=>{motor.start();amb.ui(name);},
   // Live handles for settings, the title camera and the pause menu.
   game:{motor,drive,ghost,ghosts:ghost,session:practice,replay,look,follow,rumble,ambience:amb,isDay:()=>isDay,lightName:()=>scene.userData.daylight,mute:v=>{motor.mute(muted=v);amb.mute(v);},mode:v=>v==null?mode:(mode=pin>=0&&v<2?pin:v),get startBeat(){return intro.beat;},
-   light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench}
+   light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench,
+   weather:name=>{if(sky.name!==name||!sky.state.applied){sky.set(name);lastMirror=-Infinity;}},weatherName:()=>sky.name,condition:()=>sky.condition}
  });
  if(window.__debug)window.__debug.game=trial.game;
  const touchPad=touchDrive(driver,trial);
@@ -1175,6 +1179,7 @@ async function play(){
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
   if(lead){phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);}
   updateSea(t,a);
+  sky.update(motionDt,p,camera);
   // Capture the sky probe after a jump or state change, and refresh it face by face along the route.
   // The warm-up asks for a full capture once its programs are ready.
   if(viewReady&&!norender){
@@ -1234,7 +1239,7 @@ async function play(){
   cabinView=inside&&!inspecting&&!replay.active;
   p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
    paused:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
-   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw)};
+   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw),weather:sky.preset};
   p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
   if(!motor.data)amb.update(p,dt,p.environment); // #synth comparison only. UI stays on amb.ui.

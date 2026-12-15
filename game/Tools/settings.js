@@ -49,6 +49,8 @@ export const SETTINGS = [
     names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
   {id:'stability', label:'DSC', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['day','golden','dusk','night'], names:{day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
+  // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
+  {id:'weather', label:'Weather', values:['clear','overcast','rain','storm'], names:{clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'}},
   // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.
   {id:'damage', label:'Damage', hidden:true, values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
     about:'Off keeps the collisions with no visible or mechanical damage. Cosmetic shows it only.'},
@@ -58,7 +60,7 @@ export const SETTINGS = [
   {id:'vibration', label:'Vibration', hidden:true, values:[1,0], names:{1:'On',0:'Off'},
     about:'The controller rumbles on kerbs, hits and wheelspin.'},
 ];
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', damage:'full', shake:1, vibration:1};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', weather:'clear', damage:'full', shake:1, vibration:1};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);
@@ -150,6 +152,7 @@ export function applySettings(settings, game, only) {
   if (game.drive && 'mode' in game.drive && game.drive.mode !== 'sport') game.drive.mode = 'sport';
   if (want('volume') && game.ambience?.setVolume) game.ambience.setVolume(settings.volume);
   if (want('light') && game.light) game.light(settings.light);
+  if (want('weather') && game.weather) game.weather(settings.weather);
   if (want('shake') && game.follow) game.follow.shake = settings.shake;
   if (want('vibration') && game.rumble) game.rumble.level = settings.vibration;
   const hash = new URLSearchParams(globalThis.location?.hash?.slice(1) ?? '');

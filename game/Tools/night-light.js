@@ -18,15 +18,17 @@ import {lampOn} from './course-street.js';
 //  night[COLOURS ..] their colour (linear) and radius: > 0 a lamp hanging
 //                    over the ground (wide batwing), < 0 an open spill
 //  night[SKY ..]     twilight sky, sea and grade (see Tools/night.js)
+//  night[WEATHER ..] two vectors of weather (see Tools/weather.js)
 export const POINTS = 24;
 export const COLOURS = 4 + POINTS;
 export const SKY = COLOURS + POINTS;
-export const night = Array.from({length: SKY + 8}, () => new T.Vector4());
+export const WEATHER = SKY + 8;
+export const night = Array.from({length: WEATHER + 2}, () => new T.Vector4());
 
 export const glsl = `
 #ifndef NIGHT_BLOCK
 #define NIGHT_BLOCK
-uniform vec4 night[ ${SKY + 8} ];
+uniform vec4 night[ ${WEATHER + 2} ];
 #endif
 `;
 

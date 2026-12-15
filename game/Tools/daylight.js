@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
+import {weatherLight} from './weather.js';
 import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
 
 // Times of day, cycled by L in this order (day, golden, dusk, night); play.js
@@ -293,7 +294,10 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
 
   const state = {name: '', day: false, daylight: 0, preset: null};
   const sunColor = new T.Color(), ground = new T.Color();
-  function apply(light) {
+  // Weather lane: the cloud over this time of day (Tools/weather.js).
+  let sky = null;
+  function apply(clear) {
+    const light = weatherLight(clear, sky);
     sun.color.setHex(light.direct);
     sun.intensity = light.power;
     updateSea.setLighting(light.direction, light.daylight >= .5, light.haze);
@@ -336,6 +340,8 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     apply(presets[order[index]]);
     return state;
   };
+  // Weather lane: re-apply the current time of day under new weather.
+  next.weather = w => { sky = w; apply(presets[order[index]]); return state; };
   next.state = state;
   next.order = order;
   next.cascade = cascade;

@@ -1084,7 +1084,14 @@ const carGlyph='<path d="M4 10l2-5h12l2 5 2 2v6h-3v-2H5v2H2v-6zm3-3-1 3h12l-1-3z
 ICONS.steady=carGlyph;
 ICONS.slip=carGlyph+'<path d="M7 18q-5 2 0 4m9-4q-5 2 0 4" stroke="currentColor" fill="none" stroke-width="2"/>';
 ICONS.free=carGlyph+'<path d="M2 20 21 2" stroke="currentColor" stroke-width="2"/>';
-const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'}};
+// Weather lane: a clear sky, a cloud, a cloud with rain, a cloud with a bolt.
+const CLOUD='<path d="M6.500 17.500a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 17.400 7.200a4.400 4.400 0 0 1 .6 8.760l-.3.040z"/>';
+ICONS.clear='<g transform="translate(12 12)"><circle r="4.200"/>'+rays(8,6,9.600,2.200)+'</g>';
+ICONS.cloud=CLOUD;
+ICONS.rain='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M7.200 17.200l1.900 1-1.600 4-1.900-1zM12.200 17.200l1.900 1-1.600 4-1.900-1zM17.200 17.200l1.900 1-1.600 4-1.900-1z"/>';
+ICONS.storm='<g transform="translate(0 -3)">'+CLOUD+'</g><path d="M12.600 14.600h3.600l-2.200 3.400h2.800L10.600 24l1.600-4.600H9.600z"/>';
+const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'},
+  weather:{clear:'clear',overcast:'cloud',rain:'rain',storm:'storm'}};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]??''}</svg>`;
 const ico=n=>`<i class="ico">${icon(n)}</i>`;
 // The Athens Racing mark (favicon.svg at the repo root): a bold italic A with the brand's red crossbar.
@@ -1184,7 +1191,7 @@ export function trialMenu(course,onReset,hooks={}){
   const store=safeStorage();
   const settings=loadSettings(store);
   // The startup link can override an expensive saved preset before the first frame.
-  for(const id of ['quality','resolution']){
+  for(const id of ['quality','resolution','light','weather']){
     // Ultra was removed (16 December): old links mean High.
     const value=id==='quality'&&params.get(id)==='ultra'?'high':params.get(id);
     if(SETTINGS.find(row=>row.id===id).values.includes(value))settings[id]=value;
@@ -1339,7 +1346,8 @@ export function trialMenu(course,onReset,hooks={}){
     date:r.date,time:r.time,sectors:Array.isArray(r.sectors)&&r.sectors.length===3&&r.sectors.every(Number.isFinite)?r.sectors:null,
     // Legacy hits include recovery charges. Only show measured impacts.
     impacts:Number.isSafeInteger(r.impacts)&&r.impacts>=0?r.impacts:undefined,
-    hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',valid:r.valid!==false})).slice(-10);
+    hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
+    weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false})).slice(-10);
   // A stored target that does not parse is dropped (it would block nothing,
   // but it would show as an error the player never typed).
   let goal=null;
@@ -1841,7 +1849,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function eraseBest(){
     best=bestSectors=null;bestWalls=[];
-    for(const k of [key,sectorKey,wallKey])try{store?.removeItem(k);}catch{}
+    for(const k of [key,sectorKey,wallKey,key+'.wet'])try{store?.removeItem(k);}catch{}
     game.ghosts?.sync(null,[]);
     const ghost=game.ghost;
     if(ghost){ghost.best=null;try{ghost.storage?.removeItem(ghost.key);}catch{}}
@@ -2405,28 +2413,33 @@ export function trialMenu(course,onReset,hooks={}){
     const invalid=(!practising||index>=0)&&budgetHits()>budget;
     const counts=!practising&&complete&&!invalid;
     if(counts)game.rooms?.finish(total);
-    const record=counts&&(!previous||ms(total)<ms(previous[2]));
+    // Weather lane: a wet run (Rain, Storm) keeps its own best under wetKey and
+    // leaves the dry best, sectors, ghost and leaderboard alone.
+    const condition=game.condition?.()??'dry',wet=condition!=='dry';
+    const wetBest=wet?read(key+'.'+condition,ordered):null;
+    const record=counts&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
     const sectors=index>=0?[0,1,2].map(i=>i===index?total:NaN):marks.map((t,i)=>t-sectorStart(i));
     // Sector colours: purple a best sector, green faster than the last run,
     // amber slower. A run that does not count gets none.
     const compared=sectors.map((t,i)=>(practising&&index<0)||invalid?{tone:'',diff:null}:sectorCompare(i,t));
     const tones=compared.map(c=>c.tone);
     let saved=true;
-    if(counts||index>=0&&tones[index]==='purple'){
+    if(!wet&&(counts||index>=0&&tones[index]==='purple')){
       bestSectors=sectors.map((t,i)=>Number.isFinite(t)&&tones[i]==='purple'?t:prevSectors?.[i]??null);
       saved=write(sectorKey,bestSectors)&&saved;
     }
-    if(record){
+    if(record&&wet)saved=write(key+'.'+condition,marks.slice())&&saved;
+    else if(record){
       best=marks.slice();bestWalls=pens.slice();
       saved=write(key,best)&&saved;
       saved=write(wallKey,bestWalls)&&saved;
     }
     if(!practising&&complete){
       const date=Date.now();
-      hooks.finish?.(raw,record,pens.slice(),date);
+      hooks.finish?.(raw,record&&!wet,pens.slice(),date);
       game.ghosts?.sync(best?.[2],bestWalls);
       history.push({date,time:total,sectors:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
-        light:game.lightName?.()??settings.light,valid:!invalid});
+        light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid});
       history=history.slice(-10);
       saved=write(historyKey,history)&&saved;
     }
@@ -2490,9 +2503,10 @@ export function trialMenu(course,onReset,hooks={}){
     get('average').innerHTML=Math.round((index>=0?span/3:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
-    if(counts){
+    // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
+    if(counts&&!wet){
       const t=ms(total),[a,b]=sectors.map(ms);
-      board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard'});
+      board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',condition});
     }
     get('lights').classList.add('off');
     get('pen').classList.add('off');
