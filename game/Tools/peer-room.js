@@ -125,24 +125,29 @@ const SEAT='athens.room.v1',SEAT_MS=90000;
 export function savedSeat(){
   try{
     const s=JSON.parse(sessionStorage.getItem(SEAT)||'null');
-    if(s&&codeOK(s.code)&&/^[a-f0-9-]{36}$/.test(s.id)&&Date.now()-s.at<SEAT_MS)return s;
+    if(s&&codeOK(s.code)&&/^[a-f0-9-]{36}$/.test(s.id)&&typeof s.key==='string'&&Date.now()-s.at<SEAT_MS)return s;
   }catch{}
   return null;
 }
+// Each driver holds a private key. The roster carries only its SHA-256 (`lock`), so a
+// host, or a member who later takes over, can check a rejoin without learning the key.
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+export const lockOf=async key=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))).slice(0,32);
 // A dropped driver's seat (paint, result) is held this long between races.
 const AWAY_MS=30000;
 // Give up recovering a room after this long without a host.
 const RECOVER_MS=40000;
 export const REACTIONS=4;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&PAINTS[p.paint]&&(p.grid==null||Number.isInteger(p.grid)&&p.grid>=0&&p.grid<8);
+const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&PAINTS[p.paint]&&(p.grid==null||Number.isInteger(p.grid)&&p.grid>=0&&p.grid<8)&&(p.lock==null||typeof p.lock==='string'&&p.lock.length<=64);
 
 export class PeerRoom {
   constructor(name,hooks,seat=null){
-    this.name=nickname(name);this.hooks=hooks;this.id=seat?.id||uid();
+    this.name=nickname(name);this.hooks=hooks;this.id=seat?.id||uid();this.key=seat?.key||uid();
+    this.lock=lockOf(this.key);
     this.peers=new Set();this.players=[];this.poses=new Map();
     this.offset=0;this.sequence=0;this.lastSend=-Infinity;
-    this.contact=false;this.flags=0;this.goAt=null;this.heard=new Map();
+    this.contact=false;this.flags=0;this.goAt=null;this.heard=new Map();this.toggles=new Map();
   }
   get leader(){return this.host===this.id;}
   get me(){return this.players.find(p=>p.id===this.id);}
@@ -158,14 +163,14 @@ export class PeerRoom {
   change(){this.save();this.hooks.change(this);}
   save(){
     if(!this.live||!this.code)return;
-    try{sessionStorage.setItem(SEAT,JSON.stringify({code:this.code,id:this.id,name:this.name,at:Date.now()}));}catch{}
+    try{sessionStorage.setItem(SEAT,JSON.stringify({code:this.code,id:this.id,key:this.key,name:this.name,at:Date.now()}));}catch{}
   }
   broadcast(m,fast=false){for(const c of this.peers)if(c.id)c.post(m,fast);}
   fail(message){if(!this.closed){this.close();this.hooks.error(message);}}
-  create(listed,contact=false,code=uid().slice(0,6).toUpperCase()){
+  async create(listed,contact=false,code=uid().slice(0,6).toUpperCase()){
     this.code=code;this.listed=!!listed;this.contact=!!contact;this.host=this.id;this.secret=uid();
-    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([])}];
-    this.publish();
+    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([]),lock:await this.lock}];
+    if(!this.closed)this.publish();
   }
   // Register as the room's host with the directory. `takeover` replaces a host
   // that has gone quiet, proven by the room secret every member holds.
@@ -197,13 +202,14 @@ export class PeerRoom {
       clearInterval(this.beat);
       if(this.closed||this.ws!==ws||!this.leader)return;
       if(!this.live&&!this.claiming)return this.fail('Room service unavailable.');
+      if(this.lostAt&&Date.now()-this.lostAt>RECOVER_MS)return this.fail('Lost the room. Nobody could take over as host.');
       this.retry=setTimeout(()=>this.publish(true),this.claiming?1500:5000);
     };
   }
   advertise(takeover=false){
     if(!this.leader)return;
     send(this.ws,{type:'publish',code:this.code,public:this.listed,name:this.name,size:this.here.length,
-      started:!!this.round,contact:this.contact,version:VERSION,secret:this.secret,id:this.id,takeover});
+      started:!!this.round,contact:this.contact,version:VERSION,secret:this.secret,id:this.id,key:this.key,takeover});
   }
   roster(){
     this.broadcast({type:'players',host:this.id,players:this.players,round:this.round,go:this.goAt,
@@ -228,17 +234,9 @@ export class PeerRoom {
       if(m.type==='ping')return peer.post({type:'pong',sent:m.sent,now:this.now()});
       if(m.type!=='join'||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return peer.close();
       if(m.version!==VERSION)return peer.post({type:'error',message:m.version>VERSION?HOST_OUTDATED:OUTDATED});
-      let player=this.players.find(p=>p.id===m.id);
-      if(!player&&(this.players.length>=8||this.round)){
-        peer.post({type:'error',message:this.round?'Race in progress. Try again after this race.':'Room full.'});return;
-      }
-      // The same driver on a new connection: the new one wins.
-      for(const c of this.peers)if(c!==peer&&c.id===m.id){c.id=null;c.close();}
-      peer.id=m.id;peer.accepted();
-      if(player){player.away=false;delete player.left;player.name=nickname(m.name);}
-      else this.players.push(player={id:m.id,name:nickname(m.name),ready:false,paint:choosePaint(this.players)});
-      this.advertise();this.roster();
-      if(this.goAt!=null)peer.post({type:'go',round:this.round,at:this.goAt});
+      if(typeof m.key!=='string'||m.key.length<16||m.key.length>64||peer.checking)return peer.close();
+      peer.checking=true;
+      lockOf(m.key).then(lock=>{peer.checking=false;if(!this.closed&&this.leader)this.admit(peer,m,lock);},()=>peer.close());
       return;
     }
     const player=this.players.find(p=>p.id===peer.id);
@@ -246,11 +244,33 @@ export class PeerRoom {
     if(m instanceof ArrayBuffer)return this.motion(m,player);
     if(m.type==='ping')return peer.post({type:'pong',sent:m.sent,now:this.now()});
     if(m.type==='react')return this.react(m.r,player);
-    if(m.type==='ready'&&!this.round&&player.ready!==!!m.ready){player.ready=!!m.ready;this.roster();}
+    if(m.type==='ready'&&!this.round&&player.ready!==!!m.ready){
+      // One toggle every quarter second: each one sends the roster to everyone.
+      if(performance.now()-(this.toggles.get(player.id)||0)<250)return;
+      this.toggles.set(player.id,performance.now());
+      player.ready=!!m.ready;this.roster();
+    }
     if(!this.round||m.round!==this.round)return;
     if(m.type==='warm'){player.warm=true;this.launch();}
     if(m.type==='finish')this.finishPlayer(player,m.time);
     if(m.type==='retire')this.retirePlayer(player);
+  }
+  // Host: seat a joining driver. A returning driver must hold the key behind their lock.
+  admit(peer,m,lock){
+    {
+      let player=this.players.find(p=>p.id===m.id);
+      if(player?.lock&&player.lock!==lock){peer.post({type:'error',message:'That seat belongs to someone else.'});return;}
+      if(!player&&(this.players.length>=8||this.round)){
+        peer.post({type:'error',message:this.round?'Race in progress. Try again after this race.':'Room full.'});return;
+      }
+      // The same driver on a new connection: the new one wins.
+      for(const c of this.peers)if(c!==peer&&c.id===m.id){c.id=null;c.close();}
+      peer.id=m.id;peer.accepted();
+      if(player){player.away=false;delete player.left;player.name=nickname(m.name);player.lock=lock;}
+      else this.players.push(player={id:m.id,name:nickname(m.name),ready:false,paint:choosePaint(this.players),lock});
+      this.advertise();this.roster();
+      if(this.goAt!=null)peer.post({type:'go',round:this.round,at:this.goAt});
+    }
   }
   // Host: a guest's connection closed. Their seat waits for them.
   lost(peer){
@@ -277,7 +297,7 @@ export class PeerRoom {
       return this.upstream=link(peer=>{
         // The clock first, so a late arrival knows whether the race already started.
         this.ping(peer);
-        peer.post({type:'join',version:VERSION,id:this.id,name:this.name});
+        peer.post({type:'join',version:VERSION,id:this.id,name:this.name,key:this.key});
         clearInterval(this.pinger);this.pinger=setInterval(()=>this.ping(peer),3000);
       },(peer,m)=>this.heardHost(peer,m),peer=>{clearTimeout(wait);this.dropped(peer,ws);},servers);
     });
@@ -319,7 +339,7 @@ export class PeerRoom {
       }
       this.change();
     }
-    if(m.type==='go'&&m.round===this.round&&Number.isFinite(m.at))this.goAt=m.at;
+    if(m.type==='go'&&m.round===this.round&&Number.isFinite(m.at)){this.goAt=m.at;this.hooks.checks?.start?.(m.at);}
     if(m.type==='react'&&this.players.some(p=>p.id===m.id))this.reaction(m.id,m.r);
     if(m.type==='transfer'&&this.upstream===peer&&this.players.some(p=>p.id===m.next)){
       // The host is leaving on purpose and names the next host.
@@ -352,16 +372,24 @@ export class PeerRoom {
   claim(){
     this.claiming=true;this.host=this.id;
     this.secret??=uid();
+    // Everyone is away until they reconnect. Kept so a refused claim can put it back.
+    this.before=this.players.map(p=>({...p}));
     for(const p of this.players)if(p.id!==this.id&&!p.away){p.away=true;p.left=Date.now();}
+    // A result the previous host never confirmed counts now.
+    const me=this.me,r=this.result;
+    if(me&&r&&r.round===this.round&&!me.time&&!me.retired){if(r.type==='finish')me.time=r.time;else me.retired=true;}
     this.poses.clear();this.change();
     this.publish(true);
   }
-  // The directory still hears from the previous host: try joining it instead.
+  // The directory still hears from the previous host (its network may only now be
+  // failing, or only this driver's link broke). Rejoin it; if that fails, claim again.
   claimBusy(){
     this.claiming=false;this.host=this.lostHost;
+    if(this.before){this.players=this.before;this.before=null;}
     clearInterval(this.beat);this.ws?.close();
-    this.tried.add(this.id);this.attempt=0;
-    this.retry=setTimeout(()=>this.recover(),800);
+    this.attempt=0;this.change();
+    if(Date.now()-this.lostAt>RECOVER_MS)return this.fail('Lost the room. Nobody could take over as host.');
+    this.retry=setTimeout(()=>this.join(this.code),1500);
   }
   // Another member took over this room while this host was unreachable: join them.
   displaced(){
@@ -462,7 +490,9 @@ export class PeerRoom {
       const last=this.poses.get(player.id);
       if(last){
         const advance=(v.getUint16(i+1)-last.pose[0])&65535;
-        if((!advance||advance>=32768)&&performance.now()-last.at<5000)continue;
+        // A repeated packet is never taken again (it would be re-aged); an older one only
+        // after five seconds, when the sender has restarted its count.
+        if(!advance||advance>=32768&&performance.now()-last.at<5000)continue;
       }
       const pose=readPose(v,i);
       if(pose[7]>=12000)continue;
@@ -496,7 +526,8 @@ export class PeerRoom {
     let end=4+STRIDE;
     if(relay)for(const player of this.players){
       const data=this.poses.get(player.id);
-      if(data&&player!==me&&!player.away){writePose(v,end,player.paint,data.pose);end+=STRIDE;}
+      // A driver whose packets stopped (background tab) is not relayed with an old stamp.
+      if(data&&player!==me&&!player.away&&performance.now()-data.at<1600){writePose(v,end,player.paint,data.pose);end+=STRIDE;}
     }
     this.broadcast(end===v.byteLength?v.buffer:v.buffer.slice(0,end),true);
   }

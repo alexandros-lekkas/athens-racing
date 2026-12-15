@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {signal,QUIET} from '../Tools/leaderboard/rooms.js';
+import {signal,QUIET,GONE} from '../Tools/leaderboard/rooms.js';
 import {relayServers} from '../Tools/leaderboard/relay.js';
 import {roomChecks} from '../Tools/room-checks.js';
 import worker from '../Tools/leaderboard/worker.js';
@@ -57,7 +57,7 @@ console.log('PASS directory privacy, signaling, validation, ready, countdown, mo
   let now=realNow();Date.now=()=>now;
   try{
     const code='ABC123',secret='s-'+crypto.randomUUID(),hostId=crypto.randomUUID();
-    const v3={type:'publish',code,name:'Host',size:3,version:3,secret,id:hostId,public:true,contact:true};
+    const v3={type:'publish',code,name:'Host',size:3,version:3,secret,id:hostId,key:'k-'+crypto.randomUUID(),public:true,contact:true};
     const h=connection();h.submit(v3);
     assert.equal(h.queue.at(-1).type,'published');
     assert.deepEqual(list().find(r=>r.code===code),{code,name:'Host',size:3,version:3,contact:true});
@@ -69,25 +69,35 @@ console.log('PASS directory privacy, signaling, validation, ready, countdown, mo
     const fresh=connection();fresh.submit({type:'offer',code:'0A0A0A',sdp:'v=0 x',version:3});
     assert.match(fresh.queue[0].message,/older version.*Ask them to reload/);assert.equal(fresh.queue[0].outdated,true);
     // A stranger cannot take the code; a member cannot take it while the host is heard from.
-    const stranger=connection();stranger.submit({...v3,id:crypto.randomUUID(),secret:'nope',takeover:true});
+    const stranger=connection();stranger.submit({...v3,id:crypto.randomUUID(),key:'x',secret:'nope',takeover:true});
     assert.match(stranger.queue[0].message,/Code in use/);
+    // A member knows the host's id and the room secret but not the host's private key:
+    // posing as the host reconnecting is a takeover, refused while the host is heard.
+    const impostor=connection();impostor.submit({...v3,key:'guess',takeover:true});
+    assert.equal(impostor.queue[0].busy,true);assert.equal(h.readyState,1);
     pings.set(h,now);now+=6000;
-    const member=connection();member.submit({...v3,id:crypto.randomUUID(),takeover:true});
+    const member=connection();member.submit({...v3,id:crypto.randomUUID(),key:'m',takeover:true});
     assert.equal(member.queue[0].busy,true);assert.equal(h.readyState,1);
     // Once the host has been quiet for longer than the limit, a member with the secret takes over.
     now+=QUIET;
-    const offerBefore=connection();offerBefore.submit({type:'offer',code,sdp:'v=0 x',version:3});
-    assert.match(offerBefore.queue[0].message,/Room unavailable/);
-    const next=connection();next.submit({...v3,id:crypto.randomUUID(),takeover:true});
+    // Joiners still reach a host that is only quiet (a hidden tab's throttled timers)...
+    const offerQuiet=connection();offerQuiet.submit({type:'offer',code,sdp:'v=0 x',version:3});
+    assert.equal(h.queue.at(-1).type,'offer');
+    const nextKey='k-'+crypto.randomUUID();
+    const next=connection();next.submit({...v3,id:crypto.randomUUID(),key:nextKey,takeover:true});
     assert.equal(next.queue.at(-1).type,'published');
     assert.equal(h.queue.at(-1).type,'displaced');assert.equal(h.readyState,3);
     const guest=connection();guest.submit({type:'offer',code,sdp:'v=0 y',version:3});
     assert.equal(next.queue.at(-1).type,'offer');
     // The same driver reconnecting their own directory socket replaces it at once.
-    const again=connection();again.submit({...v3,id:next.deserializeAttachment().id,takeover:true});
+    const again=connection();again.submit({...v3,id:next.deserializeAttachment().id,key:nextKey});
     assert.equal(again.queue.at(-1).type,'published');assert.equal(next.readyState,3);
+    // ...but not one silent past GONE (with no member left to take over).
+    now+=GONE+1;
+    const late=connection();late.submit({type:'offer',code,sdp:'v=0 z',version:3});
+    assert.match(late.queue[0].message,/Room unavailable/);
   }finally{Date.now=realNow;}
-  console.log('PASS versions, heartbeat, quiet-host takeover, displaced host, same-driver reconnect');
+  console.log('PASS versions, heartbeat, private host key, quiet-host takeover, displaced host, same-driver reconnect, gone host');
 }
 
 const drivers=[];
@@ -232,4 +242,37 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   while(s<C.finish){t+=50;s+=1.5;late.observe('l',s,t);}
   assert.equal(late.judge('l',330,t),null,'a takeover does not flag the part it never saw');
   console.log('PASS result checks: pause, loss, too fast, time, distance, late host');
+}
+// A seat is locked to its driver's private key; a refused takeover puts the roster back.
+{
+  const host=new PeerRoom('Host',{...hooks,error(){}});
+  host.publish=()=>{};host.advertise=()=>{};
+  await host.create(false);
+  const fake=()=>{const out=[];return {out,id:null,post(m){out.push(m);},accepted(){},close(){this.closed=true;}};};
+  const idA=crypto.randomUUID();
+  const a=fake();host.peers.add(a);
+  host.hear(a,{type:'join',version:3,id:idA,name:'Niki',key:'key-of-niki-000000'});
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(a.id,idA);
+  const lock=host.players.find(p=>p.id===idA).lock;
+  assert.ok(/^[0-9a-f]{32}$/.test(lock)&&!JSON.stringify(host.players).includes('key-of-niki'),'only the hash travels');
+  const thief=fake();host.peers.add(thief);
+  host.hear(thief,{type:'join',version:3,id:idA,name:'Niki',key:'not-nikis-key-0000'});
+  await new Promise(r=>setTimeout(r,20));
+  assert.match(thief.out[0].message,/belongs to someone else/);assert.equal(a.closed,undefined);
+  const back=fake();host.peers.add(back);
+  host.hear(back,{type:'join',version:3,id:idA,name:'Niki',key:'key-of-niki-000000'});
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(back.id,idA);assert.equal(a.closed,true,'the real driver reconnecting replaces the old link');
+  // Claim refused while the old host is still heard: the roster comes back intact.
+  const g=new PeerRoom('G',{...hooks,error(){}});
+  g.id=crypto.randomUUID();g.host='h';g.code='ABCDEF';g.live=true;
+  g.players=[{id:'h',paint:0,name:'H'},{id:g.id,paint:1,name:'G'},{id:'x',paint:2,name:'X'}];
+  g.publish=()=>{};g.join=()=>{};g.lostAt=Date.now();g.lostHost='h';g.tried=new Set();
+  g.claim();
+  assert.ok(g.players.find(p=>p.id==='x').away);
+  g.claimBusy();clearTimeout(g.retry);
+  assert.ok(!g.players.find(p=>p.id==='x').away&&g.host==='h'&&!g.tried.has(g.id),'restored, and may claim again');
+  for(const r of [host,g])r.close();
+  console.log('PASS seat lock, thief refused, rejoin replaces link, refused claim restores roster');
 }

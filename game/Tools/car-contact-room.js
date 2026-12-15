@@ -36,6 +36,8 @@ const ECHO=.28;
 const CLEAR=.35;
 // Deeper than this and the overlap is a spawn or a network jump, not a crash.
 const BURIED=1.25;
+// Largest velocity change of one contact step (m/s); a 250 km/h closing speed gives about 40.
+const MAX_DV=16;
 // Share of the rigid-body yaw kick the car keeps (tyres grip and resist the turn).
 const SPIN=.6;
 
@@ -127,6 +129,9 @@ export function touch(me,o,pairs,dt,box=CAR,other=CAR){
     const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty;
     const jt=-Math.sign(vt)*Math.min(FRICTION*jn,Math.abs(vt)*share);
     dvx=jn*nx+jt*tx;dvy=jn*ny+jt*ty;
+    // A bad packet must never fling the car: no single hit changes it by more than MAX_DV.
+    const dv=Math.hypot(dvx,dvy);
+    if(dv>MAX_DV){dvx*=MAX_DV/dv;dvy*=MAX_DV/dv;}
     // The impulse acts at the contact point: an off-centre hit turns the car.
     // Only a share of it, as the tyres resist; full rigid-body spin feels like ice.
     dw=SPIN*(rx*dvy-ry*dvx)/box.inertia;

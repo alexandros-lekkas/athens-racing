@@ -9,10 +9,15 @@ const HOST_OUTDATED='The host runs an older version of the game. Ask them to rel
 // Protocol 3 hosts send "ping" every 4 s; the directory answers without waking.
 // A host silent for longer than this can be replaced by a member of its room.
 export const QUIET=10000;
-const quiet=(h,now,heard)=>versionOf(h.version)>=3&&now-Math.max(heard?.()??0,h.at||0)>QUIET;
+// Joiners are only turned away from a host silent for much longer: a hidden tab's
+// timers can be throttled to once a minute while its room is still fine.
+export const GONE=75000;
+const silent=(h,now,heard)=>now-Math.max(heard?.()??0,h.beat||0,h.at||0);
+const quiet=(h,now,heard,limit=QUIET)=>versionOf(h.version)>=3&&silent(h,now,heard)>limit;
 export function signal(ws,raw,connections,heard=()=>null){
   const reject = (message,extra) => {send(ws,{type:'error',message,...extra});ws.close(1000);};
-  if(raw==='ping')return ws.send('pong');
+  // Normally answered by the auto-response; this path (local runtimes) records the beat itself.
+  if(raw==='ping'){const b=ws.deserializeAttachment()||{};b.beat=Date.now();ws.serializeAttachment(b);return ws.send('pong');}
   if(typeof raw!=='string'||raw.length>16384)return ws.close(1008);
   const m=JSON.parse(raw), a=ws.deserializeAttachment()||{}, now=Date.now();
   if(!a.since||now-a.since>10000){a.since=now;a.count=0;}
@@ -28,8 +33,9 @@ export function signal(ws,raw,connections,heard=()=>null){
   if(m.type==='publish'&&(!a.role||a.role==='host'&&a.code===code)){
     const secret=typeof m.secret==='string'?m.secret.slice(0,64):'';
     if(host&&host!==ws){
-      // The same driver reconnecting, or a member taking over a quiet host with the room secret.
-      const same=typeof m.id==='string'&&m.id===h.id&&secret===h.secret;
+      // The same driver reconnecting (proved by their private key, which never leaves
+      // their page), or a member taking over a quiet host with the shared room secret.
+      const same=typeof m.key==='string'&&!!h.key&&m.key===h.key&&m.id===h.id;
       if(!same){
         if(!m.takeover||!secret||secret!==h.secret)return reject('Code in use. Create a new room.');
         if(!quiet(h,now,()=>heard(host)))return reject('The host is still connected.',{busy:true});
@@ -42,12 +48,12 @@ export function signal(ws,raw,connections,heard=()=>null){
     const version=versionOf(m.version);
     const list=m.public===true&&!m.started?{code,name:String(m.name||'Driver').slice(0,16),size:Math.min(8,Math.max(1,m.size|0)),version,contact:m.contact===true}:null;
     ws.serializeAttachment({...ws.deserializeAttachment(),role:'host',code,list,version,secret,
-      id:typeof m.id==='string'?m.id.slice(0,36):a.id,at:a.role==='host'?a.at:now});
+      id:typeof m.id==='string'?m.id.slice(0,36):a.id,key:typeof m.key==='string'?m.key.slice(0,64):'',at:a.role==='host'?a.at:now});
     return send(ws,{type:'published'});
   }
   if(typeof m.sdp!=='string'||!m.sdp.startsWith('v=0')||m.sdp.length>14000)return ws.close(1008);
   if(m.type==='offer'&&!a.role){
-    if(!host||quiet(h,now,()=>heard(host)))return reject('Room unavailable. Check the code.');
+    if(!host||quiet(h,now,()=>heard(host),GONE))return reject('Room unavailable. Check the code.');
     const mine=versionOf(m.version),theirs=versionOf(h.version);
     if(mine!==theirs)return reject(mine<theirs?OUTDATED:HOST_OUTDATED,{outdated:true});
     const id=crypto.randomUUID();

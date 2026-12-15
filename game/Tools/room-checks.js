@@ -15,6 +15,8 @@ export function roomChecks({start,finish}){
   const tracks=new Map();
   return {
     reset(at){go=Number.isFinite(at)?at:null;tracks.clear();},
+    // The start time arrived after the round (a guest that may later take over).
+    start(at){if(Number.isFinite(at))go=at;},
     // s: the car's road distance; now: room clock in ms.
     observe(id,s,now){
       if(!Number.isFinite(s)||!Number.isFinite(now))return;

@@ -99,7 +99,9 @@ export function installRooms({trial,scene,exterior,T}){
         if(player.id===room.id||player.away||player.time||player.retired)continue;
         const p=tracks.at(player.id,clock);
         if(!p)continue;
-        list.push({id:player.id,x:p.x,y:p.y,yaw:p.yaw,vx:p.vx,vy:p.vy,w:p.w,
+        // Remote velocities come from the network: never faster than the car can go.
+        const v=Math.hypot(p.vx,p.vy),k=v>85?85/v:1;
+        list.push({id:player.id,x:p.x,y:p.y,yaw:p.yaw,vx:p.vx*k,vy:p.vy*k,w:Math.max(-6,Math.min(6,p.w)),
           solid:p.solid&&!(p.flags&FLAG.ghost),share:p.flags&FLAG.paused?1:.5});
       }
       return list;
