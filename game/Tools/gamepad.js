@@ -24,6 +24,22 @@ SOFTWARE.
 */
 import {GamepadWrapper,STANDARD_BUTTONS as B,STANDARD_AXES as A} from './vendor/gamepad-wrapper/index.js';
 
+// The standard Gamepad API reports positions. The legends printed at
+// those positions differ, and USB adapters can hide the controller name.
+const layouts={
+  xbox:{A:'A',B:'B',X:'X',Y:'Y',RT:'RT',LT:'LT',RB:'RB',LB:'LB',Start:'Start',View:'View'},
+  switch:{A:'B',B:'A',X:'Y',Y:'X',RT:'ZR',LT:'ZL',RB:'R',LB:'L',Start:'+',View:'−'},
+  ps:{A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',RB:'R1',LB:'L1',Start:'Options',View:'Share'},
+  generic:{A:'↓',B:'→',X:'←',Y:'↑',RT:'RT',LT:'LT',RB:'RB',LB:'LB',Start:'Start',View:'View'}
+};
+export function padLabels(id='',choice='auto'){
+  if(choice!=='auto'&&Object.hasOwn(layouts,choice))return layouts[choice];
+  if(/mora[ _-]*2|nintendo|switch|joy-con|057e/i.test(id))return layouts.switch;
+  if(/dualsense|dualshock|playstation|054c/i.test(id))return layouts.ps;
+  if(/xbox|xinput|045e/i.test(id))return layouts.xbox;
+  return layouts.generic;
+}
+
 // Some browsers hand out a fresh snapshot on every poll. Keep button
 // history across snapshots, but never across disconnects or device swaps.
 export function controllerReader(){
@@ -61,7 +77,7 @@ export function connectedPad() {
   }
 }
 
-export function gamepadControls(pressed) {
+export function gamepadControls(pressed,settings={}) {
   const down = (a,b) => Number(pressed.has(a) || pressed.has(b));
   const sample=controllerReader();
   let previousIndex, previousId;
@@ -70,8 +86,9 @@ export function gamepadControls(pressed) {
     const pad = connectedPad();
     const input=sample(pad);
     const stick=axis(input?.getAxis(A.THUMBSTICK_LEFT_X));
-    const gas=Math.max(0,axis(input?.getButtonValue(B.TRIGGER_RIGHT)));
-    const brake=Math.max(0,axis(input?.getButtonValue(B.TRIGGER_LEFT)));
+    const pedals=settings.pedals==='stick'?axis(input?.getAxis(A.THUMBSTICK_LEFT_Y)):0;
+    const gas=settings.pedals==='stick'?Math.max(0,-pedals):Math.max(0,axis(input?.getButtonValue(B.TRIGGER_RIGHT)));
+    const brake=settings.pedals==='stick'?Math.max(0,pedals):Math.max(0,axis(input?.getButtonValue(B.TRIGGER_LEFT)));
     const handbrake=!!input?.getButton(B.RC_BOTTOM);
     const restart=!!input?.getButton(B.RC_LEFT);
     // Round 7 (handling): bumpers are the paddles (LB down, RB up), View

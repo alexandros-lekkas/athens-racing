@@ -1,4 +1,4 @@
-import {connectedPad,controllerReader} from './gamepad.js';
+import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
 import {predict} from './practice.js';
 import {minimap} from './minimap.js';
@@ -854,6 +854,34 @@ body[data-trial=paused] #trial #trial-keys-screen::before{width:69rem;clip-path:
  mask-image:linear-gradient(96deg,#000 58rem,transparent 68rem)}
 body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
 #trial-prompts[data-set=menu] :is(.key,.cap){text-shadow:none}
+/* Molded face buttons. Neutral four-dot diagrams for unknown USB pads. */
+#trial .key[data-button],#trial #trial-keys .key[data-button]{
+ width:3.35rem;height:3.35rem;border-radius:50%;box-sizing:border-box;
+ background:radial-gradient(ellipse at 44% 0%,#596573 0,#2b333f 38%,#131925 75%);
+ color:#fff;font:850 2.1rem/1 var(--face);text-shadow:0 .12rem .16rem #000;
+ border:.12rem solid #9ca9ba;box-shadow:inset 0 .18rem .12rem #ffffff42,inset 0 -.26rem .2rem #020610a1,0 .21rem 0 #070b11,0 .3rem .45rem #0008}
+#trial .key[data-button].position::before{content:"";height:.74rem;width:.74rem;border-radius:50%;background:currentColor;
+ box-shadow:0 -1.74rem #ffffff55,.87rem -.87rem #ffffff55,-.87rem -.87rem #ffffff55;
+ transform:translateY(.87rem)}
+#trial .key.position[data-button=B]{rotate:-90deg}
+#trial .key.position[data-button=X]{rotate:90deg}
+#trial .key.position[data-button=Y]{rotate:180deg}
+#trial #trial-menu .tower #trial-online .lab{font-size:3.3rem;text-shadow:0 .15rem .22rem #060b15a0}
+#trial #trial-menu .tower #trial-online{background:linear-gradient(155deg,#334453ed,#0a121fe6);box-shadow:inset 0 .19rem #fff7,inset 0 -.3rem #0005}
+#trial #trial-menu .tower #trial-online:focus{background:linear-gradient(163deg,var(--accent),#bd1714 24%,#961016)}
+#trial #trial-menu .tower .item:not(.big):not(#trial-online) .lab{text-shadow:0 .14rem .35rem #0009}
+#trial #trial-settings.setup{--pitch:7rem}
+#trial #trial-settings.setup .acts{top:37rem}
+#trial #trial-settings.setup #trial-pad-done{width:24rem}
+#trial-pad-preview{position:absolute;top:28rem;left:4rem;display:flex;align-items:center;right:4rem;justify-content:space-between;
+ border-top:.13rem solid #b7ccde6b;padding-top:2.4rem;font:700 2rem/1 var(--face);color:#e0e9f4}
+#trial-pad-preview span{display:flex;align-items:center;gap:.8rem}
+#trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .body{flex:0 0 27rem;margin-left:auto}
+#trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .opts{justify-content:space-between}
+#trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .ar{margin:0}
+#trial #trial-settings.setup .row{padding-right:3rem}
+#trial #trial-settings.setup .row .ar{visibility:visible}
+#trial #trial-settings.setup .row:not(:focus-within) .ar{opacity:.45}
 @media (prefers-reduced-motion:reduce){#trial *,#trial *::before,#trial *::after{animation:none!important;transition-property:opacity!important;transition-duration:.12s!important}
  #trial .item::after,#trial .id::after,#trial-verdict .medal i::after{display:none!important}
  #trial #trial-lights,#trial #trial-pen,#trial #trial-banner{transition:none!important}
@@ -979,30 +1007,30 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 // Owner's taste: the fewest words that still say what a control does.
 // Read across each Keyboard row. Gamepad skips the five unbound
 // commands, keeping the same reading order and recovery position.
-const controlRows=cost=>[
-  ['Drive','W A S D  or arrows','Left stick, RT, LT',1],
+const controlRows=(cost,pad,stick)=>[
+  ['Drive','W A S D  or arrows',stick?'Left stick ↔ ↑ ↓':`Left stick, ${pad.RT}, ${pad.LT}`,1],
   ['Parking brake','Space','A',2],
-  ['Paddles','Q  E','LB  RB',3],
+  ['Paddles','Q  E',`${pad.LB}  ${pad.RB}`,3],
   ['Look','Move mouse','Right stick',4],
   [`Recover <em class="seconds">+${cost} s</em>`,'Backspace','Hold R3 <time class="seconds">0.75 s</time>',5],
   [`Tow & repair <em class="seconds">+${cost} s</em>`,'T',null,6],
-  ['D / S · Driving','G','View',7,'pair'],
+  ['D / S · Driving','G',pad.View,7,'pair'],
   ['DSC','V','D-pad down',7,'second'],
   ['Camera','C','Y',8,'pair'],
   ['Centre screen','I',null,8,'second'],
   ['Restart','R','X',9,'pair'],
-  ['Pause','Esc','Start',9,'second'],
-  ['Photo · Results','P','View',10,'pair'],
+  ['Pause','Esc',pad.Start,9,'second'],
+  ['Photo · Results','P',pad.View,10,'pair'],
   ['Sound','M',null,10,'second'],
   ['Time of day','L',null,11,'pair'],
   ['Main beam','H',null,11,'second']
 ];
 const controlRow=([label,key,pad,line,slot=''])=>{
-  const binding=!pad?'—':/^[AXY]$/.test(pad)?'<i>'+pad+'</i>':pad;
+  const binding=!pad?'—':/^[AXY]$/.test(pad)?btn(pad):pad;
   return `<span class="${slot}" style="--line:${line}">${label}</span><kbd style="--line:${line}"${pad?'':' class="shortcut" aria-label="Keyboard '+key+'"'}>${key}</kbd><kbd>${binding}</kbd>`;
 };
 const introKeys=cost=>[['A D','Steer'],['W','Gas'],['S','Brake'],['Backspace','Recover','+'+cost+' s'],['Esc','Pause']];
-const introPad=cost=>[['L stick','Steer'],['RT','Gas'],['LT','Brake'],['Hold R3','Recover','+'+cost+' s'],['Start','Pause']];
+const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':pad.RT,'Gas'],[stick?'↓':pad.LT,'Brake'],['Hold R3','Recover','+'+cost+' s'],[pad.Start,'Pause']];
 
 // ---- Vector parts ------------------------------------------------------------------
 // Everything is inline SVG on one 24-unit grid; shapes scale with the type.
@@ -1090,9 +1118,9 @@ const dpad=axis=>`<svg class="dpad" data-axis="${axis}" viewBox="0 0 28 28" aria
   <path fill="#0c1015" d="M1 14l11-6v12zm26 0-11-6v12z"/>
  </g></svg>`;
 const pb=(pad,keys,word)=>`<span class="pb"><span class="gp">${pad}</span><span class="kb">${keys}</span>${word}</span>`;
-const btn=k=>`<i class="key" data-k="${k}"></i>`,cap=k=>`<i class="cap" data-k="${k}"></i>`;
+const btn=k=>`<i class="key" data-button="${k}" data-k="${k}"></i>`,cap=k=>`<i class="cap" data-k="${k}"></i>`;
 const vertical=pb(dpad('v'),cap('↑ ↓'),'Navigate'),horizontal=pb(dpad('h'),cap('← →'),'Navigate');
-const back=pb('<svg class="key" viewBox="0 0 24 24" aria-label="B"><path fill="currentColor" fill-rule="evenodd" d="M7 4h6a4.25 4.25 0 0 1 2.5 7.7A4.55 4.55 0 0 1 13 20H7zm3 3v3.5h3a1.75 1.75 0 0 0 0-3.5zm0 6.25V17h3a1.875 1.875 0 0 0 0-3.75Z"/></svg>',cap('Esc'),'Back'),adjust=pb(dpad('h'),cap('← →'),'Change')+vertical;
+const back=pb(btn('B'),cap('Esc'),'Back'),adjust=pb(dpad('h'),cap('← →'),'Change')+vertical;
 const PROMPTS={
   menu:pb(btn('A'),cap('Enter'),'Select')+horizontal,
   settings:adjust,
@@ -1152,6 +1180,7 @@ export function trialMenu(course,onReset,hooks={}){
   const orbitMenu=!practice&&!inspection,orbitEnd=!inspection;
   const store=safeStorage();
   const settings=loadSettings(store);
+  let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
   const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';
   const key='vouliagmeni.lomvarda.v1.'+id,sectorKey='vouliagmeni.sectors.v1.'+id,
@@ -1165,6 +1194,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
+  let setup=false,asked=settings.padReady;
   const rows=[...SETTINGS.filter(r=>!r.hidden),ghostRow];
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
@@ -1178,7 +1208,7 @@ export function trialMenu(course,onReset,hooks={}){
   const timing=game.timing={predicted:null};
   game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();session.start(sector);retry(true);};
 
-  const GO='<i class="key go" data-k="A"></i>';
+  const GO='<i class="key go" data-button="A" data-k="A"></i>';
   const word=(id,art,label,cls='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${GO}</button>`;
   const plate=(id,art,label,extra='',cls='')=>`<button class="item act${cls}" id="trial-${id}">${ico(art)}<span>${label}</span>${extra}</button>`;
   const head=(art,title)=>`<div class="headbar"><span class="blk">${icon(art)}</span>${title}</div>`;
@@ -1234,11 +1264,12 @@ export function trialMenu(course,onReset,hooks={}){
  <div class="list sheet">
  ${rows.map(r=>{
    // Rows are data: a scale gets a gauge, a list its choices as plates.
-   return `<button class="item row" data-id="${r.id}"><span class="id">${CHOICES[r.id]?'':ico(ICONS[r.id]?r.id:'settings')}<span class="n">${r.label}</span></span><span class="body"><span class="opts"></span></span></button>`;
+   return `<button class="item row" data-id="${r.id}"><span class="id">${CHOICES[r.id]?'':ico(r.id==='padLabels'||r.id==='pedals'?'controls':ICONS[r.id]?r.id:'settings')}<span class="n">${r.label}</span></span><span class="body"><span class="opts"></span></span></button>`;
  }).join('')}
  <label class="item field" id="trial-goal"><span class="id">${ico('target')}<span class="n">Target</span></span><span class="value"><i class="ar" data-adjust="-1">${icon('left')}</i><input aria-label="Target time" id="trial-target" placeholder="none" autocomplete="off" spellcheck="false" maxlength="10" inputmode="decimal"><i class="ar" data-adjust="1">${icon('right')}</i></span><span class="body"></span></label>
  </div>
- <div class="acts sheet">${plate('controls','controls','Controls')}<button class="item act" id="trial-back">${back}</button></div>
+ <div id="trial-pad-preview" hidden></div>
+ <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Controls')}<button class="item act" id="trial-back">${back}</button></div>
 </div>
 <div class="screen" id="trial-confirm"><i class="wedge"></i><i class="stripe"></i>
  ${head('warn','<h2 id="trial-ask"></h2>')}
@@ -1247,7 +1278,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen dark" id="trial-keys-screen">
  ${head('controls','<h2>Controls</h2>')}
  <button class="item" id="trial-device" aria-describedby="trial-rules" aria-controls="trial-keys">${icon('left')}<span aria-live="polite"></span>${icon('right')}</button>
- <div id="trial-keys" class="sheet">${controlRows(recoveryCost).map(controlRow).join('')}</div>
+ <div id="trial-keys" class="sheet"></div>
  <p id="trial-rules" aria-description="The limit uses run time before hit and recovery fees."><span class="fees">Hit +${RULES.penalty} s</span><span class="limit">${limitRule}</span></p>
  <button class="item act back" id="trial-keys-back" aria-describedby="trial-rules">${back}</button>
 </div>
@@ -1319,7 +1350,29 @@ export function trialMenu(course,onReset,hooks={}){
   // Auto-start can finish the countdown before the player looks at the tab.
   let firstStart=true,guide=false,movingFor=0;
   const card=rows=>rows.map(([k,v,extra])=>`<kbd>${k}</kbd><span>${v}${extra?` <em>${extra}</em>`:''}</span>`).join('');
-  help.innerHTML=`<div class="kb">${card(introKeys(recoveryCost))}</div><div class="gp">${card(introPad(recoveryCost))}</div>`;
+  help.innerHTML=`<div class="kb">${card(introKeys(recoveryCost))}</div><div class="gp"></div>`;
+  function labelButtons(scope){
+    for(const el of scope.querySelectorAll('[data-button]')){
+      const k=el.dataset.button;
+      el.dataset.k=labels[k];
+      const positions={A:'bottom',B:'right',X:'left',Y:'top'};
+      const generic=labels.A==='↓';
+      el.classList.toggle('position',generic);
+      el.setAttribute('aria-label',generic?positions[k]+' face button':labels[k]);
+    }
+    const bumpers=scope.querySelector('.bumpers');
+    if(bumpers)bumpers.textContent=`${labels.LB} −10s　${labels.RB} +10s`;
+  }
+  function updateLabels(id){
+    padId=id;
+    labels=padLabels(id,settings.padLabels);
+    const stick=settings.pedals==='stick';
+    get('keys').innerHTML=controlRows(recoveryCost,labels,stick).map(controlRow).join('');
+    help.querySelector('.gp').innerHTML=card(introPad(recoveryCost,labels,stick));
+    labelButtons(root);
+    if(setup)previewPad();
+  }
+  updateLabels(padId);
   help.classList.add('intro');
   help.hidden=true;
   const sound=name=>hooks.sound?.(name);
@@ -1431,9 +1484,10 @@ export function trialMenu(course,onReset,hooks={}){
       if(item?.matches('.field'))set='goal';
       if(item?.dataset.id==='volume')set=settings.mute?'muted':'volume';
     }
+    if(item?.matches('#trial-pad-done'))set='navigate';
     if(item?.matches('#trial-back,#trial-practice-back'))set='navigate';
     bar.toggleAttribute('hidden',!PROMPTS[set]);
-    if(set&&bar.dataset.set!==set){bar.dataset.set=set;bar.innerHTML=PROMPTS[set];}
+    if(set&&bar.dataset.set!==set){bar.dataset.set=set;bar.innerHTML=PROMPTS[set];labelButtons(bar);}
   }
   function open(name,focusId){
     if(root.contains(document.activeElement))document.activeElement.blur();
@@ -1453,6 +1507,7 @@ export function trialMenu(course,onReset,hooks={}){
     timedFrame=false;clearHold();
     rescue.hidden=true;troubleFor=0;
     if(next!=='finished')board.hide();
+    if(setup)setupScreen(false);
     state=next;
     overlay=null;stack=[];
     if(next==='menu'||next==='countdown'){
@@ -1482,7 +1537,8 @@ export function trialMenu(course,onReset,hooks={}){
     if(!overlay)return false;
     sound('move');
     // An unreadable target is put back as it was rather than kept.
-    if(overlay==='settings'&&!commitTarget()){target.value=goal?shortTime(goal):'';get('goal').classList.remove('bad');}
+    if(overlay==='settings'&&!setup&&!commitTarget()){target.value=goal?shortTime(goal):'';get('goal').classList.remove('bad');}
+    if(setup&&overlay==='settings')setupScreen(false);
     const {overlay:previous,focus}=stack.pop()??{};
     overlay=previous??null;
     open(overlay??visible(),focus);
@@ -1491,6 +1547,7 @@ export function trialMenu(course,onReset,hooks={}){
   function ask(question,action,label,then,art='reset',lost=''){
     get('ask').textContent=question;
     get('erase').innerHTML=`${ico(art)}<span class="lab">${label}</span>${lost?`<b class="num">${lost}</b>`:''}${GO}`;
+    labelButtons(get('erase'));
     confirmAction={action,then};
     enter('confirm');
   }
@@ -1668,7 +1725,7 @@ export function trialMenu(course,onReset,hooks={}){
       if(touch&&row.id==='quality'&&value==='auto')text='Auto';
       if(row.id==='quality'&&settings.quality==='auto'&&quality)text+=' · '+formatSetting(row,quality);
       if(row.id==='resolution'&&value==='auto'&&globalThis.quality?.auto720)text='Auto · 720p';
-      if(row.id==='quality')el.hidden=globalThis.quality==null;
+      if(row.id==='quality')el.hidden=setup||globalThis.quality==null;
       const reading=row.id==='volume'&&settings.mute?'Muted':text;
       const previous=readings.get(row);
       if(previous?.reading===reading&&previous.value===value)continue;
@@ -1689,8 +1746,11 @@ export function trialMenu(course,onReset,hooks={}){
       ghosts.choose(choices[i<0?(direction>0?0:choices.length-1):(i+direction+choices.length)%choices.length]);
     }else{
       if(!stepSetting(settings,id,direction))return;
+      const controller=id==='padLabels'||id==='pedals';
+      if(controller&&!setup)asked=settings.padReady=true;
       saveSettings(settings,store);
-      applySettings(settings,game,id);
+      if(controller)updateLabels(padId);
+      else applySettings(settings,game,id);
     }
     sound('move');
     renderSettings(id);
@@ -1719,6 +1779,32 @@ export function trialMenu(course,onReset,hooks={}){
   });
   // ---- Buttons -----------------------------------------------------------------
   const on=(id,fn)=>get(id).addEventListener('click',fn);
+  function setupScreen(active){
+    setup=active;
+    const screen=screens.settings;
+    screen.classList.toggle('setup',active);
+    screen.style.setProperty('--rows',active?2:rows.length+1);
+    screen.querySelector('h2').textContent=active?'Controller':'Settings';
+    screen.querySelector('.blk').innerHTML=icon(active?'controls':'settings');
+    for(const row of screen.querySelectorAll('.row')){
+      row.hidden=active&&!['pedals','padLabels'].includes(row.dataset.id);
+    }
+    get('controls').hidden=touch||active;
+    get('goal').hidden=get('back').hidden=active;
+    get('pad-preview').hidden=get('pad-done').hidden=!active;
+    if(active)previewPad();
+  }
+  function previewPad(){
+    const preview=get('pad-preview');
+    const stick=settings.pedals==='stick';
+    preview.innerHTML=`<span>${stick?'↑':labels.RT} Gas</span><span>${stick?'↓':labels.LT} Brake</span><span>${btn('A')} Select</span><span>${btn('B')} Back</span>`;
+    labelButtons(preview);
+  }
+  on('pad-done',()=>{
+    settings.padReady=true;
+    saveSettings(settings,store);
+    leave();
+  });
   on('start',start);
   on('practice-open',()=>enter('practice','trial-practice-open'));
   on('practice-back',leave);
@@ -1891,13 +1977,24 @@ export function trialMenu(course,onReset,hooks={}){
   const readMenuPad=controllerReader();let repeatAt=0,repeatDir=null,padBlock=false,heldDir=null;
   function pollPad(dt){
     const pad=connectedPad(),input=readMenuPad(pad);
+    if(pad&&(pad.id??'')!==padId)updateLabels(pad.id??'');
     if(timedFrame)recoveryHint(pad);
     timedFrame=false;
-    padThrottle=(pad?.buttons[7]?.value??0)>.2;
+    padThrottle=settings.pedals==='stick'?pad?.axes[1]<-.3:(pad?.buttons[7]?.value??0)>.2;
     if(!pad){heldDir=repeatDir=null;return null;}
     const begin=input.getButtonDown('CC_RIGHT'),a=input.getButtonDown('RC_BOTTOM'),b=input.getButtonDown('RC_RIGHT');
     const lb=input.getButtonDown('BUMPER_LEFT'),rb=input.getButtonDown('BUMPER_RIGHT'),view=input.getButtonDown('CC_LEFT');
     const ui=visible();
+    // Wait for deliberate controller use. Never interrupt a live drive.
+    if(!asked&&!touch&&(ui==='menu'||ui==='paused')&&
+       (pad.buttons.some(k=>k?.pressed)||Math.abs(pad.axes[0])>.6||Math.abs(pad.axes[1])>.6)){
+      asked=true;
+      inputDevice(true);
+      setupScreen(true);
+      enter('settings');
+      padBlock=true;
+      return pad;
+    }
     if(begin){
       inputDevice(true);
       if(ui==='menu')start();
@@ -2079,7 +2176,7 @@ export function trialMenu(course,onReset,hooks={}){
     const pinned=driving&&(d.onEdge||d.pinGrace>0)&&d.contactThrottle>.2&&!d.contactBrake&&
       !d.handbrakeSwitch&&Math.abs(d.speed)<1&&Math.abs(d.lateral)<1&&Math.abs(d.yawRate)<.35;
     blocked=pinned?blocked+dt:0;
-    const key=blocked>=1.35&&blocked<4.35&&penUntil<=0?(padThrottle?'LT':'S'):'';
+    const key=blocked>=1.35&&blocked<4.35&&penUntil<=0?(padThrottle?(settings.pedals==='stick'?'↓':labels.LT):'S'):'';
     if(key===hint)return;
     hint=key;
     const el=get('pen');

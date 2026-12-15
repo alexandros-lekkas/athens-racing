@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {gamepadControls,padLabels} from '../Tools/gamepad.js';
+import {loadSettings,saveSettings} from '../Tools/settings.js';
+
+const pad={connected:true,mapping:'standard',index:0,id:'Spartan Gear Mora 2',
+  axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>[pad]},configurable:true});
+const storage=new Map();
+const store={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+const settings=loadSettings(store);
+const read=gamepadControls(new Set(),settings);
+assert.equal(settings.padReady,false);
+assert.equal(padLabels(pad.id).A,'B');
+assert.equal(padLabels(pad.id).B,'A');
+assert.equal(padLabels('USB','switch').A,'B');
+assert.equal(padLabels('Xbox').A,'A');
+pad.buttons[7].value=1;
+assert.equal(read().throttle,1);
+Object.assign(settings,{pedals:'stick',padLabels:'switch',padReady:true});
+saveSettings(settings,store);
+assert.deepEqual(loadSettings(store),settings);
+pad.axes=[.6,-.8,0,0];
+const corner=read();
+assert.ok(corner.steer>0&&corner.throttle>.7&&corner.throttle<1);
+assert.equal(corner.brake,0);
+pad.axes[1]=1;
+assert.equal(read().brake,1);
+assert.equal(read().throttle,0);
+pad.axes=[.08,-.08,0,0];
+assert.equal(read().active,false);
+console.log('Controller layouts, saved choices and combined steering/pedals passed');

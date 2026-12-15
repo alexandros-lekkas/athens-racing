@@ -1025,7 +1025,7 @@ async function play(){
  addEventListener('blur',()=>{driver.clear();motor.mute(true);amb.mute(true);});
  addEventListener('focus',()=>{motor.mute(muted);amb.mute(muted);});
  // Keyboard edges are applied separately at each physics tick.
- const readControls=gamepadControls(new Set());
+ const readControls=gamepadControls(new Set(),trial.settings);
  // The next rAF interval includes time outside this callback. Record wall
  // time here so a slow draw can be distinguished from a scheduling gap.
  let previousCallbackMs;

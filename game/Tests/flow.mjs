@@ -414,7 +414,11 @@ try{
  const pinned=()=>p.evaluate(()=>window.__debug.game.ghosts.pinned?.date);
  const quit=()=>keys('Escape','ArrowUp','Enter','ArrowDown','Enter');
  const older=JSON.parse(s[HISTORY])[0];
- await keys('ArrowDown','ArrowDown','ArrowDown','Enter',...Array(5).fill('ArrowDown'));
+ await keys('ArrowDown','ArrowDown','ArrowDown','Enter');
+ const ghostRow=p.locator('#trial-settings [data-id=ghost]');
+ const rowIndex=await ghostRow.evaluate(el=>[...el.parentElement.querySelectorAll('.row:not([hidden])')].indexOf(el));
+ await keys(...Array(rowIndex).fill('ArrowDown'));
+ assert.ok(await ghostRow.evaluate(el=>el.matches(':focus')));
  assert.equal(await ghostValue(),'Best');
  assert.ok(!((GHOST+'.choice') in await stored()));
  for(const label of ['Last','Next medal','Off']){

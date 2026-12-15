@@ -43,6 +43,10 @@ export const SETTINGS = [
   {id:'volume', label:'Volume', values:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1], format:percent, clamp:true},
   // Kept for M, which mutes; Volume already covers it in the list.
   {id:'mute', label:'Sound', values:[false,true], format:v => v ? 'Off' : 'On', hidden:true},
+  {id:'padReady',hidden:true,values:[false,true]},
+  {id:'pedals',label:'Gas & brake',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
+  {id:'padLabels',label:'Button labels',values:['auto','switch','xbox','ps'],
+    names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
   {id:'stability', label:'DSC', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['day','golden','dusk','night'], names:{day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.
@@ -54,7 +58,7 @@ export const SETTINGS = [
   {id:'vibration', label:'Vibration', hidden:true, values:[1,0], names:{1:'On',0:'Off'},
     about:'The controller rumbles on kerbs, hits and wheelspin.'},
 ];
-export const DEFAULTS = {quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', damage:'full', shake:1, vibration:1};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', damage:'full', shake:1, vibration:1};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);
