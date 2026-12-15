@@ -57,7 +57,7 @@ function probe(memory){
 // their mip chains, shadow maps, the sky probe and the canvas. Drivers add their own overhead.
 function gpuEstimate(){
  const scene=window.perf?.scene,q=window.quality;if(!scene)return null;
- const buffers=new Set(),textures=new Set();let geometry=0,texture=0,largest=0;
+ const buffers=new Set(),textures=new Set(),list=[];let geometry=0,texture=0,largest=0;
  const add=a=>{const data=a?.isInterleavedBufferAttribute?a.data:a;const array=data?.array;if(array&&!buffers.has(array)){buffers.add(array);geometry+=array.byteLength;}};
  const tex=t=>{
   if(!t?.isTexture||textures.has(t))return;textures.add(t);
@@ -65,6 +65,7 @@ function gpuEstimate(){
   const half=t.type===1016||t.type===1015,single=t.format===1028||t.format===1029||t.format===1021;
   const bytes=w*h*depth*faces*(single?1:4)*(half?2:1)*(t.generateMipmaps||t.mipmaps?.length>1?4/3:1);
   texture+=bytes;largest=Math.max(largest,w,h);
+  list.push({name:t.name||'',kind:t.isDataTexture?'data':t.isCanvasTexture||one instanceof HTMLCanvasElement?'canvas':t.isCubeTexture?'cube':t.isRenderTargetTexture?'target':'image',w,h,mb:Math.round(bytes/104857.6)/10,users:0});
  };
  const walk=v=>{if(!v||typeof v!=='object')return;if(v.isTexture)tex(v);else if(v.isWebGLRenderTarget)tex(v.texture);};
  scene.traverse(o=>{
@@ -84,7 +85,8 @@ function gpuEstimate(){
  const canvas=c.width*c.height*(4*samples+4*samples+(samples>1?4:0));
  const mb=n=>Math.round(n/1048576*10)/10;
  return {geometryMB:mb(geometry),textureMB:mb(texture),shadowMB:mb(shadows),probeMB:mb(probe),canvasMB:mb(canvas),
-  totalMB:mb(geometry+texture+shadows+probe+canvas),textures:textures.size,largestTexture:largest,buffers:buffers.size};
+  totalMB:mb(geometry+texture+shadows+probe+canvas),textures:textures.size,largestTexture:largest,buffers:buffers.size,
+  topTextures:list.sort((a,b)=>b.mb-a.mb).slice(0,12)};
 }
 const stat=list=>{if(!list.length)return null;const a=[...list].sort((x,y)=>x-y),at=p=>a[Math.min(a.length-1,Math.floor(a.length*p))];
  return {n:a.length,mean:+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1),median:+at(.5).toFixed(1),p95:+at(.95).toFixed(1),worst:+a.at(-1).toFixed(1)};};
@@ -103,8 +105,13 @@ async function measure(browser,id){
  await cdp.send('Network.enable');
  if(LINKS[network])await cdp.send('Network.emulateNetworkConditions',{offline:false,...LINKS[network]});
  const requests=new Map();
- cdp.on('Network.responseReceived',e=>requests.set(e.requestId,{url:e.response.url,status:e.response.status,encoding:e.response.headers['content-encoding']??e.response.headers['Content-Encoding']??'',cache:e.response.fromDiskCache||e.response.fromServiceWorker}));
- cdp.on('Network.loadingFinished',e=>{const r=requests.get(e.requestId);if(r)r.bytes=e.encodedDataLength;});
+ cdp.on('Network.responseReceived',e=>requests.has(e.response.url)||requests.set(e.response.url,{url:e.response.url,status:e.response.status,encoding:e.response.headers['content-encoding']??e.response.headers['Content-Encoding']??'',cache:e.response.fromDiskCache||e.response.fromServiceWorker}));
+ // Keyed by URL: the page's own requests arrive both here and through Playwright below.
+ const ids=new Map();cdp.on('Network.requestWillBeSent',e=>ids.set(e.requestId,e.request.url));
+ cdp.on('Network.loadingFinished',e=>{const r=requests.get(ids.get(e.requestId));if(r&&r.bytes==null)r.bytes=e.encodedDataLength;});
+ // Dedicated workers fetch the models and the terrain; the page's CDP session does not see them.
+ context.on('requestfinished',async req=>{try{const sz=await req.sizes();const res=await req.response();
+  requests.set(req.url(),{url:req.url(),status:res?.status(),encoding:(await res?.allHeaders())?.['content-encoding']??'',bytes:sz.responseBodySize+sz.responseHeadersSize});}catch{}});
  // The page's heap plus the array buffers it holds (models, terrain, typed arrays), sampled twice a second.
  let peakHeap=0,peakBuffers=0,sampling=true;
  const sampler=(async()=>{while(sampling){try{const h=await cdp.send('Runtime.getHeapUsage');peakHeap=Math.max(peakHeap,h.usedSize);peakBuffers=Math.max(peakBuffers,h.backingStorageSize??0);}catch{}await new Promise(r=>setTimeout(r,500));}})();
@@ -133,6 +140,7 @@ async function measure(browser,id){
  },gpuEstimate.toString());
  await page.keyboard.up('ArrowUp');
  await page.screenshot({path:`${out}/${label}-${id}-v${visit}-drive.jpg`,quality:80}).catch(()=>{});
+ const settled=await cdp.send('Runtime.getHeapUsage').catch(()=>null);
  const files=[...requests.values()].filter(r=>r.bytes!=null&&r.url.startsWith(base));
  const longBefore=load.long.filter(([at])=>at<load.marks.running);
  const draws=Object.values(drive.passes).reduce((a,p)=>a+p.calls,0),triangles=Object.values(drive.passes).reduce((a,p)=>a+p.triangles,0);
@@ -141,7 +149,8 @@ async function measure(browser,id){
   download:{bytes:files.reduce((a,r)=>a+r.bytes,0),requests:files.length,files:files.map(r=>({file:r.url.slice(base.length).replace(/-[a-f0-9]{24}/,''),bytes:r.bytes,encoding:r.encoding})).sort((a,b)=>b.bytes-a.bytes)},
   ms:{firstFrame:load.marks.ready,countdown:load.marks.countdown,firstDrive:load.marks.running,title:load.times?.title,gateWaited:load.times?.gate?.waited},
   longTasks:{count:longBefore.length,totalMs:longBefore.reduce((a,l)=>a+l[1],0),worstMs:Math.max(0,...longBefore.map(l=>l[1]))},
-  memory:{peakHeapMB:+(peakHeap/1048576).toFixed(1),peakBuffersMB:+(peakBuffers/1048576).toFixed(1),gpu:drive.gpu},
+  memory:{peakHeapMB:+(peakHeap/1048576).toFixed(1),peakBuffersMB:+(peakBuffers/1048576).toFixed(1),
+   drivingHeapMB:settled&&+(settled.usedSize/1048576).toFixed(1),drivingBuffersMB:settled&&+((settled.backingStorageSize??0)/1048576).toFixed(1),gpu:drive.gpu},
   frame:{intervalMs:stat(drive.frames),scriptMs:stat(drive.script),draws,triangles,passes:drive.passes,programs:drive.programs,info:drive.info},
   steps:load.steps,errors:errors.splice(0)});
  }
@@ -163,7 +172,7 @@ try{
   for(const r of all.runs){
   console.log(`${all.device} visit ${r.visit}: ${r.tier} ${r.canvas.join('×')}, download ${(r.download.bytes/1e6).toFixed(2)} MB in ${r.download.requests} requests, first frame ${(r.ms.firstFrame/1000).toFixed(1)} s, first drive ${(r.ms.firstDrive/1000).toFixed(1)} s, `+
    `long tasks ${r.longTasks.count} (${r.longTasks.totalMs} ms, worst ${r.longTasks.worstMs}), heap ${r.memory.peakHeapMB} MB + buffers ${r.memory.peakBuffersMB} MB, GPU ~${r.memory.gpu?.totalMB} MB, `+
-   `${r.frame.draws} draws ${Math.round(r.frame.triangles/1000)}k triangles, script ${r.frame.scriptMs?.median} ms median (${r.frame.scriptMs?.p95} p95) per frame`);
+   `driving heap ${r.memory.drivingHeapMB} MB + buffers ${r.memory.drivingBuffersMB} MB, ${r.frame.draws} draws ${Math.round(r.frame.triangles/1000)}k triangles, script ${r.frame.scriptMs?.median} ms median (${r.frame.scriptMs?.p95} p95) per frame`);
   if(r.errors.length)console.log('page errors:',r.errors);
   }
  }
