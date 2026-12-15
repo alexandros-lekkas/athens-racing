@@ -1,13 +1,14 @@
 // A lost WebGL context mid-run pauses the run, keeps it paused until the context is back,
 // then the same run resumes and draws again. A context that never returns offers Reload.
 //   node Tests/context-loss.mjs [page]   (default dist/index.html; npm run build first)
-// Uses the real GPU where one is available (Georgie's PC), else SwiftShader with #norender.
+// SwiftShader with #norender: the context is lost and restored, nothing is drawn.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const file=process.argv[2]||'dist/index.html',gpu=process.platform==='win32';
+// Logic only (#norender): headless Chromium's D3D11 path on Windows compiles shaders for seconds per frame.
+const file=process.argv[2]||'dist/index.html',gpu=false;
 const browser=await chromium.launch({args:gpu?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:960,height:540}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));

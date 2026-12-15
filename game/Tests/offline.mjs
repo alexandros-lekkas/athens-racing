@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {startWorker} from './local-worker.mjs';
 
-const gpu=process.platform==='win32';
+// Logic only (#norender): headless Chromium's D3D11 path on Windows compiles shaders for seconds per frame.
+const gpu=false;
 const {base,stop}=await startWorker(9658);
 const browser=await chromium.launch({args:gpu?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page_='.scratch/play-release/assets/play.html',original=fs.readFileSync(page_,'utf8');
