@@ -22,7 +22,7 @@ The browser entry is [game/Tools/play.js](game/Tools/play.js). See the [game gui
 
 ## Releases
 
-Work on `staging`. GitHub Actions tests pushes and pull requests to that branch
+Work on `staging`. GitHub Actions tests staging pushes and PRs to either branch
 and cancels superseded checks. CI has read-only permissions and no deployment
 step. The `prod` branch records the last verified live release.
 

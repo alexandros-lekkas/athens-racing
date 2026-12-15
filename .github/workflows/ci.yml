@@ -1,7 +1,7 @@
 name: Athens Racing
 on:
   pull_request:
-    branches: [staging]
+    branches: [staging, prod]
   push:
     branches: [staging]
 permissions:
@@ -10,7 +10,7 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  game:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
