@@ -23,3 +23,5 @@ coast.s=course.start;
 for(let i=0;i<180;i++)coast.tick(1/60,{throttle:1,steer:i===30?NaN:0});
 assert.ok(coast.speed>15&&Number.isFinite(coast.pose().yaw));
 console.log('PASS Z4 acceleration, braking, four frame rates and Vouliagmeni route');
+// Weather lane: wet grip, DSC in the wet and puddles.
+await import('./wet.mjs');

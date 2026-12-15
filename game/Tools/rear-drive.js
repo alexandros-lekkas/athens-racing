@@ -118,20 +118,21 @@ const frontStatic=rear/wheelbase*G, rearStatic=front/wheelbase*G;
 
 // Full lock for a full input at speed v (m/s), without the countersteer
 // opening: the kinematic angle for about 1 g plus the front tyres' peak slip.
-export const lockAt=v=>Math.min(tune.maxLock,Math.atan(wheelbase*10.4/(1+v*v))
+// Weather lane: `mu` is the wet road's friction over the dry's (wet-grip.js).
+export const lockAt=(v,mu=1)=>Math.min(tune.maxLock,Math.atan(wheelbase*10.4*mu/(1+v*v))
   +tune.peakLock[0]*clamp(v/6,0,1)*clamp(tune.peakLock[1]-v/tune.peakLock[2],tune.peakLock[3],1));
 
 // A full opposite input used to stop short of rear travel by the deadband.
 // At large slip that barely straightened the front contact patch. Give the
 // driver room to load it the other way, up to one front peak beyond travel.
 // This changes available rack travel only. No input still means no command.
-export const lockFor=(v,input,drift)=>{
+export const lockFor=(v,input,drift,mu=1)=>{
   const slide=deadband(drift,tune.deadband);
   const reach=clamp((Math.abs(drift)-tune.counterStart)/tune.peakSlip,0,1);
   const extra=reach*(Math.atan(tune.peakSlip)+tune.deadband);
   const available=Math.max(0,tune.counterLimit-Math.abs(slide));
   const opposite=input*slide>0 ? Math.abs(slide)+Math.min(extra,available) : 0;
-  return Math.min(tune.oppositeLock,Math.max(lockAt(v),opposite));
+  return Math.min(tune.oppositeLock,Math.max(lockAt(v,mu),opposite));
 };
 // The rear axle's direction of travel against the body (see steering).
 export const rearTravel=car=>car.speed>0 ? Math.atan2(car.lateral-rear*car.yawRate,car.speed)*clamp((car.speed-1)/3,0,1) : 0;
@@ -193,8 +194,9 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
   // travel used to multiply even the first few ticks of a key tap or a
   // small stick correction. Bring that reserve in quadratically with
   // input, retaining full reach and the same zero-input castor.
-  const full=lockFor(v,input,drift);
-  const normalLock=lockAt(v);
+  const mu=car.wetMu??1; // weather lane (wet-grip.js): the lock for the grip there is
+  const full=lockFor(v,input,drift,mu);
+  const normalLock=lockAt(v,mu);
   const base=Math.min(full,Math.max(normalLock,tune.counterStart-tune.deadband));
   const lock=mix(base,full,Math.abs(input));
   // In opposite lock a 150 ms press used to use the whole rack. Spread
@@ -271,6 +273,9 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
 function stability(car,dt,throttle,emergency){
   // The parking brake switch's emergency stop is DSC's: fully on while it lasts.
   const level=emergency ? 1 : clamp(car.stability??.5,0,1), D=tune.dsc;
+  // Weather lane (wet-grip.js): what the tyres can turn the path by, and
+  // one braked wheel's moment, scale with the wet road's friction.
+  const g=G*(car.wetMu??1);
   // 0 at Sport, 1 at On; below Sport everything fades out to Off.
   const k=clamp(2*level-1,0,1), on=clamp(2*level,0,1);
   car.traction=on;
@@ -312,11 +317,11 @@ function stability(car,dt,throttle,emergency){
   const power=clamp(throttle/.5,0,1);
   const powerLimit=D.slip[0]+demand*D.powerSlip-slide*.025;
   const over=Math.max(side*beta,ahead)-mix(mix(D.liftSlip,powerLimit,power),D.slip[1],k);
-  const most=mix(mix(D.liftMoment,D.moment[0],power),D.moment[1],k);
+  const most=mix(mix(D.liftMoment,D.moment[0],power),D.moment[1],k)*(car.wetMu??1);
   // The body may not rotate much faster than the tyres can turn its path.
   // (In Sport only off the power: a power slide is the driver's until the
   // slip itself is too much.)
-  const spin=(Math.abs(r)-mix(D.yaw[0],D.yaw[1],k)*G/u)*mix(clamp(1-throttle,0,1),1,k);
+  const spin=(Math.abs(r)-mix(D.yaw[0],D.yaw[1],k)*g/u)*mix(clamp(1-throttle,0,1),1,k);
   const turnSide=Math.sign(r);
   let moment=0;
   if(over>0)moment=-side*Math.min(most,mix(D.gain[0],D.gain[1],k)*over);
@@ -344,7 +349,7 @@ function stability(car,dt,throttle,emergency){
   car.fightT=losing ? (car.fightT||0)+dt : Math.max(0,(car.fightT||0)-2*dt);
   const swing=D.swing[0]+demand*D.powerSwing;
   const firmNow=(1-k)*Math.max(clamp((over-D.firm[0])/D.firm[1],0,1),
-    clamp((Math.abs(r)-swing*G/u)/(D.swing[1]*G/u),0,1),clamp((car.fightT-D.fight[3])/D.fight[4],0,1));
+    clamp((Math.abs(r)-swing*g/u)/(D.swing[1]*g/u),0,1),clamp((car.fightT-D.fight[3])/D.fight[4],0,1));
   car.firm=Math.max(firmNow,(car.firm||0)-dt/D.firmHold);
   car.tcPeak=mix(car.tcPeak,D.tc[1],car.firm);
   car.tcFloor=mix(car.tcFloor,D.floor[1],car.firm);
@@ -389,10 +394,11 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const fvy=v+front*r;
     const rollF=u*cos+fvy*sin, slideF=-u*sin+fvy*cos;
     const refF=Math.max(Math.abs(rollF),tune.slipFloor);
-    const frontPeak=peakForce(tune.frontGrip*(car.groundGrip?.[0]??1),frontLoad,frontStatic);
+    // Weather lane: wetGrip is the wet road and its puddles (wet-grip.js).
+    const frontPeak=peakForce(tune.frontGrip*(car.groundGrip?.[0]??1)*(car.wetGrip?.[0]??1),frontLoad,frontStatic);
     const rvy=v-rear*r;
     const refR=Math.max(speed,tune.slipFloor);
-    const rearPeak=peakForce(tune.rearGrip*(car.groundGrip?.[1]??1),rearLoad,rearStatic);
+    const rearPeak=peakForce(tune.rearGrip*(car.groundGrip?.[1]??1)*(car.wetGrip?.[1]??1),rearLoad,rearStatic);
     // Fixed proportioning sends a share to the rear, capped by electronic
     // distribution at a share of what the rear axle can carry; the front
     // takes the rest up to the ABS limit.

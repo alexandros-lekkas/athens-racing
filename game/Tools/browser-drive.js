@@ -1,6 +1,7 @@
 import {coastStep} from './coast.js';
 import {rearDrive, steering, resetHandling, edgeContact} from './rear-drive.js';
 import {Z4, powertrain, cluster, setMode, modeIndex} from './z4.js';
+import {wetStep} from './wet-grip.js';
 // Browser port of Source/Vouliagmeni/CoastDrive.h. Route.csv axes, metres and radians.
 const frontAxle = Z4.cgFront, rearAxle = Z4.cgFront - Z4.wheelbase;
 const step = 1 / 120, wheelbase = Z4.wheelbase, tau = 2 * Math.PI;
@@ -185,7 +186,9 @@ export class Drive {
       yawRate:this.yawRate, slip:this.slip, rearSlip:this.rearSlip, lateral:this.lateral,
       frontSlipAngle:this.frontSlipAngle, rearSlipAngle:this.rearSlipAngle,
       lockup:this.lockup, handbrake:this.handbrake, dsc:this.dsc, scrape:this.scrape, ...cluster(this),
-      roll:this.wheels[0].roll, steer, s, speed, contacts, finished, ...this.contactPose()};
+      roll:this.wheels[0].roll, steer, s, speed, contacts, finished, ...this.contactPose(),
+      // Weather lane: road wetness, standing water under a wheel, grip it took (0 to 1).
+      wet:this.weather?.wet||0, puddle:this.puddle||0, aquaplane:this.aquaplane||0};
   }
 
   // Contact lane: the sprung body over the wheels' own ground (kerbs,
@@ -267,6 +270,8 @@ export class Drive {
     const turn = Math.tan(this.steer)/wheelbase;
     // Crests unload the tyres and dips load them: vertical curvature × v².
     const bend = (this.at(this.s+4).grade-this.at(this.s-4).grade)/8;
+    // Weather lane: wet road and puddles under the tyres (`this.weather`, wet-grip.js).
+    wetStep(this,step);
     const {force,lateral:lateralForce} = rearDrive(this,step,clamp(throttle,0,1),
       clamp(brake,0,1),emergency,origin.grade,1+this.speed*this.speed*bend/9.81);
     const rate=this.yawRate;
