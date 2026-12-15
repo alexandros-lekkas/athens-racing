@@ -1673,6 +1673,8 @@ export function trialMenu(course,onReset,hooks={}){
       if(best)facts.push(`<div><b id="trial-best">${formatTime(best[2])}</b>Best${won&&!next?medal(won):won?disc(won):icon('flag')}</div>`);
       if(next&&!best)facts.push(`<div><b>${shortTime(next.time)}</b>${medal(next)}</div>`);
       if(goal&&(best||goal!==next?.time))facts.push(`<div><b>${shortTime(goal)}</b>Target${icon('target')}</div>`);
+      // A shared run from a link (Tools/ghost-race.js) is the ghost to beat.
+      if(ghosts?.pinned?.shared)facts.push(`<div><b>${formatTime(ghosts.pinned.time)}</b>Ghost${icon('ghost')}</div>`);
     }
     const html=facts.join('');
     if(titleFacts!==html)get('facts').innerHTML=titleFacts=html;
@@ -2701,5 +2703,5 @@ export function trialMenu(course,onReset,hooks={}){
     },
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
     // Tools/theatre.js: its own screens over the results and the pause menu.
-    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch};
+    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch};
 }

@@ -56,7 +56,8 @@ export class Tape {
   begin(drive,meta={}){
     this.reset();
     this.on=true;
-    this.meta={course:meta.course??'',start:drive.s,...meta};
+    // start and finishAt: the course's stations (the caller's); from: where this run began.
+    this.meta={course:meta.course??'',from:drive.s,...meta};
     const D=drive.damage,W=drive.world;
     // Serial numbers seen so far: only what happens during the run is kept.
     this.seen={impact:drive.impact?.id??0,damage:D?.serial??0,reset:D?.reset??0,

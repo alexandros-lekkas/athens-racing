@@ -120,6 +120,18 @@ try{
  t=await T();
  assert.equal(t.active,false);assert.equal(t.view,'finished','back on the results');
  assert.ok(Math.hypot(t.drawn[0]-(await p.evaluate(()=>window.__debug.drive.pose().x)),0)<.5,'car back at the line');
+ // What recording costs while driving: one frame() on the live car, and the buffer for ten minutes.
+ const cost=await p.evaluate(()=>{
+  const {Tape}=window.game.theatre.tape.constructor?{Tape:window.game.theatre.tape.constructor}:{};
+  const d=window.__debug.drive,tape=new Tape(),pose=d.pose();
+  const clock=d.clock;tape.begin(d,{});
+  const n=20000,t0=performance.now();
+  for(let i=0;i<n;i++){d.clock=clock+i/60;tape.frame(d,pose,0,0);}
+  const us=(performance.now()-t0)/n*1000;d.clock=clock;
+  return {us,frames:tape.n,bytes:tape.data.byteLength};
+ });
+ console.log(`recording: ${cost.us.toFixed(2)} µs a frame on the live car; ${(cost.bytes/1048576).toFixed(2)} MB buffer for ${(cost.frames/20/60).toFixed(1)} min`);
+ assert.ok(cost.us<20,'recording under 20 µs a frame');
  assert.deepEqual(errors,[],'no page errors');
  console.log('replay ok');
 }finally{await b.close();}

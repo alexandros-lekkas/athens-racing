@@ -1139,6 +1139,8 @@ async function play(){
   started=state==='running'||state==='finished'||!!bench;
   // A replay or photo mode holds the car: no physics, its own time.
   const staged=stage.tick(dt);
+  // The full replay replaces the short one at the line.
+  if(staged&&replay.active)replay.reset();
   if(state!=='paused'&&!replay.active&&!staged){
    let raw={throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton:false,dscButton}; // owner: always Sport, no mode key
    // Hold the car on the grid, and bring it to rest past the finish line.
