@@ -3,7 +3,8 @@
 // Usage: node Tests/garage.mjs
 import assert from 'node:assert/strict';
 import {driverProfile,readProfile,PROFILE_KEY,GOALS,medalFor} from '../Tools/profile.js';
-import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PARTS} from '../Tools/car-look.js';
+import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PARTS as CORE,LIVERIES} from '../Tools/car-look.js';
+const PARTS={...CORE,livery:LIVERIES};
 import {rude} from '../Tools/leaderboard/worker.js';
 import {wireLook,readWire,roomLooks} from '../Tools/car-look.js';
 import {lookOK,PAINTS as ROOM} from '../Tools/peer-room.js';
@@ -57,7 +58,7 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'crimson'}})).look.paint,'c
  assert.equal(pr.best,330);assert.ok(pr.unlocked('finish','matte'));
  assert.deepEqual(pr.record({mode:'trial',time:330,counts:true,clean:false}),[],'announced once');
  // Locked parts never stick; free ones do.
- assert.deepEqual(pr.setLook({paint:'lime',finish:'matte',wheels:'gold',plate:'ika 1'}),{...DEFAULT_LOOK,finish:'matte',plate:'IKA 1'});
+ assert.deepEqual(pr.setLook({paint:'lime',finish:'matte',wheels:'gold',plate:'ika 1',livery:'twin',stripe:'lime'}),{...DEFAULT_LOOK,finish:'matte',plate:'IKA 1'});
  // A practice run counts for totals, not medals; another mode keeps its own best.
  pr.record({mode:'practice',time:100,counts:false});
  pr.record({mode:'daily',time:300,counts:true,clean:true,extra:{seed:7}});
@@ -75,7 +76,8 @@ assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true
 // No storage at all still works.
 {const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);assert.equal(medalFor(300),'author');}
 // Rooms: the wire keeps part ids only; the host relays known short strings.
-assert.deepEqual(wireLook({paint:'crimson',plate:'ika 1'}),{p:'crimson',f:'solid',w:'ferric',c:'blue',t:'clear',n:'IKA 1'});
+assert.deepEqual(wireLook({paint:'crimson',plate:'ika 1',livery:'side'}),{p:'crimson',f:'solid',w:'ferric',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'marble',b:'crimson'});
+assert.equal(readWire({l:'twin',a:'lime'}).livery,'twin');
 assert.deepEqual(lookOK({p:'crimson',x:'evil',n:'A'.repeat(40),w:3}),{p:'crimson'});
 assert.equal(lookOK('crimson'),undefined);assert.equal(lookOK([1]),undefined);
 assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'obsidian');assert.equal(readWire({n:'μαλακ'},rude).plate,'');

@@ -28,8 +28,8 @@ export const GOALS=[
  {id:'first',name:'Finish a run',target:1,value:p=>p.totals.runs,gives:[['paint','aegean'],['calipers','red']]},
  {id:'bronze',name:'Bronze medal',target:1,value:p=>+!!p.medals.bronze,gives:[['finish','metallic'],['paint','olive']]},
  {id:'clean3',name:'3 clean runs',target:3,value:p=>p.totals.clean,gives:[['calipers','yellow'],['wheels','black']]},
- {id:'km50',name:'Drive 50 km',target:50000,unit:'km',value:p=>p.totals.distance,gives:[['paint','ionian'],['wheels','white']]},
- {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','saffron'],['wheels','bronze']]},
+ {id:'km50',name:'Drive 50 km',target:50000,unit:'km',value:p=>p.totals.distance,gives:[['paint','ionian'],['wheels','white'],['livery','twin']]},
+ {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','saffron'],['wheels','bronze'],['livery','centre']]},
  {id:'clean10',name:'10 clean runs',target:10,value:p=>p.totals.clean,gives:[['calipers','green'],['wheels','silver']]},
  {id:'km200',name:'Drive 200 km',target:200000,unit:'km',value:p=>p.totals.distance,gives:[['paint','terracotta'],['calipers','silver']]},
  {id:'gold',name:'Gold medal',target:1,value:p=>+!!p.medals.gold,gives:[['finish','matte'],['paint','amethyst']]},
@@ -117,13 +117,13 @@ export function driverProfile(store,{rude}={}){
   get look(){return p.look;},
   results:mode=>p.results[mode]??null,
   // Is this part free or earned?
-  unlocked(part,id){const g=goalFor(part,id);return !g||g.value(p)>=g.target;},
+  unlocked(part,id){const g=goalFor(part==='stripe'||part==='pin'?'paint':part,id);return !g||g.value(p)>=g.target;},
   progress:g=>Math.min(g.target,g.value(p)),
   goals:()=>GOALS.map(g=>({...g,value:Math.min(g.target,g.value(p)),done:g.value(p)>=g.target})),
   // Keep the chosen look; locked parts fall back to the default.
   setLook(look){
    const next=cleanLook(look,rude);
-   for(const key of Object.keys(PARTS))if(!api.unlocked(key,next[key]))next[key]=DEFAULT_LOOK[key];
+   for(const key of [...Object.keys(PARTS),'livery','stripe','pin'])if(!api.unlocked(key,next[key]))next[key]=DEFAULT_LOOK[key];
    p.look=next;save(true);return next;
   },
   // Metres driven, any mode. Saved at most every ten seconds (and on finish and page hide).
@@ -158,6 +158,6 @@ export function driverProfile(store,{rude}={}){
  };
  globalThis.addEventListener?.('pagehide',()=>api.flush());
  // A stored look with a part not yet earned (an edited file) drives the default part.
- for(const key of Object.keys(PARTS))if(!api.unlocked(key,p.look[key]))p.look[key]=DEFAULT_LOOK[key];
+ for(const key of [...Object.keys(PARTS),'livery','stripe','pin'])if(!api.unlocked(key,p.look[key]))p.look[key]=DEFAULT_LOOK[key];
  return api;
 }

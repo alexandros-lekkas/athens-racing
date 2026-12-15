@@ -58,7 +58,15 @@ export const TINTS=[
  {id:'dark',name:'Dark',color:rgb(.005,.009,.013),opacity:.64},
 ];
 export const PARTS={paint:PAINTS,finish:FINISHES,wheels:WHEELS,calipers:CALIPERS,tint:TINTS};
-export const DEFAULT_LOOK=Object.freeze({paint:'obsidian',finish:'solid',wheels:'ferric',calipers:'blue',tint:'clear',plate:''});
+// Stripes painted by the body's own shader (no decal, no new program). Two
+// colours from the paints: `stripe` the band, `pin` its pinstripes.
+export const LIVERIES=[
+ {id:'none',name:'None'},
+ {id:'side',name:'Side stripe'},
+ {id:'twin',name:'Twin stripes'},
+ {id:'centre',name:'Centre stripe'},
+];
+export const DEFAULT_LOOK=Object.freeze({paint:'obsidian',finish:'solid',wheels:'ferric',calipers:'blue',tint:'clear',plate:'',livery:'none',stripe:'marble',pin:'crimson'});
 
 // ---- Number plate ---------------------------------------------------------------
 // Greek plates use only the letters Greek and Latin share. Accept Greek or
@@ -93,10 +101,58 @@ export function cleanLook(look,rude){
  const out={...DEFAULT_LOOK};
  if(!look||typeof look!=='object')return out;
  for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===look[key]))out[key]=look[key];
+ if(LIVERIES.some(x=>x.id===look.livery))out.livery=look.livery;
+ for(const key of ['stripe','pin'])if(PAINTS.some(x=>x.id===look[key]))out[key]=look[key];
  out.plate=plateText(look.plate??'',rude)??'';
  return out;
 }
 const find=(key,id)=>PARTS[key].find(x=>x.id===id)??PARTS[key][0];
+
+// The livery in the paint shader. The body's object space is the car's: x
+// forward, y up, z to the right. Stripes run over the bonnet, nose, boot and
+// tail but not into the open cabin; the side stripe runs along the doors at
+// sill height and the wheel arches break it. layout.x: 0 none, 1 side,
+// 2 twin, 3 centre. One uniform branch when there is none.
+export function liveryShader(material,uniforms){
+ const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
+ material.onBeforeCompile=function(shader,renderer){
+  compile?.call(this,shader,renderer);
+  Object.assign(shader.uniforms,uniforms);
+  shader.vertexShader='varying vec3 vLiveryP;\nvarying vec3 vLiveryN;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nvLiveryP=position;vLiveryN=normal;');
+  shader.fragmentShader='uniform vec3 liveryLayout;\nuniform vec3 liveryStripe;\nuniform vec3 liveryPin;\nvarying vec3 vLiveryP;\nvarying vec3 vLiveryN;\n'+
+   shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   if(liveryLayout.x>.5){
+    vec3 q=vLiveryP;vec3 n=normalize(vLiveryN);
+    float across=abs(q.z),band=0.,pin=0.;
+    if(liveryLayout.x<1.5){
+     // Side: along the doors, 7 cm tall at sill height, a pinstripe above and below.
+     float d=abs(q.y-.43)-.035,w=fwidth(q.y)*.75+1e-4;
+     float on=step(.55,abs(n.z))*step(q.x,1.95)*step(-1.95,q.x);
+     band=on*(1.-smoothstep(-w,w,d));
+     pin=on*(1.-smoothstep(-w,w,abs(d-.014)-.005));
+    }else{
+     // Over the top and down the nose and tail, never on the flanks or in the cabin.
+     float w=fwidth(across)*.75+1e-4;
+     float on=(1.-step(.6,abs(n.z)))*(step(q.x,-1.04)+step(.44,q.x));
+     float d=liveryLayout.x<2.5?abs(across-.13)-.055:across-.2;
+     band=on*(1.-smoothstep(-w,w,d));
+     pin=on*(1.-smoothstep(-w,w,abs(d-.016)-.006));
+    }
+    diffuseColor.rgb=mix(diffuseColor.rgb,liveryPin,pin);
+    diffuseColor.rgb=mix(diffuseColor.rgb,liveryStripe,band);
+   }`);
+ };
+ material.customProgramCacheKey=function(){return (key?key.call(this):'')+'|livery';};
+ material.needsUpdate=true;
+}
+function setLivery(uniforms,look){
+ uniforms.liveryLayout.value.x=Math.max(0,LIVERIES.findIndex(x=>x.id===look.livery));
+ // Stripes take the paint's solid colour (the band reads as paint, not tape).
+ uniforms.liveryStripe.value.copy(find('paint',look.stripe).base);
+ uniforms.liveryPin.value.copy(find('paint',look.pin).base);
+}
+const liveryUniforms=()=>({liveryLayout:{value:new T.Vector3()},liveryStripe:{value:new T.Color()},liveryPin:{value:new T.Color()}});
 export const paintOf=look=>find('paint',look?.paint);
 
 // The body's finish for a paint: colour, metalness, roughness, clearcoat,
@@ -205,7 +261,7 @@ function caliperMask(geometry){
 // Returns {look, apply(look), dress(copy, look), wheels(handle)}.
 export function carLook(shell,{windscreen}={}){
  const body=shell.getObjectByName('Body');
- const paint=new Set(),rims=new Set();
+ const paint=new Set(),rims=new Set(),stripes=liveryUniforms();
  shell.parent.traverse(o=>{
   if(!o.isMesh)return;
   for(const m of [o.material].flat()){
@@ -213,6 +269,8 @@ export function carLook(shell,{windscreen}={}){
    if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold')rims.add(m);
   }
  });
+ // After Tools/lamps.js set the paint's shader hook; damage and the title chain after this.
+ for(const m of paint)liveryShader(m,stripes);
  const rimBase=new Map([...rims].map(m=>[m,{color:m.color.clone(),metal:m.metalness,rough:m.roughness}]));
  // Calipers: the body's own blue mesh gets its own material with vertex colours.
  let calipers=null;
@@ -258,6 +316,7 @@ export function carLook(shell,{windscreen}={}){
    windscreen.userData.exteriorOpacity=t.opacity;
   }
   plate.userData.set(look.plate);
+  setLivery(stripes,look);
   return look;
  }
  // A rival's copy (Tools/rooms.js; its body paint is made there): its own
@@ -297,11 +356,11 @@ export function carLook(shell,{windscreen}={}){
 // A look on the wire: part ids only, about 90 bytes of JSON.
 export function wireLook(look){
  const l=cleanLook(look);
- return {p:l.paint,f:l.finish,w:l.wheels,c:l.calipers,t:l.tint,n:l.plate};
+ return {p:l.paint,f:l.finish,w:l.wheels,c:l.calipers,t:l.tint,n:l.plate,l:l.livery,a:l.stripe,b:l.pin};
 }
 export function readWire(w,rude){
  if(!w||typeof w!=='object'||Array.isArray(w))return null;
- return cleanLook({paint:w.p,finish:w.f,wheels:w.w,calipers:w.c,tint:w.t,plate:typeof w.n==='string'?w.n:''},rude);
+ return cleanLook({paint:w.p,finish:w.f,wheels:w.w,calipers:w.c,tint:w.t,plate:typeof w.n==='string'?w.n:'',livery:w.l,stripe:w.a,pin:w.b},rude);
 }
 // Each driver's car in a room, by id. Roster order (the host, then drivers
 // in the order they joined) decides: a driver who sent no look, or whose
@@ -322,4 +381,7 @@ export function roomLooks(players,palette,rude){
 export function paintRoom(material,entry){
  setPaint(material,entry.own?entry.look:{paint:'marble',finish:'solid'});
  if(!entry.own)material.color.set(entry.swatch);
+ // A rival's livery: its own uniforms on its own paint material.
+ if(!material.userData.livery){material.userData.livery=liveryUniforms();liveryShader(material,material.userData.livery);}
+ setLivery(material.userData.livery,entry.look??DEFAULT_LOOK);
 }
