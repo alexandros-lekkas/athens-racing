@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const page=process.argv[2]||'dist/index.html';
 const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
-const BEST='vouliagmeni.lomvarda.v1.10307',GHOST='vouliagmeni.lomvarda.ghost.v1',SECTORS='vouliagmeni.sectors.v1.10307',HISTORY='vouliagmeni.history.v1.10307';
+const BEST='vouliagmeni.lomvarda.v1.10307',GHOST='vouliagmeni.lomvarda.ghost.v1',SECTORS='vouliagmeni.sectors.v2.10307',HISTORY='vouliagmeni.history.v1.10307';
 try{
  const p=await b.newPage({viewport:{width:960,height:540}});p.setDefaultTimeout(90000);
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
@@ -414,7 +414,7 @@ try{
  assert.equal(await p.locator('#trial-recovery-pen').textContent(),'');
  assert.match(full.verdict,/^New best/);
  assert.ok(full.walls<20,'a steering run barely touches the walls: '+full.walls);
- assert.deepEqual(full.chips,['chip purple','chip purple','chip purple'],'every sector of the first counted run is a best sector');
+ assert.deepEqual(full.chips,['chip purple','chip purple','chip purple','chip purple'],'every landmark sector of the first counted run is a best sector');
  s=await stored();
  const best=JSON.parse(s[BEST]);
  assert.equal(best.length,3);assert.ok(best[0]<best[1]&&best[1]<best[2]);
@@ -472,18 +472,21 @@ try{
  assert.equal(await pinned(),undefined);
  assert.equal((await stored())[GHOST+'.choice'],'off');
  assert.equal(await p.evaluate(()=>__debug.game.ghosts.reference),null);
- // Sector starts use one beat and a rolling approach. Retry repeats the
- // selected sector and Menu restores the full run.
- for(const n of [1,2,3]){
+ // Stages (Tools/modes.js): the first starts on the grid, the others roll up
+ // to their first timed metre on one beat. Retry repeats the stage and the
+ // menu keeps it chosen until the full course is picked again.
+ for(const n of [1,2,3,4]){
   await keys('ArrowUp','ArrowUp','Enter',...Array(n-1).fill('ArrowDown'),'Enter');
   assert.equal((await step(.2)).lights,'1');
-  assert.equal((await step(1)).clock,'0:00.000');
+  const clock=(await step(1)).clock;
+  if(n>1)assert.equal(clock,'0:00.000','a rolling stage times from its line');
   await keys('r');
   assert.equal(await p.evaluate(()=>__debug.game.session.sector),n);
   await quit();
-  assert.equal(await p.evaluate(()=>__debug.game.session.sector),null);
+  assert.equal(await p.evaluate(()=>__debug.game.session.sector),n);
+  assert.equal(await p.evaluate(()=>__debug.game.useRun('full')&&__debug.game.session.sector),null);
  }
- console.log('saved race',official,'retry, Off restored, all three sector launches and exits ok');
+ console.log('saved race',official,'retry, Off restored, all four stage launches and exits ok');
  await p.keyboard.press('Enter');
  await step(.7);await p.keyboard.down('g');await step(.1);await p.keyboard.up('g');
  await step(.5);await p.keyboard.down('w');

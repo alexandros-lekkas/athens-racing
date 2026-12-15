@@ -1,7 +1,7 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
-import {predict,timingPlan,sectorSpans,SECTORS} from './modes.js';
+import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,runById} from './modes.js';
 import {minimap} from './minimap.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
@@ -25,7 +25,7 @@ const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th');
 // The count: three beats of a second (3, 2, 1) and GO; a retry is one beat.
 // The gantry's five lamps light 1, 3 and 5 on the beats and go green on GO.
 const FULL=3,QUICK=1,LAMPS={3:1,2:3,1:5};
-const tiers=[...TIERS].sort((a,b)=>a.time-b.time);
+const byTime=list=>[...list].sort((a,b)=>a.time-b.time);
 const durationsOf=splits=>splits.map((t,i)=>t-(i?splits[i-1]:0));
 
 const css=`
@@ -294,6 +294,7 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-top:has(#trial-gap.void) .tab{display:none}#trial-top:has(#trial-gap.void) .wide{display:block}
 #trial-top:has(#trial-gap:empty) .plate,#trial-top.solo:not(:has(#trial-gap.void)) .plate{display:none}
 #trial-line .track{fill:#9db7d0;fill-opacity:.48}
+#trial-top.stage #trial-line :is(.seg,.tick.k){display:none}
 #trial-line .seg{fill:none}#trial-line .seg.purple{fill:var(--purple)}#trial-line .seg.ahead{fill:var(--ahead)}#trial-line .seg.behind{fill:var(--behind)}
 #trial-fill{fill:#fff;transform-box:fill-box;transform-origin:0 50%;transform:scaleX(0)}
 #trial-line .tick{fill:#fff}#trial-line .tick.k{fill:var(--ink)}
@@ -1227,8 +1228,8 @@ export function trialMenu(course,onReset,hooks={}){
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
   const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';
-  const key='vouliagmeni.lomvarda.v1.'+id,sectorKey='vouliagmeni.sectors.v2.'+id,splitKey='vouliagmeni.splits.v1.'+id,
-    wallKey='vouliagmeni.walls.v1.'+id,historyKey='vouliagmeni.history.v1.'+id;
+  // The run's records (Tools/modes.js RUNS): the full course keeps its keys.
+  let run=COURSE_RUN,tiers=byTime(TIERS),key,sectorKey,splitKey,wallKey,historyKey;
   const span=course.finish-course.start,first=course.start;
   // Sectors end at landmarks (Tools/modes.js). The run also stamps the two
   // thirds the leaderboard stores, unseen.
@@ -1254,7 +1255,7 @@ export function trialMenu(course,onReset,hooks={}){
     return ghosts.row.options[['best','last','next','off'].indexOf(ghosts.kind)];
   }
   const timing=game.timing={predicted:null};
-  game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();session.start(sector);retry(true);};
+  game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();game.useRun(sector?'stage-'+spans[sector-1].id:'full');retry(true);};
 
   const GO='<i class="key go" data-button="A" data-k="A"></i>';
   const word=(id,art,label,cls='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${GO}</button>`;
@@ -1374,19 +1375,46 @@ export function trialMenu(course,onReset,hooks={}){
 
   // ---- Stored runs -------------------------------------------------------------
   const ordered=v=>times(3)(v)&&v[0]<v[1]&&v[1]<v[2];
-  let best=read(key,ordered);
-  let bestSectors=read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
-  // Cumulative sector stamps of the best run, for the splits against it.
-  let bestSplits=read(splitKey,v=>times(SN)(v)&&v.every((t,i)=>!i||t>v[i-1]));
-  let bestWalls=read(wallKey,v=>Array.isArray(v)&&v.every(Number.isFinite))??[];
+  let best,bestSectors,bestSplits,bestWalls,history;
+  function loadRun(next){
+    run=next;
+    const full=run.id==='full',k=(kind,v=1)=>`vouliagmeni.${kind}.${run.id}.v${v}`;
+    key=full?'vouliagmeni.lomvarda.v1.'+id:k('best');
+    sectorKey=full?'vouliagmeni.sectors.v2.'+id:null;
+    splitKey=full?'vouliagmeni.splits.v1.'+id:null;
+    wallKey=full?'vouliagmeni.walls.v1.'+id:k('walls');
+    historyKey=full?'vouliagmeni.history.v1.'+id:k('history');
+    tiers=byTime(full?TIERS:ghosts?.tiers??TIERS);
+    best=read(key,full?ordered:times(1));
+    bestSectors=sectorKey&&read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
+    // Cumulative sector stamps of the best run, for the splits against it.
+    bestSplits=splitKey&&read(splitKey,v=>times(SN)(v)&&v.every((t,i)=>!i||t>v[i-1]));
+    bestWalls=read(wallKey,v=>Array.isArray(v)&&v.every(Number.isFinite))??[];
+    history=readHistory();
+    shownHistory=null;
+  }
   // A hand-edited or older entry keeps only the fields that read back.
-  let history=(read(historyKey,v=>Array.isArray(v))??[]).filter(r=>r&&Number.isFinite(r.time)&&Number.isFinite(r.date)).map(r=>({
+  const readHistory=()=>(read(historyKey,v=>Array.isArray(v))??[]).filter(r=>r&&Number.isFinite(r.time)&&Number.isFinite(r.date)).map(r=>({
     date:r.date,time:r.time,sectors:Array.isArray(r.sectors)&&r.sectors.length===3&&r.sectors.every(Number.isFinite)?r.sectors:null,
     splits:Array.isArray(r.splits)&&r.splits.length===SN&&r.splits.every(Number.isFinite)?r.splits:null,
     // Legacy hits include recovery charges. Only show measured impacts.
     impacts:Number.isSafeInteger(r.impacts)&&r.impacts>=0?r.impacts:undefined,
     hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
     weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false})).slice(-10);
+  let titleFacts,shownHistory;
+  loadRun(COURSE_RUN);
+  // Lane modes: drive the full course or a stage (Tools/modes.js runById).
+  game.useRun=runId=>{
+    const next=runById(runId);
+    if(!next||game.rooms?.active)return false;
+    session?.use?.(next);
+    ghosts?.use?.(next);
+    loadRun(next);
+    renderHead();
+    if(visible()==='menu')renderTitle();
+    return true;
+  };
+  game.run=()=>run;
   // A stored target that does not parse is dropped (it would block nothing,
   // but it would show as an error the player never typed).
   let goal=null;
@@ -1688,13 +1716,17 @@ export function trialMenu(course,onReset,hooks={}){
   const medal=m=>`<span class="medal ${m.id}"><i>${DISC}</i>${m.name}</span>`;
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
-  let titleFacts,shownHistory;
+  function renderHead(){
+    const stage=run.stage;
+    get('head').querySelector('h1').innerHTML=stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
+    get('event').innerHTML=stage?`Stage ${stage}<i> · </i>${((run.to-run.from)/1000).toFixed(1)} km<i> · </i>BMW Z4 M40i`:'Time trial<i> · </i>10.3 km<i> · </i>BMW Z4 M40i';
+  }
   function renderTitle(){
     const facts=[];
     if(practice)facts.push('<div><b>Practice</b>Not counted</div>');
     else{
-      const next=nextTier(best?.[2]),won=medalFor(best?.[2]);
-      if(best)facts.push(`<div><b id="trial-best">${formatTime(best[2])}</b>Best${won&&!next?medal(won):won?disc(won):icon('flag')}</div>`);
+      const next=nextTier(best?.at(-1)),won=medalFor(best?.at(-1));
+      if(best)facts.push(`<div><b id="trial-best">${formatTime(best.at(-1))}</b>Best${won&&!next?medal(won):won?disc(won):icon('flag')}</div>`);
       if(next&&!best)facts.push(`<div><b>${shortTime(next.time)}</b>${medal(next)}</div>`);
       if(goal&&(best||goal!==next?.time))facts.push(`<div><b>${shortTime(goal)}</b>Target${icon('target')}</div>`);
       // A shared run from a link (Tools/ghost-race.js) is the ghost to beat.
@@ -1703,11 +1735,12 @@ export function trialMenu(course,onReset,hooks={}){
     const html=facts.join('');
     if(titleFacts!==html)get('facts').innerHTML=titleFacts=html;
     get('facts').hidden=!facts.length;
-    get('runs-open').hidden=!history.length&&!best;
+    // Runs lists the full course: its sectors and its saved ghosts.
+    get('runs-open').hidden=run!==COURSE_RUN||!history.length&&!best;
   }
   function renderHistory(){
     get('reset').hidden=!best;
-    get('reset-best').textContent=formatTime(best?.[2]);
+    get('reset-best').textContent=formatTime(best?.at(-1));
     // Finishing a run replaces history and updates the available recordings.
     if(shownHistory===history)return;
     shownHistory=history;
@@ -1767,10 +1800,11 @@ export function trialMenu(course,onReset,hooks={}){
   function retry(quick=true,online=false){
     if(game.rooms?.active&&!online)return game.rooms.open();
     runWet=game.condition?.()==='wet';
+    if(online&&run!==COURSE_RUN){session?.use?.(COURSE_RUN);ghosts?.use?.(COURSE_RUN);loadRun(COURSE_RUN);renderHead();}
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
-    game.ghosts?.sync(best?.[2],bestWalls);
+    game.ghosts?.sync(best?.at(-1),bestWalls);
     remaining=quick?QUICK:FULL;
     marks=[];pens=[];recoveryUnits=recoveries=towUnits=seenTows=0;
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
@@ -1783,7 +1817,8 @@ export function trialMenu(course,onReset,hooks={}){
     setClock(0);
     get('fill').style.transform='scaleX(0)';
     for(let n=1;n<=SN;n++)get('seg'+n).setAttribute('class','seg');
-    get('top').classList.toggle('solo',practice||!!session?.sector);
+    get('top').classList.toggle('solo',practice);
+    get('top').classList.toggle('stage',!!session?.sector);
     guide=firstStart||!introDone;firstStart=false;movingFor=0;
     show('countdown');
   }
@@ -1991,7 +2026,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('controls',()=>{if(touch)return game.touchSetup?.();showDevice(root.dataset.input==='pad');enter('controls','trial-controls');});
   on('keys-back',leave);
   on('back',leave);
-  on('reset',()=>ask('Reset best time?',eraseBest,'Reset','runs','reset',best?formatTime(best[2]):''));
+  on('reset',()=>ask('Reset best time?',eraseBest,'Reset','runs','reset',best?formatTime(best.at(-1)):''));
   on('cancel',leave);
   on('erase',()=>{
     const {action,then}=confirmAction??{};
@@ -2194,7 +2229,7 @@ export function trialMenu(course,onReset,hooks={}){
       return;
     }
     if(repeating&&goal==null)return;
-    const base=goal??(best?Math.ceil(best[2]):nextTier(best?.[2])?.time??420);
+    const base=goal??(best?Math.ceil(best.at(-1)):nextTier(best?.at(-1))?.time??420);
     const next=Math.max(30,Math.round(base)+(goal==null?0:seconds));
     target.value=shortTime(next);
     commitTarget();if(!touch)target.select();sound('move');
@@ -2427,6 +2462,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(sectorRun){
       setClock(sectorRun.seconds+pen);
       if(sectorRun.done)finish(drive,sectorRun.seconds+pen+dueAtGate(drive,session.exit,servedThisFrame));
+      else liveGap(sectorRun.seconds,sectorRun.seconds,drive.s,pen,session.entry);
       lastS=drive.s;
       return;
     }
@@ -2460,16 +2496,21 @@ export function trialMenu(course,onReset,hooks={}){
     // The gap changes at 10 Hz of race time with one decimal, in a fixed-width
     // box. Over the wall budget the plate says so instead, until the run is
     // back under it.
+    liveGap(raw,raw,drive.s,pen,first);
+  }
+  // `clock` is the ghosts' clock (a stage's from its first timed metre), `raw`
+  // the run time before charges.
+  function liveGap(clock,raw,s,pen,from){
     const step=Math.floor(raw*10);
     if(step!==tenth&&!practice){
       tenth=step;
       const over=budgetHits()>hitLimit(raw);
-      const base=hooks.delta?.(raw,drive.s);
-      const gap=base==null?null:base+pen-penaltyAt(game.ghosts?.walls??bestWalls)(drive.s);
+      const base=hooks.delta?.(clock,s);
+      const gap=base==null?null:base+pen-penaltyAt(game.ghosts?.walls??bestWalls)(s);
       const live=get('gap');
       // Within a twentieth either way the runs are level: no colour.
       const level=gap!=null&&Math.abs(gap)<.05;
-      const text=over?'Not counted':gap==null||drive.s<first+30?'':level?'±0.0':signed(gap,1);
+      const text=over?'Not counted':gap==null||s<from+30?'':level?'±0.0':signed(gap,1);
       if(live.textContent!==text)live.textContent=text;
       const cls=over?'void':gap==null||level||!text?'':gap<0?'ahead':'behind';
       if(live.className!==cls)live.className=cls;
@@ -2481,44 +2522,45 @@ export function trialMenu(course,onReset,hooks={}){
     const total=sectorTime??marks.at(-1),pen=pens.length*RULES.penalty,raw=total-pen;
     const splits=plan.display.map(i=>marks[i]),thirds=plan.board.map(i=>marks[i]);
     const previous=best,prevSectors=bestSectors;
-    const practising=isPractice()||index>=0;
-    const complete=index<0&&marks.every(Number.isFinite);
+    // A stage counts on its own records (loadRun); a #m= start never counts.
+    const stage=index>=0,practising=isPractice();
+    const complete=stage?Number.isFinite(total):marks.every(Number.isFinite);
     // Keep the score in half-second units for ghosts and old history readers.
     // Only timed events reach pens, so sector run-up hits stay out too.
     const hits=pens.length,impacts=hits-recoveryUnits;
     const budget=hitLimit(raw);
-    const invalid=(!practising||index>=0)&&budgetHits()>budget;
+    const invalid=!practising&&budgetHits()>budget;
     const counts=!practising&&complete&&!invalid;
-    if(counts)game.rooms?.finish(total);
+    if(counts&&!stage)game.rooms?.finish(total);
     // Weather lane: a wet run (Rain, Storm) keeps its own best under wetKey and
     // leaves the dry best, sectors, ghost and leaderboard alone.
     const wet=runWet||game.condition?.()==='wet',condition=wet?'wet':'dry';
-    const wetBest=wet?read(key+'.'+condition,ordered):null;
+    const wetBest=wet?read(key+'.'+condition,stage?times(1):ordered):null;
     // Multiplayer lane: a Contact room run reports to the room only, not to the board or the best ghost.
     const ranked=counts&&!game.rooms?.unranked;
-    const record=ranked&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
-    const sectors=index>=0?spans.map((_,i)=>i===index?total:NaN):splits.map((t,i)=>t-sectorStart(i));
+    const record=ranked&&(wet?!wetBest||ms(total)<ms(wetBest.at(-1)):!previous||ms(total)<ms(previous.at(-1)));
+    const sectors=stage?[total]:splits.map((t,i)=>t-sectorStart(i));
     // Sector colours: purple a best sector, green faster than the last run,
-    // amber slower. A run that does not count gets none.
-    const compared=sectors.map((t,i)=>(practising&&index<0)||invalid?{tone:'',diff:null}:sectorCompare(i,t));
+    // amber slower. A run that does not count gets none. A stage is one sector.
+    const compared=sectors.map((t,i)=>practising||invalid||stage?{tone:'',diff:null}:sectorCompare(i,t));
     const tones=compared.map(c=>c.tone);
     let saved=true;
-    if(!wet&&(counts||index>=0&&tones[index]==='purple')){
+    if(counts&&!stage&&!wet){
       bestSectors=sectors.map((t,i)=>Number.isFinite(t)&&tones[i]==='purple'?t:prevSectors?.[i]??null);
       saved=write(sectorKey,bestSectors)&&saved;
     }
-    if(record&&wet)saved=write(key+'.'+condition,thirds)&&saved;
+    if(record&&wet)saved=write(key+'.'+condition,stage?[total]:thirds)&&saved;
     else if(record){
-      best=thirds;bestWalls=pens.slice();bestSplits=splits;
+      best=stage?[total]:thirds;bestWalls=pens.slice();
       saved=write(key,best)&&saved;
-      saved=write(splitKey,bestSplits)&&saved;
+      if(!stage){bestSplits=splits;saved=write(splitKey,bestSplits)&&saved;}
       saved=write(wallKey,bestWalls)&&saved;
     }
     if(!practising&&complete){
       const date=Date.now();
       hooks.finish?.(raw,record&&!wet,pens.slice(),date,total);
-      game.ghosts?.sync(best?.[2],bestWalls);
-      history.push({date,time:total,sectors:durationsOf(thirds).map(t=>+t.toFixed(3)),splits:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
+      game.ghosts?.sync(best?.at(-1),bestWalls);
+      history.push({date,time:total,sectors:stage?null:durationsOf(thirds).map(t=>+t.toFixed(3)),splits:stage?null:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
         light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid});
       history=history.slice(-10);
       saved=write(historyKey,history)&&saved;
@@ -2536,15 +2578,15 @@ export function trialMenu(course,onReset,hooks={}){
     // The summary pairs a single comparison with the earned medal.
     const strap=[],chips=[];
     const won=counts?medalFor(total):null,next=counts?nextTier(total):null;
-    if(practising&&!invalid)strap.push('<span class="tag muted">'+(index>=0?'Sector '+(index+1)+' · ':'')+'Practice</span>');
+    if(practising&&!invalid)strap.push('<span class="tag muted">Practice</span>');
     else if(invalid){
       const limit=Math.floor(budget)*RULES.penalty;
       const limitedRecoveries=recoveries-towUnits/recoverHits;
       const events=`${impacts} hit${impacts===1?'':'s'} · ${limitedRecoveries} recover${limitedRecoveries===1?'y':'ies'}`;
       strap.push(`<span class="tag behind">Not counted<span id="trial-events" hidden>${events}</span><span id="trial-charge">Penalty +${(budgetHits()*RULES.penalty).toFixed(1)} s · limit ${limit.toFixed(1)} s</span><span id="trial-basis">Run time excludes hit and recovery fees</span></span>`);
     }
-    else if(record)strap.push('<span class="tag ahead">New best'+(previous?`<span>${signed(total-previous[2])}</span>`:'')+'</span>');
-    else if(previous)strap.push(`<span class="vs ${tone(total-previous[2])}">${signed(total-previous[2])}<span>${formatTime(previous[2])}</span></span>`);
+    else if(record)strap.push('<span class="tag ahead">New best'+(previous?`<span>${signed(total-previous.at(-1))}</span>`:'')+'</span>');
+    else if(previous)strap.push(`<span class="vs ${tone(total-previous.at(-1))}">${signed(total-previous.at(-1))}<span>${formatTime(previous.at(-1))}</span></span>`);
     if(next)chips.push(`<span class="next-medal ${next.id}">${(total-next.time).toFixed(1)} s<span>to ${next.name}</span></span>`);
     const goalBox=get('target-box');
     goalBox.hidden=!(goal&&counts&&goal!==next?.time);
@@ -2561,11 +2603,12 @@ export function trialMenu(course,onReset,hooks={}){
     // Sectors as three columns, each under a bar in its colour, with the
     // difference to that colour's reference (sectorCompare). Untimed sectors
     // (a practice start part-way) are left out.
-    get('table').classList.toggle('single',index>=0);
+    get('table').classList.toggle('single',stage);
     get('table').innerHTML=sectors.map((t,i)=>{
       if(!Number.isFinite(t))return '';
       const diff=compared[i].diff==null?'':signed(compared[i].diff);
-      return `<div><i class="chip ${tones[i]}">S${i+1}</i><span>${spans[i].name}</span><b>${formatTime(t)}</b><em class="${tones[i]}">${diff}</em></div>`;
+      const n=stage?index:i;
+      return `<div><i class="chip ${tones[i]}">S${n+1}</i><span>${spans[n].name}</span><b>${formatTime(t)}</b><em class="${tones[i]}">${diff}</em></div>`;
     }).join('');
     // A late practice start can reach the line with no timed sectors.
     get('details').hidden=!pen&&!get('table').childElementCount;
@@ -2577,14 +2620,14 @@ export function trialMenu(course,onReset,hooks={}){
     get('recovery-pen').textContent=recoveries?'+'+rescuePen.toFixed(1):'';
     const possible=predict(0,0,bestSectors);
     const box=get('possible');
-    box.hidden=!(possible&&(index>=0||!practising&&best&&ms(possible)<=ms(best[2])-50));
+    box.hidden=stage||!(possible&&!practising&&best&&ms(possible)<=ms(best.at(-1))-50);
     if(!box.hidden)box.querySelector('b').textContent=formatTime(possible);
     get('top-speed').innerHTML=Math.round(top*unit)+`<small>${label}</small>`;
     get('average').innerHTML=Math.round((index>=0?spans[index].to-spans[index].from:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
-    if(ranked&&!wet){
+    if(ranked&&!wet&&!stage){
       const t=ms(total),[a,b]=durationsOf(thirds).map(ms);
       board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',condition});
     }
@@ -2688,13 +2731,14 @@ export function trialMenu(course,onReset,hooks={}){
     const cameraName=cockpit?'cockpit':'chase';
     if(document.body.dataset.camera!==cameraName)document.body.dataset.camera=cameraName;
     if(state==='running'||state==='countdown'||state==='paused'){
-      const progress=Math.max(0,Math.min(1,(p.s-first)/span));
+      const a=session?.sector?session.entry:first,b=session?.sector?session.exit:course.finish;
+      const progress=Math.max(0,Math.min(1,(p.s-a)/(b-a)));
       get('fill').style.transform=`scaleX(${progress.toFixed(4)})`;
       get('position').style.transform=`translateX(${trackX(progress)}px)`;
-      const lead=state!=='countdown'&&!practice?game.ghost?.at?.(game.drive?.clock??0):null;
+      const lead=state!=='countdown'&&!practice?game.ghost?.at?.(Math.max(0,game.runClock?.()??game.drive?.clock??0)):null;
       const mark=get('ghostmark');
       mark.toggleAttribute('hidden',!lead);
-      if(lead)mark.setAttribute('transform',`translate(${trackX(Math.max(0,Math.min(1,(lead.s-first)/span)))} 0)`);
+      if(lead)mark.setAttribute('transform',`translate(${trackX(Math.max(0,Math.min(1,(lead.s-a)/(b-a))))} 0)`);
       map?.update(p,lead);
       // Rev ladder under the speed housing's top edge (Tools/player.html):
       // idle to the 7,000 rpm limit, the last three segments hot.

@@ -915,6 +915,8 @@ async function play(){
  }
  reset();
  const ghost=new Ghosts(drive,safeStorage()),practice=new Practice(course),replay=new FinishReplay(drive);
+ // The clock ghosts use: a stage's starts at its first timed metre (-1 before).
+ const runClock=()=>practice.sector?(practice.zero==null?-1:drive.clock-practice.zero):drive.clock;
  // The owner's benchmark: B from any screen, or Settings › Benchmark. A fixed
  // 60 s autopilot segment through the heaviest stretch (Tools/lap.js) in the
  // player's camera, with the title screens out of the way.
@@ -955,9 +957,9 @@ async function play(){
   stage?.reset();
   reset();
   race?.reset(); // rivals lane: race
-  if(why==='menu')practice.sector=null;
+  // Lane modes: a chosen stage stays chosen through the menu (Tools/modes.js).
   if(practice.sector)practice.reset(drive);
-  ghost.disabled=!!practice.sector||params.has('m')||params.has('race'); // rivals lane: no ghost in a race
+  ghost.disabled=params.has('m')||params.has('race'); // rivals lane: no ghost in a race
   ghost.begin();
   replay.reset();
   if(why==='run')panel.clear();
@@ -971,7 +973,7 @@ async function play(){
   resume:rehold,
   sound:name=>{motor.start();amb.ui(name);},
   // Live handles for settings, the title camera and the pause menu.
-  game:{motor,drive,ghost,ghosts:ghost,session:practice,replay,look,follow,rumble,ambience:amb,isDay:()=>isDay,lightName:()=>scene.userData.daylight,mute:v=>{motor.mute(muted=v);amb.mute(v);},mode:v=>v==null?mode:(mode=pin>=0&&v<2?pin:v),get startBeat(){return intro.beat;},
+  game:{motor,drive,ghost,ghosts:ghost,session:practice,runClock,replay,look,follow,rumble,ambience:amb,isDay:()=>isDay,lightName:()=>scene.userData.daylight,mute:v=>{motor.mute(muted=v);amb.mute(v);},mode:v=>v==null?mode:(mode=pin>=0&&v<2?pin:v),get startBeat(){return intro.beat;},
    light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench,
    weather:name=>{if(sky.name!==name||!sky.state.applied){sky.set(name);drive.weather=sky.preset;lastMirror=-Infinity;}},weatherName:()=>sky.name,condition:()=>sky.condition}
  });
@@ -1158,16 +1160,18 @@ async function play(){
    // The count (and a rolling sector start) waits at the start gate.
    if(state==='countdown'&&!grid.open)grid.frame(t,elapsed,startReady());
    const held=state==='countdown'&&!grid.open;
-   if(practice.sector&&state==='countdown'){
+   if(practice.sector&&!practice.standing&&state==='countdown'){
     if(!held)raw=practice.roll(drive,dt);
    }else if(race&&!bench&&!practice.sector)race.tick(dt,state,state==='running'?(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step):raw); // rivals lane: race
    else if(bench||state!=='running')drive.tick(dt,raw);
    else drive.tick(dt,(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step));
    const current=bench||state!=='running'?raw:driver.merge(raw);
    // The engine free-revs on the grid while the car is held.
-   throttle=state==='countdown'&&!practice.sector?trial.rev(throttle):pedals(current,drive.speed).throttle;
+   throttle=state==='countdown'&&!(practice.sector&&!practice.standing)?trial.rev(throttle):pedals(current,drive.speed).throttle;
    brake=current.brake;
    const gate=practice.sector?practice.exit:course.finish;
+   // A stage's recordings and ghosts run from its first timed metre.
+   ghost.offset=practice.sector?practice.zero??0:0;
    if(state==='running'&&drive.s>=gate)ghost.cross(gate);
    // The count runs on drawn frames: a slow one counts for a twentieth of a second at most, so no
    // numeral is ever cut short (3, 2 and 1 each stay their full beat of smooth picture).
@@ -1217,11 +1221,12 @@ async function play(){
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
   rumble.update(p,motionDt);
-  if(trial.state==='running')ghost.record(drive.clock,p);
+  const clock=runClock();
+  if(trial.state==='running'&&clock>=0)ghost.record(clock,p);
   stage.record(p,brake,throttle);
   rooms.frame(t,p);
   race?.frame(t,trial.state); // rivals lane: race
-  const lead=state==='running'&&!rooms.active?ghost.at(drive.clock):null;
+  const lead=state==='running'&&!rooms.active?ghost.at(Math.max(0,clock)):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
   if(lead){phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);}
