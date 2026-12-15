@@ -1275,7 +1275,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
-  let setup=false,asked=settings.padReady,settingsPage=null,rescueReady=false;
+  let setup=false,asked=settings.padReady,settingsPage=null,rescueReady=false,keyCapture=null;
   const rows=[...SETTINGS.filter(r=>!r.hidden&&!r.page),ghostRow,...SETTINGS.filter(r=>!r.hidden&&r.page)];
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
@@ -1670,6 +1670,7 @@ export function trialMenu(course,onReset,hooks={}){
     }
     if(item?.matches('#trial-pad-done'))set='navigate';
     if(item?.matches('#trial-back,#trial-modes-back'))set='navigate';
+    if(added[view]?.prompt){const html=added[view].prompt(item);bar.toggleAttribute('hidden',!html);if(bar.dataset.set!==html){bar.dataset.set=html;bar.innerHTML=html;labelButtons(bar);}return;}
     bar.toggleAttribute('hidden',!PROMPTS[set]);
     if(set&&bar.dataset.set!==set){bar.dataset.set=set;bar.innerHTML=PROMPTS[set];labelButtons(bar);}
   }
@@ -2204,7 +2205,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   const switchDevice=()=>showDevice(get('keys').dataset.device!=='pad');
   on('device',switchDevice);
-  on('controls',()=>{if(touch)return game.touchSetup?.();showDevice(root.dataset.input==='pad');enter('controls','trial-controls');});
+  on('controls',()=>{if(touch)return game.touchSetup?.();if(game.openControls)return game.openControls();showDevice(root.dataset.input==='pad');enter('controls','trial-controls');});
   on('keys-back',leave);
   on('back',leave);
   on('reset',()=>ask('Reset best time?',eraseBest,'Reset','runs','reset',best?formatTime(best.at(-1)):''));
@@ -2284,6 +2285,8 @@ export function trialMenu(course,onReset,hooks={}){
   // throttle held over the line) never navigate it by key repeat.
   const held=new Set(),downAt=new Map();
   addEventListener('keydown',e=>{
+    // Feel lane: a screen listening for a key to bind takes it first.
+    if(keyCapture?.(e)){e.preventDefault();e.stopImmediatePropagation();return;}
     if(document.body.hasAttribute('data-touch-setup'))return; // the touch setup screen takes the keys
     if(!e.repeat){held.add(e.code);downAt.set(e.code,performance.now());}
     if(root.dataset.input)inputDevice(false);
@@ -2345,6 +2348,8 @@ export function trialMenu(course,onReset,hooks={}){
     timedFrame=false;
     padThrottle=settings.pedals==='stick'?pad?.axes[1]<-.3:(pad?.buttons[padButton('gas')]?.value??0)>.2;
     if(!pad){heldDir=repeatDir=null;return null;}
+    // ...and reads the pad itself while it listens for a button.
+    if(keyCapture){heldDir=repeatDir=null;padBlock=true;return pad;}
     const begin=input.getButtonDown('CC_RIGHT'),a=input.getButtonDown('RC_BOTTOM'),b=input.getButtonDown('RC_RIGHT');
     const lb=input.getButtonDown('BUMPER_LEFT'),rb=input.getButtonDown('BUMPER_RIGHT'),view=input.getButtonDown('CC_LEFT');
     const ui=visible();
@@ -3058,17 +3063,25 @@ export function trialMenu(course,onReset,hooks={}){
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
     enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch,
     // Another module's screen (Tools/replay-screen.js over the results and the
-    // pause menu, Tools/garage.js over the title). One spec object:
+    // pause menu, Tools/garage.js over the title, Tools/controls-b.js stacked
+    // over Settings; Esc and the pad's B go back). One spec object:
     //   element  a .screen section (required)
     //   focus    the item id focused on open
     //   menu     {id, art, label, after, icon}: a word on the title's list after `after`
     //   pose(t,aspect), fov(aspect)   the title camera while it is open
     //   horizontal(item,x,repeating)  left and right
     //   prompts(item)                 a prompt set ('settings', 'actions', 'navigate'...)
+    //   prompt(item)                  or the prompt bar's own HTML ('' hides it)
     //   keys(e), pad(pad,input,dt), back()   take input before the menus (return true)
     //   render()                      on every open
     // Returns {open(focusId), back, focus, refresh}.
     addScreen,
+    // Open an added screen on top of the current one (focus returns there on Back).
+    openScreen:(name,focusId)=>enter(name,current()?.id,focusId),
+    back:leave,
+    refocus(){const v=visible();if(!v)return;actions=listActions(v);if(!actions.includes(current()))focusOn(actions[0]);prompts(v);},
+    // A screen listening for a key or button to bind takes it before the menus.
+    setCapture(fn){keyCapture=fn||null;},
     // Each finished run: {mode:'trial'|'practice'|'sector'|<run id>, time, counts, clean, medal, record, ...}.
     onRun(f){runListeners.add(f);return ()=>runListeners.delete(f);},
     sound:name=>sound(name)};
