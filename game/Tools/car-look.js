@@ -237,7 +237,7 @@ function plateMesh(){
 // The body's blue part also carries badges and the plates' EU band: mark the
 // two front and two rear calipers (large pieces low outboard by the hubs) and
 // colour them through vertex colours.
-function caliperMask(geometry){
+export function caliperMask(geometry){
  const p=geometry.attributes.position,n=p.count,parent=new Int32Array(n).map((_,i)=>i);
  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
  const weld=new Map();
