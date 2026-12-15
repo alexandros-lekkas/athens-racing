@@ -1189,6 +1189,7 @@ async function play(){
    else if(bench||state!=='running')drive.tick(dt,raw);
    else drive.tick(dt,(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step));
    const current=bench||state!=='running'?raw:driver.merge(raw);
+   trial.game.controls=current; // feel lane: the lesson reads what the player is doing
    // The engine free-revs on the grid while the car is held.
    throttle=state==='countdown'&&!(practice.sector&&!practice.standing)?trial.rev(throttle):pedals(current,drive.speed).throttle;
    brake=current.brake;

@@ -23,6 +23,24 @@ const init=()=>{
   navigator.getGamepads=()=>window.padOn?[window.pad]:real?real():[];
   document.hasFocus=()=>true;
   window.press=(i,v=1)=>{const b=window.pad.buttons[i];b.pressed=v>.5;b.value=v;};
+  // A scripted driver: pure pursuit on the right-hand lane at `speed` m/s,
+  // through the synthetic pad ('pad') or synthetic key events ('keys').
+  const keyEvent=(code,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code,bubbles:true,cancelable:true}));
+  const held=new Set(),hold=(code,on)=>{if(on===held.has(code))return;on?held.add(code):held.delete(code);keyEvent(code,on);};
+  window.bot={on:false,mode:'pad',speed:15,start(mode='pad',speed=15){Object.assign(this,{on:true,mode,speed});if(mode==='pad')window.padOn=true;tick();},
+    stop(){this.on=false;window.pad.axes[0]=0;window.press(7,0);window.press(6,0);for(const c of [...held])hold(c,false);}};
+  function tick(){
+    const b=window.bot;if(!b.on)return;requestAnimationFrame(tick);
+    const d=window.__debug?.drive;if(!d||document.body.dataset.trial!=='running'||document.body.dataset.view!=='drive')return;
+    const p=d.pose(),look=Math.max(9,p.speed*.9),t=d.at(p.s+look),lane=d.laneAt?.(p.s+look)??4;
+    const err=Math.atan2(t.y+Math.cos(t.yaw)*lane-p.y,t.x-Math.sin(t.yaw)*lane-p.x)-p.yaw;
+    const e=Math.atan2(Math.sin(err),Math.cos(err));
+    const lock=Math.min(.55,Math.atan(12.5*2.47/(1+p.speed*p.speed)));
+    const steer=Math.max(-1,Math.min(1,Math.atan(2*2.47*Math.sin(e)/look)/lock));
+    const gas=p.speed<b.speed-1,brk=p.speed>b.speed+3;
+    if(b.mode==='pad'){window.pad.axes[0]=steer;window.press(7,gas?1:0);window.press(6,brk?1:0);}
+    else{hold('KeyW',gas);hold('KeyS',brk);hold('KeyD',steer>.25);hold('KeyA',steer<-.25);}
+  }
 };
 async function open(name,{width=1920,height=1080,touch=false,hash='',store={},pad=null}={}){
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,
@@ -88,6 +106,28 @@ const SCENES={
     const g=await open('laptop',{width:1366,height:768});
     await g.shot('menu');await g.key('Enter');await g.shot('countdown',900);
     await g.context.close();
+  },
+  // The first-run lesson: #lesson opts in; LESSON=a|b|c picks the build.
+  async lesson(){
+    for(const mode of ['keys','pad','touch']){
+      const touch=mode==='touch';
+      const g=await open('lesson-'+mode,{hash:'&lesson='+(process.env.LESSON||'a'),touch,width:touch?844:1920,height:touch?390:1080,
+        store:mode==='pad'?{'vouliagmeni.settings.v1':{padReady:true}}:{}});
+      if(mode==='pad')await g.btn(0);
+      if(touch)await g.page.tap('#trial-start');else if(mode==='pad')await g.btn(0);else await g.key('Enter');
+      await g.shot('countdown',600);
+      await g.until(()=>document.body.dataset.trial==='running');
+      await g.shot('grid',800);
+      if(!touch){
+        await g.page.evaluate(m=>window.bot.start(m,12),mode);
+        for(const at of [60,300,700,1000,1200]){
+          await g.until(at=>__debug.drive.s-241>=at,at,90000).catch(()=>{});
+          await g.shot('s'+at,0);console.log(mode,at,await g.state());
+        }
+        await g.page.evaluate(()=>window.bot.stop());
+      }
+      await g.context.close();
+    }
   },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});

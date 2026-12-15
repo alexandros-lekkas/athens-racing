@@ -9,6 +9,7 @@ import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
+import {createLesson} from './lesson.js';
 
 const MINUS='−';
 export const formatTime = seconds => {
@@ -1307,7 +1308,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
  ${head('pause','<h2>Paused</h2>')}
  <nav class="tower sheet" data-tower="13,43,5,6,.45,2,1.3">
-  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
+  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('skip-lesson','right','Skip lesson')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
  </nav></div>
 <div class="screen" id="trial-results">
  <div class="bar"><div id="trial-time"></div><div id="trial-verdict"></div></div>
@@ -1332,7 +1333,7 @@ export function trialMenu(course,onReset,hooks={}){
  <label class="item field" id="trial-goal"><span class="id">${ico('target')}<span class="n">Target</span></span><span class="value"><i class="ar" data-adjust="-1">${icon('left')}</i><input aria-label="Target time" id="trial-target" placeholder="none" autocomplete="off" spellcheck="false" maxlength="10" inputmode="decimal"><i class="ar" data-adjust="1">${icon('right')}</i></span><span class="body"></span></label>
  </div>
  <div id="trial-pad-preview" hidden></div>
- <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Controls')}<button class="item act" id="trial-back">${back}</button></div>
+ <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Controls')}${plate('lesson','start','Lesson')}<button class="item act" id="trial-back">${back}</button></div>
 </div>
 <div class="screen" id="trial-confirm"><i class="wedge"></i><i class="stripe"></i>
  ${head('warn','<h2 id="trial-ask"></h2>')}
@@ -1378,6 +1379,7 @@ export function trialMenu(course,onReset,hooks={}){
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   // Rooms race the forward course.
   if(course.reversed)for(const k of ['online','online-pause'])get(k).hidden=true;
+  get('skip-lesson').hidden=true;
   const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
@@ -1513,6 +1515,30 @@ export function trialMenu(course,onReset,hooks={}){
   help.classList.add('intro');
   help.hidden=true;
   const sound=name=>hooks.sound?.(name);
+
+  // ---- First-run lesson (feel lane, Tools/lesson.js) ---------------------------------
+  // The first Start runs a short untimed lesson on the opening stretch, then the
+  // real run. Finished or skipped, it never comes back by itself; Settings ›
+  // Lesson replays it. Automated browsers skip it unless the link says #lesson.
+  const lessonKey='vouliagmeni.lesson.v1';
+  let lessonOn=false,lessonDue=!(globalThis.navigator?.webdriver&&!params.has('lesson'));
+  try{if(store?.getItem(lessonKey))lessonDue=false;}catch{}
+  const lesson=createLesson({root,touch,sound,recoveryCost,variant:params.get('lesson'),
+    device:()=>touch?'touch':root.dataset.input==='pad'?'pad':'keys',
+    labels:()=>labels,padId:()=>padId,stick:()=>settings.pedals==='stick'});
+  function lessonEnd(finished){
+    if(!lessonOn)return;
+    lessonOn=false;lesson.stop();
+    root.removeAttribute('data-lesson');
+    get('skip-lesson').hidden=true;
+    if(finished){lessonDue=false;try{store?.setItem(lessonKey,'1');}catch{}}
+  }
+  function lessonFrame(dt,p){
+    const d=game.drive;
+    const verdict=lesson.frame(dt,{state,s:p.s-first,speed:p.speed,offset:d?.offset??0,width:d?.courseWidth?.(p.s)??5,
+      yaw:d?.relativeYaw??0,recoveries:d?.recovered??0,trouble:!rescue.hidden},game.controls??{});
+    if(verdict==='done'||verdict==='skip'){lessonEnd(true);retry(false);}
+  }
 
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
@@ -1871,6 +1897,8 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function start(){
     sound('select');
+    // The lesson drives the opening stretch of the full course (Tools/modes.js runs).
+    if(lessonDue&&!practice&&run.id==='full'&&!session?.sector&&!game.rooms?.active)lessonOn=true;
     retry(false);
   }
   // Weather lane: a run is wet if it was ever wet from the count to the finish (switching to Clear late keeps it wet).
@@ -1883,7 +1911,9 @@ export function trialMenu(course,onReset,hooks={}){
     onReset('run');
     timing.predicted=null;
     game.ghosts?.sync(best?.at(-1),bestWalls);
-    remaining=quick?QUICK:FULL;
+    if(lessonOn&&game.ghosts)game.ghosts.disabled=true;
+    if(lessonOn){root.dataset.lesson='';get('skip-lesson').hidden=false;lesson.start();}
+    remaining=quick||lessonOn?QUICK:FULL;
     marks=[];pens=[];recoveryUnits=recoveries=towUnits=seenTows=0;
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
     seenContacts=seenHits=seenRecovered=lastWall=lastSpeed=blocked=0;hint='';
@@ -1903,6 +1933,7 @@ export function trialMenu(course,onReset,hooks={}){
     show('countdown');
   }
   function menu(){
+    lessonEnd(false);
     timing.predicted=null;
     ghosts.pinned=null;
     onReset('menu');
@@ -2091,6 +2122,8 @@ export function trialMenu(course,onReset,hooks={}){
   on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
   on('psettings',()=>enter('settings','trial-psettings'));
+  on('skip-lesson',()=>{lessonEnd(true);retry(false);});
+  on('lesson',()=>{if(game.rooms?.active)return;lessonOn=true;while(leave());retry(false);});
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
   on('retry',()=>retry(true));
   on('photo',photo);
@@ -2888,6 +2921,7 @@ export function trialMenu(course,onReset,hooks={}){
       else if(++unfocused>2){unfocused=0;open(v);}
     }
     pollPad(dt);
+    if(lessonOn&&(state==='running'||state==='countdown'||state==='paused'))lessonFrame(dt,p);
     if(state==='finished')resultsAge+=dt;
     if(counting){
       counting.t+=dt;
