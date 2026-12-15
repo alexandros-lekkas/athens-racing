@@ -32,10 +32,10 @@ function realRun(cruise=32){
 const file=process.argv[2]||'dist/index.html';
 const dir='.scratch/ghost-link',port=9656,base=`http://127.0.0.1:${port}`;
 fs.rmSync(dir,{recursive:true,force:true});
-execFileSync('python3',['Tools/leaderboard/package.py',file,dir+'/release'],{stdio:'ignore'});
+execFileSync(process.platform==='win32'?'python':'python3',['Tools/leaderboard/package.py',file,dir+'/release'],{stdio:'inherit'});
 const cfg=dir+'/release/wrangler.json';
 const quiet={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
-execFileSync('npx',['wrangler','d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','--file','Tools/leaderboard/schema.sql','-c',cfg],{stdio:'ignore',env:quiet,shell:process.platform==='win32'});
+execFileSync('npx',['wrangler','d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','--file','Tools/leaderboard/schema.sql','-c',cfg],{stdio:'inherit',env:quiet,shell:process.platform==='win32'});
 const dev=spawn('npx',['wrangler','-c',cfg,'dev','--port',String(port),'--ip','127.0.0.1','--persist-to',dir+'/state','--show-interactive-dev-session=false'],
   {env:quiet,stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32',shell:process.platform==='win32'});
 let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
