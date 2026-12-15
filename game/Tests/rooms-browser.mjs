@@ -9,7 +9,7 @@ async function load(url){
   page.setDefaultTimeout(180000);
   page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,200));});
   page.on('pageerror',e=>{errors.push(e.message);console.error(e);});
-  page.on('websocket',s=>s.on('framereceived',e=>console.log('signal',JSON.parse(e.payload).type)));
+  page.on('websocket',s=>s.on('framereceived',e=>{if(e.payload!=='pong')console.log('signal',JSON.parse(e.payload).type);}));
   await page.addInitScript(()=>{
     window.poseSizes=[];
     const send=RTCDataChannel.prototype.send;

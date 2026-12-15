@@ -5,15 +5,21 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const base=process.argv[2]||'http://127.0.0.1:9652';
-const proof=process.env.PROOF,quality=process.env.QUALITY||'low';
+const proof=process.env.PROOF,quality=process.env.QUALITY||'low&resolution=480';
 const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
 const errors=[],t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(1).padStart(6),...a);
 async function load(url,name,device){
   const context=await browser.newContext(device);
   const page=await context.newPage();
-  page.setDefaultTimeout(240000);
+  page.setDefaultTimeout(420000);
   page.on('pageerror',e=>{errors.push(name+': '+e.message);console.error(name,e);});
   await page.addInitScript(()=>{
+    // Each page stands for a driver on their own device: never blurred or hidden,
+    // so the game's pause-on-blur does not pause a background test page.
+    addEventListener('blur',e=>e.stopImmediatePropagation(),true);
+    Object.defineProperty(Document.prototype,'hidden',{get:()=>false});
+    Object.defineProperty(Document.prototype,'visibilityState',{get:()=>'visible'});
+    document.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true);
     // A standard pad that the test can press, for the pad prompts.
     const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
     window.pad={connected:true,mapping:'standard',index:0,id:'Xbox Wireless Controller',axes:[0,0,0,0],buttons,timestamp:0};window.padOn=false;

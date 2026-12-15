@@ -15,6 +15,12 @@ async function load(url,name){
   page.on('pageerror',e=>{errors.push(name+': '+e.message);console.error(name,e);});
   page.on('console',m=>{if(m.type()==='error')console.error(name,m.text().slice(0,200));});
   await page.addInitScript(()=>{
+    // Each page stands for a driver on their own device: never blurred or hidden,
+    // so the game's pause-on-blur does not pause a background test page.
+    addEventListener('blur',e=>e.stopImmediatePropagation(),true);
+    Object.defineProperty(Document.prototype,'hidden',{get:()=>false});
+    Object.defineProperty(Document.prototype,'visibilityState',{get:()=>'visible'});
+    document.addEventListener('visibilitychange',e=>e.stopImmediatePropagation(),true);
     // Simulated network on the unordered pose channel: loss, latency and jitter.
     window.net={lag:0,jitter:0,loss:0};window.poseSizes=[];
     const send=RTCDataChannel.prototype.send;
@@ -75,7 +81,10 @@ try{
   await C.waitForTimeout(1500);
   const before=await car(C);
   await B.evaluate(s0=>{const d=window.__debug.game.drive;d.s=s0-34;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=12;d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
-  await B.waitForFunction(()=>window.__debug.game.drive.impact?.material==='car',null,{timeout:20000});
+  await B.waitForFunction(()=>window.__debug.game.drive.impact?.material==='car',null,{timeout:20000}).catch(async e=>{
+    const why=p=>p.evaluate(()=>{const r=window.__debug.game.rooms.room,d=window.__debug.game.drive;
+      return {state:document.body.dataset.trial,view:document.body.dataset.view,s:d.s,speed:d.speed,flags:r.flags,contact:r.contact,poses:[...r.poses.keys()].length,impact:d.impact?.material};});
+    console.error('B',JSON.stringify(await why(B)),'C',JSON.stringify(await why(C)));throw e;});
   await B.waitForTimeout(1500);
   const [hitB,hitC]=await Promise.all([car(B),car(C)]);
   log('contact B',hitB.speed.toFixed(2),'m/s at',hitB.s.toFixed(1),'· C moved',(hitC.s-before.s).toFixed(2),'m',hitC.impact);
