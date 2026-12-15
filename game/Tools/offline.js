@@ -5,7 +5,8 @@ export function registerOffline({delay=15000}={}){
  const sw=navigator.serviceWorker;
  if(!sw||!/^\/play(\/embed)?$/.test(location.pathname))return;
  if(location.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(location.hostname))return;
- const go=()=>{const idle=globalThis.requestIdleCallback??(f=>setTimeout(f,0));idle(()=>sw.register('/sw.js',{scope:'/'}).catch(()=>{}));};
+ // A page that draws every frame may never be idle: wait at most 5 s more for a quiet moment.
+ const go=()=>{const idle=globalThis.requestIdleCallback??(f=>setTimeout(f,0));idle(()=>sw.register('/sw.js',{scope:'/'}).catch(e=>console.warn('service worker:',e?.message??e)),{timeout:5000});};
  const later=()=>setTimeout(go,delay);
  if(document.body.dataset.ready)later();
  else new MutationObserver((m,o)=>{if(document.body.dataset.ready){o.disconnect();later();}}).observe(document.body,{attributes:true,attributeFilter:['data-ready']});

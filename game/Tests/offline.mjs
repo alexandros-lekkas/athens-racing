@@ -17,11 +17,17 @@ try{
  const context=await browser.newContext({viewport:{width:960,height:540}});
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.type()+':',m.text().slice(0,300));});
  page.setDefaultTimeout(180000);
  const hash='#debug&quality=low&swdelay=500'+(gpu?'':'&norender');
  await page.goto(base+'/play'+hash);
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
- await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000});
+ const sw=await page.evaluate(async()=>{const r=await fetch('/sw.js');return {status:r.status,type:r.headers.get('content-type'),cache:r.headers.get('cache-control')};});
+ console.log('/sw.js',JSON.stringify(sw));
+ assert.equal(sw.status,200);
+ await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000,polling:2000}).catch(async e=>{
+  console.log('registration',await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return JSON.stringify(r&&{installing:r.installing?.state,waiting:r.waiting?.state,active:r.active?.state,scope:r.scope});}));
+  throw e;});
  const saved=await page.waitForFunction(async()=>{
   const pages=await (await caches.open('athens-pages-v1')).keys(),files=await (await caches.open('athens-static-v1')).keys();
   return pages.length>=1&&files.length>=8&&{pages:pages.map(r=>new URL(r.url).pathname),files:files.length};
