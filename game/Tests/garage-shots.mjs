@@ -36,6 +36,16 @@ const STATES=(globalThis.GARAGE_STATES??[
  {name:'toast',size:'desktop',setup:()=>window.__debug.game.garage.toast(['gold'])},
  {name:'veteran-car',size:'desktop',storage:veteran},
  {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
+ // Builder C: goals, livery, plate error, a locked preview and the turntable round the car.
+ {name:'garage-goals',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();document.querySelector('#trial-garage-card').click();}},
+ {name:'garage-goals-phone',size:'phone',touch:true,storage:veteran,setup:()=>{window.__debug.game.garage.open();document.querySelector('#trial-garage-card').click();}},
+ {name:'garage-livery',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Livery').click();document.querySelector('#trial-garage .gx-chip[data-i="2"]').click();document.querySelector('#trial-garage-strip').focus();}},
+ {name:'garage-plate-bad',size:'laptop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Plate').click();const i=document.querySelector('#trial-garage-plate');i.focus();i.value='ABC 12';i.dispatchEvent(new Event('input'));}},
+ {name:'garage-locked',size:'desktop',setup:open,keys:['ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight']},
+ {name:'garage-spin-side',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(1.6);}},
+ {name:'garage-spin-rear',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(3.0);}},
+ {name:'garage-spin-right',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(4.6);}},
+ {name:'garage-spin-right-front',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(5.6);}},
 ]).filter(s=>!only.length||only.includes(s.name));
 const carCost=()=>{
  const scene=window.__debug.scene,car=scene.children.find(o=>o.getObjectByName?.('Steering'));
