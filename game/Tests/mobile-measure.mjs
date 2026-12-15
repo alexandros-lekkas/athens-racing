@@ -3,7 +3,8 @@
 //        [--hash quality=potato] [--drive 12] [--visits 2] [--gpu] [--out dir]
 // Without --base it serves the packaged pages itself (npm run build first) with the local Worker
 // on port 9658 and stops it afterwards. --visits 2 reloads in the same browser profile to time a
-// second visit. --gpu uses the installed Chrome without the software-rendering flags.
+// second visit. --gpu drops the software-rendering flags so Chromium uses the machine's GPU (on Georgie's PC an RTX 3060 Ti:
+// frame times then say nothing about a phone's GPU, but CPU-throttled load and script times do).
 // Emulated in Chromium: viewport, device pixel ratio, user agent, touch, CPU throttling, cores,
 // device memory and (by default) a 4G link. The GPU is this machine's software rasteriser, so
 // frame intervals say nothing about a phone's GPU. The time each frame's script takes under the
@@ -159,8 +160,7 @@ if(serve){
 }
 const stopServer=()=>{if(!server)return;try{process.platform==='win32'?execFileSync('taskkill',['/pid',String(server.pid),'/T','/F'],{stdio:'ignore'}):process.kill(-server.pid);}catch{}server=null;};
 process.on('exit',stopServer);
-const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser=await chromium.launch(gpu?{executablePath:existsSync(chrome)?chrome:undefined,args:['--enable-gpu','--ignore-gpu-blocklist','--enable-precise-memory-info']}:
+const browser=await chromium.launch(gpu?{args:['--ignore-gpu-blocklist','--enable-precise-memory-info']}:
  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info']});
 const results={label,base,hash,at:new Date().toISOString()};
 try{

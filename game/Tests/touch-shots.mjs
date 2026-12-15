@@ -14,11 +14,12 @@ import {pathToFileURL} from 'node:url';
 const round=process.argv[2]||'r0',file=process.argv[3]||'dist/index.html';
 const out=path.join('.scratch/touch-shots',round);
 mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+// The real GPU where there is one to use (Georgie's PC); software rendering elsewhere, which is slow.
+const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:null});
 const page=await context.newPage(),c=await context.newCDPSession(page);
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('page error:',e.message);});
-page.setDefaultTimeout(30000);
+page.setDefaultTimeout(120000);
 const wait=ms=>page.waitForTimeout(ms);
 const SIZES=[['844x390',844,390],['667x375',667,375],['390x844',390,844],['1180x820',1180,820]];
 const size=async(w,h)=>{await c.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:2,mobile:true});await wait(900);};
@@ -31,7 +32,7 @@ const notch=async on=>page.evaluate(on=>{
   :'<i style="position:absolute;top:0;left:50%;width:160px;height:30px;translate:-50% 0;background:#000;border-radius:0 0 18px 18px"></i><i style="position:absolute;left:50%;bottom:8px;width:140px;height:5px;translate:-50% 0;background:#fff8;border-radius:3px"></i>';
  document.body.append(d);
 },on);
-const shot=async name=>{await wait(500);await page.screenshot({path:path.join(out,name+'.jpg'),quality:82,scale:'css'});console.log('shot',name);};
+const shot=async name=>{await wait(500);await page.screenshot({path:path.join(out,name+'.jpg'),quality:82,scale:'css',timeout:180000});console.log('shot',name);};
 const touch=(type,...touchPoints)=>c.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints});
 const centre=sel=>page.evaluate(sel=>{const e=document.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return r.width?{x:r.x+r.width/2,y:r.y+r.height/2}:null;},sel);
 const tap=async sel=>{const p=await centre(sel);if(!p)throw new Error('no '+sel);await touch('Start',p);await touch('End');await wait(400);};
