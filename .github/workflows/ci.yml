@@ -1,8 +1,9 @@
 name: Athens Racing
 on:
   pull_request:
+    branches: [staging]
   push:
-    branches: [prod, staging]
+    branches: [staging]
 permissions:
   contents: read
 concurrency:
@@ -24,8 +25,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npm run build
       - run: cd game && npx playwright install --with-deps chromium
+      - run: npm run build
       - name: Drive solo and host a race locally
         run: |
           cd game

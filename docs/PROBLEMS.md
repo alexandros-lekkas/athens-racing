@@ -4,7 +4,11 @@
 - Leaving a room explicitly transfers hosting. A closed tab or broken connection can end the session.
 - Multiplayer results are self-reported. Use the room for friendly races.
 
+- During Cloudflare rollout, some locations briefly returned 404 for new assets. Verify both pages and all shared files after propagation.
+
 ## Fixed
+
+- CI installs Chromium before building the scenery and runs on staging without deploying.
 
 - Multiplayer uses compact binary position updates. Hosted pages share content-hashed game assets across visits.
 
