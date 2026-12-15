@@ -22,6 +22,8 @@ const init=()=>{
   const real=navigator.getGamepads?.bind(navigator);
   navigator.getGamepads=()=>window.padOn?[window.pad]:real?real():[];
   document.hasFocus=()=>true;
+  // Headless windows can lose focus between screenshots; a real player's would not.
+  for(const t of [window,document])t.addEventListener(t===window?'blur':'visibilitychange',e=>e.stopImmediatePropagation(),true);
   window.press=(i,v=1)=>{const b=window.pad.buttons[i];b.pressed=v>.5;b.value=v;};
   // A scripted driver: pure pursuit on the right-hand lane at `speed` m/s,
   // through the synthetic pad ('pad') or synthetic key events ('keys').

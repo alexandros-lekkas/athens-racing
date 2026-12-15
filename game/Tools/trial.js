@@ -742,6 +742,8 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-quit{--slot:5}
 #trial-online-pause{--slot:3}
 #trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
+#trial-skip-lesson{--slot:3}
+#trial-pause .tower:has(#trial-skip-lesson:focus){--pause-row:3}
 #trial #trial-menu .tower #trial-online{position:absolute;bottom:6.5rem;left:24.6rem;height:7.8rem;padding:0 2.8rem;clip-path:polygon(1.54rem 0,100% 0,calc(100% - 1.54rem) 100%,0 100%);background:linear-gradient(163deg,#45586ceb,#111e30ed)}
 #trial #trial-menu .tower #trial-online:focus{background:linear-gradient(163deg,var(--accent),#bd1714 55%,#961016)}
 #trial #trial-menu .tower #trial-online .lab{font:italic 800 3.1rem/1 var(--display);color:white}
@@ -1530,7 +1532,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(!lessonOn)return;
     lessonOn=false;lesson.stop();
     root.removeAttribute('data-lesson');
-    get('skip-lesson').hidden=true;
+    get('skip-lesson').hidden=true;get('online-pause').hidden=false;
     if(finished){lessonDue=false;try{store?.setItem(lessonKey,'1');}catch{}}
   }
   function lessonFrame(dt,p){
@@ -1912,7 +1914,7 @@ export function trialMenu(course,onReset,hooks={}){
     timing.predicted=null;
     game.ghosts?.sync(best?.at(-1),bestWalls);
     if(lessonOn&&game.ghosts)game.ghosts.disabled=true;
-    if(lessonOn){root.dataset.lesson='';get('skip-lesson').hidden=false;lesson.start();}
+    if(lessonOn){root.dataset.lesson='';get('skip-lesson').hidden=false;get('online-pause').hidden=true;lesson.start();}
     remaining=quick||lessonOn?QUICK:FULL;
     marks=[];pens=[];recoveryUnits=recoveries=towUnits=seenTows=0;
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
