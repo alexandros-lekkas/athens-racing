@@ -38,6 +38,7 @@ const LEVELS=[
 const REACH={potato:250,low:350};
 const FAR_REACH=600;
 const NEAR=18,MID=70,POTATO_MID=35;
+// Potato: two cars at most at the mid level, the rest at the cheapest (7 cars about +17k triangles).
 // Wider exit than entry, so a car at the boundary does not flicker between levels.
 const KEEP=1.12;
 // Interior parts drawn in rivals: what shapes the open cockpit from outside.
@@ -189,7 +190,7 @@ export function rivalCars({scene,exterior,quality,T}){
   mainCamera=camera;light=daylight||'day';
   camera.updateMatrixWorld();
   const tier=quality.tier,potato=tier==='potato';
-  const reach=REACH[tier]??FAR_REACH,nearMax=potato?0:tier==='low'?1:2,midRange=potato?POTATO_MID:MID;
+  const reach=REACH[tier]??FAR_REACH,nearMax=potato?0:tier==='low'?1:2,midMax=potato?2:MAX,midRange=potato?POTATO_MID:MID;
   shadows=!potato&&tier!=='low'&&quality.settings?.dynamicShadows!==false;
   const e=camera.matrixWorld.elements,cx=e[12],cy=e[13],cz=e[14];
   const dark=light==='dusk'||light==='night',gains=dark?LAMPS_DARK:LAMPS_DAY;
@@ -213,14 +214,9 @@ export function rivalCars({scene,exterior,quality,T}){
    if(l===0&&nearMax===0)l=1;
    level[i]=l;shown++;
   }
-  // At most nearMax cars at the near level: the closest ones.
-  let nearCount=0;
-  for(let i=0;i<MAX;i++)if(level[i]===0)nearCount++;
-  while(nearCount>nearMax){
-   let worst=-1;
-   for(let i=0;i<MAX;i++)if(level[i]===0&&(worst<0||distance[i]>distance[worst]))worst=i;
-   level[worst]=1;nearCount--;
-  }
+  // At most nearMax cars at the near level and (Potato) midMax at mid: the closest ones.
+  demote(0,nearMax);
+  demote(1,midMax);
   info.shown=shown;
   root.visible=shown>0;
   // Shadow casters: every shown car within the far cascade's reach.
@@ -237,6 +233,15 @@ export function rivalCars({scene,exterior,quality,T}){
   filledFor=null;
   fill(camera);
   if(!warmed&&shown)warm(camera);
+ }
+ function demote(l,limit){
+  let count=0;
+  for(let i=0;i<MAX;i++)if(level[i]===l)count++;
+  while(count>limit){
+   let worst=-1;
+   for(let i=0;i<MAX;i++)if(level[i]===l&&(worst<0||distance[i]>distance[worst]))worst=i;
+   level[worst]=l+1;count--;
+  }
  }
  // Write the instances visible from this camera.
  function fill(camera){
@@ -640,9 +645,9 @@ function lampMaterial(T){
     vec4 c=projectionMatrix*viewMatrix*vec4(lamp.xyz+eye*.3,1.);
     float radius=kind==0?.42:.3;
     float px=radius*projectionMatrix[1][1]*viewport.y*.5/max(c.w,.1);
-    float floorPx=kind==0?3.2:2.4;
+    float floorPx=kind==0?4.5:3.6;
     // Far lamps keep a few pixels and gain a little so they read at 300 m.
-    vGain=lamp.w*facing*(1.+.8*smoothstep(40.,300.,d));
+    vGain=lamp.w*facing*(1.+1.5*smoothstep(30.,300.,d));
     px=clamp(px,floorPx,viewport.y*.1);
     c.xy+=position.xy*2.*px*2./viewport*c.w;
     gl_Position=c;
@@ -657,10 +662,11 @@ function lampMaterial(T){
     if(vPool>.5){
      // Brighter near the car, fading out ahead.
      float along=vUv.y*.5+.5;
-     a=.11*pow(1.-r2,1.5)*(1.-.6*along);
+     a=.24*pow(1.-r2,1.5)*(1.-.55*along);
     }else{
-     float core=pow(1.-r2,8.),halo=pow(1.-r2,2.);
-     a=.9*core+.28*halo;
+     // A hot core a third of the radius wide and a soft halo; both survive at the minimum size.
+     float core=pow(1.-r2,4.),halo=1.-r2;
+     a=1.5*core+.3*halo*halo;
     }
     gl_FragColor=vec4(vTint*vGain*a,1.);
    }`

@@ -5,7 +5,7 @@
 // from window.perf; the fleet keeps within 14 draws and Potato never draws
 // the near level. Saves 960x540 JPEGs to .scratch/rivals/: the cars by day and
 // at night in the chase view per tier, one car close up (High) and the field
-// 100-300 m away at night (High).
+// 100-300 m away by day and at night (High).
 // Usage: node Tests/rival-cars.mjs [page] [tiers=potato,low,high]
 //   (default dist/index.html; GPU=1 uses ANGLE D3D11, otherwise SwiftShader)
 //        node Tests/rival-cars.mjs unit
@@ -55,8 +55,12 @@ try{
   assert.equal(state,'running',`${tier} ${n}: the run started`);
   const step=s=>p.evaluate(s=>advance(s),s);
   console.log(`${tier} ${n}: running after ${Math.round((Date.now()-started)/1000)} s`);
-  // Chase view, settled.
-  await p.evaluate(()=>{__debug.game.mode(0);__debug.game.light('day');});
+  // Chase view, settled, with only the picture showing (no HUD or stats over the cars).
+  await p.evaluate(()=>{
+   __debug.game.mode(0);__debug.game.light('day');
+   const canvas=__debug.renderer.domElement;
+   for(let e=canvas;e.parentElement;e=e.parentElement)for(const other of e.parentElement.children)if(other!==e&&!other.contains(canvas))other.style.visibility='hidden';
+  });
   await step(1.5);
   const read=()=>p.evaluate(()=>{advance(.05);const s=perf.snapshot(true).passes;return {main:s.main,shadow:s.shadow,far:s.far,mirror:s.mirror,fleet:window.__fleet?{...window.__fleet.info}:null,tier:quality.tier,tris:window.__fleet?.triangles??null};});
   const day=await read();
@@ -83,15 +87,18 @@ try{
    const close=await read();
    console.log('close',JSON.stringify(close.fleet));
    await p.screenshot({path:`${out}/fleet-close-high.jpg`,type:'jpeg',quality:90});
-   // The field 100-300 m up the road at night: four going away (tail lamps), three coming (head lamps).
+   // The field 100-300 m up the road, by day and at night: four going away, three coming.
    await p.evaluate(()=>{
     const d=__debug.drive,cars=__fleet.cars;
     [100,135,170,210,250,280,300].forEach((ahead,i)=>{
      const s=d.s+ahead,f=d.at(s),c=d.axleChord(s),coming=i>=4,u=coming?-d.laneAt(s):d.laneAt(s)-(i&1?3.5:0);
      Object.assign(cars[i],{visible:true,x:f.x-Math.sin(f.yaw)*u,y:f.y+Math.cos(f.yaw)*u,z:c.z,yaw:f.yaw+(coming?Math.PI:0),pitch:coming?-c.pitch:c.pitch,steer:0,brake:i===1,lights:true});
     });
-    __debug.game.light('night');
    });
+   await step(1);
+   console.log('far day',JSON.stringify((await read()).fleet));
+   await p.screenshot({path:`${out}/fleet-far-day.jpg`,type:'jpeg',quality:90});
+   await p.evaluate(()=>__debug.game.light('night'));
    await step(1.5);
    const far=await read();
    console.log('far night',JSON.stringify(far.fleet));
@@ -154,7 +161,7 @@ async function unit(){
  // Cars straight ahead of the camera, 6 m to 706 m from it.
  const place=list=>{fleet.hide();list.forEach((x,i)=>Object.assign(fleet.cars[i],{visible:true,x,y:0,z:0,yaw:0,pitch:0,roll:0,brake:i%2===1,color:0x2386ff,lights:true}));};
  const field=[0,4,9,30,60,100,200,400,700];
- for(const [tier,expect] of [['high',{near:2,mid:3,far:3,shown:8}],['low',{near:1,mid:4,far:2,shown:7}],['potato',{near:0,mid:3,far:4,shown:7}]]){
+ for(const [tier,expect] of [['high',{near:2,mid:3,far:3,shown:8}],['low',{near:1,mid:4,far:2,shown:7}],['potato',{near:0,mid:2,far:5,shown:7}]]){
   quality.tier=tier;
   place(field);
   fleet.update(camera,'day');
@@ -166,10 +173,12 @@ async function unit(){
   assert.equal(caster.visible,false,'casters draw only inside shadow passes');
  }
  // Lamps: nothing by day; heads, tails and pools at night.
- // Levels hold a little past their boundary (no flicker): 36 m stays mid on Potato after being mid.
- quality.tier='low';place(field);fleet.update(camera,'day');quality.tier='potato';fleet.update(camera,'day');
- assert.equal(fleet.info.mid,4,'hysteresis');
+ // Levels hold a little past their boundary (no flicker): mid at 66 m stays mid at 76 m; a new car there is far.
  quality.tier='high';
+ place([60]);fleet.update(camera,'day');assert.equal(fleet.info.mid,1);
+ fleet.cars[0].x=70;fleet.update(camera,'day');assert.equal(fleet.info.mid,1,'hysteresis');
+ place([70]);fleet.update(camera,'day');assert.equal(fleet.info.far,1);
+ quality.tier='high';place(field);
  const lamps=fleet.root.getObjectByName('Rival cars lamps');
  fleet.update(camera,'day');assert.equal(lamps.count,0,'no glow by day');
  fleet.update(camera,'golden');assert.equal(lamps.count,0,'no glow at golden hour');
