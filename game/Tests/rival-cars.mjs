@@ -32,7 +32,8 @@ try{
   await p.addInitScript(()=>{
    let fn,t=0;
    window.requestAnimationFrame=f=>{fn=f;return 1;};
-   window.animating=()=>fn?.name==='animate';
+   // The loader's own frame is `tick`; the bundle's names are minified.
+   window.animating=()=>Boolean(fn&&fn.name!=='tick'&&document.querySelector('#trial-clock'));
    window.advance=(seconds,hz=20)=>{for(let i=0;i<Math.max(1,Math.round(seconds*hz));i++){if(!t)t=performance.now();fn(t+=1000/hz);}return document.body.dataset.trial;};
   });
   const started=Date.now();
@@ -43,11 +44,13 @@ try{
   await p.evaluate(()=>advance(.2));
   if(n)await p.waitForFunction(()=>window.__fleet,null,{polling:200});
   await p.evaluate(async()=>{await window.__fleet?.ready;});
+  console.log(`${tier} ${n}: loaded on ${renderer} in ${Math.round((Date.now()-started)/1000)} s`);
   await p.keyboard.press('Enter');
   let state='';
   for(let i=0;i<40&&state!=='running';i++)state=await p.evaluate(()=>advance(.5));
   assert.equal(state,'running',`${tier} ${n}: the run started`);
   const step=s=>p.evaluate(s=>advance(s),s);
+  console.log(`${tier} ${n}: running after ${Math.round((Date.now()-started)/1000)} s`);
   // Chase view, settled.
   await p.evaluate(()=>{__debug.game.mode(0);__debug.game.light('day');});
   await step(1.5);
