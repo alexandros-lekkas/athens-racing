@@ -157,5 +157,7 @@ export function driverProfile(store,{rude}={}){
   flush(){if(dirty)save(true);},
  };
  globalThis.addEventListener?.('pagehide',()=>api.flush());
+ // A stored look with a part not yet earned (an edited file) drives the default part.
+ for(const key of Object.keys(PARTS))if(!api.unlocked(key,p.look[key]))p.look[key]=DEFAULT_LOOK[key];
  return api;
 }

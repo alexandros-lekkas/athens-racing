@@ -69,6 +69,9 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'crimson'}})).look.paint,'c
  const again=driverProfile(store);
  assert.equal(again.totals.runs,pr.totals.runs);assert.equal(again.look.finish,'matte');assert.ok(again.totals.distance>=50000);
 }
+// A stored look with a locked part loads with the default part.
+assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true,look:{paint:'lime',calipers:'black'}})})).look.paint,'obsidian');
+assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true,look:{paint:'lime',calipers:'black'}})})).look.calipers,'black');
 // No storage at all still works.
 {const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);assert.equal(medalFor(300),'author');}
 // Rooms: the wire keeps part ids only; the host relays known short strings.
