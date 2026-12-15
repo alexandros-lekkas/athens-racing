@@ -131,6 +131,28 @@ const SCENES={
       await g.context.close();
     }
   },
+  // Settings and its pages, by keys, pad and touch.
+  async pages(){
+    const g=await open('pages');
+    await g.page.click('#trial-open');await g.shot('main');
+    for(const pg of ['driving','controls','access']){
+      await g.page.click(`[data-page=${pg}]`);await g.shot(pg);
+      await g.key('Escape');
+    }
+    await g.shot('back-focus');
+    // Pad: down to Controls and in with A, then B back.
+    await g.page.evaluate(()=>{window.padOn=true;});
+    for(let i=0;i<7;i++)await g.btn(13);
+    await g.shot('pad-focus');await g.btn(0);await g.shot('pad-controls');await g.btn(1);await g.shot('pad-back');
+    await g.context.close();
+    const t=await open('pages-phone',{width:390,height:844,touch:true});
+    await t.page.tap('#trial-open');await t.shot('main');
+    await t.page.tap('[data-page=controls]');await t.shot('controls');
+    await t.context.close();
+    const l=await open('pages-laptop',{width:1366,height:768});
+    await l.page.click('#trial-open');await l.shot('main');await l.page.click('[data-page=controls]');await l.shot('controls');
+    await l.context.close();
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);

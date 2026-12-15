@@ -7,7 +7,7 @@ import {modeSelect} from './mode-select.js';
 import {recordResult,currentStreak} from './results.js';
 import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
-import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
+import {SETTINGS,PAGES,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
 import {createLesson} from './lesson.js';
 
@@ -917,6 +917,8 @@ body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
  border-top:.13rem solid #b7ccde6b;padding-top:2.4rem;font:700 2rem/1 var(--face);color:#e0e9f4}
 #trial-pad-preview span{display:flex;align-items:center;gap:.8rem}
 #trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .body{flex:0 0 27rem;margin-left:auto}
+#trial .list .row.link .ar{visibility:visible;opacity:.5}
+#trial .list .row.link:focus-within .ar{opacity:1}
 #trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .opts{justify-content:space-between}
 #trial-settings .row:is([data-id=pedals],[data-id=padLabels]) .ar{margin:0}
 #trial #trial-settings.setup .row{padding-right:3rem}
@@ -1117,6 +1119,7 @@ const ICONS={
 };
 // Drawn choices for a setting's values: the time of day as a sun, a low sun,
 // a half-set sun with a star, a crescent moon.
+ICONS.access=`<circle cx="12" cy="12" r="10" ${LINE} stroke-width="2.2"/><circle cx="12" cy="6.6" r="1.9"/><path d="M6.4 9.4h11.2v2.2h-3.9v3l2.1 5.2-2.1.8-1.7-4.4-1.7 4.4-2.1-.8 2.1-5.2v-3H6.4z"/>`;
 ICONS.phone='<path d="M6.500 1.500h11v21h-11z" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M10 18.500h4v2h-4z"/>';
 ICONS.silent='<path d="M1 8h4l6-5v18l-6-5H1zM13 9l2-2 3 3 3-3 2 2-3 3 3 3-2 2-3-3-3 3-2-2 3-3z"/>';
 const carGlyph='<path d="M4 10l2-5h12l2 5 2 2v6h-3v-2H5v2H2v-6zm3-3-1 3h12l-1-3zM5 12v2h14v-2z" fill-rule="evenodd"/>';
@@ -1220,6 +1223,8 @@ function countSvg(){
 // (Tools/play.js re-applies the keys physically held). hooks.sound(name)
 // plays an interface sound. hooks.game carries optional live handles: motor,
 // drive, ghost, ambience, light(name), lightName(), isDay(), mode(value?), mute(value).
+// Rows are data: a scale gets a gauge, a list its choices as plates.
+const settingRow=r=>`<button class="item row" data-id="${r.id}"><span class="id">${CHOICES[r.id]?'':ico(r.id==='padLabels'||r.id==='pedals'?'controls':ICONS[r.id]?r.id:'settings')}<span class="n">${r.label}</span></span><span class="body"><span class="opts"></span></span></button>`;
 export function trialMenu(course,onReset,hooks={}){
   const game=hooks.game??{};
   const recoverHits=game.drive?.world?.recoverHits??20;
@@ -1262,8 +1267,8 @@ export function trialMenu(course,onReset,hooks={}){
 
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
-  let setup=false,asked=settings.padReady;
-  const rows=[...SETTINGS.filter(r=>!r.hidden),ghostRow];
+  let setup=false,asked=settings.padReady,settingsPage=null;
+  const rows=[...SETTINGS.filter(r=>!r.hidden&&!r.page),ghostRow,...SETTINGS.filter(r=>!r.hidden&&r.page)];
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
       (label!=='Best'||ghosts.best)&&(label!=='Last'||ghosts.recent[0]));
@@ -1328,14 +1333,13 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen dark" id="trial-settings" style="--rows:${rows.length+1}">
  ${head('settings','<h2>Settings</h2>')}
  <div class="list sheet">
- ${rows.map(r=>{
-   // Rows are data: a scale gets a gauge, a list its choices as plates.
-   return `<button class="item row" data-id="${r.id}"><span class="id">${CHOICES[r.id]?'':ico(r.id==='padLabels'||r.id==='pedals'?'controls':ICONS[r.id]?r.id:'settings')}<span class="n">${r.label}</span></span><span class="body"><span class="opts"></span></span></button>`;
- }).join('')}
+ ${rows.filter(r=>!r.page).map(settingRow).join('')}
  <label class="item field" id="trial-goal"><span class="id">${ico('target')}<span class="n">Target</span></span><span class="value"><i class="ar" data-adjust="-1">${icon('left')}</i><input aria-label="Target time" id="trial-target" placeholder="none" autocomplete="off" spellcheck="false" maxlength="10" inputmode="decimal"><i class="ar" data-adjust="1">${icon('right')}</i></span><span class="body"></span></label>
+ ${PAGES.map(pg=>`<button class="item row link" data-page="${pg.id}"><span class="id">${ico(pg.icon)}<span class="n">${pg.label}</span></span><span class="body"><span class="opts"><i class="ar next">${icon('right')}</i></span></span></button>`).join('')}
+ ${rows.filter(r=>r.page).map(settingRow).join('')}
  </div>
  <div id="trial-pad-preview" hidden></div>
- <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Controls')}${plate('lesson','start','Lesson')}<button class="item act" id="trial-back">${back}</button></div>
+ <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Buttons')}${plate('lesson','start','Lesson')}<button class="item act" id="trial-back">${back}</button></div>
 </div>
 <div class="screen" id="trial-confirm"><i class="wedge"></i><i class="stripe"></i>
  ${head('warn','<h2 id="trial-ask"></h2>')}
@@ -1385,6 +1389,7 @@ export function trialMenu(course,onReset,hooks={}){
   const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
+  layoutRows();
   // Screens other modules add, all through addScreen(name, spec) below
   // (Tools/replay-screen.js, Tools/garage.js): name -> spec.
   const added={},runListeners=new Set();
@@ -1648,7 +1653,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(added[view]?.prompts)set=added[view].prompts(item)??set;
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
     if(view==='settings'){
-      if(item?.matches('.act'))set='actions';
+      if(item?.matches('.act,.link'))set='actions';
       if(item?.matches('.field'))set='goal';
       if(item?.dataset.id==='volume')set=settings.mute?'muted':'volume';
     }
@@ -1703,6 +1708,12 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function leave(){
     if(!overlay)return false;
+    // A settings page goes back to the main settings, on its link.
+    if(overlay==='settings'&&settingsPage&&!setup){
+      sound('move');
+      const from=settingsPage;setPage(null,screens.settings.querySelector(`[data-page=${from}]`));
+      return true;
+    }
     if(overlay==='confirm'&&offer)resolveOffer('kept');
     sound('move');
     // An unreadable target is put back as it was rather than kept.
@@ -2009,7 +2020,7 @@ export function trialMenu(course,onReset,hooks={}){
         if(quality==='potato')text='Auto · 540p';
         else if(globalThis.quality?.auto720)text='Auto · 720p';
       }
-      if(row.id==='quality')el.hidden=setup||globalThis.quality==null;
+      if(row.id==='quality')el.hidden=!rowShown(el);
       const reading=row.id==='volume'&&settings.mute?'Muted':text;
       const previous=readings.get(row);
       if(previous?.reading===reading&&previous.value===value)continue;
@@ -2051,6 +2062,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(arrow){if(touch)e.preventDefault();nudgeTarget(Number(arrow.dataset.adjust));return;}
     const row=e.target.closest('.row');
     if(!row)return;
+    if(row.dataset.page){sound('select');setPage(row.dataset.page);return;}
     if(touch&&row.dataset.id==='volume'&&settings.mute){
       settings.mute=false;
       saveSettings(settings,store);
@@ -2067,16 +2079,41 @@ export function trialMenu(course,onReset,hooks={}){
     setup=active;
     const screen=screens.settings;
     screen.classList.toggle('setup',active);
-    screen.style.setProperty('--rows',active?2:rows.length+1);
-    screen.querySelector('h2').textContent=active?'Controller':'Settings';
-    screen.querySelector('.blk').innerHTML=icon(active?'controls':'settings');
-    for(const row of screen.querySelectorAll('.row')){
-      row.hidden=active&&!['pedals','padLabels'].includes(row.dataset.id);
-    }
-    get('controls').hidden=active;
-    get('goal').hidden=get('back').hidden=active;
+    if(active)settingsPage=null;
+    layoutRows();
+    get('back').hidden=active;
     get('pad-preview').hidden=get('pad-done').hidden=!active;
     if(active)previewPad();
+  }
+  // Which rows the settings screen shows: the controller setup's two, a page's
+  // own rows, or the main rows and the page links.
+  function rowShown(el){
+    if(setup)return ['pedals','padLabels'].includes(el.dataset.id);
+    if(el.dataset.page)return !settingsPage;
+    const row=rows.find(r=>r.id===el.dataset.id);
+    if(row?.id==='quality'&&globalThis.quality==null)return false;
+    return (row?.page??null)===settingsPage;
+  }
+  function layoutRows(){
+    const screen=screens.settings,page=PAGES.find(p=>p.id===settingsPage);
+    let n=0;
+    for(const el of screen.querySelectorAll('.row'))if(!(el.hidden=!rowShown(el)))n++;
+    get('goal').hidden=setup||!!settingsPage;
+    // On a phone the plate opens the touch setup (Tools/touch-setup.js), so it shows there too.
+    get('controls').hidden=setup||settingsPage!=='controls';
+    get('lesson').hidden=setup||settingsPage!=='controls'||!!game.rooms?.active;
+    screen.style.setProperty('--rows',setup?2:n+(get('goal').hidden?0:1)+(settingsPage==='controls'?1:0));
+    screen.querySelector('h2').textContent=setup?'Controller':page?.label??'Settings';
+    screen.querySelector('.blk').innerHTML=icon(setup?'controls':page?.icon??'settings');
+  }
+  function setPage(id,focus){
+    settingsPage=id;
+    layoutRows();
+    if(visible()!=='settings')return;
+    renderSettings();
+    actions=listActions('settings');
+    focusOn(focus??actions[0]);
+    prompts('settings');
   }
   function previewPad(){
     const preview=get('pad-preview');
@@ -2108,7 +2145,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(!game.useRun(item.dataset.run))return;
     start();
   });
-  on('open',()=>enter('settings','trial-open'));
+  on('open',()=>{setPage(null);enter('settings','trial-open');});
   on('runs-open',()=>enter('runs','trial-runs-open'));
   on('history',e=>{
     const button=e.target.closest('[data-date]');
@@ -2123,7 +2160,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('online',()=>game.rooms.open());
   on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
-  on('psettings',()=>enter('settings','trial-psettings'));
+  on('psettings',()=>{setPage(null);enter('settings','trial-psettings');});
   on('skip-lesson',()=>{lessonEnd(true);retry(false);});
   on('lesson',()=>{if(game.rooms?.active)return;lessonOn=true;while(leave());retry(false);});
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
@@ -2346,6 +2383,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
+    if(row?.dataset.page){if(x>0)row.click();return;}
     if(row?.matches('.row'))change(row.dataset.id,x);
     else if(row?.matches('.field'))nudgeTarget(x,repeating);
     else if(ui==='menu'||ui==='modes'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);

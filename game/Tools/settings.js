@@ -44,21 +44,28 @@ export const SETTINGS = [
   // Kept for M, which mutes; Volume already covers it in the list.
   {id:'mute', label:'Sound', values:[false,true], format:v => v ? 'Off' : 'On', hidden:true},
   {id:'padReady',hidden:true,values:[false,true]},
-  {id:'pedals',label:'Gas & brake',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
-  {id:'padLabels',label:'Button labels',values:['auto','switch','xbox','ps'],
+  {id:'pedals',label:'Gas & brake',page:'controls',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
+  {id:'padLabels',label:'Button labels',page:'controls',values:['auto','switch','xbox','ps'],
     names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
-  {id:'stability', label:'DSC', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
+  {id:'stability', label:'DSC', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
   {id:'weather', label:'Weather', values:['clear','overcast','rain','storm'], names:{clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'}},
   // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.
-  {id:'damage', label:'Damage', hidden:true, values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
+  {id:'damage', label:'Damage', page:'driving', values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
     about:'Off keeps the collisions with no visible or mechanical damage. Cosmetic shows it only.'},
   // Effects lane (Tools/chase-camera.js shake, Tools/effects.js padRumble). Hidden for the same reason.
-  {id:'shake', label:'Camera shake', hidden:true, values:[1,.5,0], names:{1:'Full',0.5:'Low',0:'Off'},
+  {id:'shake', label:'Camera shake', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Low',0:'Off'},
     about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed.'},
-  {id:'vibration', label:'Vibration', hidden:true, values:[1,0], names:{1:'On',0:'Off'},
+  {id:'vibration', label:'Vibration', page:'controls', values:[1,0], names:{1:'On',0:'Off'},
     about:'The controller rumbles on kerbs, hits and wheelspin.'},
+];
+// Settings › Driving, Controls and Accessibility (feel lane): rows with a `page`
+// live on that page; the main page keeps the everyday rows and links to these.
+export const PAGES = [
+  {id:'driving', label:'Driving', icon:'stability'},
+  {id:'controls', label:'Controls', icon:'controls'},
+  {id:'access', label:'Accessibility', icon:'access'},
 ];
 export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', weather:'clear', damage:'full', shake:1, vibration:1};
 
