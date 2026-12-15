@@ -33,6 +33,7 @@ const STATES=(globalThis.GARAGE_STATES??[
  {name:'garage-veteran-phone',size:'phone',touch:true,storage:veteran,setup:open},
  {name:'garage-potato',size:'laptop',quality:'potato',storage:veteran,setup:open},
  {name:'garage-keys',size:'laptop',storage:veteran,setup:open,keys:['ArrowRight','ArrowRight','ArrowDown','ArrowRight']},
+ {name:'garage-pad-veteran',size:'laptop',storage:veteran,setup:pad},
  {name:'toast',size:'desktop',setup:()=>window.__debug.game.garage.toast(['gold'])},
  {name:'veteran-car',size:'desktop',storage:veteran},
  {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
