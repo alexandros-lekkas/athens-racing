@@ -1,0 +1,60 @@
+// The service worker (Tools/site/sw.js) on the packaged pages behind the local Worker:
+//  1. it installs after the first visit and saves the game page and every file it names;
+//  2. with the network off, /play still loads and a solo run starts and drives;
+//  3. online, a changed page is served fresh, never the saved one (no stale build after a release);
+//  4. a missing static file is retried, answered 404 and not saved.
+//   node Tests/offline.mjs   (npm run build first; uses port 9658)
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {startWorker} from './local-worker.mjs';
+
+const gpu=process.platform==='win32';
+const {base,stop}=await startWorker(9658);
+const browser=await chromium.launch({args:gpu?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const page_='.scratch/play-release/assets/play.html',original=fs.readFileSync(page_,'utf8');
+try{
+ const context=await browser.newContext({viewport:{width:960,height:540}});
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(180000);
+ const hash='#debug&quality=low&swdelay=500'+(gpu?'':'&norender');
+ await page.goto(base+'/play'+hash);
+ await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
+ await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000});
+ const saved=await page.waitForFunction(async()=>{
+  const pages=await (await caches.open('athens-pages-v1')).keys(),files=await (await caches.open('athens-static-v1')).keys();
+  return pages.length>=1&&files.length>=8&&{pages:pages.map(r=>new URL(r.url).pathname),files:files.length};
+ },null,{timeout:120000,polling:1000}).then(h=>h.jsonValue());
+ const named=new Set(original.match(/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js)/g));
+ assert.equal(saved.files,named.size,'every file the page names, and nothing else');
+ console.log('saved',JSON.stringify(saved));
+
+ // 2. Offline: the saved page and files, a run that starts and drives.
+ await context.setOffline(true);
+ const t0=Date.now();
+ await page.goto(base+'/play'+hash.replace('swdelay=500','swdelay=99999'));
+ await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
+ await page.waitForFunction(()=>['countdown','running'].includes(document.body.dataset.trial),null,{timeout:120000});
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
+ await page.keyboard.down('KeyW');await page.waitForTimeout(1500);await page.keyboard.up('KeyW');
+ const moved=await page.evaluate(()=>__debug.drive.speed);
+ assert.ok(moved>1,'drives offline (speed '+moved+')');
+ console.log('offline start to running',Date.now()-t0,'ms');
+ await context.setOffline(false);
+
+ // 3. A release: the page changes on the server; online, the new one is served.
+ fs.writeFileSync(page_,original.replace('<title>','<meta name="release-check" content="new"><title>'));
+ await new Promise(r=>setTimeout(r,1500));
+ await page.goto('about:blank');
+ await page.goto(base+'/play'+hash);
+ assert.equal(await page.evaluate(()=>document.querySelector('meta[name=release-check]')?.content),'new','the new page, not the saved one');
+ await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
+
+ // 4. A missing static file: retried, 404, not saved.
+ const missing=await page.evaluate(async()=>{const t=performance.now(),r=await fetch('/play/static/model-9-000000000000000000000000.bin');
+  return {status:r.status,ms:Math.round(performance.now()-t),saved:!!await (await caches.open('athens-static-v1')).match('/play/static/model-9-000000000000000000000000.bin')};});
+ assert.equal(missing.status,404);assert.ok(missing.ms>=4000,'retried before giving up ('+missing.ms+' ms)');assert.equal(missing.saved,false);
+ assert.deepEqual(errors.filter(e=>!/Failed to fetch|NetworkError|ERR_INTERNET_DISCONNECTED/.test(e)),[]);
+ console.log('PASS offline',JSON.stringify(missing));
+}finally{fs.writeFileSync(page_,original);await browser.close();stop();}

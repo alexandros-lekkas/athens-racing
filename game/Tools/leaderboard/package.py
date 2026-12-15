@@ -71,7 +71,12 @@ desc = 'Race 10.3 km along the Athens coast. Play in your browser with touch con
 meta = {'twitter:card': 'player', 'twitter:site': '@aflekkas_', 'twitter:title': title, 'twitter:description': desc, 'twitter:image': url+'/cover.jpg', 'twitter:player': url+'/embed', 'twitter:player:width': '800', 'twitter:player:height': '450', 'og:title': title, 'og:type': 'website', 'og:url': url, 'og:image': url+'/cover.jpg', 'og:description': desc}
 tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}" content="{v}">\n' for k, v in meta.items())
 (base/'assets/play.html').write_text((assets/'embed.html').read_text().replace('<style>', tags+'<style>', 1))
-(base/'assets/_headers').write_text("""/play/static/*
+# Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /, /play and
+# /play/embed. It is revalidated on every check so a new release reaches it at once.
+(base/'assets/sw.js').write_text(Path('Tools/site/sw.js').read_text())
+(base/'assets/_headers').write_text("""/sw.js
+  Cache-Control: no-cache
+/play/static/*
   Cache-Control: public, max-age=31536000, immutable
 /play
   Referrer-Policy: no-referrer

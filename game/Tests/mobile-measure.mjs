@@ -10,8 +10,8 @@
 // frame intervals say nothing about a phone's GPU. The time each frame's script takes under the
 // CPU throttle does carry over, and so do the download, the load steps and the memory figures.
 import {chromium} from 'playwright';
-import {mkdirSync,writeFileSync,rmSync,existsSync} from 'node:fs';
-import {spawn,execFileSync} from 'node:child_process';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {startWorker} from './local-worker.mjs';
 
 const args=process.argv.slice(2),flag=(name,fallback)=>{const i=args.indexOf('--'+name);return i<0?fallback:args[i+1];};
 const label=args[0]&&!args[0].startsWith('--')?args[0]:'run';
@@ -147,19 +147,9 @@ async function measure(browser,id){
  return {device:d.name,emulated:{viewport:[d.width,d.height],dpr:d.dpr,cpuThrottle:d.cpu,cores:d.cores,deviceMemory:d.memory??null,network,userAgent:d.ua},runs};
 }
 
-// The packaged pages behind the local Worker (as tests/leaderboard.mjs), torn down at the end.
-let server=null;
-if(serve){
- const dir='.scratch/play-release',state='.scratch/mobile/state',win=process.platform==='win32';
- if(!existsSync(dir+'/wrangler.json'))throw new Error('run npm run build first');
- rmSync(state,{recursive:true,force:true});
- const quiet={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
- execFileSync('npx',['wrangler','d1','execute','DB','--local','--persist-to',state,'-c',dir+'/wrangler.json','--file','Tools/leaderboard/schema.sql'],{stdio:'ignore',env:quiet,shell:win});
- server=spawn('npx',['wrangler','-c',dir+'/wrangler.json','dev','--port','9658','--ip','127.0.0.1','--persist-to',state,'--show-interactive-dev-session=false'],{env:quiet,stdio:'ignore',shell:win,detached:!win});
- for(let i=0;;i++){try{if((await fetch(base+'/play')).ok)break;}catch{}if(i>120)throw new Error('wrangler dev did not start');await new Promise(r=>setTimeout(r,500));}
-}
-const stopServer=()=>{if(!server)return;try{process.platform==='win32'?execFileSync('taskkill',['/pid',String(server.pid),'/T','/F'],{stdio:'ignore'}):process.kill(-server.pid);}catch{}server=null;};
-process.on('exit',stopServer);
+// The packaged pages behind the local Worker, torn down at the end.
+const worker=serve?await startWorker(9658):null;
+const stopServer=()=>worker?.stop();
 const browser=await chromium.launch(gpu?{args:['--ignore-gpu-blocklist','--enable-precise-memory-info']}:
  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info']});
 const results={label,base,hash,at:new Date().toISOString()};
