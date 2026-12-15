@@ -32,13 +32,16 @@ const STEP=1/120;
 }
 
 // Two simulated browsers. `lag` in ms, `jitter` in ms, `loss` 0..1.
-function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
+function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7,burst=false,skew=0}){
   let r=seed;const rand=()=>((r=(r*16807)%2147483647)-1)/2147483646;
+  // Bursty loss (two-state Gilbert model) as on Wi-Fi, and uneven latency each way.
+  let bad=false;
+  const lost=()=>{if(!burst)return rand()<loss;bad=bad?rand()>.3:rand()<.05;return rand()<(bad?.8:.02);};
   const cars=[a,b].map((spec,i)=>{
     const drive=new Drive(course.points);
-    drive.s=spec.s;drive.offset=spec.offset;drive.speed=drive.wheelSpeed=spec.speed;
-    const view=remoteCars(),inbox=[];
-    return {i,spec,drive,view,inbox,trace:[],jumps:0,maxJump:0,hits:0,dv:[0,0]};
+    drive.s=spec.s;drive.offset=spec.offset;drive.speed=drive.wheelSpeed=spec.speed;drive.relativeYaw=spec.yaw||0;
+    const view=remoteCars(),inbox=[],reports=[];
+    return {i,spec,drive,view,inbox,reports,trace:[],jumps:0,maxJump:0,hits:0,fresh:0,struck:0,dv:[0,0],firstHit:null};
   });
   let now=1e6; // room clock, ms
   for(const c of cars){
@@ -48,12 +51,14 @@ function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
         const p=c.view.at('o',now);
         return p?[{id:'o',...p}]:[];
       },
-      hit:h=>{c.hits++;c.dv[0]+=h.dvx;c.dv[1]+=h.dvy;}
+      hit:h=>{c.hits++;c.dv[0]+=h.dvx;c.dv[1]+=h.dvy;if(h.speed>.5){c.fresh++;c.firstHit??=now;}},
+      // Hit reports travel on the reliable channel: never lost, same latency.
+      send:(id,dvx,dvy)=>other.reports.push({at:now+lag+skew*(c.i?-1:1)+(rand()-.5)*2*jitter,dvx,dvy})
     });
     c.send=()=>{
       const d=c.drive,p=d.pose(),cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
-      if(rand()<loss)return;
-      other.inbox.push({at:now+lag+(rand()-.5)*2*jitter,pose:[0,p.x,p.y,p.z,p.yaw,p.pitch,0,p.s,
+      if(lost())return;
+      other.inbox.push({at:now+lag+skew*(c.i?-1:1)+(rand()-.5)*2*jitter,pose:[0,p.x,p.y,p.z,p.yaw,p.pitch,0,p.s,
         p.speed*cy-p.lateral*sy,p.speed*sy+p.lateral*cy,p.yawRate,0,Math.round(now)&65535]});
     };
   }
@@ -63,6 +68,8 @@ function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
     for(const c of cars){
       for(const m of c.inbox.filter(m=>m.at<=now).sort((x,y)=>x.at-y.at))c.view.update('o',m.pose,now);
       c.inbox=c.inbox.filter(m=>m.at>now);
+      for(const m of c.reports.filter(m=>m.at<=now))if(c.contact.struck('o',m.dvx,m.dvy)){c.struck++;c.dv[0]-=m.dvx;c.dv[1]-=m.dvy;c.firstHit??=now;}
+      c.reports=c.reports.filter(m=>m.at>now);
       const before=c.drive.pose();
       c.drive.tick(STEP,c.spec.control(c.drive,k*STEP));
       const after=c.drive.pose();
@@ -70,8 +77,10 @@ function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
       const v=Math.max(Math.hypot(before.speed,before.lateral),Math.hypot(after.speed,after.lateral));
       const extra=Math.hypot(after.x-before.x,after.y-before.y)-v*STEP;
       c.maxJump=Math.max(c.maxJump,extra);
-      if(extra>.05)c.jumps++;
-      c.trace.push({t:k*STEP,s:after.s,offset:c.drive.offset,speed:after.speed,yawRate:after.yawRate,x:after.x,y:after.y,yaw:after.yaw});
+      // The old road-edge barrier (no contact world here) sets the car back by itself.
+      if(extra>.05&&!c.drive.onEdge&&!c.wasOnEdge)c.jumps++;
+      c.wasOnEdge=c.drive.onEdge;
+      c.trace.push({edge:c.drive.onEdge,t:k*STEP,s:after.s,offset:c.drive.offset,speed:after.speed,yawRate:after.yawRate,x:after.x,y:after.y,yaw:after.yaw});
       if(k%6===c.i*3)c.send();
     }
   }
@@ -82,7 +91,7 @@ function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7}){
     const o=overlap(p,q);
     if(o){deepest=Math.max(deepest,o.depth);overlapped++;}
   }
-  return {cars,deepest,overlapped:overlapped*STEP};
+  return {cars,deepest,overlapped:overlapped*STEP,firstOverlap:cars[0].trace.findIndex((p,k)=>overlap(p,cars[1].trace[k]))};
 }
 // Hold a lane and a speed.
 const pilot=(lane,target,brakeAt=Infinity)=>(d,t)=>{
@@ -138,5 +147,52 @@ const metrics={};
   metrics.spawnOverlap={hits:[A.hits,B.hits]};
   assert.equal(A.hits+B.hits,0,'overlapping spawns never collide');
 }
+// 5. Randomised encounters: speeds, angles, offsets, braking, bursty loss and uneven lag.
+//    Reported as rates and percentiles; asserted against loose ceilings.
+{
+  const N=+(process.argv.find(a=>a.startsWith('--sweep='))?.slice(8)??40);
+  let seed=1234567;const rand=()=>((seed=(seed*16807)%2147483647)-1)/2147483646;
+  const rows=[];
+  for(let n=0;n<N;n++){
+    // Contact comes 0.8 to 1.6 s after the start, as in a real race (never straight after a spawn).
+    const vA=10+rand()*45,vB=rand()*Math.max(0,vA-6),ahead=7+(vA-vB)*(.8+rand()*.8);
+    const side=(rand()*2-1)*1.7,yaw=(rand()*2-1)*.5,brakeAt=rand()<.35?.2+rand()*.8:Infinity;
+    const lag=40+rand()*160,skew=(rand()*2-1)*40;
+    const hold=(d,t)=>({steer:0,throttle:t<brakeAt&&d.speed<vB?.6:0,brake:t>brakeAt?1:0});
+    const res=race({seconds:3.5,lag,jitter:lag*.3,skew,burst:true,seed:1+n*7919,
+      a:{s:S,offset:L,speed:vA,control:pilot(L,vA)},b:{s:S+ahead,offset:L-side,speed:vB,yaw,control:hold}});
+    const [A,B]=res.cars;
+    const k0=res.firstOverlap;
+    let turn=0;
+    // Heading change of the unsteered car in the second after contact (NaN if it also met the barrier).
+    if(k0>=0){for(const c of [B]){const y0=c.trace[Math.max(0,k0-12)].yaw;for(let k=k0;k<Math.min(c.trace.length,k0+120);k++){if(c.trace[k].edge){turn=NaN;break;}turn=Math.max(turn,Math.abs(Math.atan2(Math.sin(c.trace[k].yaw-y0),Math.cos(c.trace[k].yaw-y0))));}}}
+    const both=(A.fresh>0)+(B.fresh>0);
+    const imbalance=A.hits+A.struck&&B.hits+B.struck?Math.hypot(A.dv[0]+B.dv[0],A.dv[1]+B.dv[1])/Math.max(.5,Math.hypot(...A.dv),Math.hypot(...B.dv)):null;
+    if(process.env.DEBUG&&(res.deepest>1||rows.length<0))console.log('PT',JSON.stringify({vA:+vA.toFixed(1),vB:+vB.toFixed(1),side:+side.toFixed(2),yaw:+yaw.toFixed(2),brake:brakeAt<9,lag:+lag.toFixed(0),deep:+res.deepest.toFixed(2),freshA:A.fresh,freshB:B.fresh,struck:A.struck+B.struck}));
+    // Drove through: the order along the road swapped while the two were in line.
+    let through=false;
+    for(let k=1;k<A.trace.length;k++){
+      const d0=B.trace[k-1].s-A.trace[k-1].s,d1=B.trace[k].s-A.trace[k].s;
+      if(Math.sign(d0)!==Math.sign(d1)&&Math.abs(B.trace[k].offset-A.trace[k].offset)<1.5)through=true;
+    }
+    rows.push({touched:k0>=0,through,deepest:res.deepest,phantom:k0<0&&(A.fresh||B.fresh)>0,oneSided:both===1,
+      reconciled:(A.struck+B.struck)>0,turn:turn*180/Math.PI,imbalance,jumps:A.jumps+B.jumps,closing:vA-vB});
+  }
+  const pct=(xs,q)=>{const v=xs.filter(Number.isFinite).sort((a,b)=>a-b);return v.length?+v[Math.min(v.length-1,Math.floor(q*v.length))].toFixed(3):null;};
+  const t=rows.filter(r=>r.touched);
+  metrics.sweep={encounters:N,touched:t.length,
+    passThrough:t.filter(r=>r.through).length,deepOver1m:t.filter(r=>r.deepest>1).length,overlapP50:pct(t.map(r=>r.deepest),.5),overlapP99:pct(t.map(r=>r.deepest),.99),
+    phantom:rows.filter(r=>r.phantom).length,oneSided:t.filter(r=>r.oneSided).length,reconciled:rows.filter(r=>r.reconciled).length,
+    turnDegP50:pct(t.map(r=>r.turn),.5),turnDegP99:pct(t.map(r=>r.turn),.99),
+    // A tap (under 10 m/s closing) against a hard hit.
+    tapTurnDegMax:pct(t.filter(r=>r.closing<10).map(r=>r.turn),1),tapCount:t.filter(r=>r.closing<10&&Number.isFinite(r.turn)).length,
+    imbalanceP50:pct(t.map(r=>r.imbalance),.5),imbalanceP99:pct(t.map(r=>r.imbalance),.99),jumps:rows.reduce((a,r)=>a+r.jumps,0)};
+  const m=metrics.sweep;
+  if(process.env.DEBUG)console.log(m);
+  assert.equal(m.jumps,0,'no position jumps in any encounter');
+  assert.ok(m.passThrough<=Math.ceil(t.length*.05),`pass-through stays rare (${m.passThrough}/${t.length})`);
+  assert.ok(m.phantom<=Math.ceil(N*.01),`phantom hits stay rare (${m.phantom})`);
+  assert.ok(!(m.tapTurnDegMax>12),`a tap never turns an unsteered car more than 12° (${m.tapTurnDegMax})`);
+}
 if(report)console.log(JSON.stringify(metrics));
-console.log('PASS rear end, side swipe, bad network, overlapping spawn',JSON.stringify(metrics));
+console.log('PASS rear end, side swipe, bad network, overlapping spawn, randomised encounters',JSON.stringify(metrics));

@@ -35,11 +35,13 @@ const ECHO=.28;
 // to one another until they have been apart for this long (s).
 const CLEAR=.35;
 // Deeper than this and the overlap is a spawn or a network jump, not a crash.
-const BURIED=1.25;
+const BURIED=2.2;
 // Largest velocity change of one contact step (m/s); a 250 km/h closing speed gives about 40.
 const MAX_DV=16;
+// Largest yaw-rate change of one contact step (rad/s): a tap must never spin a car.
+const MAX_DW=.35;
 // Share of the rigid-body yaw kick the car keeps (tyres grip and resist the turn).
-const SPIN=.6;
+const SPIN=.4;
 
 const corners=(c,box)=>{
   const fx=Math.cos(c.yaw),fy=Math.sin(c.yaw),h=box.half,w=box.wide;
@@ -88,6 +90,9 @@ export function contactPairs(){
     ghost(id){const p=map.get(id);if(p){p.solid=false;p.clear=0;p.ex=p.ey=0;p.touching=false;}},
     ghostAll(){for(const id of map.keys())this.ghost(id);},
     sweep(ids){for(const id of map.keys())if(!ids.has(id))map.delete(id);},
+    // The other browser saw a hit we did not: assume their car took their kick, so our
+    // own late detection of the same overlap does not add a second one.
+    remote(id,dvx,dvy){const p=this.get(id);p.ex+=dvx;p.ey+=dvy;p.touching=true;},
     solid(id){return !!map.get(id)?.solid;},
     clear(){map.clear();}
   };
@@ -95,9 +100,9 @@ export function contactPairs(){
 
 // One physics step of contact between our car `me` and another car `o`.
 // `o.solid===false` (stale packets, a car being recovered) keeps the pair apart
-// as ghosts. `o.share` is our share of the collision, 0.5 for two live cars of
-// equal mass and up to 1 when the other car cannot respond (its driver paused
-// or idle), which then behaves like a parked car.
+// as ghosts. `o.share` is our share of the collision: 0.5 for two cars of equal
+// mass that each respond in their own browser, 1 for an obstacle that cannot move.
+// `pairs.remote(id,dvx,dvy)` records a hit the other browser saw and sent.
 // Returns null when nothing touches, else the change for OUR car:
 //   dvx, dvy  velocity change (m/s)      dw   yaw-rate change (rad/s)
 //   dx, dy    position correction (m)    speed  closing speed of a fresh hit (m/s), else 0
@@ -134,7 +139,7 @@ export function touch(me,o,pairs,dt,box=CAR,other=CAR){
     if(dv>MAX_DV){dvx*=MAX_DV/dv;dvy*=MAX_DV/dv;}
     // The impulse acts at the contact point: an off-centre hit turns the car.
     // Only a share of it, as the tyres resist; full rigid-body spin feels like ice.
-    dw=SPIN*(rx*dvy-ry*dvx)/box.inertia;
+    dw=Math.max(-MAX_DW,Math.min(MAX_DW,SPIN*(rx*dvy-ry*dvx)/box.inertia));
     if(share<1){pair.ex-=dvx;pair.ey-=dvy;}
     if(!pair.touching||-vn>1.5)speed=-vn;
   }
@@ -176,11 +181,15 @@ export function applyToDrive(drive,hit){
 //   others(step)  -> [{id,x,y,yaw,vx,vy,w,solid,share}] where the other cars are now
 //   enabled()     -> whether contact is on at all
 //   hit(h,o)      -> after a response was applied (sound, shake, telemetry)
+//   send(id,dvx,dvy) -> report a fresh hit to the other car's browser (optional)
+// `struck(id,dvx,dvy)` applies a hit the other browser reported and we missed.
 // A jump of our own car (tow, reset, recovery, a grid move) makes every pair a
 // ghost again until it is clear; `ghosting` says so for the network.
-export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{}}){
+export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{},send=null}){
   const pairs=contactPairs(),base=drive.fixedStep,STEP=1/120;
   let last=null,ghostUntil=0,clock=0;
+  // Clock (s) of the last fresh hit with each car, seen here or reported from there.
+  const seen=new Map(),sent=new Map();
   drive.fixedStep=function(controls){
     base.call(this,controls);
     clock+=STEP;
@@ -192,11 +201,23 @@ export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{}}){
       const h=touch(me,o,pairs,STEP);
       if(!h)continue;
       applyToDrive(this,h);hit(h,o);
+      if(h.speed>.5&&Math.hypot(h.dvx,h.dvy)>.3){
+        if(send&&clock-(sent.get(o.id)??-1)>.3){sent.set(o.id,clock);send(o.id,h.dvx,h.dvy);}
+        seen.set(o.id,clock);
+      }else if(h.speed>0)seen.set(o.id,clock);
       me=driveState(this);
     }
     last=me;
   };
   return {pairs,get ghosting(){return clock<ghostUntil;},
+    // The other browser saw a hit this one missed: take the opposite kick now, once.
+    struck(id,dvx,dvy){
+      if(!enabled()||drive.finished||clock-(seen.get(id)??-1)<.4)return false;
+      seen.set(id,clock);
+      applyToDrive(drive,{dvx:-dvx,dvy:-dvy,dw:0,dx:0,dy:0});
+      pairs.remote(id,dvx,dvy);
+      return true;
+    },
     reset(){pairs.ghostAll();last=null;ghostUntil=clock+1;},
     detach(){drive.fixedStep=base;}};
 }

@@ -102,16 +102,26 @@ export function installRooms({trial,scene,exterior,T}){
         // Remote velocities come from the network: never faster than the car can go.
         const v=Math.hypot(p.vx,p.vy),k=v>85?85/v:1;
         list.push({id:player.id,x:p.x,y:p.y,yaw:p.yaw,vx:p.vx*k,vy:p.vy*k,w:Math.max(-6,Math.min(6,p.w)),
-          solid:p.solid&&!(p.flags&FLAG.ghost),share:p.flags&FLAG.paused?1:.5});
+          solid:solidCar(player,p),share:.5});
       }
       return list;
     },
-    hit(h){
+    hit(h,o){
       // Sound, shake and rumble come from the car's impact record. No time charge, no damage.
       const dv=Math.hypot(h.dvx,h.dvy);
       if((h.speed>.6||dv>.3)&&drive.world)drive.world.impact(drive,'car',dv,h.px,h.py,drive.pose().z+.45,'car');
-    }
+    },
+    send:(id,dvx,dvy)=>room?.sendHit(id,dvx,dvy)
   });
+  // A car you can hit: fresh packets, not ghosting after a reset or tow, not paused
+  // (a paused car would be a wall nobody can move), not finished or retired.
+  const solidCar=(player,p)=>p.solid&&!(p.flags&(FLAG.ghost|FLAG.paused))&&!player.time&&!player.retired;
+  // The other driver's browser saw a hit this one missed: take the opposite kick now.
+  function struck(from,dvx,dvy){
+    if(trial.state==='paused'||!contact.struck(from,dvx,dvy))return;
+    const pose=drive.pose();
+    drive.world?.impact(drive,'car',Math.hypot(dvx,dvy),pose.x,pose.y,pose.z+.45,'car');
+  }
   const body=new Map(),trim=new Map();
   exterior.traverse(o=>{
     if(!o.isMesh)return;
@@ -128,17 +138,27 @@ export function installRooms({trial,scene,exterior,T}){
       if(!trim.has(source))trim.set(source,source.clone());
       return trim.get(source);
     }
+    const meshes=[];
     car.traverse(o=>{
       if(!o.isMesh)return;
       // The third brake light and its housing share a mesh with two groups.
       const source=o.material;
       o.material=Array.isArray(source)?source.map(material):material(source);
+      meshes.push([o,o.material]);
     });
-    return {car,paint,index};
+    // Contact rooms draw a car you cannot hit (late packets, after a reset, paused,
+    // finished) as a pale shell in its paint, like the solo ghost.
+    const ghost=new T.MeshBasicMaterial({color:PAINTS[index],transparent:true,opacity:.3,depthWrite:false});
+    let pale=false;
+    const fade=on=>{
+      if(on===pale)return;pale=on;
+      for(const [mesh,mat] of meshes)mesh.material=on?(Array.isArray(mat)?mat.map(()=>ghost):ghost):mat;
+    };
+    return {car,paint,index,fade,dispose(){ghost.dispose();paint.dispose();}};
   }
   function clean(){
-    for(const [id,{car,paint,index}] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===index)){
-      scene.remove(car);paint.dispose();cars.delete(id);
+    for(const [id,entry] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===entry.index)){
+      scene.remove(entry.car);entry.dispose();cars.delete(id);
     }
     for(const id of [...tracks.ids()])if(!room?.round||!room.players.some(p=>p.id===id&&!p.away))tracks.delete(id);
     if(!room){for(const m of trim.values())m.dispose();trim.clear();}
@@ -214,6 +234,7 @@ export function installRooms({trial,scene,exterior,T}){
       lobby(){trial.menu();open();},
       pose(id,pose,now){tracks.update(id,pose,now);},
       react(id,r){show.react(id,r);},
+      hit(from,dvx,dvy){struck(from,dvx,dvy);},
       checks
     },same);
     render();
@@ -280,6 +301,7 @@ export function installRooms({trial,scene,exterior,T}){
       const {car}=entry;
       // Ghost rooms hide a car sitting on top of ours (the shared grid spot). Contact rooms always draw it.
       car.visible=room.contact&&!room.spectator?!b.stale||Math.hypot(b.x-p.x,b.y-p.y)>4.7:Math.hypot(b.x-p.x,b.y-p.y)>4.7;
+      entry.fade(!!room.contact&&!solidCar(player,b));
       if(car.visible){
         car.position.set(b.x,b.z+.012,b.y);
         car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');

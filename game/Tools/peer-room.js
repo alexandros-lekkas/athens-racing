@@ -244,6 +244,7 @@ export class PeerRoom {
     if(m instanceof ArrayBuffer)return this.motion(m,player);
     if(m.type==='ping')return peer.post({type:'pong',sent:m.sent,now:this.now()});
     if(m.type==='react')return this.react(m.r,player);
+    if(m.type==='hit')return this.hit(m,player);
     if(m.type==='ready'&&!this.round&&player.ready!==!!m.ready){
       // One toggle every quarter second: each one sends the roster to everyone.
       if(performance.now()-(this.toggles.get(player.id)||0)<250)return;
@@ -341,6 +342,7 @@ export class PeerRoom {
     }
     if(m.type==='go'&&m.round===this.round&&Number.isFinite(m.at)){this.goAt=m.at;this.hooks.checks?.start?.(m.at);}
     if(m.type==='react'&&this.players.some(p=>p.id===m.id))this.reaction(m.id,m.r);
+    if(m.type==='hit'&&m.to===this.id&&this.players.some(p=>p.id===m.from))this.struck(m);
     if(m.type==='transfer'&&this.upstream===peer&&this.players.some(p=>p.id===m.next)){
       // The host is leaving on purpose and names the next host.
       this.handover=m.next;peer.close();
@@ -479,6 +481,31 @@ export class PeerRoom {
     this.reaction(player.id,r);
   }
   reaction(id,r){if(Number.isInteger(r)&&r>=0&&r<REACTIONS)this.hooks.react?.(id,r);}
+  // Contact both sides agree on: a fresh hit this browser detected goes to the other
+  // driver, whose browser applies the opposite kick if it missed the overlap itself.
+  // dvx, dvy: the change this browser gave its own car (m/s, ground frame).
+  sendHit(to,dvx,dvy){
+    if(!this.round||!this.contact)return;
+    const m={type:'hit',round:this.round,to,dvx,dvy,at:this.now()};
+    if(this.leader)this.hit(m,this.me);else this.upstream?.post(m);
+  }
+  // Host: check and route a hit report.
+  hit(m,from){
+    if(!from||m.round!==this.round||!this.contact||typeof m.to!=='string'||m.to===from.id)return;
+    if(![m.dvx,m.dvy,m.at].every(Number.isFinite)||Math.hypot(m.dvx,m.dvy)>16)return;
+    const last=this.hitAt?.get(from.id)||0;
+    if(performance.now()-last<60)return;
+    (this.hitAt??=new Map()).set(from.id,performance.now());
+    const out={type:'hit',from:from.id,to:m.to,dvx:m.dvx,dvy:m.dvy,at:m.at};
+    if(m.to===this.id)return this.struck(out);
+    for(const c of this.peers)if(c.id===m.to)c.post(out);
+  }
+  struck(m){
+    if(![m.dvx,m.dvy,m.at].every(Number.isFinite)||Math.hypot(m.dvx,m.dvy)>16)return;
+    // A report older than half a second would arrive as a kick out of nowhere.
+    const age=this.now()-m.at;
+    if(age<500&&age>-500)this.hooks.hit?.(m.from,m.dvx,m.dvy);
+  }
   motion(buffer,sender){
     const size=buffer.byteLength;
     if(!this.round||size<4+STRIDE||size>4+8*STRIDE||(size-4)%STRIDE||sender&&size!==4+STRIDE)return;
