@@ -2564,7 +2564,7 @@ export function trialMenu(course,onReset,hooks={}){
     // interface is still hidden.
     if(document.body.dataset.ready){
       const v=visible();
-      if(!v||root.contains(document.activeElement))unfocused=0;
+      if(!v||root.contains(document.activeElement)||document.body.hasAttribute('data-touch-setup'))unfocused=0;
       else if(++unfocused>2){unfocused=0;open(v);}
     }
     pollPad(dt);

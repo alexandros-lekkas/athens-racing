@@ -47,7 +47,8 @@ const CSS=`
 #touch-setup .acts button{font-size:16px}
 #touch-setup .done{background:#ff3b2f;font-size:20px}
 #touch-setup .done:active{background:#fff}
-#touch-setup.moving{background:none;place-items:start center;pointer-events:none}
+body[data-touch-setup] #trial{visibility:hidden}
+#touch-setup.moving{background:#070b1152;place-items:start center;pointer-events:none}
 #touch-setup.moving .panel{display:none}
 #touch-setup .finish{display:none;pointer-events:auto;margin-top:calc(54px + env(safe-area-inset-top));background:#ff3b2f;font-size:20px;padding:0 26px}
 #touch-setup.moving .finish{display:flex;position:relative;z-index:10}

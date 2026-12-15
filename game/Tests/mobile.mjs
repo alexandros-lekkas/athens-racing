@@ -101,7 +101,12 @@ try{
  await page.keyboard.press('Escape');await wait(300);
  assert.ok(await page.locator('#touch-setup').isHidden());assert.equal((await state()).view,'settings');
  assert.equal(await page.evaluate(()=>document.querySelector('[data-control=steer]').closest('#touch-drive').dataset.mode),'wheel');
- await tap('#trial-controls');await tap('#touch-setup [data-act=reset]');
+ // Keys reach it too: focus opens on the chosen mode, arrows move, Enter picks.
+ await tap('#trial-controls');await wait(400);
+ await page.keyboard.press('ArrowLeft');await wait(150);await page.keyboard.press('ArrowLeft');await wait(150);await page.keyboard.press('Enter');await wait(200);
+ assert.equal((await saved()).mode,'slider','keyboard picks a steering mode');
+ assert.equal(await page.evaluate(()=>document.activeElement?.closest('#touch-setup')!=null),true,'focus stays in the setup');
+ await tap('#touch-setup [data-act=reset]');
  assert.deepEqual(await saved(),{mode:'slider',sens:1,size:1,left:false,pos:{}});
  await tap('#touch-setup [data-act=done]');assert.ok(await page.locator('#touch-setup').isHidden());
  await tap('#trial-back');await tap('#trial-resume');assert.equal((await state()).state,'running');

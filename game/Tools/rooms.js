@@ -35,6 +35,7 @@ export function installRooms({trial,scene,exterior,T}){
   html[data-touch] #trial #trial-rooms input{width:55%;font-size:18px}
   html[data-touch] #trial #trial-rooms .item:focus .lab{font-size:22px}
   html[data-touch] #trial #trial-rooms .list .item{justify-content:space-between}
+  html[data-touch] #trial #trial-rooms .list+.tower{margin-top:7px}
   html[data-touch] #peer-key{font-size:32px;margin:0 0 8px}
   html[data-touch] #peer-status,html[data-touch] #peer-home small{font-size:14px;margin:10px}
   @media(max-aspect-ratio:5/4),(pointer:coarse){
