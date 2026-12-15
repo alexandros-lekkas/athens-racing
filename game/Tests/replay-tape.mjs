@@ -64,7 +64,7 @@ function drive(seconds,fps=60,{jumpAt=-1}={}){
   console.log(`10 min: ${result.n} samples, ${(bytes.length/1024).toFixed(1)} KB encoded, recorder ${(tape.data.byteLength/1024).toFixed(0)} KB buffer, ${per.toFixed(2)} µs/frame`);
   assert.ok(bytes.length<160*1024,'ten minutes under 160 KB: '+bytes.length);
   assert.ok(per<30,'recording under 30 µs a frame: '+per);
-  assert.equal(result.n,600*RATE+1);
+  assert.ok(result.n>=600*RATE+1&&result.n<=600*RATE+2,'one sample every 50 ms plus the line: '+result.n);
   assert.equal(result.events.filter(e=>e.type==='impact').length,1);
 }
 

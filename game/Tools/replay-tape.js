@@ -49,7 +49,7 @@ export class Tape {
     this.reset();
   }
   reset(){
-    this.n=0;this.events=[];this.on=false;this.prevT=-1;this.meta=null;
+    this.n=0;this.events=[];this.on=false;this.prevT=-1;this.meta=null;this.cut=false;
     this.seen=null;this.lastS=null;
   }
   // drive: the Drive; meta: anything to keep with the run (paint, light...).
@@ -70,7 +70,8 @@ export class Tape {
   }
   frame(drive,p,brake=0,throttle=0){
     if(!this.on)return;
-    const t=Tape.physical(drive);
+    // Physical time never runs back (the trial clears penaltyDue at the line).
+    const t=Math.max(Tape.physical(drive),this.prevT);
     if(!(t>=0))return;
     const c=this.cur,f=drive.at(p.s),chord=drive.axleChord(p.s);
     c[0]=p.s;c[1]=drive.offset;c[2]=wrap(p.yaw-f.yaw);c[3]=p.z-chord.z;
@@ -87,8 +88,10 @@ export class Tape {
     const jump=this.lastS!=null&&Math.abs(p.s-this.lastS)>Math.max(8,Math.abs(p.speed)*.5+4);
     this.lastS=p.s;
     this.poll(drive,t);
+    // A jump between two samples still marks the next one.
+    if(jump)this.cut=true;
+    if(this.cut)c[21]|=CUT;
     if(this.prevT<0||jump){
-      if(jump)c[21]|=CUT;
       while(this.n<=t*RATE+1e-9)this.push(c,c,1);
     }else{
       const a=this.prevT,span=t-a;
@@ -114,7 +117,8 @@ export class Tape {
       else v=a[k]+(b[k]-a[k])*u;
       this.data[o+k]=Math.round(v*scale);
     }
-    if(b[21]&CUT&&u>=1)b[21]&=~CUT;
+    // One sample carries the jump; the ones after it blend again.
+    if(this.data[o+21]&CUT){this.cut=false;a[21]&=~CUT;b[21]&=~CUT;}
     this.n++;
   }
   // Sparse events, by serial number, each stamped with physical seconds.
@@ -167,6 +171,8 @@ export class Tape {
   end(drive,p,extra={}){
     if(!this.on)return null;
     this.frame(drive,p);
+    // The line itself: one more sample unless the last one already is the line.
+    if(this.n&&this.data[(this.n-1)*WIDTH]!==Math.round(p.s*100))this.push(this.cur,this.cur,1);
     this.on=false;
     Object.assign(this.meta,extra,{end:Tape.physical(drive),finish:drive.s});
     return this.snapshot();

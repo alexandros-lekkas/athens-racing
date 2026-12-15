@@ -41,10 +41,11 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     }
   }
   // time: the official time (s). record: a new best. practice: not a whole run.
-  function finish(time,date,record,practice){
+  // raw: the time without the trial's hit and recovery fees.
+  function finish(time,date,record,practice,raw=time){
     if(!recording)return;
     recording=false;
-    const run=tape.end(drive,drive.pose(),{ms:Math.round(time*1000),date,practice:!!practice});
+    const run=tape.end(drive,drive.pose(),{ms:Math.round(time*1000),fees:Math.round((time-raw)*1000),date,practice:!!practice});
     if(!run||run.n<2)return;
     tapes.last=run;
     for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=false;}

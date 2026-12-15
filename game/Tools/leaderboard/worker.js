@@ -8,6 +8,7 @@ import {relayServers} from './relay.js';
 //   GET  /play/api/scores[?ms=N]  the top 20, and the rank a time of N ms would take
 //   POST /play/api/scores         {name, ms, sectors, device, build}
 //   POST /play/api/perf           anonymous performance summaries (perf.js)
+//   POST /play/api/ghosts?id=ID   a run's tape; GET /play/api/ghosts/ID (ghost-store.js)
 //
 // Storage is Cloudflare D1 (schema.sql) on the Workers Free plan, whose daily
 // request and D1 quotas are hard caps: past them calls fail until 00:00 UTC
@@ -22,6 +23,7 @@ import {relayServers} from './relay.js';
 // Only the chosen name and the run are stored.
 import {TIERS} from '../settings.js';
 import {perfPost} from './perf.js';
+import {ghostApi,GHOST_ID} from './ghost-store.js';
 
 const gold=TIERS.find(t=>t.id==='gold').time;
 export const LIMITS={
@@ -79,7 +81,9 @@ export function checkRun(body){
   if(sectors[0]+sectors[1]+sectors[2]!==ms)return {error:'time'};
   if(!DEVICES.includes(device))return {error:'device'};
   const build=typeof body.build==='string'&&/^[\w.-]{0,40}$/.test(body.build)?body.build:'';
-  return {value:{name,key:nameKey(name),ms,sectors,device,build}};
+  // Optional: the id of this run's ghost (ghost-store.js), uploaded alongside.
+  const ghost=typeof body.ghost==='string'&&GHOST_ID.test(body.ghost)?body.ghost:null;
+  return {value:{name,key:nameKey(name),ms,sectors,device,build,ghost}};
 }
 
 // ---- HTTP --------------------------------------------------------------------------
@@ -90,7 +94,11 @@ const dayOf=now=>new Date(now).toISOString().slice(0,10);
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function hash(text){return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))).slice(0,32);}
 
-const TOP='SELECT name,device,ms FROM scores ORDER BY ms,id LIMIT ?';
+// A row's ghost is listed only once a ghost with that id has landed, with the
+// same time, and passed the check (ghost-store.js keeps top-20 ghosts alive).
+const TOP=`SELECT s.name,s.device,s.ms,g.id AS ghost FROM scores s
+  LEFT JOIN ghosts g ON g.id=s.ghost AND g.ms=s.ms AND g.verdict='ok' ORDER BY s.ms,s.id LIMIT ?`;
+const rows=top=>top.results.map(({ghost,...r})=>ghost?{...r,ghost}:r);
 const RANK='SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE ms<? LIMIT ?)';
 const rankFrom=row=>row&&row.n<LIMITS.rankScan?row.n+1:null;
 
@@ -139,6 +147,9 @@ async function api(request,env,ctx,url){
     if(request.method!=='POST')return json({error:'method'},405);
     return perfPost({request,url,db,now,day,hash,respond:json,salt:known=>daySalt(db,day,now,known)});
   }
+  // Ghosts: their own handler, limits and budget (ghost-store.js).
+  if(url.pathname==='/play/api/ghosts'||url.pathname.startsWith('/play/api/ghosts/'))
+    return ghostApi({request,url,env,ctx,db,now,day,hash,respond:json,limits:LIMITS,salt:known=>daySalt(db,day,now,known)});
   if(url.pathname!=='/play/api/scores')return json({error:'path'},404);
   const cache=env.CACHE??globalThis.caches?.default??null;
   const later=p=>ctx?.waitUntil?ctx.waitUntil(p):p;
@@ -149,7 +160,7 @@ async function api(request,env,ctx,url){
     const [top,budget]=await db.batch([
       db.prepare(TOP).bind(LIMITS.top),
       db.prepare('SELECT writes FROM budget WHERE day=?').bind(day)]);
-    const data={top:top.results,open:(budget.results[0]?.writes??0)<LIMITS.dailyWrites};
+    const data={top:rows(top),open:(budget.results[0]?.writes??0)<LIMITS.dailyWrites};
     if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
     return data;
   }
@@ -192,9 +203,9 @@ async function api(request,env,ctx,url){
     db.prepare(`INSERT INTO limits(client,day,minute,minute_count,day_count) VALUES(?,?,?,1,1)
       ON CONFLICT(client,day) DO UPDATE SET minute_count=CASE WHEN minute=excluded.minute THEN minute_count+1 ELSE 1 END,minute=excluded.minute,day_count=day_count+1`).bind(client,day,minute),
     db.prepare('INSERT INTO budget(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes').bind(day,LIMITS.writeCost),
-    db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created) VALUES(?,?,?,?,?,?,?)
-      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created
-      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now),
+    db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created,ghost) VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created,ghost=excluded.ghost
+      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now,r.ghost),
   ];
   if(posts%LIMITS.pruneEvery===0)steps.push(db.prepare(PRUNE).bind(LIMITS.maxRows));
   const results=await db.batch([...steps,
@@ -202,7 +213,7 @@ async function api(request,env,ctx,url){
     db.prepare(RANK.replace('ms<?','ms<(SELECT ms FROM scores WHERE name_key=? AND device=?)')).bind(r.key,r.device,LIMITS.rankScan),
     db.prepare(TOP).bind(LIMITS.top)]);
   const [best,rank,top]=results.slice(-3);
-  const data={top:top.results,open:writes+LIMITS.writeCost<LIMITS.dailyWrites};
+  const data={top:rows(top),open:writes+LIMITS.writeCost<LIMITS.dailyWrites};
   if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
   const stored=best.results[0]?.ms??r.ms;
   return json({...data,rank:rankFrom(rank.results[0]),ms:stored,improved:stored===r.ms});

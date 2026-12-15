@@ -4,6 +4,8 @@
 -- The leaderboard stores the chosen name and the run only. No IP address is stored: `limits`
 -- keys on a hash of the address with a salt that changes every UTC day and is
 -- deleted the day after.
+-- Existing databases (made before ghosts) need Tools/leaderboard/ghosts.sql once:
+--   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts.sql
 
 -- One row per name and device class: that name's best time on it.
 CREATE TABLE IF NOT EXISTS scores(
@@ -14,7 +16,8 @@ CREATE TABLE IF NOT EXISTS scores(
   ms INTEGER NOT NULL,           -- total time with penalties, milliseconds
   sectors TEXT NOT NULL,         -- JSON [s1, s2, s3] in ms, summing to ms
   build TEXT NOT NULL DEFAULT '',
-  created INTEGER NOT NULL       -- unix ms
+  created INTEGER NOT NULL,      -- unix ms
+  ghost TEXT                     -- the run's ghost id (ghosts.id), if it sent one
 );
 CREATE UNIQUE INDEX IF NOT EXISTS scores_name_device ON scores(name_key, device);
 CREATE INDEX IF NOT EXISTS scores_ms ON scores(ms);
@@ -105,3 +108,30 @@ CREATE TABLE IF NOT EXISTS perf_limits(
 
 -- Estimated D1 rows written by accepted perf posts per UTC day.
 CREATE TABLE IF NOT EXISTS perf_budget(day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
+
+-- ---- Ghosts (Tools/leaderboard/ghost-store.js) ----
+-- Run tapes for "race this ghost" links and the leaderboard. No address, user
+-- agent or name is stored with a ghost; rows go after 30 days unless the top
+-- list is showing them.
+CREATE TABLE IF NOT EXISTS ghosts(
+  id TEXT PRIMARY KEY,           -- 22-character random base64url id, made on the device
+  created INTEGER NOT NULL,      -- unix ms
+  expires INTEGER NOT NULL,      -- unix ms, created + 30 days
+  ms INTEGER NOT NULL,           -- the run's official time (tape meta.ms)
+  course TEXT NOT NULL DEFAULT '',
+  verdict TEXT NOT NULL,         -- ok | suspect (ghost-store.js plausible)
+  reasons TEXT NOT NULL DEFAULT '', -- comma-separated codes, e.g. speed,teleport
+  size INTEGER NOT NULL,         -- bytes
+  bytes BLOB NOT NULL            -- the tape (Tools/replay-tape.js)
+);
+CREATE INDEX IF NOT EXISTS ghosts_expires ON ghosts(expires);
+
+-- Ghost uploads per client per UTC day and minute (its own daily-salted hash).
+CREATE TABLE IF NOT EXISTS ghost_limits(
+  client TEXT NOT NULL, day TEXT NOT NULL,
+  minute INTEGER NOT NULL, minute_count INTEGER NOT NULL, day_count INTEGER NOT NULL,
+  PRIMARY KEY(client, day)
+);
+
+-- Estimated D1 rows written by accepted ghost uploads per UTC day.
+CREATE TABLE IF NOT EXISTS ghost_budget(day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
