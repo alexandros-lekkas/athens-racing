@@ -992,6 +992,20 @@ const water = `
     vec3 d = finiteUnit(ray);
     vec2 p = (ray + cameraPosition).xz;
     float t = seconds;
+    #ifdef SIMPLE_SEA
+    // Keep displaced waves, the actual shoreline and the daylight cycle.
+    // Two moving slope samples replace the layered surf and seabed shader.
+    vec2 ripple = slope(p*.8 + t*vec2(.6,-.25)) + .45*slope(p*3.1 - t*vec2(.3,1.4));
+    vec3 normal = normalize(vec3(.09*ripple.x,1.,.09*ripple.y));
+    float shore = shoreAt(p).x;
+    vec3 reflection = reflect(d,normal);
+    float edge = 1.-clamp(-dot(d,normal),0.,1.);
+    vec3 blue = mix(vec3(.04,.33,.32),vec3(.008,.094,.16),smoothstep(0.,32.,shore));
+    vec3 surface = mix(blue*(1.+.22*ripple.x),gradient(max(0.,reflection.y),.5),.74*pow(edge,4.));
+    surface += .35*sunLight*pow(clamp(dot(reflection,solar),0.,1.),95.);
+    surface = mix(surface,litFoam(.75,normal),1.-smoothstep(0.,.65+.28*ripple.y,abs(shore)));
+    return mix(airlight(d),surface*(1.-.62*seaDusk),clearAir(length(ray),cameraPosition.y,0.));
+    #else
     // Resolve the same slopes beyond the displaced mesh until individual
     // wavelengths become subpixel. Filter along each direction separately.
     vec4 crossPhase;
@@ -1260,6 +1274,7 @@ const water = `
     // Foam is lit, not luminous: grey at dusk, white by day.
     color = mix(color,white,foam);
     return mix(airlight(d), color, clearAir(range,cameraPosition.y,0.));
+    #endif
   }
 `;
 

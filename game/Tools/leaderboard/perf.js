@@ -54,9 +54,16 @@ export function checkPerf(body,country){
   if(typeof body.id!=='string'||!/^[0-9a-f]{32}$/.test(body.id))return {error:'id'};
   const memory=num(body.memory)?MEMORY.filter(m=>m<=body.memory).pop()??null:null;
   const t=body.timing??{};
-  const timing=JSON.stringify(validTiming({method:pick(t.method,['frame']),frames:int(t.frames,1200),
+  const tiers=['potato','low','medium','high','ultra'];
+  const change=body.tuning;
+  const tuning=change&&tiers.includes(change.from)&&tiers.includes(change.to)&&
+    ['offered','applied','timer','kept'].includes(change.choice)&&num(change.before)?
+    {from:change.from,to:change.to,choice:change.choice,height:int(change.height,16384),
+     target:int(change.target,16384),actual:optInt(change.actual,16384),
+     before:int(change.before,1000),after:optInt(change.after,1000)}:undefined;
+  const timing=JSON.stringify(validTiming({tuning,method:pick(t.method,['frame']),frames:int(t.frames,1200),
     rejected:['invalid','disjoint'].includes(t.rejected)?t.rejected:'',wall:real(t.wall,1000),callback:real(t.callback,1000),gpu:real(t.gpu,1000),
-    camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,['potato','low','medium','high','ultra']),height:int(t.height,16384),
+    camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,tiers),height:int(t.height,16384),
     pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000)}));
   const row={timing,
     build:typeof body.build==='string'&&/^[\w.-]{1,64}$/.test(body.build)?body.build.slice(0,16):'',   // the build id's first 16 characters
@@ -71,7 +78,7 @@ export function checkPerf(body,country){
     memory,
     viewport_w:int(body.vw,16384),viewport_h:int(body.vh,16384),
     dpr:real(body.dpr,8,2),
-    tier:pick(body.tier,['potato','low','medium','high','ultra']),
+    tier:pick(body.tier,tiers),
     tier_auto:flag(body.auto),
     resolution:pick(body.resolution,PERF_ENUMS.resolution),
     render_w:int(body.rw,16384),render_h:int(body.rh,16384),

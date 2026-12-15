@@ -382,7 +382,7 @@ TIERS.ultra={...TIERS.high,farShadowSize:2048,farShadowEvery:2,
 // well beyond stopping distance, trim decorative and secondary passes first.
 TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadowRange:14,
  farShadowSize:256,farShadowHalf:48,farShadowEvery:12,mirrorScale:.4,mirrorPeriod:240,
- sea:6,probe:32,probeEvery:0,particles:40,flora:{density:.16,reach:.4,limit:150},farCover:false,
+ sea:6,simpleSea:true,probe:32,probeEvery:0,particles:40,flora:{density:.16,reach:.4,limit:150},farCover:false,
  view:1200,town:420,dressing:240,small:160,townShadowDetail:20,
  mirror:{...TIERS.low.mirror,view:140,town:90,dressing:50,small:25,flora:20},
  probeCull:{...TIERS.low.probeCull,view:400,town:180,dressing:90,small:35,flora:40}};
@@ -850,6 +850,11 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   settings=s;
   limits.main={view:s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:s.flora.limit??Infinity};
   limits.mirror=s.mirror;limits.probe=s.probeCull;
+  if(sea?.material.isShaderMaterial&&!!sea.material.defines.SIMPLE_SEA!==!!s.simpleSea){
+   if(s.simpleSea)sea.material.defines.SIMPLE_SEA=1;
+   else delete sea.material.defines.SIMPLE_SEA;
+   sea.material.needsUpdate=true;
+  }
   mainSea=seaIndex(s.sea)??sea?.geometry.index;
   if(mainSea&&sea.geometry.index!==mainSea)sea.geometry.setIndex(mainSea);
   if(probe&&probe.width!==s.probe){probe.setSize(s.probe,s.probe);refreshProbe();}

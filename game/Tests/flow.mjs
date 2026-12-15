@@ -20,7 +20,7 @@ try{
   },true);
   const q=s=>document.querySelector(s);
   const snap=()=>({kmh:+q('aside b').textContent,clock:q('#trial-clock').textContent,state:document.body.dataset.trial,progress:q('progress').value,lights:q('#trial-lights').dataset.n});
-  window.advance=seconds=>{for(let i=0;i<seconds*30;i++){if(!n)n=performance.now();fn(n+=1000/30);}return snap();};
+  window.advance=(seconds,hz=30)=>{for(let i=0;i<seconds*hz;i++){if(!n)n=performance.now();fn(n+=1000/hz);}return snap();};
   // A standard pad the autopilot drives: stick and right trigger.
   const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
   window.pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons};window.padOn=false;
@@ -471,6 +471,24 @@ try{
  assert.ok(active,'launch control active after green');
  assert.ok(t100>4.0&&t100<4.75,'0-100 from the grid with launch control (the grid is downhill: 4.23 s here, 4.41 s on the level) '+t100);
  await p.keyboard.up('w');
+ assert.deepEqual(errors,[]);
+ // A slow solo run pauses for the timed offer. The new settings persist
+ // and the ten seconds after resuming supply a separate performance sample.
+ await load('norender&debug&quality=low&resolution=540');
+ const offerResult=await p.evaluate(()=>{
+  const samples=[];
+  window.report=(kind,data)=>{if(kind==='tuning')samples.push({...data});};
+  document.querySelector('#trial-start').click();
+  advance(4);
+  advance(12,20);
+  const view=document.body.dataset.view;
+  advance(11);
+  const saved=JSON.parse(localStorage.getItem('vouliagmeni.settings.v1'));
+  document.querySelector('#trial-resume').click();
+  advance(11);
+  return [view,saved.quality,saved.resolution,samples.at(-1)?.choice,samples.at(-1)?.after];
+ });
+ assert.deepEqual(offerResult,['confirm','potato','480','timer',30]);
  assert.deepEqual(errors,[]);
  console.log('flow ok');
 }finally{await b.close()}

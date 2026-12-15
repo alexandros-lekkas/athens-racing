@@ -73,7 +73,7 @@ function perfSession(){
  setTimeout(()=>{if(!loaded){loaded=true;post();}},60000);
  const check=()=>{if(!loaded&&s.frameMs!=null&&s.titleMs!=null){loaded=true;post();}};
  let sampleKey='',wall=0,callback=0,measured=0,invalid=false;
- const tiers=['low','medium','high','ultra'];
+ const tiers=['potato','low','medium','high','ultra'];
  const bin=x=>Math.round(x/100)*100;
  const fps=p=>{if(!s.frames)return null;const k=Math.ceil(s.frames*p);let c=0;for(let i=0;i<hist.length;i++){c+=hist[i];if(c>=k)return Math.round(40000/(i+.5))/10;}return null;};
  function post(final){
@@ -95,7 +95,11 @@ function perfSession(){
  }
  return {
   event(kind,data){
-   if(kind==='state'){
+   if(kind==='tuning'){
+    s.tuning={...data};dirty=true;
+    if(data.after!=null)later(post);
+   }
+   else if(kind==='state'){
     const next=data.state||'',quality=data.quality||'';
     if(next!==state){
      if(s.titleMs==null&&(next==='menu'||next==='countdown')){s.titleMs=Math.round(performance.now());later(check);}

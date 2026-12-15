@@ -90,12 +90,13 @@ async function unit(){
   const id=hexId(10);
   for(let n=1;n<=4;n++){
     now+=1000;
-    const res=await post(summary(id,{n,frames:n*100,drivenS:n*10,errors:n>2?1:0,errs:n===3?[{message:'error',at:'tick (play:12:5)',count:1}]:[]}));
+    const res=await post(summary(id,{n,tuning:{from:'low',to:'potato',height:720,target:480,before:17,after:38,actual:480,choice:'timer',raw:'discard'},frames:n*100,drivenS:n*10,errors:n>2?1:0,errs:n===3?[{message:'error',at:'tick (play:12:5)',count:1}]:[]}));
     assert.deepEqual(res,{status:200,data:{ok:true}},'post '+n);
   }
   let res=await post(summary(id,{n:5}));
   assert.deepEqual(res,{status:429,data:{stop:'session'}});
   let row=DB.sql.prepare('SELECT * FROM perf_sessions').get();
+  assert.deepEqual(JSON.parse(row.timing).tuning,{from:'low',to:'potato',height:720,target:480,before:17,after:38,actual:480,choice:'timer'});
   assert.equal(count('perf_sessions'),1);
   assert.deepEqual([row.posts,row.frames,row.driven_s,row.errors,row.country,row.gpu,row.created<row.updated],[4,400,40,1,'GR','RTX 30',true]);
   assert.equal(count('perf_errors'),1);

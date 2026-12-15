@@ -1,3 +1,4 @@
+import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
 import {predict} from './practice.js';
@@ -1540,6 +1541,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function leave(){
     if(!overlay)return false;
+    if(overlay==='confirm'&&offer)resolveOffer('kept');
     sound('move');
     // An unreadable target is put back as it was rather than kept.
     if(overlay==='settings'&&!setup&&!commitTarget()){target.value=goal?shortTime(goal):'';get('goal').classList.remove('bad');}
@@ -1555,6 +1557,74 @@ export function trialMenu(course,onReset,hooks={}){
     labelButtons(get('erase'));
     confirmAction={action,then};
     enter('confirm');
+  }
+
+  // Use the game's confirmation menu. Pause solo driving before taking
+  // input. Online races only get the offer when the driver pauses.
+  const lowFrames=frameWindow(),followup=frameWindow(false);
+  let offer=null,sample=null,previousTier,previousHeight,waiting=false,measured=false;
+  function resolveOffer(choice){
+    const {q}=offer;
+    offer=null;
+    get('cancel').querySelector('.lab').textContent='Cancel';
+    sample.choice=choice;
+    if(choice!=='kept'){
+      settings.quality=sample.to;
+      if(sample.target<sample.height)settings.resolution=String(sample.target);
+      saveSettings(settings,store);
+      q.setResolution(settings.resolution);
+      q.set(settings.quality);
+    }
+    window.report?.('tuning',sample);
+  }
+  function performanceFrame(t,q,height){
+    if(measured)return;
+    const active=!document.hidden&&document.hasFocus();
+    if(offer){
+      if(overlay!=='confirm'){resolveOffer('kept');return;}
+      if(active&&offer.last!=null)offer.left-=Math.min(1000,t-offer.last);
+      offer.last=active?t:null;
+      if(offer.left<=0){resolveOffer('timer');leave();return;}
+      const second=Math.ceil(offer.left/1000);
+      if(second!==offer.second){
+        offer.second=second;
+        get('erase').querySelector('.num').textContent='In '+second+'s';
+      }
+      return;
+    }
+    const driving=active&&state==='running'&&!overlay;
+    if(sample){
+      if(waiting){
+        if(!active||state!=='paused'||overlay)return;
+        if(q.tier!==sample.from||height!==sample.height){waiting=false;measured=true;return;}
+      }else{
+        if(q.tier!==(sample.choice==='kept'?sample.from:sample.to)){measured=true;return;}
+        const after=followup(t,driving&&height===previousHeight);
+        previousHeight=height;
+        if(after!=null){
+          measured=true;
+          window.report?.('tuning',{...sample,after,actual:height});
+        }
+        return;
+      }
+    }else{
+      const before=lowFrames(t,driving&&previousTier===q.tier&&previousHeight===height);
+      previousHeight=height;
+      previousTier=q.tier;
+      if(before==null)return;
+      const next=lowerGraphics(q.tier,height);
+      if(!next)return;
+      sample={before,from:q.tier,height,to:next.tier,target:next.height,choice:'offered'};
+      if(game.rooms?.active){waiting=true;return;}
+      pause();
+    }
+    waiting=false;
+    offer={q,left:10000,last:t};
+    window.report?.('tuning',sample);
+    const name=formatSetting(SETTINGS.find(r=>r.id==='quality'),sample.to);
+    const label=sample.target<sample.height?name+' · '+sample.target+'p':name;
+    get('cancel').querySelector('.lab').textContent='Keep settings';
+    ask(sample.before+' FPS · Lower graphics?',()=>resolveOffer('applied'),label,'paused','quality','In 10s');
   }
 
   // ---- Title -------------------------------------------------------------------
@@ -2554,7 +2624,7 @@ export function trialMenu(course,onReset,hooks={}){
     });
     ready.observe(document.body,{attributes:true,attributeFilter:['data-ready']});
   }
-  return {get state(){return state;},get remaining(){return remaining;},get view(){return visible();},
+  return {performanceFrame,get state(){return state;},get remaining(){return remaining;},get view(){return visible();},
     // Start lights for the gantry: 1 to 5 red, -1 green, 0 off.
     get lights(){
       if(state==='countdown'||state==='paused'&&prior==='countdown')return pending?0:lightCount();

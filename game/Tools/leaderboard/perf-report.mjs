@@ -17,16 +17,19 @@ import path from 'node:path';
 
 const args=process.argv.slice(2),opt=k=>{const i=args.indexOf(k);return i<0?null:args[i+1];};
 const days=Math.max(1,Math.min(30,Number(opt('--days')??7)||7)),local=opt('--local');
-const pkg=fs.readFileSync(new URL('./package.py',import.meta.url),'utf8');
-const field=k=>pkg.match(new RegExp(k+"='([^']+)'"))?.[1];
+const database='vouliagmeni-leaderboard';
+const env={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
+const id=process.env.ATHENS_D1_ID||(local?'00000000-0000-0000-0000-000000000000':
+  JSON.parse(execFileSync('npx',['wrangler','d1','list','--json'],{encoding:'utf8',env})).find(d=>d.name===database)?.uuid);
+if(!id)throw Error('Set ATHENS_D1_ID for the leaderboard database');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'perf-report-'));
 const config=path.join(dir,'wrangler.json');
-fs.writeFileSync(config,JSON.stringify({name:'perf-report',account_id:field('account_id'),compatibility_date:'2026-12-01',
-  d1_databases:[{binding:'DB',database_name:field('database_name'),database_id:field('database_id')}]}));
+fs.writeFileSync(config,JSON.stringify({name:'perf-report',compatibility_date:'2026-12-01',
+  d1_databases:[{binding:'DB',database_name:database,database_id:id}]}));
 function query(sql){
   const where=local?['--local','--persist-to',local]:['--remote'];
-  const out=execFileSync('npx',['wrangler','d1','execute',field('database_name'),...where,'-c',config,'--json','--command',sql],
-    {encoding:'utf8',maxBuffer:256<<20,stdio:['ignore','pipe','inherit'],env:{...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'}});
+  const out=execFileSync('npx',['wrangler','d1','execute',database,...where,'-c',config,'--json','--command',sql],
+    {encoding:'utf8',maxBuffer:256<<20,stdio:['ignore','pipe','inherit'],env});
   return JSON.parse(out).map(r=>r.results);
 }
 const since=Date.now()-days*24*3600e3;
@@ -95,3 +98,19 @@ table('Slowest loads',['title s','frame s','long tasks s','device','os','browser
     .map(s=>[sec(s.title_ms),sec(s.first_frame_ms),sec(s.long_task_ms),s.device,s.os,s.browser+' '+s.browser_major,s.gpu,s.build]));
 table('Never reached the title',['sessions','share'],[[sessions.filter(s=>s.title_ms==null).length,pc(sessions.filter(s=>s.title_ms==null).length,sessions.length)]]);
 if(!gpu&&!limit)table('Top errors (all devices, kept 30 days)',['count','message','at','build','device'],errors.map(e=>[e.count,e.message,e.at,e.build,e.device]));
+
+const changes=new Map();
+for(const session of sessions){
+  const t=session.sample?.tuning;
+  if(!t)continue;
+  const key=[session.gpu,t.from,t.height,t.to,t.target,t.choice,session.build].join(' / ');
+  if(!changes.has(key))changes.set(key,[]);
+  changes.get(key).push(t);
+}
+table('Low FPS offers and paired driving windows',
+ ['GPU','from','height','to','target','decision','build','offers','pairs','before','after','FPS change'],
+ [...changes].sort((a,b)=>b[1].length-a[1].length).slice(0,50).map(([key,rows])=>{
+   const paired=rows.filter(t=>t.after!=null);
+   return [...key.split(' / '),rows.length,paired.length,median(paired.map(t=>t.before)),
+     median(paired.map(t=>t.after)),median(paired.map(t=>t.after-t.before))];
+ }));

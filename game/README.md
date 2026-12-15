@@ -43,3 +43,11 @@ use hundredths of a radian. This format targets the Vouliagmeni course.
 The standalone file remains self-contained. Deploy the entire packaged assets
 directory together. Both hosted pages use the same immutable files under
 `/play/static/`. A first visit still downloads the models and scenery.
+
+## Low frame rates
+
+Five consecutive two-second windows below 25 FPS trigger one offer per page load. Solo runs pause and multiplayer waits for a manual pause. Select Keep settings or press Back to decline. Otherwise the countdown applies the suggested settings after ten focused seconds. Resume when ready.
+
+The existing anonymous performance summary includes the offered preset, decision, and FPS from the driving windows before and after the choice. Paused and background time are excluded. The report only compares complete pairs. It shares the existing telemetry opt-outs, post limits and 30-day retention.
+
+From the repository root, run `node game/Tools/leaderboard/perf-report.mjs --days 7` to review results by GPU family, build and settings. Sign in with Wrangler or provide the existing database ID in `ATHENS_D1_ID` along with Cloudflare credentials.

@@ -29,7 +29,7 @@ import {useBakes,fingerprint,provide} from './bake.js';
 import {fillLate} from './late-json.js';
 import {courseRoadSteps,setStartLights} from './course-road.js';
 import {trialMenu} from './trial.js';
-import {safeStorage,saveSettings} from './settings.js';
+import {safeStorage} from './settings.js';
 import {Ghosts} from './ghosts.js';
 import {FinishReplay} from './finish-replay.js';
 import {Practice} from './practice.js';
@@ -1053,6 +1053,7 @@ async function play(){
    inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight);
   stats.frame(t);
   quality.frame(t);
+  if(!bench)trial.performanceFrame(t,quality,renderer.domElement.height);
   if(settle&&performance.now()>=settle)resize();
   const elapsed=last?t-last:0;last=t;
   grid.note(elapsed);
@@ -1330,10 +1331,7 @@ async function play(){
  }
  // Per-pass culling, and sea, mirror, probe, vegetation and smoke for the tier.
  quality.attach(cullWorld({scene,road,stats,control:quality,probe,renderer,ghost:phantom,movers:[car],refreshProbe:()=>{scene.environment=null;}}));
- // Ultra: High plus one post pass, allocated only while Ultra is chosen. A
- // machine that cannot hold 30 fps there is offered Recommended once.
- const film=cinema({renderer,scene,camera,car,onOffer:()=>{
-  trial.settings.quality='auto';saveSettings(trial.settings);quality.set('auto');}});
+ const film=cinema({renderer,scene,camera,car});
  quality.effects=film.effects;quality.cinema=film;
  quality.onChange(s=>{film.set(!!s.post);});
  // A new tier draws with other targets and programs: rehearse the start again.

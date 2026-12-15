@@ -5,7 +5,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "build": "node Tools/pack.mjs Generated/road.glb Generated/car.glb",
-    "test": "node Tests/draw-order.mjs && node Tests/quality-tiers.mjs && node Tests/perf-diagnosis.mjs && node Tests/leaderboard.mjs --unit && node Tests/perf-telemetry.mjs --unit && node Tests/rooms.mjs && node Tests/shoulders.mjs && node Tests/gamepad.mjs"
+    "test": "node Tests/draw-order.mjs && node Tests/quality-tiers.mjs && node Tests/perf-diagnosis.mjs && node Tests/leaderboard.mjs --unit && node Tests/perf-telemetry.mjs --unit && node Tests/rooms.mjs && node Tests/shoulders.mjs && node Tests/gamepad.mjs && node Tests/slow-frames.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "4.5.1",

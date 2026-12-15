@@ -163,7 +163,7 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`;
 
-export function cinema({renderer, scene, camera, car, onOffer = null}) {
+export function cinema({renderer, scene, camera, car}) {
   const gl = renderer.getContext();
   const effects = Object.fromEntries(EFFECTS.map(k => [k, k !== 'motionCockpit']));
   const why = {};
@@ -301,52 +301,6 @@ export function cinema({renderer, scene, camera, car, onOffer = null}) {
     end();
   }
 
-  // ---------------------------------------------------------------- quiet line
-  let line = null, lineTimer = 0;
-  function say(text, actions = []) {
-    if (!line) {
-      line = document.createElement('div');
-      line.id = 'cinema-line';
-      line.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9;font:500 13px/1.4 Inter,system-ui,sans-serif;color:#e9edf2;background:#0b0f14b8;padding:6px 12px;border-radius:4px;white-space:nowrap';
-      document.body.append(line);
-    }
-    line.textContent = text;
-    for (const [label, f] of actions) {
-      const b = document.createElement('button');
-      b.textContent = label;
-      b.style.cssText = 'margin-left:12px;font:inherit;color:#fff;background:none;border:0;border-bottom:1px solid #fff8;padding:0;cursor:pointer';
-      b.onclick = () => {hide(); f();};
-      line.append(b);
-    }
-    line.hidden = false;
-    clearTimeout(lineTimer);
-  }
-  function hide() {if (line) line.hidden = true;}
-
-  // Ultra chosen on a machine that cannot hold 30 fps for five seconds: one
-  // quiet line offering Recommended. Once per session; never in automation.
-  const frameRate = {since: 0, frames: 0, start: 0, last: 0, offered: false, fps: 0};
-  function sampleFrame(now) {
-    if (frameRate.offered || document.hidden) {frameRate.last = now; return;}
-    if (!frameRate.start) {frameRate.start = now + 3000; frameRate.last = now; return;}
-    const dt = now - frameRate.last; frameRate.last = now;
-    if (now < frameRate.start || dt > 1000) {frameRate.since = now; frameRate.frames = 0; return;}
-    if (!frameRate.since) frameRate.since = now;
-    frameRate.frames++;
-    if (now - frameRate.since >= 5000) {
-      frameRate.fps = frameRate.frames*1000/(now - frameRate.since);
-      if (frameRate.fps < 30) {
-        frameRate.offered = true;
-        console.info(`Ultra: ${frameRate.fps.toFixed(1)} fps over 5 s, offering Recommended`);
-        if (!navigator.webdriver) {
-          say(`Ultra is running at ${Math.round(frameRate.fps)} fps here.`, [['Back to Recommended', () => onOffer?.()], ['Keep Ultra', () => {}]]);
-          lineTimer = setTimeout(hide, 15000);
-        }
-      }
-      frameRate.since = now; frameRate.frames = 0;
-    }
-  }
-
   // ---------------------------------------------------------------- the car's box
   // Motion blur never touches the car: its own oriented box, a little larger.
   const carHalf = new T.Vector3(), carCentre = new T.Vector3(), carOffset = new T.Matrix4();
@@ -385,7 +339,7 @@ export function cinema({renderer, scene, camera, car, onOffer = null}) {
   // ---------------------------------------------------------------- the film
   let revision = 0;
   const film = {
-    effects, why, caps, timings, profile: false, active: false, applying: false, bytes: 0, frameRate, mode: null,
+    effects, why, caps, timings, profile: false, active: false, applying: false, bytes: 0, mode: null,
     get stats() {return {passes: passCount, blur: P?.final.uniforms.uBlur.value ?? 0, width, height, samples, megabytes: +(film.bytes/1048576).toFixed(1), timings: {...timings}};},
     get allocated() {return !!R;},
     get hooked() {return !!hooks;},
@@ -394,7 +348,7 @@ export function cinema({renderer, scene, camera, car, onOffer = null}) {
       if (!on) {
         film.applying = false;
         film.active = false;
-        dispose(); uninstall(); hide();
+        dispose(); uninstall();
         return false;
       }
       if (film.active) return true;
@@ -420,7 +374,6 @@ export function cinema({renderer, scene, camera, car, onOffer = null}) {
         if (id !== revision) return false;
         film.active = true;
         reset = true;
-        frameRate.start = 0;
       } catch (err) {
         if (id !== revision) return false;
         console.warn('Ultra post pass unavailable, drawing as High:', err);
@@ -447,7 +400,6 @@ export function cinema({renderer, scene, camera, car, onOffer = null}) {
   let reset = true, frameIndex = 0;
   const prevViewProj = new T.Matrix4(), texel = new T.Vector2(), quarter = new T.Vector2(), lastCam = new T.Vector3(Infinity, 0, 0);
   function draw(scene, camera, frame) {
-    sampleFrame(performance.now());
     poll();
     passCount = 0;
     renderer.getDrawingBufferSize(size);
