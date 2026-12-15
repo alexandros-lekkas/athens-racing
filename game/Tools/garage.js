@@ -108,11 +108,11 @@ const css=`
 .gx-stats b{margin-right:.5rem;font:italic 800 2.6rem/1 var(--display);color:#fff;letter-spacing:0}
 #trial-garage .gx-goals{display:flex;align-items:center;gap:1.2rem;font:600 2.05rem/1 var(--display);letter-spacing:.04em;color:#dfe7f0}
 .gx-segs{display:flex;gap:.3rem;flex:1}
-.gx-segs i{flex:1;height:1.25rem;background:#3c4b5c;transform:skewX(-10deg)}
+.gx-segs i{flex:1;height:1.25rem;background:#ffffff3d;transform:skewX(-10deg)}
 .gx-segs i.on{background:linear-gradient(#fff,#c4d4e4)}
 #trial-garage .gx-goals b{font:italic 800 2.5rem/1 var(--display);color:#fff}
-#trial-garage .gx-goals .key{margin-left:.6rem;display:none}
-#trial[data-input=pad] #trial-garage .gx-card:focus .gx-goals .key{display:grid}
+#trial-garage .gx-open{display:flex;margin-left:.6rem}
+#trial-garage .gx-open .cap{min-width:2.5rem;height:2.5rem;font-size:2rem}
 /* The carousel: the focused choice sits centred above the dock. */
 #trial #trial-garage .gx-strip{position:absolute;left:0;right:0;bottom:11.2rem;height:12.6rem;display:block;background:none;cursor:default;clip-path:none}
 #trial-garage .gx-rail{position:absolute;left:0;right:0;top:0;height:9.6rem;overflow:hidden;
@@ -133,9 +133,9 @@ const css=`
  background:linear-gradient(rgba(4,8,12,var(--o)),rgba(4,8,12,var(--o))),linear-gradient(165deg,#d8ecff,#7ea7c9 45%,#3e6488)}
 #trial-garage .sw.wheel,#trial-garage .sw.caliper{width:6rem;height:6rem;border-radius:50%;filter:drop-shadow(0 .3rem .5rem #000a)}
 #trial-garage .sw.livery{width:6.4rem;height:5.3rem;filter:drop-shadow(0 .3rem .5rem #000a)}
-#trial-garage .gx-chip.lock .sw{filter:brightness(.62) saturate(.7)}
-#trial-garage .gx-chip.lock .sw.wheel,#trial-garage .gx-chip.lock .sw.caliper,#trial-garage .gx-chip.lock .sw.livery{filter:brightness(.62) saturate(.7) drop-shadow(0 .3rem .5rem #000a)}
-#trial-garage .gx-chip .gx-lock{position:absolute;width:2.3rem;height:2.3rem;fill:#fff;filter:drop-shadow(0 .1rem .2rem #000)}
+#trial-garage .gx-chip.lock .sw{filter:brightness(.8) saturate(.85)}
+#trial-garage .gx-chip.lock .sw.wheel,#trial-garage .gx-chip.lock .sw.caliper,#trial-garage .gx-chip.lock .sw.livery{filter:brightness(.8) saturate(.85) drop-shadow(0 .3rem .5rem #000a)}
+#trial-garage .gx-chip .gx-lock{position:absolute;width:2.9rem;height:2.9rem;padding:.45rem;border-radius:50%;background:#0a1019d9;fill:#fff;box-shadow:0 .1rem .4rem #000a}
 #trial-garage .gx-label{position:absolute;left:50%;bottom:0;height:2.6rem;transform:translateX(-50%);display:flex;align-items:center;gap:1.3rem;white-space:nowrap;
  font:italic 800 2.9rem/1 var(--display);text-shadow:0 .15rem .45rem #000d;pointer-events:none}
 #trial-garage .gx-label .why{display:flex;align-items:center;gap:.7rem;font:600 2.15rem/1 var(--display);letter-spacing:.03em;color:#d3dde8}
@@ -162,6 +162,8 @@ const css=`
 #trial-garage .gx-tab.sub{padding:0 1.25rem;font-size:2.15rem;color:#9fb0c3}
 #trial-garage .gx-tab.sub::before{content:"";width:1.15rem;height:1.15rem;background:var(--c);transform:skewX(-10deg);box-shadow:0 0 0 .12rem #ffffff40}
 #trial-garage .gx-tab.on{color:#fff}
+#trial-garage .gx-tab.off{opacity:.35;cursor:default}
+#trial-garage .gx-tab.off:hover{color:#9fb0c3}
 #trial-garage .gx-tab.on::after{content:"";position:absolute;left:1.2rem;right:1.2rem;bottom:0;height:.42rem;background:#fff}
 #trial-garage .gx-dock:focus .gx-tab.on::after{background:var(--accent);box-shadow:0 0 1rem #ff3b2f80}
 #trial-garage .gx-bump{display:flex;align-items:center;padding:0 .6rem}
@@ -273,6 +275,12 @@ html[data-touch] #gx-toasts .gx-toast{height:42px;padding:0 16px 0 14px;gap:8px}
 html[data-touch] #gx-toasts .gx-toast b{font-size:18px}
 html[data-touch] #gx-toasts .gx-toast .parts{font-size:14px;gap:5px}
 html[data-touch] #gx-toasts .gx-toast .ic{width:16px;height:16px}
+/* Portrait phones: every choice at once, a centred grid of up to six a row, no sliding. */
+@media (orientation:portrait){
+ html[data-touch] #trial #trial-garage .gx-strip{height:154px}
+ html[data-touch] #trial-garage .gx-rail{height:120px;overflow:visible;mask-image:none}
+ html[data-touch] #trial-garage .gx-track{position:static;width:min(100%,360px);height:auto;margin:0 auto;flex-wrap:wrap;justify-content:center;align-content:center;row-gap:14px;transform:none!important;transition:none}
+}
 @media (orientation:landscape){
  html[data-touch] #trial #trial-garage .gx-strip{bottom:calc(52px + env(safe-area-inset-bottom));height:80px}
  html[data-touch] #trial-garage .gx-rail{height:56px}
@@ -315,13 +323,15 @@ export function garageScreen({trial,look,profile,touch}){
  const cursor={};               // key -> index of the choice under the cursor
  let previewing=false;          // the car shows a locked choice
  const saved=()=>profile.look;
- const cats=()=>CATS.filter(c=>!c.sub||saved().livery!=='none');
+ // Stripe and Pinstripe keep their places in the dock; without a layout they rest dimmed and are skipped.
+ const cats=()=>CATS;
+ const inert=c=>!!c.sub&&saved().livery==='none';
  const current=()=>cats()[Math.min(cat,cats().length-1)];
  const indexOf=(c,look=saved())=>Math.max(0,c.list.findIndex(x=>x.id===look[c.key]));
  const unlocked=(key,id)=>profile.unlocked(key,id);
 
  // ---- Camera: a turntable round the car ------------------------------------------
- let yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false];
+ let yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false],goalKey=false;
  const base=aspect=>7.25+Math.max(0,Math.min(2.4,(1.5-aspect)*2.2));
  const ease=x=>x>=1?1:x*x*(3-2*x);
  function pose(goals){
@@ -369,7 +379,7 @@ export function garageScreen({trial,look,profile,touch}){
   card.innerHTML=`<span class="gx-who">${esc(profile.name||'Driver')}</span>
 <span class="gx-best">${bestHtml()}${medalsHtml()}</span>
 <span class="gx-stats">${statsHtml()}</span>
-<span class="gx-goals">Goals<span class="gx-segs">${goals.map(g=>`<i${g.done?' class="on"':''}></i>`).join('')}</span><b>${done}/${goals.length}</b>${B('A')}</span>`;
+<span class="gx-goals">Goals<span class="gx-segs">${goals.map(g=>`<i${g.done?' class="on"':''}></i>`).join('')}</span><b>${done}/${goals.length}</b><span class="gx-open"><span class="gp">${B('Y')}</span><span class="kb"><i class="cap" data-k="G"></i></span></span></span>`;
   relabel(card);
  }
  function renderGoals(){
@@ -387,7 +397,7 @@ export function garageScreen({trial,look,profile,touch}){
  function renderDock(){
   const list=cats(),here=current();
   dock.innerHTML=`<span class="gx-bump">${B('LB','gx-btn')}</span>`+list.map((c,i)=>
-   `<span class="gx-tab${c.sub?' sub':''}${c===here?' on':''}" role="tab" aria-selected="${c===here}" data-i="${i}"${c.sub?` style="--c:${paintHex(saved()[c.key])}"`:''}>${c.label}</span>`).join('')+
+   `<span class="gx-tab${c.sub?' sub':''}${c===here?' on':''}${inert(c)?' off':''}" role="tab" aria-selected="${c===here}"${inert(c)?' aria-disabled="true"':''} data-i="${i}"${c.sub?` style="--c:${paintHex(saved()[c.key])}"`:''}>${c.label}</span>`).join('')+
    `<span class="gx-bump">${B('RB','gx-btn')}</span>`;
   relabel(dock);
   if(touch)dock.querySelector('.gx-tab.on')?.scrollIntoView({inline:'center',block:'nearest'});
@@ -462,9 +472,11 @@ export function garageScreen({trial,look,profile,touch}){
   if(i===cursor[c.key])return;
   trial.sound('move');choose(i);
  }
- function setCat(i){
+ function setCat(i,dir=0){
   const list=cats();
   i=(i+list.length)%list.length;
+  // Stepping past a resting stripe tab skips it; a tap on one does nothing.
+  while(inert(list[i])){if(!dir)return;i=(i+dir+list.length)%list.length;}
   if(list[i]===current())return;
   revert();
   cat=i;const c=current();
@@ -477,9 +489,15 @@ export function garageScreen({trial,look,profile,touch}){
  // ---- The plate ---------------------------------------------------------------------
  function typed(){
   const raw=input.value,text=plateText(raw,rude);
-  if(text==null){plateLabel(plateText(raw)!=null?'Not allowed on a plate':`Letters ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ, digits, ${PLATE_MAX} max`);return;}
+  if(text==null){plateLabel(plateError(raw));return;}
   look.apply(profile.setLook({...saved(),plate:text}));
   plateLabel();
+ }
+ // Why typed text cannot be a plate, in the fewest words: the first letter a Greek plate lacks, the length, or a refused word.
+ function plateError(raw){
+  if(plateText(raw)!=null)return 'Not allowed on a plate';
+  for(const c of raw.normalize('NFC').toLocaleUpperCase('el'))if(plateText(c)==null&&c.trim()&&c!=='-')return `No ${esc(c)} on Greek plates`;
+  return `${PLATE_MAX} characters at most`;
  }
  input.addEventListener('input',typed);
  input.addEventListener('blur',()=>{input.value=saved().plate;if(!current().list)plateLabel();});
@@ -504,6 +522,8 @@ export function garageScreen({trial,look,profile,touch}){
   else if(!e.target.closest('.gx-bump'))handle.focus(strip);    // Enter or A on the dock: up to its choices
  });
  card.addEventListener('click',()=>goalsScreen.open());
+ // The menus take key presses; G arrives on its release.
+ addEventListener('keyup',e=>{if(e.code==='KeyG'&&trial.view===NAME&&document.activeElement!==input&&!e.repeat)goalsScreen.open();});
  for(const b of [el,goalsEl])b.querySelector('.gx-back').addEventListener('click',()=>handle.back());
 
  // Pad face-button letters follow the connected pad, like the prompt bar's.
@@ -522,7 +542,7 @@ export function garageScreen({trial,look,profile,touch}){
   pose:pose(false),fov,
   horizontal(item,x){
    if(item===strip)step(x);
-   else if(item===dock)setCat(cats().indexOf(current())+x);
+   else if(item===dock)setCat(cats().indexOf(current())+x,x);
   },
   prompts:item=>item===card?'actions':item===strip&&!current().list?'actions':'settings',
   render(){
@@ -572,9 +592,13 @@ export function garageScreen({trial,look,profile,touch}){
    const ax=Math.abs(p.axes[2]??0)>.15?p.axes[2]:0,ay=Math.abs(p.axes[3]??0)>.15?p.axes[3]:0;
    if(ax||ay){yaw-=ax*1.9*dt;lift=Math.max(-.68,Math.min(1.6,lift+ay*1.3*dt));idle=0;}
    const lb=!!p.buttons[4]?.pressed,rb=!!p.buttons[5]?.pressed;
-   if(v===NAME&&lb&&!bumpers[0])setCat(cats().indexOf(current())-1);
-   if(v===NAME&&rb&&!bumpers[1])setCat(cats().indexOf(current())+1);
+   if(v===NAME&&lb&&!bumpers[0])setCat(cats().indexOf(current())-1,-1);
+   if(v===NAME&&rb&&!bumpers[1])setCat(cats().indexOf(current())+1,1);
    bumpers=[lb,rb];
+   // Y opens the goals from the garage (G on the keyboard).
+   const y=!!p.buttons[3]?.pressed;
+   if(v===NAME&&y&&!goalKey)goalsScreen.open();
+   goalKey=y;
    break;
   }
   // Left alone, the turntable creeps round.
