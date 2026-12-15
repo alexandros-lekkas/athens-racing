@@ -27,14 +27,11 @@ jobs:
       - run: npm test
       - run: cd game && npx playwright install --with-deps chromium
       - run: npm run build
-      - name: Drive solo and host a race locally
+      - run: npm run test:solo
+      - name: Host and join a local race
         run: |
-          cd game
-          bash ../tools/browser-slot.sh node Tests/flow.mjs
-          cd ..
           npm run serve &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:9647/play -o /dev/null
-          cd game
-          bash ../tools/browser-slot.sh node Tests/rooms-browser.mjs
+          npm run test:rooms

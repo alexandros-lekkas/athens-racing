@@ -1,8 +1,16 @@
-# Contributing to Athens Racing
+# Contributing
 
-1. Work from staging. Keep changes focused on the [Vouliagmeni game](game/README.md).
-2. Use Node 22.13 or later and Python 3. Run `npm ci` at the root, then `npm run check`, `npm test` and `npm run build`.
-3. For driving or menu changes install Chromium with `cd game && npx playwright install chromium`. From game/ run `bash ../tools/browser-slot.sh node Tests/flow.mjs`. For network changes follow the [multiplayer test instructions](game/README.md#multiplayer).
-4. Keep personal data, local credentials and reference media out of Git. Preserve attribution and document licences for new assets.
-5. Update [known issues](docs/PROBLEMS.md) and add regression coverage where possible.
-6. Use the pull request template for staging, with before and after captures, reproduction steps, risks, rollback, tools, changes, test results and limits. Keep captures out of Git.
+Target `staging` with a focused pull request. Follow the [local setup](README.md#local-play), then run:
+
+```sh
+npm run check
+npm test
+npm run build
+```
+
+For driving or UI changes, run `npm run test:solo`. For multiplayer changes, run
+`npm run serve` and then `npm run test:rooms` in another terminal.
+
+Explain what changed and how you tested it. Include a screenshot or clip for visible
+changes. Keep credentials and private reference files local. Document the source and
+licence of new assets in [the game credits](game/LICENSING.md).

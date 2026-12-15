@@ -28,14 +28,8 @@ Up to eight browsers run their own cars and clocks. The host distributes positio
 
 The packaged Worker uses a hibernating SQLite-backed Durable Object for discovery and WebRTC signaling at /play/api/rooms. No account, game server, TURN fallback or persistent room database is required. Solo play does not contact this endpoint. The browser uses Cloudflare STUN and direct peers may learn each other's network addresses. Some networks prevent a direct connection. Keep the Worker on a free plan if charges are unacceptable. Quotas and outages can prevent creating or joining rooms.
 
-After building and packaging, run these in game/ with Wrangler installed for local testing.
-
-```sh
-wrangler d1 execute DB --local --config .scratch/play-release/wrangler.json --file Tools/leaderboard/schema.sql
-wrangler dev --local --config .scratch/play-release/wrangler.json --port 9647
-# In a second terminal
-bash ../tools/browser-slot.sh node Tests/rooms-browser.mjs http://127.0.0.1:9647
-```
+From the repository root run `npm start`, then `npm run test:rooms` in a
+second terminal. The test uses the local Worker and two Chromium sessions.
 
 ### Multiplayer transport and hosted assets
 

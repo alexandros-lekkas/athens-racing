@@ -1,1 +1,1 @@
-See AGENTS.md: it applies to every agent, including Claude. Disk hygiene is mandatory: one temp dir per task, remove worktrees when done, prune .scratch evidence, check `df -h /` before heavy work. Third-party media is never committed: Street View / Google Maps / Earth captures, web images, photos, map tiles and unlicensed audio/video go in `.reference/` (git-ignored, local-only); committed audio or images need source and licence recorded (`game/docs/audio-sources.md` covers audio).
+See [AGENTS.md](AGENTS.md) for project instructions.

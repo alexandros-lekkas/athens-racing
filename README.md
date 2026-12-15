@@ -8,6 +8,7 @@ Install Node.js 22.13 or newer and Python 3. From the repository root run
 
 ```sh
 npm ci
+npm --prefix game exec -- playwright install chromium
 npm start
 ```
 
@@ -25,10 +26,16 @@ Work on `staging`. GitHub Actions tests pushes and pull requests to that branch
 and cancels superseded checks. CI has read-only permissions and no deployment
 step. The `prod` branch records the last verified live release.
 
-Release only on explicit request, from a clean archive of the green staging
-commit. Compare it with origin/prod first. Skip deployment when the game and
-packaging inputs are unchanged. Run `npm ci` and `npm run build` with
-`ATHENS_D1_ID` set to the existing leaderboard ID. Use Wrangler to deploy
-`game/.scratch/play-release/wrangler.json` with `--keep-vars`. Verify the
-hosted files and a private race before fast-forwarding prod to the tested
-commit. There is no scheduled deploy.
+To release, compare the tested staging commit with `origin/prod`. Skip deployment
+if the game and packaging inputs haven't changed. From a clean checkout of the
+tested commit, sign into Wrangler and set `ATHENS_D1_ID` to the existing leaderboard
+database ID. Then run
+
+```sh
+npm ci
+npm run build
+npx wrangler deploy --config game/.scratch/play-release/wrangler.json --keep-vars
+```
+
+Check both hosted pages and a private race before fast-forwarding `prod` to
+the tested commit. Neither branch deploys automatically.
