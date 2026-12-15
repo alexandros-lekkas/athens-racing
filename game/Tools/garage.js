@@ -173,6 +173,7 @@ const css=`
 #trial #trial-gxgoals{background:linear-gradient(270deg,#050a12b0,transparent 55%);overflow:hidden}
 #trial #trial-gxgoals .gx-panel{position:absolute;right:0;top:3.6rem;bottom:5.4rem;width:62rem;padding:1.7rem 5.2rem 2rem 13.2rem;display:flex;flex-direction:column;gap:1.15rem;white-space:nowrap;
  background:linear-gradient(115deg,#1b3047ee,#08111cf2 45%,#0a1522ee);clip-path:polygon(10.6rem 0,100% 0,100% 100%,0 100%);box-shadow:inset 0 .13rem #d3ecff59}
+#trial-gxgoals .gx-head{display:grid;gap:1.15rem}
 #trial-gxgoals .gx-list{display:flex;flex-direction:column;gap:.25rem;margin-top:1.3rem}
 #trial #trial-gxgoals .gx-goal{position:relative;height:4.5rem;display:grid;grid-template-columns:2.6rem 1fr auto 6.4rem;align-items:center;gap:1.5rem;padding:0 1.4rem 0 1.6rem;color:#c3cfdc;cursor:default;background:#ffffff08}
 #trial #trial-gxgoals .gx-goal:focus{background:linear-gradient(170deg,#3a5878f0,#15263cf2);color:#fff}
@@ -251,10 +252,12 @@ html[data-touch] #trial-garage .gx-tab.on::after{content:"";display:block;left:6
 html[data-touch] #trial #trial-gxgoals{display:block;padding:0;overflow:auto;touch-action:pan-y;background:#060b14e6}
 html[data-touch] #trial-gxgoals .headbar{display:none}
 html[data-touch] #trial #trial-gxgoals .gx-panel{position:static;width:auto;margin:calc(60px + env(safe-area-inset-top)) 0 0;padding:0 14px calc(20px + env(safe-area-inset-bottom)) 16px;display:flex;gap:8px;clip-path:none;background:none;box-shadow:none}
+html[data-touch] #trial-gxgoals .gx-head{display:grid;gap:8px}
 html[data-touch] #trial-gxgoals .gx-who{display:block;font:italic 900 30px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-best{display:flex;gap:10px;font:italic 800 22px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-stats{display:flex;gap:14px;font:600 14px/1 var(--display);color:#c6d2df}
-html[data-touch] #trial-gxgoals .gx-list{display:flex;gap:4px;margin-top:8px}
+html[data-touch] #trial-gxgoals .gx-head{display:grid;gap:1.15rem}
+#trial-gxgoals .gx-list{display:flex;gap:4px;margin-top:8px}
 html[data-touch] #trial #trial-gxgoals .gx-goal{display:grid;height:48px;min-height:0;grid-template-columns:18px 1fr auto 46px;gap:10px;padding:0 10px;clip-path:none;justify-content:stretch;background:#ffffff0a}
 html[data-touch] #trial-gxgoals .gx-goal .n{display:block;font:italic 800 18px/1 var(--display)}
 html[data-touch] #trial-gxgoals .gx-goal .p{display:block;font:600 14px/1 var(--display)}
@@ -402,7 +405,8 @@ export function garageScreen({trial,look,profile,touch}){
    const locked=!unlocked(c.key,item.id);
    return `<span class="gx-chip${locked?' lock':''}" data-i="${i}" role="option" aria-label="${item.name}${locked?', locked':''}">${art(c.key,item,look)}${locked?glyph('lock','gx-lock'):''}</span>`;
   }).join('');
-  mark();
+  // Land on the saved choice without sliding there.
+  track.style.transition='none';mark();void track.offsetWidth;track.style.transition='';
  }
  // Cursor, equipped mark, the name under the focused choice and the track's position.
  function mark(){
@@ -476,7 +480,7 @@ export function garageScreen({trial,look,profile,touch}){
   plateLabel();
  }
  input.addEventListener('input',typed);
- input.addEventListener('blur',()=>{input.value=saved().plate;plateLabel();});
+ input.addEventListener('blur',()=>{input.value=saved().plate;if(!current().list)plateLabel();});
  input.addEventListener('focus',()=>input.select());
 
  // ---- Pointer and activation --------------------------------------------------------
@@ -516,6 +520,8 @@ export function garageScreen({trial,look,profile,touch}){
   },
   prompts:item=>item===card?'actions':item===strip&&!current().list?'actions':'settings',
   render(){
+   // Opened from the title: the camera starts its move from the title's framing.
+   if(!showing){showing=true;age=0;yaw=.62;lift=0;zoom=1;idle=0;}
    // Every open starts on the saved look.
    previewing=false;look.apply(saved());
    for(const c of CATS)if(c.list)cursor[c.key]=indexOf(c);
@@ -551,7 +557,7 @@ export function garageScreen({trial,look,profile,touch}){
    if(trial.state!==lastState){if(lastState==='running')profile.check();lastState=trial.state;}
    return;
   }
-  if(!showing){showing=true;age=0;yaw=.62;lift=0;zoom=1;idle=0;}
+  showing=true;
   age+=dt;idle+=dt;
   // The right stick turns the car and raises the eye; the bumpers change part.
   const pads=navigator.getGamepads?.()??[];
