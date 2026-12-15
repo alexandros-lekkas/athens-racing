@@ -19,13 +19,10 @@ const round=process.argv[2]||'r0',file=process.argv[3]||'dist/index.html';
 const out=path.join('.scratch/touch-shots',round);
 mkdirSync(out,{recursive:true});
 // The real GPU where there is one to use (Georgie's PC); software rendering elsewhere, which is slow.
-// On Windows, ANGLE's default Direct3D 11 backend has no parallel shader compile in headless Chromium and
-// frames take seconds while shaders warm; OpenGL on the same GPU runs at 60 fps.
-const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:null});
 const page=await context.newPage(),c=await context.newCDPSession(page);
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('page error:',e.message);});
-page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.type()+':',m.text().slice(0,300));});
 page.setDefaultTimeout(120000);
 const wait=ms=>page.waitForTimeout(ms);
 const SIZES=[['844x390',844,390],['667x375',667,375],['390x844',390,844],['1180x820',1180,820],['390x220',390,220]];
@@ -80,7 +77,11 @@ async function measure(tag,screen){
    // Covered by something else (a prompt or another screen): not reachable, not counted.
    const x=Math.min(innerWidth-1,Math.max(0,r.x+r.width/2)),y=Math.min(innerHeight-1,Math.max(0,r.y+r.height/2));
    const hit=document.elementFromPoint(x,y);
-   return r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth?!!hit&&(el.contains(hit)||hit.contains(el)||!!hit.closest('label')?.contains(el)):true;};
+   if(r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth)return !!hit&&(el.contains(hit)||hit.contains(el)||!!hit.closest('label')?.contains(el));
+   // Scrolled out of view: counted when its screen is the top layer.
+   const box=el.closest('.screen,#touch-setup,#touch-rotate')?.getBoundingClientRect();if(!box)return false;
+   const top=document.elementFromPoint(Math.min(innerWidth-1,box.x+box.width/2),Math.min(innerHeight-1,Math.max(0,box.y+Math.min(box.height,innerHeight)/2)));
+   return !!top&&el.closest('.screen,#touch-setup,#touch-rotate').contains(top);};
   let list=[...document.querySelectorAll('button,.item,a,input,[role=button]')].filter(shown);
   // An input inside a tappable label counts as the label.
   list=list.filter(el=>!list.some(o=>o!==el&&o.contains(el)));
@@ -97,6 +98,7 @@ async function measure(tag,screen){
   return {count:boxes.length,small,close};
  });
  (audit[tag]??={})[screen]=r;
+ writeFileSync(path.join(out,'audit.json'),JSON.stringify(audit,null,1));
  console.log('audit',tag,screen,r.count,'targets',r.small.length,'small',r.close.length,'close');
 }
 const press=async key=>{await page.keyboard.press(key);await wait(450);};
@@ -137,9 +139,8 @@ try{
  await tap('#trial-start');
  await page.waitForFunction(()=>document.body.dataset.trial==='countdown'&&document.body.hasAttribute('data-intro'),null,{timeout:60000}).catch(()=>{});
  await wait(1200);await notch(true);await shot('844x390-countdown');await notch(false);
- const t=Date.now();
- await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:180000,polling:500});
- console.log('countdown to running',Date.now()-t,'ms',await page.evaluate(()=>JSON.stringify(window.game?.count)));
+ // The first start waits at the gate while the scene warms, which can take minutes here.
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:400000});
  await wait(800);
  for(const [tag,w,h] of SIZES){
   await size(w,h);
@@ -188,7 +189,7 @@ try{
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
  await wait(1500);
  await tap('#trial-start');
- await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:400000});
  const gas=await centre('[data-control=ArrowUp]');
  await touch('Start',{...gas,id:1});
  await page.waitForFunction(()=>document.body.dataset.trial==='finished',null,{timeout:120000});

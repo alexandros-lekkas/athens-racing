@@ -68,7 +68,7 @@ body[data-trial=paused] #trial #trial-rescue{display:none}
 `;
 export const boardTouchCss=`
 #trial-results{--board-gap:10px}
-.screen #trial-post{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;max-width:340px;width:100%}
+.screen #trial-post{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;max-width:340px;width:100%}
 .screen #trial-post .item{min-height:48px;background:#141e2bee}
 .screen #trial-name-box{display:flex;align-items:center;justify-content:flex-start;width:auto;padding:0 14px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);cursor:text}
 .screen #trial-name{display:block;width:100%;min-width:0;font:italic 800 20px/1 var(--display);color:#fff;text-transform:none;user-select:text;-webkit-user-select:text}

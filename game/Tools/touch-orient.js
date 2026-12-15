@@ -21,7 +21,7 @@ const CSS=`
 #touch-rotate.tiny{flex-direction:row;flex-wrap:wrap;gap:6px 14px}
 @media(prefers-reduced-motion:reduce){#touch-rotate .phone .body{animation:none;transform:rotate(-90deg)}}
 `;
-const PHONE=`<svg class="phone" viewBox="0 0 64 64" aria-hidden="true"><g class="body"><rect x="21" y="8" width="22" height="48" rx="4"/><path d="M29 13h6"/></g><path class="arc" d="M12 22a24 24 0 0 1 10-12M10 14l2 8 7-3"/></svg>`;
+const PHONE=`<svg class="phone" viewBox="0 -2 64 64" aria-hidden="true"><g class="body"><rect x="21" y="8" width="22" height="48" rx="4"/><path d="M29 13h6"/></g><path class="arc" d="M47 6A30 30 0 0 0 21.7 3.8M26.6 1.2 21.7 3.8l3.4 4.3"/></svg>`;
 const FULL='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 
 // What the overlay should show for a viewport, or null. Pure, for Tests/touch-controls.mjs.

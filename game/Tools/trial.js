@@ -912,7 +912,7 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 .screen .medal{color:var(--m)}
 .screen .medal i,.screen .mdi,.screen .mb{display:none}
 .screen .headbar{font-size:34px}
-.screen :is(.tower,.actions,.acts,.list){display:grid;gap:5px}
+.screen :is(.tower,.actions,.acts,.list){display:grid;gap:7px}
 .screen :is(.tower,.actions){max-width:340px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .screen .item{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 10px;
  background:#141e2bee;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);touch-action:manipulation}
