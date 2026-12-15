@@ -1,5 +1,7 @@
 # Agent rules for this repo
 
+For athensracing.com/play and the current BMW Z4 game, work in `game/` and read `game/README.md`. The root src, server, worker and tools belong to the legacy game. Check the active Git branch before following the historical release instructions below. This checkout uses staging.
+
 Many agents work in this checkout at once, on a shared 145 GB VPS. Worktrees, temp copies and evidence folders have filled the disk before and crashed everything. Follow these rules on every task.
 
 ## Disk hygiene (required)

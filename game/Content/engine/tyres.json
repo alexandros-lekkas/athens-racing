@@ -1,0 +1,25 @@
+{
+ "sampleRate": 48000,
+ "loops": [
+  {
+   "name": "squeal",
+   "file": "squeal.m4a",
+   "samples": 220799,
+   "seconds": 4.5999791666666665,
+   "pad": 0.1,
+   "bytes": 40471,
+   "hz": 1050,
+   "source": "freesound.org/s/614627 (johnnydekk, CC0 1.0), 25.6-30.6 s"
+  },
+  {
+   "name": "roll",
+   "file": "roll.m4a",
+   "samples": 288000,
+   "seconds": 6.0,
+   "pad": 0.1,
+   "bytes": 53576,
+   "kmh": 50,
+   "source": "freesound.org/s/477825 (klankbeeld, CC BY 4.0), 8-14.6 s"
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 
 This is the list of things that are broken, rough or missing in Athens Racing right now. **Every item here is open for anyone to pick up:** people, AI agents, first-time contributors. If you want to help and don't know where to start, start here.
 
-Production is https://athensracing.com, last checked at `a8eaa73` on 2026-10-22.
+The backlog below covers the legacy game. The current coast time trial lives in [game](../game/README.md).
 
 ## How to contribute a fix
 
@@ -110,6 +110,8 @@ Source-model diagnostics remain separate from world acceptance. All seven compon
 - **A failed commit is never retried on its own.** After a failure the release train skips that commit until `~/.local/state/athens-release/failed` is removed.
 
 ## Fixed
+
+- The current game source and build inputs now live in `game/` so contributors can distinguish them from the legacy multi-map game.
 
 - **Garage browser-test portability.** Removed the stale Chromium 1234 default. Playwright 1.64.0 now selects its installed managed browser, while explicit `CHROME_BIN` stays supported. Exact `21bbb592` passes all seven garage checks with both verified full Chrome and the managed headless-shell default, and passes all five code gates. This closes the narrow test-launch problem; combined gameplay and remote release verification remain separate.
 

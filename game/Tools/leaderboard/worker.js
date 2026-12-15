@@ -1,0 +1,197 @@
+// The leaderboard API of athensracing.com/play, run in front of the static
+// game by the `vouliagmeni-play` Worker (Tools/leaderboard/package.py writes
+// its wrangler.json: `run_worker_first` covers /play/api/* only, so every other
+// path is a static asset and never runs this script).
+//
+//   GET  /play/api/scores[?ms=N]  the top 20, and the rank a time of N ms would take
+//   POST /play/api/scores         {name, ms, sectors, device, build}
+//   POST /play/api/perf           anonymous performance summaries (perf.js)
+//
+// Storage is Cloudflare D1 (schema.sql) on the Workers Free plan, whose daily
+// request and D1 quotas are hard caps: past them calls fail until 00:00 UTC
+// and nothing is billed. The limits below keep normal play well inside them:
+//  - per client (address hashed with a salt that changes each UTC day; the
+//    address itself is never stored): 3 posts a minute and 20 a day;
+//  - a daily budget of 20,000 estimated rows written; past it posts are refused
+//    and the board is served read-only;
+//  - the table keeps the best 5,000 rows (pruned every 50 posts and daily);
+//  - the top list is cached at the edge for 45 s and in the browser for 30 s;
+//  - a rank is counted over at most 1,000 faster rows (beyond that, no rank).
+// Only the chosen name and the run are stored.
+import {TIERS} from '../settings.js';
+import {perfPost} from './perf.js';
+
+const gold=TIERS.find(t=>t.id==='gold').time;
+export const LIMITS={
+  // Nothing faster than 85% of the gold time, nothing slower than 20 minutes.
+  floorMs:Math.round(gold*1000*.85),ceilingMs:20*60*1000,
+  // A third of the course (3.4 km) under 50 s would average over 245 km/h.
+  sectorMinMs:50000,
+  perMinute:3,perDay:20,
+  dailyWrites:20000,writeCost:6,
+  maxRows:5000,pruneEvery:50,
+  top:20,rankScan:1000,
+  bodyBytes:1024,cacheSeconds:45,browserSeconds:30,
+};
+export const DEVICES=['keyboard','pad','touch'];
+
+// ---- Names ------------------------------------------------------------------------
+// A small filter, not a moderation system: common English and Greek (Latin and
+// Greek script) obscenities and slurs, after undoing accents, l33t and spacing.
+// Substrings for words that rarely sit inside innocent ones; whole tokens for
+// short ones that do (class, peacock, grape, spice).
+const PART=['fuck','fuk','phuck','phuk','shit','cunt','nigg','fagg','faggot','retard','whore','slut','bitch','nazi','hitler','kike',
+  'wank','twat','pussy','porn','penis','vagina','dildo','malak','poutan','gamis','gamot','gamw','poust','kariol','arxid','skata',
+  'μαλακ','πουταν','γαμησ','γαμω','πουστ','σκατ','αρχιδ','καριολ','μουνι'];
+const WORD=['ass','arse','fag','cum','sex','tit','tits','kkk','dick','cock','rape','spic','chink','hoe','mouni','gamo'];
+const LEET={0:'o',1:'i','!':'i',3:'e',4:'a','@':'a',5:'s',$:'s',7:'t',8:'b',9:'g'};
+const squeeze=s=>s.replace(/(.)\1+/gu,'$1');
+export function rude(name){
+  const plain=name.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[0-9!@$]/g,c=>LEET[c]??c);
+  const tokens=plain.split(/[^\p{L}]+/u).filter(Boolean),joined=tokens.join(''),squeezed=squeeze(joined);
+  return PART.some(w=>joined.includes(w)||squeezed.includes(squeeze(w)))||tokens.some(t=>WORD.includes(t)||WORD.includes(squeeze(t)));
+}
+// Trimmed, one line, 2 to 16 characters of letters, digits, spaces and . _ ' -,
+// starting with a letter or digit. Returns the name to store, or null.
+export function cleanName(raw){
+  if(typeof raw!=='string'||raw.length>64)return null;
+  if(/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(raw))return null;
+  const name=raw.normalize('NFKC').trim().replace(/\s+/gu,' ');
+  const n=[...name].length;
+  if(n<2||n>16)return null;
+  if(!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'-]*$/u.test(name))return null;
+  return rude(name)?null:name;
+}
+export const nameKey=name=>name.normalize('NFKC').toLocaleLowerCase('en');
+
+// ---- Runs --------------------------------------------------------------------------
+// The total includes hit and recovery penalties; the sectors are the three
+// thirds of the course and must add up to it to the millisecond.
+export function checkRun(body){
+  if(!body||typeof body!=='object'||Array.isArray(body))return {error:'body'};
+  const name=cleanName(body.name);
+  if(!name)return {error:'name'};
+  const {ms,sectors,device}=body;
+  if(!Number.isSafeInteger(ms)||ms<LIMITS.floorMs||ms>LIMITS.ceilingMs)return {error:'time'};
+  if(!Array.isArray(sectors)||sectors.length!==3||!sectors.every(t=>Number.isSafeInteger(t)&&t>=LIMITS.sectorMinMs))return {error:'time'};
+  if(sectors[0]+sectors[1]+sectors[2]!==ms)return {error:'time'};
+  if(!DEVICES.includes(device))return {error:'device'};
+  const build=typeof body.build==='string'&&/^[\w.-]{0,40}$/.test(body.build)?body.build:'';
+  return {value:{name,key:nameKey(name),ms,sectors,device,build}};
+}
+
+// ---- HTTP --------------------------------------------------------------------------
+const json=(data,status=200,cache='no-store')=>new Response(JSON.stringify(data),{status,headers:{
+  'content-type':'application/json; charset=utf-8','cache-control':cache,'x-content-type-options':'nosniff'}});
+const busy=status=>json({busy:true},status);
+const dayOf=now=>new Date(now).toISOString().slice(0,10);
+const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+async function hash(text){return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))).slice(0,32);}
+
+const TOP='SELECT name,device,ms FROM scores ORDER BY ms,id LIMIT ?';
+const RANK='SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE ms<? LIMIT ?)';
+const rankFrom=row=>row&&row.n<LIMITS.rankScan?row.n+1:null;
+
+export default {
+  async fetch(request,env,ctx){
+    const url=new URL(request.url);
+    // The whole domain is the game: every other address goes to /play.
+    if(url.hostname!=='athensracing.com'&&url.hostname.endsWith('athensracing.com')||!(url.pathname==='/play'||url.pathname.startsWith('/play/')))
+      return Response.redirect('https://athensracing.com/play',302);
+    if(!url.pathname.startsWith('/play/api/'))return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
+    try{return await api(request,env,ctx,url);}
+    catch(e){console.error('api',e?.message);return busy(503);}
+  },
+};
+
+// The day's salt for client hashes. The first post of a UTC day (to either
+// API) makes it, which also clears yesterday's limits, salts and budgets,
+// prunes the scores. Telemetry handles its own cleanup.
+async function daySalt(db,day,now,known){
+  if(known)return known;
+  const fresh=hex(crypto.getRandomValues(new Uint8Array(16)));
+  const made=await db.prepare('INSERT OR IGNORE INTO salts(day,salt) VALUES(?,?)').bind(day,fresh).run();
+  if(!made.meta?.changes)return (await db.prepare('SELECT salt FROM salts WHERE day=?').bind(day).first())?.salt;
+  await db.batch([
+    db.prepare('DELETE FROM limits WHERE day<>?').bind(day),
+    db.prepare('DELETE FROM salts WHERE day<>?').bind(day),
+    db.prepare('DELETE FROM budget WHERE day<>?').bind(day),
+    db.prepare(PRUNE).bind(LIMITS.maxRows)]);
+  return fresh;
+}
+
+async function api(request,env,ctx,url){
+  const now=env.NOW?.()??Date.now(),day=dayOf(now),db=env.DB;
+  if(url.pathname==='/play/api/perf'){
+    if(request.method!=='POST')return json({error:'method'},405);
+    return perfPost({request,url,db,now,day,hash,respond:json,salt:known=>daySalt(db,day,now,known)});
+  }
+  if(url.pathname!=='/play/api/scores')return json({error:'path'},404);
+  const cache=env.CACHE??globalThis.caches?.default??null;
+  const later=p=>ctx?.waitUntil?ctx.waitUntil(p):p;
+  const topKey=new Request(url.origin+'/play/api/scores?top');
+  async function cachedTop(){
+    const hit=await cache?.match(topKey);
+    if(hit)return hit.json();
+    const [top,budget]=await db.batch([
+      db.prepare(TOP).bind(LIMITS.top),
+      db.prepare('SELECT writes FROM budget WHERE day=?').bind(day)]);
+    const data={top:top.results,open:(budget.results[0]?.writes??0)<LIMITS.dailyWrites};
+    if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
+    return data;
+  }
+
+  if(request.method==='GET'||request.method==='HEAD'){
+    const data=await cachedTop();
+    const ms=Number(url.searchParams.get('ms'));
+    if(url.searchParams.has('ms')&&Number.isSafeInteger(ms)&&ms>0&&ms<=LIMITS.ceilingMs)
+      data.rank=rankFrom(await db.prepare(RANK).bind(ms,LIMITS.rankScan).first());
+    return json(data,200,'public, max-age='+LIMITS.browserSeconds);
+  }
+  if(request.method!=='POST')return json({error:'method'},405);
+
+  // Same origin only: the page and its X embed are both served from here.
+  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
+  if(origin!==url.origin||(site&&site!=='same-origin'))return json({error:'origin'},403);
+  const length=Number(request.headers.get('content-length')??0);
+  if(length>LIMITS.bodyBytes)return json({error:'size'},413);
+  const text=await request.text();
+  if(new TextEncoder().encode(text).length>LIMITS.bodyBytes)return json({error:'size'},413);
+  let body;try{body=JSON.parse(text);}catch{return json({error:'body'},400);}
+  const run=checkRun(body);
+  if(run.error)return json({error:run.error},400);
+  const r=run.value;
+
+  // The day's budget, then the day's salt (daySalt).
+  const [budget,salted]=await db.batch([
+    db.prepare('SELECT writes FROM budget WHERE day=?').bind(day),
+    db.prepare('SELECT salt FROM salts WHERE day=?').bind(day)]);
+  const writes=budget.results[0]?.writes??0;
+  if(writes>=LIMITS.dailyWrites)return busy(503);
+  const salt=await daySalt(db,day,now,salted.results[0]?.salt);
+  const client=await hash(salt+'|'+(request.headers.get('cf-connecting-ip')??'unknown'));
+  const minute=Math.floor(now/60000);
+  const seen=await db.prepare('SELECT minute,minute_count,day_count FROM limits WHERE client=? AND day=?').bind(client,day).first();
+  if(seen&&(seen.day_count>=LIMITS.perDay||seen.minute===minute&&seen.minute_count>=LIMITS.perMinute))return busy(429);
+
+  const posts=Math.floor(writes/LIMITS.writeCost)+1;
+  const steps=[
+    db.prepare(`INSERT INTO limits(client,day,minute,minute_count,day_count) VALUES(?,?,?,1,1)
+      ON CONFLICT(client,day) DO UPDATE SET minute_count=CASE WHEN minute=excluded.minute THEN minute_count+1 ELSE 1 END,minute=excluded.minute,day_count=day_count+1`).bind(client,day,minute),
+    db.prepare('INSERT INTO budget(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes').bind(day,LIMITS.writeCost),
+    db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created
+      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now),
+  ];
+  if(posts%LIMITS.pruneEvery===0)steps.push(db.prepare(PRUNE).bind(LIMITS.maxRows));
+  const results=await db.batch([...steps,
+    db.prepare('SELECT ms FROM scores WHERE name_key=? AND device=?').bind(r.key,r.device),
+    db.prepare(RANK.replace('ms<?','ms<(SELECT ms FROM scores WHERE name_key=? AND device=?)')).bind(r.key,r.device,LIMITS.rankScan),
+    db.prepare(TOP).bind(LIMITS.top)]);
+  const [best,rank,top]=results.slice(-3);
+  const data={top:top.results,open:writes+LIMITS.writeCost<LIMITS.dailyWrites};
+  if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
+  const stored=best.results[0]?.ms??r.ms;
+  return json({...data,rank:rankFrom(rank.results[0]),ms:stored,improved:stored===r.ms});
+}
+const PRUNE='DELETE FROM scores WHERE id IN (SELECT id FROM scores ORDER BY ms,id LIMIT -1 OFFSET ?)';

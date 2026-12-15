@@ -1,0 +1,171 @@
+import {validTiming} from './diagnose.mjs';
+// Anonymous performance telemetry for athensracing.com/play, served by the
+// same Worker as the leaderboard (Tools/leaderboard/worker.js):
+//
+//   POST /play/api/perf   one session summary from Tools/player.html
+//
+// The page makes a random id per load (memory only: no cookie, no stored
+// identifier) and posts a cumulative summary at most four times. Each post
+// upserts that session's single row in `perf_sessions`; distinct errors are
+// counted in `perf_errors` (one row per category, numeric location, build and
+// device class, incremented, never one row per occurrence). Nothing raw is
+// kept: no user-agent string, no address (not even hashed in these tables),
+// no city; the country is Cloudflare's two-letter `request.cf.country`.
+//
+// Limits, on top of the Workers Free plan's hard daily caps (100,000 requests,
+// 100,000 D1 rows written) and inside what the leaderboard leaves (its own
+// budget is 20,000 rows written a day):
+//  - 4 posts per session (the page stops itself; the row refuses a fifth);
+//  - 30 posts per client per UTC day (a separate daily-salted address
+//    hash, in `perf_limits` only, pruned on later days);
+//  - a daily budget of 40,000 estimated rows written (32 per post, 4 per
+//    error); past it posts are refused and the page stops for the day;
+//  - bodies over 4 KB are refused; every field is validated and clamped;
+//  - at most 3 errors per post and 2,000 distinct error rows;
+//  - rows older than 30 days are deleted (in bounded batches).
+// Refusals answer {stop:'session'|'day'} and the page sends nothing more.
+export const PERF={
+  bodyBytes:4096,postsPerSession:4,perDay:30,
+  dailyWrites:40000,writeCost:32,errorCost:4,
+  errorsPerPost:3,maxErrors:2000,keepDays:30,
+};
+const DAY_MS=24*3600e3;
+export const PERF_ENUMS={
+  route:['/play','/play/embed'],
+  device:['phone','tablet','desktop'],
+  os:['windows','macos','ios','android','linux','chromeos','other'],
+  browser:['chrome','edge','firefox','safari','samsung','opera','other'],
+  input:['keyboard','gamepad','touch'],
+  resolution:['auto','720','900','1080','1440','native'],
+};
+const MEMORY=[.25,.5,1,2,4,8,16,32];
+
+// ---- Validation: every field checked and clamped ----------------------------------
+const num=v=>typeof v==='number'&&Number.isFinite(v);
+const int=(v,max)=>num(v)?Math.min(max,Math.max(0,Math.round(v))):0;
+const optInt=(v,max)=>num(v)?int(v,max):null;
+const real=(v,max,digits=1)=>num(v)?+Math.min(max,Math.max(0,v)).toFixed(digits):null;
+const pick=(v,list,other='')=>list.includes(v)?v:other;
+const flag=v=>v===1||v===true?1:v===0||v===false?0:null;
+
+// Returns {value} (the row and its errors) or {error}.
+export function checkPerf(body,country){
+  if(!body||typeof body!=='object'||Array.isArray(body))return {error:'body'};
+  if(typeof body.id!=='string'||!/^[0-9a-f]{32}$/.test(body.id))return {error:'id'};
+  const memory=num(body.memory)?MEMORY.filter(m=>m<=body.memory).pop()??null:null;
+  const t=body.timing??{};
+  const timing=JSON.stringify(validTiming({method:pick(t.method,['frame']),frames:int(t.frames,1200),
+    rejected:['invalid','disjoint'].includes(t.rejected)?t.rejected:'',wall:real(t.wall,1000),callback:real(t.callback,1000),gpu:real(t.gpu,1000),
+    camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,['low','medium','high','ultra']),height:int(t.height,16384),
+    pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000)}));
+  const row={timing,
+    build:typeof body.build==='string'&&/^[\w.-]{1,64}$/.test(body.build)?body.build.slice(0,16):'',   // the build id's first 16 characters
+    route:pick(body.route,PERF_ENUMS.route,'other'),
+    country:typeof country==='string'&&/^[A-Z0-9]{2}$/.test(country)?country:'',
+    device:pick(body.device,PERF_ENUMS.device,'desktop'),
+    os:pick(body.os,PERF_ENUMS.os,'other'),
+    browser:pick(body.browser,PERF_ENUMS.browser,'other'),
+    browser_major:int(body.major,999),
+    gpu:typeof body.gpu==='string'&&/^(Apple M[1-9]|Apple|Intel|Mali|GeForce|Radeon|PowerVR|Adreno|NVIDIA|software|RTX [2-5]0|GTX 1[06]|Adreno [5-9]00|RX [5-9]000)$/.test(body.gpu)?body.gpu:'unknown',
+    cores:int(body.cores,256),
+    memory,
+    viewport_w:int(body.vw,16384),viewport_h:int(body.vh,16384),
+    dpr:real(body.dpr,8,2),
+    tier:pick(body.tier,['low','medium','high','ultra']),
+    tier_auto:flag(body.auto),
+    resolution:pick(body.resolution,PERF_ENUMS.resolution),
+    render_w:int(body.rw,16384),render_h:int(body.rh,16384),
+    input:pick(body.input,PERF_ENUMS.input),
+    title_ms:optInt(body.titleMs,600000),first_frame_ms:optInt(body.frameMs,600000),long_task_ms:optInt(body.longMs,600000),
+    fps_median:real(body.fpsMedian,1000),fps_p5:real(body.fpsP5,1000),
+    worst_ms:int(body.worstMs,600000),over_50ms:int(body.over50,1e7),over_250ms:int(body.over250,1e7),frames:int(body.frames,1e8),
+    driven_s:real(body.drivenS,86400)??0,distance_m:int(body.distance,20000),finished:flag(body.finished)??0,
+    res_changes:int(body.resChanges,1e5),tier_changes:int(body.tierChanges,1e5),context_lost:int(body.lost,1e5),errors:int(body.errors,1e7),
+  };
+  const errors=[];
+  for(const e of Array.isArray(body.errs)?body.errs.slice(0,PERF.errorsPerPost):[]){
+    if(!e||typeof e!=='object')continue;
+    const message=pick(e.message,['error','console.error','rejection']);
+    if(!message)continue;
+    errors.push({message,at:typeof e.at==='string'&&/^\d{1,7}:\d{1,7}$/.test(e.at)?e.at:'',count:Math.max(1,int(e.count,1000))});
+  }
+  return {value:{id:body.id,row,errors}};
+}
+export const PERF_COLUMNS=Object.keys(checkPerf({id:'0'.repeat(32)}).value.row);
+
+// ---- Bounded cleanup on telemetry requests only ------------------------
+export function perfDaily(db,day,now){
+  const before=now-PERF.keepDays*DAY_MS;
+  return [
+    db.prepare('DELETE FROM perf_limits WHERE rowid IN (SELECT rowid FROM perf_limits WHERE day<? LIMIT 16)').bind(day),
+    db.prepare('DELETE FROM perf_budget WHERE day<?').bind(day),
+    db.prepare('DELETE FROM perf_sessions WHERE rowid IN (SELECT rowid FROM perf_sessions WHERE created<? LIMIT 16)').bind(before),
+    db.prepare('DELETE FROM perf_errors WHERE id IN (SELECT id FROM perf_errors WHERE last_seen<? LIMIT 16)').bind(before),
+    db.prepare('DELETE FROM perf_errors WHERE id IN (SELECT id FROM perf_errors ORDER BY last_seen DESC,id DESC LIMIT 64 OFFSET ?)').bind(PERF.maxErrors),
+    db.prepare('INSERT INTO perf_meta(id,errors) VALUES(1,(SELECT COUNT(*) FROM perf_errors)) ON CONFLICT(id) DO UPDATE SET errors=excluded.errors'),
+  ];
+}
+
+// ---- The handler ---------------------------------------------------------------
+// `salt(known)` returns the day's salt, making it (and running the daily
+// cleanup) if `known` is empty. `respond(data,status)` makes the JSON response.
+export async function perfPost({request,url,db,now,day,salt,hash,respond}){
+  const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
+  if(origin!==url.origin||(site&&site!=='same-origin'))return respond({error:'origin'},403);
+  const length=Number(request.headers.get('content-length')??0);
+  if(length>PERF.bodyBytes)return respond({error:'size'},413);
+  const reader=request.body?.getReader(),buf=new Uint8Array(PERF.bodyBytes);
+  let size=0;
+  while(reader){
+    const {done,value}=await reader.read();
+    if(done)break;
+    if(size+value.length>buf.length){reader.cancel().catch(()=>{});return respond({error:'size'},413);}
+    buf.set(value,size);size+=value.length;
+  }
+  const raw=new TextDecoder().decode(buf.subarray(0,size));
+  let body;try{body=JSON.parse(raw);}catch{return respond({error:'body'},400);}
+  const checked=checkPerf(body,request.cf?.country);
+  if(checked.error)return respond({error:checked.error},400);
+  const {id,row,errors}=checked.value;
+
+  const [budget,salted,session]=await db.batch([
+    db.prepare('SELECT writes FROM perf_budget WHERE day=?').bind(day),
+    db.prepare('SELECT salt FROM salts WHERE day=?').bind(day),
+    db.prepare('SELECT posts FROM perf_sessions WHERE id=?').bind(id)]);
+  const writes=budget.results[0]?.writes??0,cost=PERF.writeCost+PERF.errorCost*errors.length;
+  if(writes+cost>PERF.dailyWrites)return respond({stop:'day'},503);
+  if((session.results[0]?.posts??0)>=PERF.postsPerSession)return respond({stop:'session'},429);
+  const client=await hash((await salt(salted.results[0]?.salt))+'|perf|'+(request.headers.get('cf-connecting-ip')??'unknown'));
+  const seen=await db.prepare('SELECT count FROM perf_limits WHERE client=? AND day=?').bind(client,day).first();
+  if(seen&&seen.count>=PERF.perDay)return respond({stop:'day'},429);
+
+  const cols=PERF_COLUMNS;
+  // Serialize admission and all writes in one D1 batch. A fresh receipt
+  // identifies this admission even if simultaneous posts share a session id.
+  const receipt=crypto.randomUUID(),accepted='EXISTS(SELECT 1 FROM perf_sessions WHERE id=? AND receipt=?)';
+  const steps=[
+    db.prepare(`INSERT INTO perf_sessions(id,day,created,updated,posts,receipt,${cols.join(',')})
+      SELECT ?,?,?,?,1,?,${cols.map(()=>'?').join(',')}
+      WHERE COALESCE((SELECT writes FROM perf_budget WHERE day=?),0)+?<=?
+      AND COALESCE((SELECT count FROM perf_limits WHERE client=? AND day=?),0)<?
+      ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,receipt=excluded.receipt,posts=posts+1,${cols.map(c=>c+'=excluded.'+c).join(',')}
+      WHERE perf_sessions.posts<${PERF.postsPerSession}`).bind(id,day,now,now,receipt,...cols.map(c=>row[c]),day,cost,PERF.dailyWrites,client,day,PERF.perDay),
+    db.prepare(`INSERT INTO perf_limits(client,day,count) SELECT ?,?,1 WHERE ${accepted} ON CONFLICT(client,day) DO UPDATE SET count=count+1`).bind(client,day,id,receipt),
+    db.prepare(`INSERT INTO perf_budget(day,writes) SELECT ?,? WHERE ${accepted} ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes`).bind(day,cost,id,receipt),
+  ];
+  const key='message=? AND at=? AND build=? AND device=?';
+  for(const e of errors){
+    const k=[e.message,e.at,row.build,row.device];
+    steps.push(
+      db.prepare(`UPDATE perf_errors SET count=count+?,last_seen=? WHERE ${key} AND ${accepted}`).bind(e.count,now,...k,id,receipt),
+      db.prepare(`INSERT INTO perf_errors(message,at,build,device,count,first_seen,last_seen)
+        SELECT ?,?,?,?,?,?,? WHERE ${accepted} AND COALESCE((SELECT errors FROM perf_meta WHERE id=1),0)<? AND NOT EXISTS(SELECT 1 FROM perf_errors WHERE ${key})`)
+        .bind(...k,e.count,now,now,id,receipt,PERF.maxErrors,...k),
+      // changes() is the row count of the INSERT just above: 1 for a new error, else 0.
+      db.prepare('UPDATE perf_meta SET errors=errors+1 WHERE id=1 AND changes()=1'));
+  }
+  const [admission]=await db.batch(steps);
+  if(!admission.meta.changes)return respond({stop:'session'},429);
+  if(!budget.results.length||writes%256+cost>=256)await db.batch(perfDaily(db,day,now)).catch(()=>{});
+  return respond({ok:true},200);
+}

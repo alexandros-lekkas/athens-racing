@@ -1,0 +1,1597 @@
+{
+ "from": 0,
+ "to": 2750,
+ "captured": "2026-12-13",
+ "items": [
+  {
+   "s": 0,
+   "side": "both",
+   "u": 0,
+   "type": "wrong_in_game",
+   "detail": "World, 0-800: the real road is a lush resort boulevard (lawns, palms, pines, hotels and restaurants inland, promenade and beach car parks seaward). The game shows dry sand slopes and scattered trees.",
+   "length": 800,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 0,
+   "side": "road",
+   "u": 2,
+   "type": "road",
+   "detail": "Start lane: single 5-6 m access lane of worn pale asphalt through the Vouliagmeni beach car park, no centre line; yellow-painted kerbs on triangular islands; open parking on the left, pavement with bollards on the right. Joins the southbound carriageway of Leof. Poseidonos at about 90 m.",
+   "length": 90,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 0,
+   "side": "road",
+   "u": 2,
+   "type": "wrong_in_game",
+   "detail": "0-90: the game draws a normal two-lane road with hatching. The real start is a single access lane through the beach car park: open parking left, black bollards and a tall green park railing right, globe park lamps, a substation and the beach entrance pavilion.",
+   "length": 90,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 3,
+   "side": "right",
+   "u": 8.0,
+   "type": "utility_pole",
+   "detail": "Electricity substation: two tall concrete poles side by side with a transformer platform and insulators between them",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5,
+   "side": "left",
+   "u": -12.0,
+   "type": "parking_bays",
+   "detail": "Open asphalt car park, worn white bay lines, about 40 cars, one disabled bay with a blue P/wheelchair sign on a grey post (part 1 of 4, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5,
+   "side": "right",
+   "u": 4.3,
+   "type": "bollards",
+   "detail": "Row of short black steel bollards (about 0.9 m) every 2 m along the right kerb edge (part 1 of 5, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6,
+   "side": "right",
+   "u": 10.0,
+   "type": "wall",
+   "detail": "Low wall clad in grey split stone, about 1.2 m high, with a small white sign panel",
+   "length": 12,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 8,
+   "side": "left",
+   "u": -5.5,
+   "type": "median_island",
+   "detail": "Triangular traffic island about 12 m long, raised kerb painted yellow, pale concrete top, a blue wheelie bin on it",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 12,
+   "side": "right",
+   "u": 16.0,
+   "type": "landmark_building",
+   "detail": "Beach entrance pavilion: single-storey, flat roof, stone-clad base with glazed front and a long fascia sign; orange traffic cones in front",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 15,
+   "side": "left",
+   "u": -7.0,
+   "type": "lamp_post",
+   "detail": "Park lamp: dark green fluted post about 4 m with a white globe top (repeat at about 25 m spacing through the car park)",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 18,
+   "side": "right",
+   "u": 6.5,
+   "type": "fence",
+   "detail": "Tall dark green steel railing fence (about 2 m, vertical bars) round a park and children's playground (part 1 of 4, following the kerb)",
+   "length": 19,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 22,
+   "side": "left",
+   "u": -12.0,
+   "type": "parking_bays",
+   "detail": "Open asphalt car park, worn white bay lines, about 40 cars, one disabled bay with a blue P/wheelchair sign on a grey post (part 2 of 4, following the kerb)",
+   "length": 18,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 22,
+   "side": "right",
+   "u": 4.3,
+   "type": "bollards",
+   "detail": "Row of short black steel bollards (about 0.9 m) every 2 m along the right kerb edge (part 2 of 5, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 37,
+   "side": "right",
+   "u": 6.7,
+   "type": "fence",
+   "detail": "Tall dark green steel railing fence (about 2 m, vertical bars) round a park and children's playground (part 2 of 4, following the kerb)",
+   "length": 19,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 39,
+   "side": "right",
+   "u": 4.5,
+   "type": "bollards",
+   "detail": "Row of short black steel bollards (about 0.9 m) every 2 m along the right kerb edge (part 3 of 5, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 40,
+   "side": "left",
+   "u": -12.2,
+   "type": "parking_bays",
+   "detail": "Open asphalt car park, worn white bay lines, about 40 cars, one disabled bay with a blue P/wheelchair sign on a grey post (part 3 of 4, following the kerb)",
+   "length": 18,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 50,
+   "side": "left",
+   "u": -6.4,
+   "type": "palm_row",
+   "detail": "Grass island inside the bend with four or five Canary Island date palms and a clipped hedge (part 1 of 2, following the kerb)",
+   "length": 20,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 55,
+   "side": "left",
+   "u": -4.8,
+   "type": "sign_other",
+   "detail": "Red/white diagonally striped hazard marker plate on a post at the tip of the grass island",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 56,
+   "side": "right",
+   "u": 4.8,
+   "type": "bollards",
+   "detail": "Row of short black steel bollards (about 0.9 m) every 2 m along the right kerb edge (part 4 of 5, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 56,
+   "side": "right",
+   "u": 7.0,
+   "type": "fence",
+   "detail": "Tall dark green steel railing fence (about 2 m, vertical bars) round a park and children's playground (part 3 of 4, following the kerb)",
+   "length": 18,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 58,
+   "side": "left",
+   "u": -12.5,
+   "type": "parking_bays",
+   "detail": "Open asphalt car park, worn white bay lines, about 40 cars, one disabled bay with a blue P/wheelchair sign on a grey post (part 4 of 4, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 70,
+   "side": "left",
+   "u": -6.8,
+   "type": "palm_row",
+   "detail": "Grass island inside the bend with four or five Canary Island date palms and a clipped hedge (part 2 of 2, following the kerb)",
+   "length": 20,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 73,
+   "side": "right",
+   "u": 5.2,
+   "type": "bollards",
+   "detail": "Row of short black steel bollards (about 0.9 m) every 2 m along the right kerb edge (part 5 of 5, following the kerb)",
+   "length": 17,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 74,
+   "side": "right",
+   "u": 7.4,
+   "type": "fence",
+   "detail": "Tall dark green steel railing fence (about 2 m, vertical bars) round a park and children's playground (part 4 of 4, following the kerb)",
+   "length": 19,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 90,
+   "side": "median",
+   "u": 0,
+   "type": "median_kerb",
+   "detail": "Narrow raised median, about 1.2 m, kerbs painted yellow, concrete top, tall lamp posts on it",
+   "length": 80,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 90,
+   "side": "median",
+   "u": 0,
+   "type": "wrong_in_game",
+   "detail": "Median 90-800: the game draws a flat painted divider about 2 m wide. The real road has a raised median with yellow-painted kerbs: about 1.2 m (90-170), planted 2.5 m (170-240), then 4-6 m of lawn with a row of Washingtonia palms (240-720), and tall twin-arm lamp columns every 35-40 m along it.",
+   "length": 710,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 90,
+   "side": "road",
+   "u": 4,
+   "type": "road",
+   "detail": "Southbound carriageway of Leof. Poseidonos: 2 lanes of 3.25 m, dashed divider, solid white edge line; raised median with yellow-painted kerbs (about 1-1.5 m wide to 170 m, then planted and widening to 4-6 m from 240 m); northbound carriageway of 2-3 lanes beyond; right pavement 3 m of grey concrete flags",
+   "length": 150,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 90,
+   "side": "right",
+   "u": 5.8,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 1 of 6, following the kerb)",
+   "length": 18,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 90,
+   "side": "right",
+   "u": 8.4,
+   "type": "fence",
+   "detail": "Dark green steel railing fence along the back of the pavement (park) (part 1 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 95,
+   "side": "left",
+   "u": -3.8,
+   "type": "hatching",
+   "detail": "White chevron hatching on the northbound side of the median (seen from the southbound lanes) (part 1 of 2, following the kerb)",
+   "length": 20,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 100,
+   "side": "median",
+   "u": 0,
+   "type": "lamp_post",
+   "detail": "Tall (about 10 m) grey steel lamp column in the median with two arms, one over each carriageway; repeats about every 35-40 m to 800 m",
+   "length": 700,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 108,
+   "side": "right",
+   "u": 6.4,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 2 of 6, following the kerb)",
+   "length": 19,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 110,
+   "side": "right",
+   "u": 9.1,
+   "type": "fence",
+   "detail": "Dark green steel railing fence along the back of the pavement (park) (part 2 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 115,
+   "side": "left",
+   "u": -4.6,
+   "type": "hatching",
+   "detail": "White chevron hatching on the northbound side of the median (seen from the southbound lanes) (part 2 of 2, following the kerb)",
+   "length": 20,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 127,
+   "side": "right",
+   "u": 7.0,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 3 of 6, following the kerb)",
+   "length": 18,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 130,
+   "side": "right",
+   "u": 9.8,
+   "type": "fence",
+   "detail": "Dark green steel railing fence along the back of the pavement (park) (part 3 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 145,
+   "side": "right",
+   "u": 7.6,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 4 of 6, following the kerb)",
+   "length": 18,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 150,
+   "side": "left",
+   "u": -30,
+   "type": "other",
+   "detail": "Inland across the northbound carriageway: small park with flagpoles flying Greek flags and a stepped stone monument plinth",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 160,
+   "side": "right",
+   "u": 11.4,
+   "type": "billboard",
+   "detail": "Two tall red-and-white panel signs at the entrance of a seaside club, green wheelie bins, parked motorbikes",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 163,
+   "side": "right",
+   "u": 8.0,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 5 of 6, following the kerb)",
+   "length": 19,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 170,
+   "side": "median",
+   "u": 0,
+   "type": "median_planting",
+   "detail": "Median widens to about 2.5 m: low planting of orange-flowered lantana between yellow kerbs, steel drain grates along the southbound kerb",
+   "length": 55,
+   "pano": "2024-10",
+   "confidence": "seen"
+  },
+  {
+   "s": 182,
+   "side": "right",
+   "u": 8.2,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge, drain grates in the gutter (part 6 of 6, following the kerb)",
+   "length": 18,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 196,
+   "side": "left",
+   "u": -21.5,
+   "type": "bus_shelter",
+   "detail": "Bus shelter on the northbound pavement: timber posts, low brown tiled roof, bench",
+   "length": 0,
+   "pano": "2024-10",
+   "confidence": "seen"
+  },
+  {
+   "s": 196,
+   "side": "left",
+   "u": -21.5,
+   "type": "wrong_in_game",
+   "detail": "Bus shelters: the real ones at 196 left (northbound side), 288 right, 540 right (open timber pergola), 2003 left, 2530 left and 2595 right are all timber with red clay-tile roofs. The game has one dark modern glass-and-steel shelter at 543 and bus-stop poles at some others (2006); the rest are missing and the style is wrong.",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 225,
+   "side": "road",
+   "u": 4.2,
+   "type": "stop_line",
+   "detail": "Solid white stop line across both southbound lanes",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 226,
+   "side": "median",
+   "u": -0.5,
+   "type": "traffic_light",
+   "detail": "Signal mast on the median: grey pole about 6 m with a straight arm over the southbound lanes carrying two three-aspect heads with black backing boards; blue square pedestrian-crossing sign on the pole",
+   "length": 0,
+   "pano": "2024-10",
+   "confidence": "seen"
+  },
+  {
+   "s": 226,
+   "side": "road",
+   "u": 4,
+   "type": "missing_in_game",
+   "detail": "Signalised pedestrian crossing 225-238 is absent: no stop line, no zebra, no median mast arm, no far-side signal poles, no keep-right post. The game's START gantry stands at 241, 10 m beyond where the real signals are; the real signals should stand just in front of it.",
+   "length": 15,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 230,
+   "side": "left",
+   "u": -28,
+   "type": "landmark_building",
+   "detail": "Inland across the northbound road: 3-storey white hotel and restaurant terraces with awnings, cafe tables, large car park in front",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 232,
+   "side": "left",
+   "u": -14,
+   "type": "junction",
+   "detail": "Signalised T-junction on the inland side: a side street to the hotels and Apollonos meets the northbound carriageway; mast-arm signals for northbound and for the side street; the crossing continues over the northbound lanes. Southbound traffic only stops for the pedestrian phase; no median gap for turning.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 232,
+   "side": "road",
+   "u": 4.2,
+   "type": "crossing",
+   "detail": "Signalised zebra crossing over both southbound lanes, broad white bars about 4 m deep, continuing across the median (tactile paving in the median cut) and the northbound carriageway",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 237,
+   "side": "median",
+   "u": -0.8,
+   "type": "traffic_light",
+   "detail": "Far-side signal pole on the median nose: grey pole about 3.5 m, three-aspect head with black backboard facing southbound, pedestrian head facing the crossing",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 237,
+   "side": "right",
+   "u": 8.8,
+   "type": "pedestrian_light",
+   "detail": "Signal pole on the right pavement: three-aspect head with black backboard facing traffic, red/green pedestrian head, yellow push-button box",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 238,
+   "side": "median",
+   "u": -0.3,
+   "type": "sign_other",
+   "detail": "Keep-right sign: blue roundel with white arrow down-right on a red/white striped post at the median nose",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 240,
+   "side": "median",
+   "u": 0,
+   "type": "median_planting",
+   "detail": "Grass median 4-6 m wide between yellow-painted kerbs, a single row of tall Washingtonia fan palms about every 10 m down its middle, pines behind",
+   "length": 480,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 240,
+   "side": "median",
+   "u": 0,
+   "type": "palm_row",
+   "detail": "Washingtonia fan palms 8-12 m tall, trunks with skirts of dead fronds, about every 10 m in the median",
+   "length": 480,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 240,
+   "side": "road",
+   "u": 4,
+   "type": "road",
+   "detail": "Boulevard: 2 southbound lanes (3.25 m) with dashed divider; wide grass median 4-6 m with yellow kerbs and a row of Washingtonia fan palms; northbound 2 lanes beyond; on the right a 4 m promenade of buff flagstones, then a low stone wall and the sea/lake shore. Dense and green; feels like a resort seafront.",
+   "length": 305,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 240,
+   "side": "right",
+   "u": 8.8,
+   "type": "sign_warning",
+   "detail": "Orange-yellow priority-road diamond (white border) on a post just past the crossing",
+   "length": 0,
+   "pano": "2024-10",
+   "confidence": "partly"
+  },
+  {
+   "s": 240,
+   "side": "right",
+   "u": 10.0,
+   "type": "wrong_in_game",
+   "detail": "240-545: the game shows a sandy verge, umbrella pines and beach right at the kerb. The real seaward side is a 4 m promenade of buff flagstones with a grey pedestrian rail at the kerb and a low rubble-stone wall at its back, the sea or lake shore just beyond.",
+   "length": 305,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 242,
+   "side": "right",
+   "u": 8.3,
+   "type": "fence",
+   "detail": "Grey steel pedestrian guard rail along the right kerb: round posts every 2 m and a single top tube about 1 m high, gaps at crossings and bus stop",
+   "length": 310,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 260,
+   "side": "left",
+   "u": -25,
+   "type": "parking_bays",
+   "detail": "Inland across the northbound carriageway: open car park in front of the hotels, timber rail fence along its kerb",
+   "length": 80,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 285,
+   "side": "right",
+   "u": 9.0,
+   "type": "sign_other",
+   "detail": "Red/white striped post with a no-stopping sign at the bus stop",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 288,
+   "side": "right",
+   "u": 11.0,
+   "type": "bus_shelter",
+   "detail": "Bus shelter on the promenade: timber posts, red clay-tile hipped roof, timber bench; bus-stop sign on a pole beside it",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 290,
+   "side": "right",
+   "u": 12.5,
+   "type": "wall",
+   "detail": "Low wall of rough honey-coloured stone with concrete coping, 0.6-1.0 m, along the seaward edge of the promenade, graffiti on it; shrubs and the sea just behind",
+   "length": 255,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 300,
+   "side": "right",
+   "u": 10.0,
+   "type": "wrong_in_game",
+   "detail": "The game places a 50 speed sign at about 300 on the seaward side; none is visible there in the March 2026 panoramas (the promenade rail and wall are clear).",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 380,
+   "side": "left",
+   "u": -30,
+   "type": "landmark_building",
+   "detail": "Inland across the northbound road: 3-storey office/hotel block with dark glazing among pines",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 380,
+   "side": "left",
+   "u": -11.7,
+   "type": "sign_stop",
+   "detail": "STOP sign for a side street joining the northbound carriageway from inland (OSM; a second at 373, u -30)",
+   "length": 0,
+   "pano": "",
+   "confidence": "map"
+  },
+  {
+   "s": 475,
+   "side": "right",
+   "u": 10.0,
+   "type": "sign_direction",
+   "detail": "Local white direction board, arrow-shaped pointing LEFT, black border, on two grey posts: 'ΝΗΠΙΑΓΩΓΕΙΟ / KINDERGARTEN / ΕΚΚΛΗΣΙΑ ΑΓ. ΠΑΝΤΕΛΕΗΜΩΝ / AG. PANTELEIMON CHURCH / ΚΟΙΜΗΤΗΡΙΟ / CEMETERY'",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 499,
+   "side": "left",
+   "u": -14.1,
+   "type": "bus_stop",
+   "detail": "Northbound bus stop on the inland pavement across the median (OSM 2786680222)",
+   "length": 0,
+   "pano": "",
+   "confidence": "map"
+  },
+  {
+   "s": 500,
+   "side": "right",
+   "u": 8.3,
+   "type": "fence",
+   "detail": "The kerb guard changes to a brown timber-look post-and-rail fence (two rails) on the promenade edge",
+   "length": 45,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 530,
+   "side": "left",
+   "u": -18,
+   "type": "junction",
+   "detail": "Panos street leaves the northbound carriageway inland at a kerbed island; no median gap for southbound traffic",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 540,
+   "side": "right",
+   "u": 11.0,
+   "type": "bus_shelter",
+   "detail": "Open timber pergola shelter with red clay-tile roof and benches on the promenade (bus stop)",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 555,
+   "side": "right",
+   "u": 9.0,
+   "type": "sign_warning",
+   "detail": "Warning triangle (red border, white field) 'traffic signals ahead' on a grey post at the pavement edge",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 560,
+   "side": "right",
+   "u": 8.4,
+   "type": "bollards",
+   "detail": "Short black steel bollards every 2 m on the pavement edge",
+   "length": 25,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 580,
+   "side": "right",
+   "u": 9.2,
+   "type": "sign_other",
+   "detail": "Pair of blue keep-right roundels and a blue P (parking) sign at the car-park entrance island",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 588,
+   "side": "right",
+   "u": 9.0,
+   "type": "traffic_light",
+   "detail": "Grey pole about 5 m on the right pavement with a curved mast arm reaching over the right lane, one three-aspect head with black backing board facing southbound (beach car-park entrance signal)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 588,
+   "side": "right",
+   "u": 9.0,
+   "type": "missing_in_game",
+   "detail": "No signal at the beach car-park entrance (mast arm over the right lane at 588, warning triangle at 555), and no hatched strip with orange delineators (598-660).",
+   "length": 72,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 595,
+   "side": "right",
+   "u": 14.0,
+   "type": "other",
+   "detail": "Car-park entrance: red/white boom barrier and small ticket kiosk, motorbikes parked along the wall",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 598,
+   "side": "road",
+   "u": 6.6,
+   "type": "hatching",
+   "detail": "White diagonal hatching about 2.5 m wide along the right edge of the right lane",
+   "length": 62,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 598,
+   "side": "right",
+   "u": 7.7,
+   "type": "bollards",
+   "detail": "Orange flexible delineator posts with white reflective bands, about 1 m, every 4 m along the outer edge of the hatching",
+   "length": 62,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 600,
+   "side": "right",
+   "u": 11.0,
+   "type": "wall",
+   "detail": "Low wall of rough grey-brown rubble stone, 0.6-0.8 m, between the hatched strip and the beach car park",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 610,
+   "side": "right",
+   "u": 26.0,
+   "type": "parking_bays",
+   "detail": "Large asphalt beach car park between road and sea, about 150 cars, white bay lines, orange cones, blue recycling bins; sea and beach huts beyond",
+   "length": 150,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 650,
+   "side": "right",
+   "u": 10.0,
+   "type": "palm_row",
+   "detail": "Grass verge with a row of Washingtonia palms and a stone wall behind, between road and car park",
+   "length": 55,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 660,
+   "side": "right",
+   "u": 18.0,
+   "type": "lamp_post",
+   "detail": "Two tall red-and-white banded floodlight/antenna masts in the beach car park",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 690,
+   "side": "road",
+   "u": 2.6,
+   "type": "lane_arrow",
+   "detail": "Straight-ahead arrow in the left southbound lane",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 690,
+   "side": "road",
+   "u": 5.9,
+   "type": "lane_arrow",
+   "detail": "Straight-and-right arrow in the right southbound lane (exit to the beach car park)",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 695,
+   "side": "right",
+   "u": 8.0,
+   "type": "turn_lane",
+   "detail": "Right-turn slip into the beach car park, about 4 m wide, splitting off at a white-hatched gore",
+   "length": 30,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 700,
+   "side": "right",
+   "u": 10.0,
+   "type": "median_island",
+   "detail": "Triangular grass island between the main road and the slip, edged with red-and-white painted steel hoop barriers (inverted U, about 0.9 m), a bin",
+   "length": 25,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 720,
+   "side": "median",
+   "u": 0,
+   "type": "median_planting",
+   "detail": "Median narrows to about 3 m of grass with yellow kerbs, last palm at about 720 m, tall lamps continue",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 725,
+   "side": "right",
+   "u": 7.7,
+   "type": "bollards",
+   "detail": "Second run of orange/white flexible delineators separating the right lane from the restaurant/parking access lane",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 758,
+   "side": "right",
+   "u": 16.0,
+   "type": "bus_stop",
+   "detail": "Southbound bus stop on the right service lane by the lake junction, small timber shelter (OSM 3353529193)",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 760,
+   "side": "left",
+   "u": -17,
+   "type": "bus_stop",
+   "detail": "Northbound bus stops on the inland side opposite the lake junction (OSM 14231516778, 2786686059)",
+   "length": 0,
+   "pano": "",
+   "confidence": "map"
+  },
+  {
+   "s": 760,
+   "side": "right",
+   "u": 8.0,
+   "type": "service_road",
+   "detail": "Parallel service/parking lane on the right behind a 3 m grass verge with kerbs, parked cars, rejoins the main road at about 800 m",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 765,
+   "side": "right",
+   "u": 30.0,
+   "type": "landmark_building",
+   "detail": "'LAMBROS' fish restaurant: long single-storey white building with a grey pitched roof and lettering on the gable, among trees; car park in front",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 770,
+   "side": "road",
+   "u": 4,
+   "type": "missing_in_game",
+   "detail": "Lake Vouliagmeni junction 770-800 lacks the zebra, stop line, the island signal pole with priority diamond, the STOP sign on the service road and the open median gap; the slice's static unlit approach heads at about 807-819 match the real northbound and lake-road signals (OpenStreetMap agrees), but the southbound heads at 766-777 that a driver actually faces are missing.",
+   "length": 30,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 770,
+   "side": "road",
+   "u": 4.2,
+   "type": "stop_line",
+   "detail": "Stop line across both southbound lanes before the crossing",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 774,
+   "side": "road",
+   "u": 4.2,
+   "type": "crossing",
+   "detail": "Signalised zebra crossing over both southbound lanes (wide white bars, about 4 m deep)",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 777,
+   "side": "right",
+   "u": 9.0,
+   "type": "traffic_light",
+   "detail": "Signal pole on the kerbed island between main road and service road: two three-aspect heads with black backing boards (one facing southbound, one angled across), yellow priority-road diamond on top, blue pedestrian-crossing sign below, push button",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 782,
+   "side": "median",
+   "u": 0,
+   "type": "junction",
+   "detail": "Lake Vouliagmeni junction: median gap 780-800, the lake access road joins from the left (inland) under its own mast-arm signal; light sand-coloured patching on the asphalt",
+   "length": 20,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 797,
+   "side": "right",
+   "u": 11.0,
+   "type": "sign_stop",
+   "detail": "Red STOP octagon and a small signal head on the grass island where the right service road rejoins; a Washingtonia palm on the island",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 800,
+   "side": "left",
+   "u": -9,
+   "type": "sign_other",
+   "detail": "Red no-entry roundels on the kerbed islands at the lake access road and the service-road exit, keep-right roundel on the median nose",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 802,
+   "side": "median",
+   "u": 0,
+   "type": "median_kerb",
+   "detail": "Narrow median restarts: about 1.5 m, yellow-painted kerbs, grass top, carrying a signal pole (heads facing northbound) and a tall lamp; tapers out by about 850 m",
+   "length": 48,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 810,
+   "side": "left",
+   "u": -12,
+   "type": "traffic_light",
+   "detail": "Mast-arm signal on the lake access road: grey pole with a curved arm and one head facing traffic leaving the lake (OpenStreetMap signals at 809 and 817, u -12)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 815,
+   "side": "left",
+   "u": -22,
+   "type": "landmark_building",
+   "detail": "'Lake Vouliagmeni' large free-standing 3D letters on the lawn at the lake entrance, low stone walls",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 815,
+   "side": "left",
+   "u": -15,
+   "type": "crossing",
+   "detail": "Signal-controlled pedestrian crossing over the lake access road just inland of the junction (OSM nodes 6375391014, 1854123535)",
+   "length": 0,
+   "pano": "",
+   "confidence": "map"
+  },
+  {
+   "s": 820,
+   "side": "right",
+   "u": 10.9,
+   "type": "billboard",
+   "detail": "Brown/red information board on two posts behind the guard rail (site/project notice)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 840,
+   "side": "road",
+   "u": 3,
+   "type": "road",
+   "detail": "Two lanes each way (3.25 m), the narrow median tapers into a double solid white centre line by about 900 m; limestone road cut inland with single-arm lamps on the inland verge about every 36 m; W-beam guard rail on a concrete kerb on the seaward side with the sea 10-20 m below. Matches Tools/road-audit.md; the slice already models this.",
+   "length": 500,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 845,
+   "side": "right",
+   "u": 8.3,
+   "type": "guard_rail",
+   "detail": "W-beam with a thin tubular top rail on uprights bolted to a broad concrete kerb, green steel mesh fence behind (already in the slice) (part 1 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 865,
+   "side": "right",
+   "u": 8.2,
+   "type": "guard_rail",
+   "detail": "W-beam with a thin tubular top rail on uprights bolted to a broad concrete kerb, green steel mesh fence behind (already in the slice) (part 2 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 885,
+   "side": "right",
+   "u": 8.0,
+   "type": "guard_rail",
+   "detail": "W-beam with a thin tubular top rail on uprights bolted to a broad concrete kerb, green steel mesh fence behind (already in the slice) (part 3 of 3, following the kerb)",
+   "length": 20,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1160,
+   "side": "right",
+   "u": 15.0,
+   "type": "billboard",
+   "detail": "Red-and-white project board beyond the low wall of the seaward parking pad (already in the slice)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1290,
+   "side": "right",
+   "u": 11.0,
+   "type": "utility_pole",
+   "detail": "Concrete utility pole with transformer and crossarm; wires span the road to the inland slope (already in the slice)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1340,
+   "side": "left",
+   "u": -8.5,
+   "type": "lamp_post",
+   "detail": "Single-arm galvanised lamp column about 9 m on the inland verge, about every 35 m (continues through the stretch)",
+   "length": 1410,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1340,
+   "side": "both",
+   "u": 0,
+   "type": "wrong_in_game",
+   "detail": "World, 1340-2750: the game lines the road with tall umbrella pines and cypresses on beige sand. The real hillside is low grey-green phrygana scrub on pale limestone with red-brown earth, almost treeless; trees are rare and small.",
+   "length": 1410,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1340,
+   "side": "road",
+   "u": 3,
+   "type": "road",
+   "detail": "Two lanes each way, double solid white centre line, no median; inland a continuous limestone cut 4-10 m high with scrub; single-arm galvanised lamps on the inland verge about every 35 m; seaward a gravel/sandy shoulder 1-3 m then a W-beam on the cliff edge. Open, bright, empty coast road.",
+   "length": 660,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1340,
+   "side": "right",
+   "u": 8.5,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam guard rail on steel posts every 4 m along the seaward edge behind a 1-2 m gravel shoulder",
+   "length": 460,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1368,
+   "side": "right",
+   "u": 9.5,
+   "type": "sign_warning",
+   "detail": "Warning triangle (red border, yellow field) 'double bend, first to the left' above a red-ringed 30 speed roundel on one grey post, behind the W-beam",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1368,
+   "side": "right",
+   "u": 9.5,
+   "type": "sign_speed",
+   "detail": "30 km/h speed-limit roundel (yellow field, red ring) under the double-bend triangle",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1380,
+   "side": "right",
+   "u": 9.0,
+   "type": "wrong_in_game",
+   "detail": "The game puts a 70 speed sign at about 1380. The real sign there (1368) is a 30 limit under a 'double bend, first left' warning triangle.",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1425,
+   "side": "left",
+   "u": -8.0,
+   "type": "wrong_in_game",
+   "detail": "1425-1520: the game has yellow/black and white chevron boards and a brown stone-block retaining wall on the inland side. The real bend has a low grey concrete parapet covered in graffiti and no chevron boards; the only chevron board seen in this stretch is a black one with a white chevron at 1840 on the seaward side.",
+   "length": 95,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1440,
+   "side": "left",
+   "u": -7.8,
+   "type": "wall",
+   "detail": "Low concrete parapet / New Jersey-profile barrier about 0.8 m at the foot of the rock cut on the outside of the left-hand bend, covered in dense multicoloured graffiti",
+   "length": 95,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1490,
+   "side": "right",
+   "u": 13.0,
+   "type": "other",
+   "detail": "Behind the W-beam: a large flat open lot of pale sand and gravel down to the sea (unpaved parking/turning area)",
+   "length": 60,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1540,
+   "side": "left",
+   "u": -8.0,
+   "type": "guard_rail",
+   "detail": "W-beam on the inland side bordering a gravel lay-by where cars park; green skips and a graffiti-painted concrete block at its start",
+   "length": 70,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1545,
+   "side": "left",
+   "u": -12.0,
+   "type": "parking_bays",
+   "detail": "Informal gravel lay-by on the inland side for 6-10 cars (Limanakia access)",
+   "length": 55,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1570,
+   "side": "right",
+   "u": 8.0,
+   "type": "beach_access",
+   "detail": "Gap in the W-beam with concrete steps going down the rock to a small pebble cove with turquoise water (Limanakia)",
+   "length": 0,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1600,
+   "side": "right",
+   "u": 13.0,
+   "type": "missing_in_game",
+   "detail": "The Limanakia car parks (1600-1710 and 1800-1980: open white gravel lots full of parked cars, a canteen with a red-tile roof, graffiti skips, steps down to the cove at 1570) are absent; the game shows sand, umbrella pines and a large white chevron board near 1950.",
+   "length": 380,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1600,
+   "side": "right",
+   "u": 15.0,
+   "type": "parking_bays",
+   "detail": "Large unpaved parking area of white gravel between road and sea behind the W-beam, cars parked at random",
+   "length": 110,
+   "pano": "2025-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1740,
+   "side": "right",
+   "u": 11.0,
+   "type": "other",
+   "detail": "Bare white sand/gravel strip behind the W-beam, low scrub, sea immediately beyond",
+   "length": 60,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1800,
+   "side": "right",
+   "u": 8.0,
+   "type": "guard_rail",
+   "detail": "W-beam ends; open access to a big Limanakia car park: gravel and broken concrete hardstanding, edged by short rail stubs and grass tufts",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1800,
+   "side": "right",
+   "u": 19.0,
+   "type": "parking_bays",
+   "detail": "Limanakia car park: big open gravel area with 30-60 cars parked anyhow, a green bin and a sign post",
+   "length": 180,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1840,
+   "side": "right",
+   "u": 9.5,
+   "type": "sign_warning",
+   "detail": "Chevron board: black rectangle about 0.6 x 0.8 m with a white chevron pointing LEFT, on a grey post behind the W-beam at the start of the left-hand bend",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1965,
+   "side": "right",
+   "u": 23.0,
+   "type": "kiosk",
+   "detail": "Small canteen kiosk with a red clay-tile roof on timber posts, red umbrella, signboard",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1975,
+   "side": "right",
+   "u": 19.0,
+   "type": "other",
+   "detail": "Row of four green steel skips covered in graffiti",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1985,
+   "side": "right",
+   "u": 7.6,
+   "type": "guard_rail",
+   "detail": "Seaward concrete New Jersey barrier, about 0.8 m, grey, covered in graffiti with red reflector patches, cars parked behind it",
+   "length": 90,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 1985,
+   "side": "right",
+   "u": 7.6,
+   "type": "missing_in_game",
+   "detail": "Seaward graffiti-covered concrete New Jersey barrier 1985-2075 (cars parked behind it) is absent; the game shows an open verge there.",
+   "length": 90,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2003,
+   "side": "left",
+   "u": -11.0,
+   "type": "bus_shelter",
+   "detail": "Bus shelter on the inland verge: timber posts, red clay-tile roof, bench, blue bus-stop sign beside it",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2006,
+   "side": "right",
+   "u": 9.0,
+   "type": "bus_stop",
+   "detail": "Blue bus-stop sign on a pole at the edge of the Limanakia car park (southbound stop, no shelter)",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2075,
+   "side": "right",
+   "u": 7.8,
+   "type": "guard_rail",
+   "detail": "Concrete barrier hands over to a galvanised W-beam on posts round the right-hand bend",
+   "length": 150,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2080,
+   "side": "left",
+   "u": -13.0,
+   "type": "other",
+   "detail": "Small roadside memorial shrine (white box on a post) at the back of an inland gravel lay-by",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 2100,
+   "side": "road",
+   "u": 3,
+   "type": "road",
+   "detail": "Two lanes each way, double solid white centre line, solid edge lines; inland a low limestone cut and scrub with galvanised single-arm lamps every 35 m and a separate line of timber utility poles with sagging wires; seaward an unpaved red-brown shoulder, low scrub and the sea 20-40 m below. Wide, straight, empty and sunny.",
+   "length": 650,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2180,
+   "side": "left",
+   "u": -11.0,
+   "type": "utility_pole",
+   "detail": "Line of dark timber utility poles about 8 m tall, about every 45 m on the inland slope, wires sagging between them (continues to 2750)",
+   "length": 570,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2230,
+   "side": "right",
+   "u": 9.0,
+   "type": "other",
+   "detail": "Guard rail ends: open red-brown gravel shoulder 2-4 m wide with low scrub and a few small white marker posts",
+   "length": 70,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2285,
+   "side": "right",
+   "u": 8.0,
+   "type": "parking_bays",
+   "detail": "Wide gravel lay-by on the seaward side marked off by a dashed white edge line",
+   "length": 60,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2300,
+   "side": "over",
+   "u": 0,
+   "type": "other",
+   "detail": "Overhead power cables crossing the road from the seaward transformer to the inland poles, about 8-9 m up",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2300,
+   "side": "over",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "Overhead power cables crossing the road at about 2300 (and at 1290 in the slice) are absent outside the slice; the game's utility line runs along the inland side only.",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 2300,
+   "side": "right",
+   "u": 13.0,
+   "type": "utility_pole",
+   "detail": "Pair of concrete utility poles with a pole-mounted transformer and crossarms; wires cross the road to the inland side",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2310,
+   "side": "right",
+   "u": 7.2,
+   "type": "hedge",
+   "detail": "Low raised grey concrete kerb (about 15 cm) on the seaward edge with a dense, untrimmed band of scrub, oleander and agave 1.5-3 m high behind it",
+   "length": 320,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2310,
+   "side": "right",
+   "u": 8.0,
+   "type": "wrong_in_game",
+   "detail": "2310-2630: the game runs a W-beam guard rail along the seaward edge. The real edge here has no rail: a low concrete kerb with dense scrub, oleander and agave, lay-bys and a bus shelter behind it. The rail returns at about 2700.",
+   "length": 320,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2372,
+   "side": "right",
+   "u": 8.5,
+   "type": "sign_warning",
+   "detail": "Warning triangle (red border, yellow field) 'bend to the right' above a second triangle whose face is covered in graffiti, on one grey post in the scrub",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2410,
+   "side": "right",
+   "u": 15.0,
+   "type": "service_road",
+   "detail": "Behind the seaward scrub: a parallel strip of old asphalt/gravel used for parking (cars visible through the bushes)",
+   "length": 110,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 2450,
+   "side": "left",
+   "u": -10.0,
+   "type": "other",
+   "detail": "Wide inland gravel apron in front of the rock cut where cars park",
+   "length": 60,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2495,
+   "side": "left",
+   "u": -12.0,
+   "type": "other",
+   "detail": "Small white roadside shrine (kandylaki) on a post",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "partly"
+  },
+  {
+   "s": 2520,
+   "side": "left",
+   "u": -13.0,
+   "type": "utility_pole",
+   "detail": "Timber pole with a small pole-mounted transformer",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 2520,
+   "side": "right",
+   "u": 8.0,
+   "type": "other",
+   "detail": "Seaward shoulder of red-brown earth and gravel with short white marker posts, low scrub, sea below",
+   "length": 40,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2530,
+   "side": "left",
+   "u": -12.0,
+   "type": "bus_shelter",
+   "detail": "Inland bus shelter: timber posts, red clay-tile roof, bench; cars parked on the gravel beside it",
+   "length": 0,
+   "pano": "2026-03",
+   "confidence": "seen"
+  },
+  {
+   "s": 2555,
+   "side": "right",
+   "u": 8.0,
+   "type": "median_island",
+   "detail": "Long kerbed scrub island separating a seaward bus lay-by / service lane from the main carriageway",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 2595,
+   "side": "right",
+   "u": 12.0,
+   "type": "bus_shelter",
+   "detail": "Bus shelter in the lay-by: timber posts, red clay-tile hipped roof, timber bench",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 2640,
+   "side": "left",
+   "u": -8.0,
+   "type": "other",
+   "detail": "High pale limestone road cut 6-10 m on the inland side, close to the carriageway",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 2655,
+   "side": "right",
+   "u": 11.0,
+   "type": "parking_bays",
+   "detail": "Seaward gravel parking area behind a low kerb, agave and scrub",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 2700,
+   "side": "right",
+   "u": 8.0,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam on the cliff edge round the right-hand bend; sea and rocky shore directly below",
+   "length": 50,
+   "pano": "2026-03",
+   "confidence": "seen"
+  }
+ ]
+}

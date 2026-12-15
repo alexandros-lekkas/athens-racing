@@ -1,0 +1,19 @@
+{
+  "name": "athens-racing-game",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "node Tools/pack.mjs Generated/road.glb Generated/car.glb",
+    "test": "node Tests/draw-order.mjs && node Tests/quality-tiers.mjs && node Tests/perf-diagnosis.mjs && node Tests/leaderboard.mjs --unit && node Tests/perf-telemetry.mjs --unit"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "esbuild": "0.25.12",
+    "meshoptimizer": "1.3.0",
+    "playwright": "1.66.0",
+    "three": "0.170.0"
+  }
+}

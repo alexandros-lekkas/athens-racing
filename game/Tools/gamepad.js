@@ -1,0 +1,127 @@
+/*! gamepad-wrapper 1.3.4
+MIT License
+
+Copyright (c) 2022 Felix (Tianrui) Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+import {GamepadWrapper,STANDARD_BUTTONS as B,STANDARD_AXES as A} from './vendor/gamepad-wrapper/index.js';
+
+// Some browsers hand out a fresh snapshot on every poll. Keep button
+// history across snapshots, but never across disconnects or device swaps.
+export function controllerReader(){
+  let state,device,index,id;
+  return pad=>{
+    if(!pad){state=null;return null;}
+    if(!state||index!==pad.index||id!==pad.id||device.buttons.length!==pad.buttons.length){
+      index=pad.index;id=pad.id;
+      device={mapping:'standard',buttons:Array.from(pad.buttons,()=>({value:0}))};
+      state=new GamepadWrapper(device,{buttonPressValueMin:.5});
+    }
+    device.axes=pad.axes;
+    for(let i=0;i<device.buttons.length;i++){
+      const b=pad.buttons[i];
+      device.buttons[i].value=i===6||i===7?b?.value:Number(!!b?.pressed);
+    }
+    state.update();
+    return state;
+  };
+}
+
+// Match CoastGame.cpp's Axis response for the left stick and both triggers.
+function axis(value) {
+  if (!Number.isFinite(value) || Math.abs(value) <= .12) return 0;
+  return Math.sign(value) * Math.min(1, (Math.abs(value) - .12) / .88);
+}
+
+export function connectedPad() {
+  if (globalThis.document && !document.hasFocus()) return;
+  try {
+    return globalThis.navigator?.getGamepads?.().find(p => p?.connected && p.mapping === 'standard');
+  } catch (error) {
+    // An embedded preview can deny the Gamepad API through Permissions Policy.
+    if (error.name !== 'SecurityError') throw error;
+  }
+}
+
+export function gamepadControls(pressed) {
+  const down = (a,b) => Number(pressed.has(a) || pressed.has(b));
+  const sample=controllerReader();
+  let previousIndex, previousId;
+  let recoveryArmed = false, heldSince;
+  return function readControls(now = performance.now()) {
+    const pad = connectedPad();
+    const input=sample(pad);
+    const stick=axis(input?.getAxis(A.THUMBSTICK_LEFT_X));
+    const gas=Math.max(0,axis(input?.getButtonValue(B.TRIGGER_RIGHT)));
+    const brake=Math.max(0,axis(input?.getButtonValue(B.TRIGGER_LEFT)));
+    const handbrake=!!input?.getButton(B.RC_BOTTOM);
+    const restart=!!input?.getButton(B.RC_LEFT);
+    // Round 7 (handling): bumpers are the paddles (LB down, RB up), View
+    // the selector lever, D-pad up Driving Experience Control, D-pad down DSC.
+    const shiftDown = !!pad?.buttons[4]?.pressed, shiftUp = !!pad?.buttons[5]?.pressed;
+    const gearLever = !!pad?.buttons[8]?.pressed, modeButton = !!pad?.buttons[12]?.pressed, dscButton = !!pad?.buttons[13]?.pressed;
+    const same = pad?.index === previousIndex && pad?.id === previousId;
+    // R3 is separate from the look axes. Require a release in live driving
+    // after a menu, photo, focus loss, controller change or completed hold.
+    const ui = globalThis.document?.body?.dataset;
+    const driving = ui?.trial === 'running' && ui.view === 'drive' && !document.hidden;
+    if (!pad || !same || !driving || restart || pad.buttons[9]?.pressed) {
+      recoveryArmed = false;
+      heldSince = undefined;
+    }
+    if (pad && driving && !pad.buttons[11]?.pressed) {
+      recoveryArmed = true;
+      heldSince = undefined;
+    } else if (recoveryArmed) {
+      heldSince ??= now;
+      if (now - heldSince >= 750) {
+        recoveryArmed = false;
+        // Use the existing Backspace path in play.js, including timed charges.
+        for (const type of ['keydown', 'keyup']) {
+          window.dispatchEvent(new KeyboardEvent(type, {code:'Backspace', key:'Backspace', cancelable:true}));
+        }
+      }
+    }
+    const controls = {
+      throttle: down('KeyW','ArrowUp') || gas,
+      brake: down('KeyS','ArrowDown') || brake,
+      steer: stick,
+      keySteer: down('KeyD','ArrowRight') - down('KeyA','ArrowLeft'),
+      handbrake: pressed.has('Space') || handbrake,
+      shiftUp: pressed.has('KeyE') || shiftUp, shiftDown: pressed.has('KeyQ') || shiftDown,
+      gearLever: pressed.has('KeyG') || gearLever, modeButton: pressed.has('KeyX') || modeButton,
+      dscButton: pressed.has('KeyV') || dscButton,
+      active: !!(stick || gas || brake || handbrake),
+      camera: !!input?.getButtonDown(B.RC_TOP),
+      restart: !!input?.getButtonDown(B.RC_LEFT),
+    };
+    previousIndex = pad?.index;
+    previousId = pad?.id;
+    return controls;
+  };
+}
+
+// Match the progressive visual rack used by the native cockpit. Road wheel
+// angles come from the simulation and are independent of the rim rotation.
+export function rimAngle(steer) {
+  const u = steer / .55;
+  return steer * (15.1 + (2 * Math.PI / .55 - 15.1) * u * u);
+}

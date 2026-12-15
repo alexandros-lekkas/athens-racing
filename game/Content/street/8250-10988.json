@@ -1,0 +1,954 @@
+{
+ "stations": "course",
+ "stationsNote": "From 9280 s is the course station (Content/RoadDrift.json) and at the cape u follows the moved centreline: Tools/road-real-street.mjs, 13 December 2026.",
+ "from": 8250,
+ "to": 10988,
+ "captured": "2026-12-13",
+ "items": [
+  {
+   "s": 8250,
+   "side": "right",
+   "u": 7.3,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam on posts with small red reflectors, on the edge of the sea bluff.",
+   "length": 440,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8250,
+   "side": "left",
+   "u": -8,
+   "type": "lamp_post",
+   "detail": "Single-arm steel lamp columns about 10 m tall, grey-green paint, short upswept arm with one flat luminaire over the near lane, every 35-40 m on the inland verge.",
+   "length": 2201.06,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8250,
+   "side": "left",
+   "u": -10,
+   "type": "missing_in_game",
+   "detail": "Vertical limestone rock cuts directly beside the inland verge are missing at 8250-8800, 8950-9050, 9160-9340 and 9560-9900; game shows a sandy slope or a grey terraced wall.",
+   "length": 1511.06,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8250,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "2 lanes each way (about 3.3 m), no median: double solid white centre line, dashed lane line, solid edge lines, about 1 m paved shoulder each side. Left (inland): low white-painted concrete kerb, grass and gravel strip, then a vertical limestone rock cut. Right (sea): W-beam rail on the edge of a low bluff with maquis. Lamp columns on the left only.",
+   "length": 690,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8250,
+   "side": "left",
+   "u": -9,
+   "type": "wrong_in_game",
+   "detail": "Game runs wooden utility poles with sagging wires along the inland side 8250-9000; real has only steel lamp columns there. The wooden pole line only starts at about 10440.",
+   "length": 750,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8330,
+   "side": "left",
+   "u": -10,
+   "type": "service_road",
+   "detail": "Unsigned concrete apron on the inland side leading to a steep track up the hill; no markings, kerb dropped.",
+   "length": 15,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8345,
+   "side": "left",
+   "u": -8,
+   "type": "sign_other",
+   "detail": "No-entry roundel (red disc, white bar) on a grey post beside a lamp column, facing us at the mouth of the inland track.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8420,
+   "side": "right",
+   "u": 7.5,
+   "type": "sign_warning",
+   "detail": "Red-bordered warning triangle with a bend symbol on a single grey post behind the sea rail.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8700,
+   "side": "right",
+   "u": 8,
+   "type": "sign_other",
+   "detail": "Blue square 'P' (parking) sign on a grey post at the start of the seaside pull-off.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 8705,
+   "side": "right",
+   "u": 12,
+   "type": "parking_bays",
+   "detail": "Informal asphalt and gravel pull-off on the sea side of the bend, cars parked facing the sea, rail behind it; no painted bays.",
+   "length": 75,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 8790,
+   "side": "right",
+   "u": 7.3,
+   "type": "guard_rail",
+   "detail": "W-beam on the sea side through the left bend and the hairpin.",
+   "length": 550.52,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8800,
+   "side": "left",
+   "u": -11,
+   "type": "service_road",
+   "detail": "Broad pale concrete apron (lay-by/turning area) off the inland edge, about 10 m deep, no markings.",
+   "length": 100,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8880,
+   "side": "right",
+   "u": 7.5,
+   "type": "sign_warning",
+   "detail": "Warning triangle (bend) behind the rail before the left bend, partly hidden by shrubs.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 8930,
+   "side": "right",
+   "u": 8,
+   "type": "missing_in_game",
+   "detail": "Chevron series missing at 8930-9010 (right), 9380-9480 (right), 9740-9960 (right) and 9990-10260 (left).",
+   "length": 1341.06,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8930,
+   "side": "right",
+   "u": 8,
+   "type": "sign_warning",
+   "detail": "Chevron boards: black panels with a white left-pointing chevron, about 0.6x0.8 m on single grey posts behind the rail, 4-5 boards round the outside of the left bend.",
+   "length": 80,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8940,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "Same 2+2 undivided section climbing over the headland: tight left bend 8940-9010, then a right-hand hairpin 9030-9160 (heading turns from west to north-east). Double solid centre line throughout, rails on the outside of both bends, rock cut on the inside. Road name changes to Leof. Athinon Souniou (708).",
+   "length": 400.52,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8950,
+   "side": "left",
+   "u": -7.5,
+   "type": "guard_rail",
+   "detail": "W-beam along the foot of the rock cut on the outside of the 9000 bend (inland side).",
+   "length": 110,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9050,
+   "side": "left",
+   "u": -10,
+   "type": "service_road",
+   "detail": "Gravel opening on the inland side with a fenced gate, a small white sign on a post and a grey electrical cabinet near 9130.",
+   "length": 20,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9070,
+   "side": "left",
+   "u": -8,
+   "type": "sign_warning",
+   "detail": "Chevron boards (black with white chevron) on the outside of the right-hand hairpin; count not clear in the imagery.",
+   "length": 90,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9078,
+   "side": "right",
+   "u": 8,
+   "type": "wrong_in_game",
+   "detail": "Game chevron boards near 9078-9160 are yellow with black stripes; real chevron boards in this stretch are black panels with a white chevron.",
+   "length": 90,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9180,
+   "side": "left",
+   "u": -8,
+   "type": "sign_other",
+   "detail": "Grey back of a sign panel on two posts, facing the opposite direction.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9285,
+   "side": "right",
+   "u": 8,
+   "type": "sign_warning",
+   "detail": "Two red-bordered warning triangles stacked on one post before the split (legends not readable).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9300,
+   "side": "right",
+   "u": 8,
+   "type": "missing_in_game",
+   "detail": "Signs missing: 8345 no entry (left), 8420 bend triangle, 9300 no overtaking, 9320 speed 50, 9450 headroom 4.4, 10690 speed 50.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9300,
+   "side": "right",
+   "u": 8,
+   "type": "sign_other",
+   "detail": "No-overtaking roundel (red ring, red and black cars) on a grey post.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9320.12,
+   "side": "right",
+   "u": 7.14,
+   "type": "sign_speed",
+   "detail": "Speed limit 50 roundel on a grey post.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9340.52,
+   "side": "right",
+   "u": 3.75,
+   "type": "guard_rail",
+   "detail": "W-beam on a yellow-painted kerb along the seaward edge of our roadway round the cape.",
+   "length": 230.56,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9340.52,
+   "side": "median",
+   "u": 1.5,
+   "type": "median_island",
+   "detail": "Nose of the carriageway split: kerbed island with yellow-painted kerbs, a blue keep-right roundel and a red-and-white striped marker post at the nose, then a 3-10 m wide strip of scrub between the two roadways.",
+   "length": 230.56,
+   "pano": "2026-04",
+   "confidence": "seen",
+   "drawnBy": "Tools/road-cape.js"
+  },
+  {
+   "s": 9340.52,
+   "side": "road",
+   "u": -2.75,
+   "type": "road",
+   "detail": "Carriageways separate. Our direction runs on its own one-way roadway, 2 lanes with a dashed divider, yellow-painted kerbs and W-beam rails on both sides, round the seaward side of the cape and through a short rock arch at about 9480. The opposing direction runs inland of a scrub strip and through its own tunnel. The game road centreline sits roughly between them: our roadway's centre is about u +5.5 here.",
+   "length": 230.56,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9340.52,
+   "side": "road",
+   "u": -5.75,
+   "type": "wrong_in_game",
+   "detail": "Game shows one undivided road with painted hatching (divider up to 1 m) from about 9200 to 9650. Real: two separate roadways 9340-9560; ours is a one-way 2-lane road on the sea side with rails on both sides, through a rock arch.",
+   "length": 230.56,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9345.61,
+   "side": "median",
+   "u": 1.5,
+   "type": "median_barrier",
+   "detail": "W-beam rails on both edges of the separation strip between the two roadways.",
+   "length": 225.46,
+   "pano": "2026-04",
+   "confidence": "seen",
+   "drawnBy": "Tools/road-cape.js"
+  },
+  {
+   "s": 9381.27,
+   "side": "right",
+   "u": 4.76,
+   "type": "sign_warning",
+   "detail": "Chevron series round the cape: 6-8 black boards with white left-pointing chevrons on grey posts behind the rail, the near ones large (about 0.9x1 m).",
+   "length": 109.95,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9423.09,
+   "side": "right",
+   "u": 4.76,
+   "type": "sign_other",
+   "detail": "Small blue plate reading '0.5' on a post behind the rail (distance plate, meaning not certain).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9445.66,
+   "side": "left",
+   "u": -3.75,
+   "type": "bollards",
+   "detail": "White-painted kerb strip on the inner edge of our roadway with short black-and-white bollards every 3-4 m.",
+   "length": 40.32,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9445.66,
+   "side": "left",
+   "u": -5.76,
+   "type": "wall",
+   "detail": "Gabion (stone-filled wire basket) retaining wall about 3 m high below the rock, leading into the arch.",
+   "length": 45.56,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9457.67,
+   "side": "right",
+   "u": 4.76,
+   "type": "sign_other",
+   "detail": "Round red-ring restriction sign reading '4.4' (headroom for the arch) on a grey post.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9489.14,
+   "side": "over",
+   "u": -0.25,
+   "type": "missing_in_game",
+   "detail": "Rock arch over our roadway at about 9480 is missing; also the gabion walls at its portal and the opposing roadway's tunnel inland.",
+   "length": 20.53,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9489.14,
+   "side": "over",
+   "u": 5.5,
+   "type": "other",
+   "detail": "Natural rock arch over our 2-lane roadway, about 15-20 m long, clearance about 4.4 m, rough unlined limestone; gabion wall on the left at the portal.",
+   "length": 18.49,
+   "pano": "2026-04",
+   "confidence": "seen",
+   "drawnBy": "Tools/road-cape.js"
+  },
+  {
+   "s": 9491.22,
+   "side": "left",
+   "u": -20,
+   "type": "other",
+   "detail": "Opposing carriageway's rock tunnel (longer, dark) inland of our arch, visible from our roadway.",
+   "length": 60.02,
+   "pano": "2026-04",
+   "confidence": "partly",
+   "drawnBy": "Tools/road-cape.js"
+  },
+  {
+   "s": 9546.33,
+   "side": "road",
+   "u": 3,
+   "type": "hatching",
+   "detail": "White chevron hatching where the two roadways rejoin, on the left of our lanes.",
+   "length": 44.73,
+   "pano": "2026-04",
+   "confidence": "seen",
+   "drawnBy": "Tools/road-cape.js"
+  },
+  {
+   "s": 9571.08,
+   "side": "median",
+   "u": 0,
+   "type": "bollards",
+   "detail": "Orange-red flexible delineator posts (about 0.75 m, two white reflective bands) standing on the double centre line every 15-20 m.",
+   "length": 959.98,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9571.08,
+   "side": "left",
+   "u": -7.5,
+   "type": "guard_rail",
+   "detail": "W-beam along the rock cut with rock-fall mesh above it.",
+   "length": 99.98,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9571.08,
+   "side": "median",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "Orange flexible posts on the centre line 9560-10520 are missing (the most visible 'middle of the street' item in this stretch).",
+   "length": 959.98,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9571.08,
+   "side": "left",
+   "u": -9,
+   "type": "other",
+   "detail": "Rock-fall mesh draped over the rock cut.",
+   "length": 99.98,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9571.08,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "Back to 2+2 undivided: double solid centre line studded with orange flexible posts, W-beam on the right, rock cut (with rock-fall mesh 9560-9660) then grass and eucalyptus on the left. Long chevron-marked bends 9740-9960 (left) and 9990-10260 (right).",
+   "length": 879.98,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9601.06,
+   "side": "right",
+   "u": 11,
+   "type": "parking_bays",
+   "detail": "Raised, kerbed parking/service area on the sea side, separated from the carriageway by a kerb, a few parked cars.",
+   "length": 110,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9631.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_other",
+   "detail": "Blue square 'P' sign and a blue mandatory roundel on posts at the parking area entrance.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9676.06,
+   "side": "left",
+   "u": -9,
+   "type": "sign_direction",
+   "detail": "Large direction board on two posts, seen from behind (faces the opposite direction).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9711.06,
+   "side": "right",
+   "u": 7.5,
+   "type": "guard_rail",
+   "detail": "Continuous W-beam on the right from the end of the parking area to the 10552 signal mast.",
+   "length": 860,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9751.06,
+   "side": "right",
+   "u": 9,
+   "type": "sign_warning",
+   "detail": "Chevron series: about 8 black boards with white left-pointing chevrons on grey posts behind the rail round the long left bend.",
+   "length": 220,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9941.06,
+   "side": "right",
+   "u": 7.5,
+   "type": "missing_in_game",
+   "detail": "Right-side W-beam missing 9930-10550 (game has delineator posts and open sand); left rail 9990-10200 also missing.",
+   "length": 620.01,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9941.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_speed",
+   "detail": "Round red-ring sign on a grey post (legend not readable at this distance, probably a speed limit).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 9941.06,
+   "side": "right",
+   "u": 14,
+   "type": "tree_row",
+   "detail": "Tall eucalyptus trees in a loose line behind the rail, reeds and green meadow beyond.",
+   "length": 590,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 9971.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_warning",
+   "detail": "Warning triangle on a grey post behind the rail.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10001.06,
+   "side": "left",
+   "u": -7.5,
+   "type": "guard_rail",
+   "detail": "W-beam on the inland (outer) side of the right-hand bend, chevron boards behind it.",
+   "length": 210,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10001.06,
+   "side": "left",
+   "u": -9,
+   "type": "sign_warning",
+   "detail": "Chevron series: about 10 black boards with white right-pointing chevrons on grey posts behind the inland rail round the right-hand bend.",
+   "length": 270,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10031.06,
+   "side": "right",
+   "u": 12,
+   "type": "utility_pole",
+   "detail": "Wooden pole with a crossarm and transformer, wires running inland across the road.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10351.06,
+   "side": "left",
+   "u": -9,
+   "type": "billboard",
+   "detail": "White advertising board on two posts (estate agent, Greek text), about 2.5x1.5 m.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10361.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_warning",
+   "detail": "Red-bordered warning triangle on a grey post.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10406.06,
+   "side": "left",
+   "u": -8,
+   "type": "sign_other",
+   "detail": "Square sign panel covered in graffiti on two posts.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10451.06,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "Built-up approach to the Lomvarda/Agia Marina junction: straight arrows in both lanes, signals at about 10465 and 10552, T-junction to the right at 10565 with a zebra just beyond, bus shelters each side. Lamp columns move to the right side; wooden utility poles with overhead wires along the left.",
+   "length": 180,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10451.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_other",
+   "detail": "Round red-ring sign on a grey post (legend not readable).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10451.06,
+   "side": "left",
+   "u": -10,
+   "type": "utility_pole",
+   "detail": "Wooden utility poles (about 9 m) with crossarms and two or three sagging wires, some with small transformers, every 40-50 m along the inland side, wires crossing the road at about 10540 and 10810.",
+   "length": 547.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10456.06,
+   "side": "left",
+   "u": -10,
+   "type": "service_road",
+   "detail": "Gravel track entering from the inland side, no markings.",
+   "length": 15,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10461.06,
+   "side": "right",
+   "u": 8.5,
+   "type": "lamp_post",
+   "detail": "Same single-arm grey-green columns, now on the right (south) verge, every 35-40 m.",
+   "length": 537.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10476.06,
+   "side": "right",
+   "u": 8,
+   "type": "missing_in_game",
+   "detail": "Signal mast with arm over our lanes at about 10465 and another on the left at 10720 are missing.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10476.06,
+   "side": "right",
+   "u": 8,
+   "type": "traffic_light",
+   "detail": "Grey mast with a curved arm reaching over our lanes, one three-aspect head on black backing board on the arm and one on the pole, red-bordered 'traffic signals' triangle below. No stop line or crossing was found under it; may be an advance signal for the 10552 junction.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10516.07,
+   "side": "road",
+   "u": 3,
+   "type": "lane_arrow",
+   "detail": "White straight-ahead arrows in both of our lanes, with matching arrows in the opposing lanes.",
+   "length": 14.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10551.06,
+   "side": "right",
+   "u": 9,
+   "type": "utility_pole",
+   "detail": "Wooden pole with crossarm, wires crossing the road.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10561.06,
+   "side": "road",
+   "u": 3,
+   "type": "stop_line",
+   "detail": "Solid white stop line across both of our lanes before the junction.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10563.06,
+   "side": "right",
+   "u": 8,
+   "type": "missing_in_game",
+   "detail": "The whole signal-controlled junction at 10550-10590 is missing: game shows only the finish gantry and cones. Real: signal mast arm over our lanes at 10552, far-side mast at 10585, side road to the right with splitter island and signals, zebra at 10590, stop line at 10550. The finish line at 10548 sits right at the real stop line.",
+   "length": 40,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10563.06,
+   "side": "right",
+   "u": 8,
+   "type": "traffic_light",
+   "detail": "Primary signal for our direction: grey curved mast arm over our lanes with one three-aspect head on a black backing board, second head low on the pole at the kerb; guard rail ends just before it.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10566.05,
+   "side": "right",
+   "u": 13,
+   "type": "billboard",
+   "detail": "Large white advertising board on a steel frame behind the signal (resort advert).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10576.06,
+   "side": "left",
+   "u": -10,
+   "type": "bus_shelter",
+   "detail": "Blue steel bus shelter with a curved translucent roof, grey back panels, blue bench, bus-stop flag sign on a pole; on a raised kerb with yellow edge, about 4 m long.",
+   "length": 4,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10576.06,
+   "side": "right",
+   "u": 10,
+   "type": "junction",
+   "detail": "T-junction: one side road to the right (seaward, towards the marina and karting track), signal-controlled. Side arm has a kerbed splitter island with a signal pole, blue keep-right roundel and red-white striped post, a STOP sign and no-entry roundels; turning arrows painted in the main road lanes. No left arm (only a gravel verge and the bus shelter).",
+   "length": 30,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10576.06,
+   "side": "left",
+   "u": -10,
+   "type": "missing_in_game",
+   "detail": "Bus shelters missing at 10565 (left) and 10620 (right); game has a painted bay at 10607 on the right but no shelter.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10579.06,
+   "side": "right",
+   "u": 14,
+   "type": "median_island",
+   "detail": "Kerbed splitter island in the mouth of the side road, about 2 m wide, with a signal pole, keep-right roundel and striped marker post.",
+   "length": 12,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10579.06,
+   "side": "right",
+   "u": 16,
+   "type": "traffic_light",
+   "detail": "Signals on the splitter island and far corner facing side-road traffic; a curved mast arm on the far corner.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10581.06,
+   "side": "right",
+   "u": 18,
+   "type": "sign_stop",
+   "detail": "STOP octagon on a grey post at the side-road stop line.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10596.06,
+   "side": "left",
+   "u": -9,
+   "type": "traffic_light",
+   "detail": "Far-side signal: grey curved mast arm on the left with one head, serving the opposing approach.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10601.06,
+   "side": "road",
+   "u": 0,
+   "type": "crossing",
+   "detail": "Zebra crossing (white bars) across all four lanes just past the junction.",
+   "length": 4,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10611.06,
+   "side": "left",
+   "u": -15,
+   "type": "missing_in_game",
+   "detail": "Roadside businesses with gravel forecourts and parked cars along the left 10600-10988 (taverna, billboards, café with red pylon, tyre shop, car service, betting shop) are missing or reduced to a few walls.",
+   "length": 388,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10611.06,
+   "side": "left",
+   "u": -12,
+   "type": "parking_bays",
+   "detail": "Gravel forecourt with nose-in parked cars in front of a taverna with stone arches; recycling bins (blue, green) at its edge.",
+   "length": 60,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10631.06,
+   "side": "right",
+   "u": 9,
+   "type": "bus_shelter",
+   "detail": "Second blue bus shelter (same model) on the right, on a kerbed platform with a yellow edge; bus-stop flag on the pole.",
+   "length": 4,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10631.06,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "2+2 undivided, double solid centre line, no rail: right side is a raised kerb, grass verge and low rock outcrops with scrub; left side is a continuous strip of roadside businesses with gravel forecourts and nose-in parking (taverna, billboards, café, tyre shop, car service, betting shop). Lamp columns on the right, wooden poles with wires on the left.",
+   "length": 367.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10651.06,
+   "side": "left",
+   "u": -14,
+   "type": "billboard",
+   "detail": "Two large billboards (about 6x3 m) on single steel poles behind the forecourt.",
+   "length": 39.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10701.06,
+   "side": "right",
+   "u": 8,
+   "type": "sign_speed",
+   "detail": "Speed limit 50 roundel on a grey post, rock outcrop behind.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10711.06,
+   "side": "left",
+   "u": -11,
+   "type": "sign_warning",
+   "detail": "Red-bordered 'traffic signals ahead' triangle facing the opposite direction.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10731.06,
+   "side": "left",
+   "u": -11,
+   "type": "traffic_light",
+   "detail": "Grey curved mast arm on the left over the opposing lanes with one head and a warning triangle on the pole, facing the opposite direction; no crossing or side road found beneath it.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10771.07,
+   "side": "left",
+   "u": -18,
+   "type": "shop_front",
+   "detail": "Single-storey café/street-food kiosk with a green front and a red fascia, gravel forecourt with parked cars, palms; tall red pylon sign at the road edge (about 10785, u -10).",
+   "length": 29.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10816.06,
+   "side": "left",
+   "u": -9,
+   "type": "other",
+   "detail": "Three large green wheelie bins with a blue one, on the gravel verge.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10826.06,
+   "side": "left",
+   "u": -8,
+   "type": "sign_direction",
+   "detail": "Small blue direction plate on a blue post.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 10831.06,
+   "side": "left",
+   "u": -20,
+   "type": "shop_front",
+   "detail": "Tyre shop: white single-storey building, red banner, fenced yard with cars.",
+   "length": 39.99,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10911.05,
+   "side": "left",
+   "u": -18,
+   "type": "shop_front",
+   "detail": "Two-storey white car-service building with a sign band, gravel forecourt crowded with parked cars.",
+   "length": 40,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 10986.05,
+   "side": "left",
+   "u": -20,
+   "type": "shop_front",
+   "detail": "Betting shop (blue fascia) and a small shop under a long canopy, feather flags at the road edge, nose-in parking.",
+   "length": 13,
+   "pano": "2026-04",
+   "confidence": "seen"
+  }
+ ]
+}

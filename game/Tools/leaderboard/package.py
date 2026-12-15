@@ -1,0 +1,55 @@
+"""Package the phone/public build for the `vouliagmeni-play` Worker.
+
+  npm run build
+  python3 Tools/leaderboard/package.py [page] [package dir]
+
+Defaults: page dist/index.html, package dir .scratch/play-release.
+Writes <dir>/assets (play.html with the X player-card tags, play/embed.html,
+_headers) and <dir>/wrangler.json. The Worker script is
+Tools/leaderboard/worker.js: it runs first only for /play/api/* (the
+leaderboard and the performance telemetry, D1 binding DB) and every other
+path is a static asset. PERF_SAMPLE=0.25 sends telemetry from a quarter of
+page loads (default all).
+Set ATHENS_D1_ID for a real database. The default is a local placeholder.
+"""
+from pathlib import Path
+import json, os, sys
+
+DATABASE = dict(binding='DB', database_name='vouliagmeni-leaderboard',
+                database_id=os.getenv('ATHENS_D1_ID', '00000000-0000-0000-0000-000000000000'))
+page = Path(sys.argv[1] if len(sys.argv) > 1 else 'dist/index.html')
+base = Path(sys.argv[2] if len(sys.argv) > 2 else '.scratch/play-release')
+assets = base/'assets/play'
+assets.mkdir(parents=True, exist_ok=True)
+(assets/'cover.jpg').write_bytes(Path('cover.jpg').read_bytes())
+html = page.read_text()
+# The page's reporter sends anonymous performance summaries to /play/api/perf
+# (Tools/leaderboard/perf.js) instead of /log. PERF_SAMPLE (0 to 1, default 1)
+# is the share of page loads that send anything.
+sample = float(os.environ.get('PERF_SAMPLE', '1'))
+assert 0 <= sample <= 1
+assert html.count("const perfUrl='',perfSample=1;") == 1
+html = html.replace("const perfUrl='',perfSample=1;", f"const perfUrl='/play/api/perf',perfSample={sample:g};")
+notices = '\n'.join(f.read_text() for f in [Path('node_modules/meshoptimizer/LICENSE.md'), *Path('Tools/fonts').glob('*OFL.txt')])
+assert '-->' not in notices
+(assets/'embed.html').write_text(html+'\n<!--\n'+notices+'\n-->')
+url = 'https://athensracing.com/play'
+title = 'Athens Racing · Vouliagmeni'
+desc = 'Race 10.3 km along the Athens coast. Play in your browser with touch controls or a keyboard.'
+meta = {'twitter:card': 'player', 'twitter:site': '@aflekkas_', 'twitter:title': title, 'twitter:description': desc, 'twitter:image': url+'/cover.jpg', 'twitter:player': url+'/embed', 'twitter:player:width': '800', 'twitter:player:height': '450', 'og:title': title, 'og:type': 'website', 'og:url': url, 'og:image': url+'/cover.jpg', 'og:description': desc}
+tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}" content="{v}">\n' for k, v in meta.items())
+(base/'assets/play.html').write_text((assets/'embed.html').read_text().replace('<style>', tags+'<style>', 1))
+(base/'assets/_headers').write_text("""/play
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: frame-ancestors 'none'
+/play/embed
+  Content-Security-Policy: frame-ancestors 'self' https://x.com https://*.x.com https://twitter.com https://*.twitter.com; connect-src 'self' data: blob:
+  Referrer-Policy: no-referrer
+""")
+worker = os.path.relpath(Path('Tools/leaderboard/worker.js').resolve(), base.resolve())
+config = dict(name='vouliagmeni-play', compatibility_date='2026-12-01',
+              workers_dev=False, preview_urls=False, main=worker,
+              assets=dict(directory='./assets', binding='ASSETS', html_handling='drop-trailing-slash', run_worker_first=['/play/api/*']),
+              d1_databases=[DATABASE],
+              routes=[dict(pattern=host, custom_domain=True) for host in ('athensracing.com', 'www.athensracing.com')])
+(base/'wrangler.json').write_text(json.dumps(config))

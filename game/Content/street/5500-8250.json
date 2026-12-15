@@ -1,0 +1,1007 @@
+{
+ "from": 5500,
+ "to": 8250,
+ "captured": "2026-12-13",
+ "items": [
+  {
+   "s": 5500,
+   "side": "right",
+   "u": 11.5,
+   "type": "bollards",
+   "detail": "Black steel bollards about 0.9 m with pale tops, every 3 m along the gravel verge edge.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "right",
+   "u": 11,
+   "type": "lamp_post",
+   "detail": "Tall single-arm grey lamp posts on the right edge about 40 m apart (another row on the far northbound edge).",
+   "length": 840,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "median",
+   "u": 0,
+   "type": "median_barrier",
+   "detail": "Concrete New Jersey barrier, 0.6 m wide, 0.8 m tall, grey, graffiti, on a gravel strip; ends at about 5560 where the planted median starts.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "median",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "The game paints a flush hatched median; the real road has a physical median the whole way from 5500 to 6710 (concrete barrier, then a 5 m planted strip with trees between two guard rails, a yellow bridge parapet, then a concrete barrier). This is the biggest thing missing from the middle of the street here.",
+   "length": 1210,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Dual carriageway. Southbound: 2 lanes of 3.5 m plus a 2.5 m right shoulder, dashed white lane line, faint old yellow temporary lines; asphalt grey and patched. Median: concrete New Jersey barrier 0.6 m wide, about 0.8 m tall, weathered grey with graffiti, on a 2 m gravel strip. Right: low grey kerb, 3 m gravel verge, then pines. No cycle lane, no parking on the carriageway.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "right",
+   "u": 20,
+   "type": "tree_row",
+   "detail": "Tall umbrella and Aleppo pines in a park strip beyond the verge, with a car park behind.",
+   "length": 70,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "both",
+   "u": 0,
+   "type": "wrong_in_game",
+   "detail": "Game has 3 lanes each way (lanesPerSide 3 in Course.json to about 6450); the real road has 2 lanes plus a hard shoulder each way.",
+   "length": 950,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5500,
+   "side": "right",
+   "u": 12,
+   "type": "wrong_in_game",
+   "detail": "At 5500 the game has a wide paved promenade with palms; the real right side is a gravel verge with bollards, a red-tile wooden bus shelter and pines.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5522,
+   "side": "right",
+   "u": 12,
+   "type": "bus_shelter",
+   "detail": "Wooden bus shelter with a red clay-tile pitched roof, open sides, bench; about 4 m long; set back on the gravel verge.",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5522,
+   "side": "left",
+   "u": -13,
+   "type": "bus_shelter",
+   "detail": "Northbound wooden bus shelter with red tile roof, same design, on the far verge.",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5560,
+   "side": "median",
+   "u": -1.8,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam guard rail on posts facing the northbound lanes, edge of the planted median.",
+   "length": 720,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5560,
+   "side": "median",
+   "u": 1.8,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam guard rail on posts facing the southbound lanes, 0.3 m off the left lane edge line.",
+   "length": 720,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5560,
+   "side": "right",
+   "u": 13,
+   "type": "hedge",
+   "detail": "Tall dense oleander/shrub hedge about 3 m high behind the pavement, with a row of young staked trees on the pavement edge.",
+   "length": 180,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5560,
+   "side": "median",
+   "u": 0,
+   "type": "median_planting",
+   "detail": "Grass and weeds with a row of large leaning tamarisk trees (6-8 m) every 8-12 m, between the two guard rails; dense oleander/shrub clumps near 5640.",
+   "length": 720,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5560,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Dual carriageway, 2 lanes each way plus about 2 m right shoulder. Median about 5 m wide, grass and big leaning tamarisk trees between two galvanised W-beam guard rails (one facing each carriageway). Right: concrete kerb and a 3 m concrete pavement with young staked trees to 5740, then a guard rail along the edge.",
+   "length": 720,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5750,
+   "side": "right",
+   "u": 12,
+   "type": "fence",
+   "detail": "Galvanised U-shaped hoop barriers (about 1 m) along the pavement edge at the car-park frontage.",
+   "length": 50,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5750,
+   "side": "right",
+   "u": 10,
+   "type": "guard_rail",
+   "detail": "Galvanised W-beam guard rail along the right edge, low fields and gravel lots beyond.",
+   "length": 530,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5750,
+   "side": "right",
+   "u": 12,
+   "type": "wrong_in_game",
+   "detail": "Game draws a slip road with a give-way triangle and red-and-white sign at about 5750; the real road has only an opening into a gravel car park behind hoop barriers.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 5780,
+   "side": "right",
+   "u": 11,
+   "type": "service_road",
+   "detail": "Unsignalised opening on the right into a large gravel car park/open ground; no slip lane or give-way marking seen.",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 5800,
+   "side": "right",
+   "u": 14,
+   "type": "utility_pole",
+   "detail": "Wooden and concrete utility poles with overhead lines along the right, about 50 m apart; a pole-mounted transformer pair near 6160.",
+   "length": 450,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 5832,
+   "side": "right",
+   "u": 20,
+   "type": "wrong_in_game",
+   "detail": "Game bus-stop sign at 5832 (and at 6209): no bus stop seen in the panoramas at either place.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 5990,
+   "side": "right",
+   "u": 11,
+   "type": "sign_direction",
+   "detail": "Large blue direction board (about 2 x 2 m) on two posts, white Greek and Latin legends with arrows (not readable at this distance).",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 6115,
+   "side": "left",
+   "u": -13,
+   "type": "bus_shelter",
+   "detail": "Northbound wooden bus shelter with red tile roof on the far verge.",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 6150,
+   "side": "right",
+   "u": 11,
+   "type": "bus_shelter",
+   "detail": "Wooden bus shelter with red clay-tile roof and bench, on a gap in the guard rail.",
+   "length": 4,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6260,
+   "side": "right",
+   "u": 30,
+   "type": "missing_in_game",
+   "detail": "Bus terminus yard with parked city buses beyond the guard rail is missing.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6260,
+   "side": "right",
+   "u": 30,
+   "type": "other",
+   "detail": "Bus terminus/depot yard beyond the guard rail: several blue-and-white city buses parked in a row.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6280,
+   "side": "median",
+   "u": 0,
+   "type": "median_barrier",
+   "detail": "Concrete parapet on the bridge, painted bright yellow, about 1 m tall, graffiti.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6280,
+   "side": "median",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "Bridge over the stream bed with yellow-painted parapets is not modelled.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6280,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Short bridge over the Varkiza stream bed: median becomes a yellow-painted concrete parapet/barrier about 1 m tall; guard rail on the right with the dry stream bed and the sea beyond. 2 lanes southbound, the right one widening for the start of the hatched shoulder.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6300,
+   "side": "road",
+   "u": 5,
+   "type": "lane_arrow",
+   "detail": "Straight arrows in both southbound lanes on the bridge; the right-lane arrow may carry a right branch.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 13,
+   "type": "fence",
+   "detail": "Galvanised pedestrian railing, two horizontal rails on posts about 1.1 m tall, at the back of the pavement.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 9,
+   "type": "hatching",
+   "detail": "White chevron hatching filling the 3 m right shoulder.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 11,
+   "type": "lamp_post",
+   "detail": "Single-arm grey lamp posts on the right pavement about 35 m apart.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "median",
+   "u": 0,
+   "type": "median_barrier",
+   "detail": "Continuous concrete New Jersey barrier, 0.6 m wide, 0.8 m tall, ochre-stained and covered in graffiti; ends at about 6710 with a no U-turn sign at the nose.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 11,
+   "type": "missing_in_game",
+   "detail": "Yellow kerb, slab pavement and pedestrian railing along the sea 6340-6710 are missing; the game shows a guard rail with pine woodland behind it.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 9,
+   "type": "missing_in_game",
+   "detail": "The 3 m chevron-hatched right shoulder 6340-6710 is missing.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 10.5,
+   "type": "other",
+   "detail": "Kerb painted alternately yellow and black, then a 2.5 m pavement of tan concrete slabs.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Southbound 2 lanes plus a 3 m right shoulder filled with white chevron hatching; median a continuous concrete New Jersey barrier (ochre-stained, graffiti). Right: yellow-and-black painted kerb, 2.5 m pavement of tan concrete slabs, galvanised two-rail pedestrian railing at its back edge, then low scrub falling to the sea. Left beyond the northbound lanes: bare rocky scrub hill with a red-earth cut.",
+   "length": 370,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6340,
+   "side": "right",
+   "u": 11,
+   "type": "sign_warning",
+   "detail": "Temporary signs on one post: yellow-background triangle bend-right above a yellow triangle with an exclamation mark (other danger). A similar pair stands on the northbound side.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6380,
+   "side": "left",
+   "u": -40,
+   "type": "landmark_building",
+   "detail": "Modern white two-storey villa/event venue (Villa Terra Mare) on the hillside left, flat roofs, white walls.",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 6380,
+   "side": "right",
+   "u": 20,
+   "type": "wrong_in_game",
+   "detail": "Dense umbrella-pine woodland on the right blocks the sea from about 6000 to 8250; the real seaward side is open low scrub and grass with the sea in plain view (a few shrubs only).",
+   "length": 1870,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6390,
+   "side": "left",
+   "u": -12,
+   "type": "sign_warning",
+   "detail": "Chevron boards (black with white arrow) on the northbound outer edge of the bend, four or five boards, seen across the barrier.",
+   "length": 130,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6710,
+   "side": "right",
+   "u": 8.5,
+   "type": "guard_rail",
+   "detail": "W-beam guard rail along the sea edge.",
+   "length": 670,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6710,
+   "side": "left",
+   "u": -8,
+   "type": "lamp_post",
+   "detail": "Single-arm grey lamp posts on the left edge, about 35 m apart.",
+   "length": 670,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6710,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Undivided 2+2: double solid white centre line (two lines about 0.3 m apart), dashed lane lines, about 0.8 m shoulders. Right: W-beam guard rail on the sea edge, sea a few metres below. Left: limestone rock cut close to the kerb, low concrete kerb and drain, single-arm lamp posts and wooden utility poles on the left edge.",
+   "length": 570,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6710,
+   "side": "median",
+   "u": 0,
+   "type": "sign_other",
+   "detail": "No U-turn roundel (red ring, black U arrow struck through) on a grey post at the end of the median barrier, facing southbound traffic.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6710,
+   "side": "left",
+   "u": -12,
+   "type": "wrong_in_game",
+   "detail": "Left side is a smooth sandy slope with pines; the real left side is a near-vertical pale limestone rock cut 6-15 m tall right behind a drain channel, 6710-7470 and 7600-8250.",
+   "length": 1500,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6750,
+   "side": "left",
+   "u": -10,
+   "type": "utility_pole",
+   "detail": "Wooden utility poles with two or three wires along the top of the rock cut on the left.",
+   "length": 800,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6800,
+   "side": "right",
+   "u": 9,
+   "type": "sign_speed",
+   "detail": "Speed limit 50 roundel on a grey post behind the guard rail.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 6860,
+   "side": "left",
+   "u": -9,
+   "type": "sign_other",
+   "detail": "Rectangular sign on two posts on the left facing northbound (back seen only).",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 7050,
+   "side": "right",
+   "u": 9,
+   "type": "wrong_in_game",
+   "detail": "Game posts a 70 limit sign at about 7050 on the right; the real limit through this stretch is 50 (roundels at 6800 and 7330). road-furniture.js guesses 70 outside built-up ranges.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7230,
+   "side": "left",
+   "u": -10,
+   "type": "missing_in_game",
+   "detail": "Ribas Live Stage frontage (graffiti wall, white stepped gateway at 7330, lay-by) and Ribas Riviera club at 7530 are missing; the game has pine slope.",
+   "length": 350,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7230,
+   "side": "left",
+   "u": -10,
+   "type": "wall",
+   "detail": "Low concrete wall about 1.5 m tall, entirely covered in colourful graffiti, with chain-link fence above, along the Ribas Live Stage frontage.",
+   "length": 90,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7270,
+   "side": "left",
+   "u": -40,
+   "type": "landmark_building",
+   "detail": "Ribas Live Stage: boxy blue-and-white concert venue building set back on the hillside, graffiti on its walls.",
+   "length": 60,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7270,
+   "side": "left",
+   "u": -11,
+   "type": "utility_pole",
+   "detail": "Pair of wooden poles carrying a pole-mounted transformer on the left verge.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7280,
+   "side": "road",
+   "u": 0,
+   "type": "hatching",
+   "detail": "White chevron hatching between double centre lines, widening from 0 to about 2.5 m.",
+   "length": 100,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7280,
+   "side": "road",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "Chevron-hatched central island 7280-7380 is missing.",
+   "length": 100,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7280,
+   "side": "road",
+   "u": 0,
+   "type": "road",
+   "detail": "Centre line opens into a chevron-hatched central island between double lines, widening to about 2.5 m, ahead of the raised median and the junction at 7510.",
+   "length": 100,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7290,
+   "side": "left",
+   "u": -11,
+   "type": "parking_bays",
+   "detail": "Wide gravel lay-by on the left (northbound side) used for parking, no markings.",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7330,
+   "side": "left",
+   "u": -14,
+   "type": "landmark_building",
+   "detail": "Ribas gate: white stepped concrete gateway with a sign board, iron gate behind, path into the venue; a small grey kiosk to its right.",
+   "length": 12,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7330,
+   "side": "right",
+   "u": 9,
+   "type": "sign_speed",
+   "detail": "Speed limit 50 roundel on a grey post behind the guard rail, facing southbound.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7345,
+   "side": "right",
+   "u": 9,
+   "type": "sign_warning",
+   "detail": "Warning triangle (pedestrian/children figure) above a no-stopping disc (blue with red cross) on one post behind the guard rail.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7380,
+   "side": "median",
+   "u": 0,
+   "type": "lamp_post",
+   "detail": "Double-arm grey-green lamp posts about 10 m tall standing in the raised median, about 35 m apart (four of them).",
+   "length": 115,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7380,
+   "side": "median",
+   "u": 0,
+   "type": "median_kerb",
+   "detail": "Raised median 2 m wide, kerbs painted yellow and black, concrete-slab top with weeds.",
+   "length": 115,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7380,
+   "side": "median",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "Raised yellow-kerbed medians 7380-7495 and 7530-7600 with median lamp posts are missing; the game runs a plain double line.",
+   "length": 220,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7380,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Raised central median 2 m wide with yellow-and-black painted kerbs and a paved top, carrying double-arm lamp posts; southbound 2 lanes with lane arrows; right edge low kerb against a rock knoll (7400-7470) then the junction.",
+   "length": 115,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7400,
+   "side": "right",
+   "u": 10,
+   "type": "sign_other",
+   "detail": "White rectangular board about 1 x 1.5 m reading RIBAS with an arrow to the right, on a post.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7400,
+   "side": "right",
+   "u": 11,
+   "type": "traffic_light",
+   "detail": "Three-aspect head on a grey pole beside a curved-arm lamp post at a gravel seaside access on the right.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 7400,
+   "side": "right",
+   "u": 12,
+   "type": "wrong_in_game",
+   "detail": "A rock knoll 5-8 m tall stands right at the road edge on the sea side 7400-7470; the game has open beach and sea there.",
+   "length": 70,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7420,
+   "side": "road",
+   "u": 5.5,
+   "type": "lane_arrow",
+   "detail": "Right lane: straight-and-right arrow (repeated at 7470); left lane: straight arrow at 7420 and 7470.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 7470,
+   "side": "road",
+   "u": 2,
+   "type": "lane_arrow",
+   "detail": "Left lane straight arrow just before the stop line.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7485,
+   "side": "left",
+   "u": -11,
+   "type": "bus_shelter",
+   "detail": "Northbound bus shelter: blue steel frame, flat blue roof, glass back panels covered in graffiti and posters, bench; about 5 m long; bus stop pole beside it.",
+   "length": 5,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7485,
+   "side": "left",
+   "u": -11,
+   "type": "wrong_in_game",
+   "detail": "Game bus stop at 7492 left is a sign only; the real stop has a blue steel shelter with glass panels. Same at 7707/7722 right (real steel shelter) and the red-tile wooden shelters at 5522 both sides and 6150 right.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7490,
+   "side": "median",
+   "u": 0,
+   "type": "sign_other",
+   "detail": "At the median nose: one post with two roundels, no U-turn above no left turn, facing southbound; next to it a blue keep-right disc on an old red-and-white striped post.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7490,
+   "side": "median",
+   "u": 0.5,
+   "type": "traffic_light",
+   "detail": "Three-aspect head with black backing on a 3.5 m grey pole at the median nose, facing southbound.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7495,
+   "side": "both",
+   "u": 0,
+   "type": "missing_in_game",
+   "detail": "The signalised junction at 7510 is absent: no traffic lights, mast arms, stop line, zebra crossings, kerbed islands, turn-ban signs or side-road mouths; the game shows an open beach here.",
+   "length": 40,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7495,
+   "side": "road",
+   "u": 4,
+   "type": "stop_line",
+   "detail": "White stop line across both southbound lanes, 0.5 m wide.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7495,
+   "side": "left",
+   "u": -9,
+   "type": "traffic_light",
+   "detail": "Two grey signal poles on the near-left corner beside the bus shelter, three-aspect heads facing northbound and the side road.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7500,
+   "side": "right",
+   "u": 11,
+   "type": "sign_other",
+   "detail": "No right turn roundel on a grey post at the seaside access road, facing southbound.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7500,
+   "side": "right",
+   "u": 9.5,
+   "type": "traffic_light",
+   "detail": "Two grey poles about 3.5 m tall at the near-right corner, each with a three-aspect head on a black backing board, facing southbound.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7505,
+   "side": "left",
+   "u": -16,
+   "type": "crossing",
+   "detail": "Zebra crossing across the inland side road at its mouth, from the bus-shelter corner.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7505,
+   "side": "right",
+   "u": 10,
+   "type": "hatching",
+   "detail": "Chevron hatched gore between the southbound right lane and the seaside access.",
+   "length": 20,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 7505,
+   "side": "right",
+   "u": 10,
+   "type": "traffic_light",
+   "detail": "Cantilever mast arm: grey pole about 6 m tall on the right corner, arm about 5 m reaching over the right lane, one three-aspect head facing southbound.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7510,
+   "side": "right",
+   "u": 25,
+   "type": "beach_access",
+   "detail": "Gravel seaside car park and access to Ribas beach behind the island; cars parked loose, no lines; blue recycling bins and a no-entry roundel at its exit.",
+   "length": 50,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7510,
+   "side": "both",
+   "u": 0,
+   "type": "junction",
+   "detail": "Four-arm signalised junction. Left: two-lane road inland up to the Ribas venue and the hillside houses (about 8 m wide). Right: short access to a gravel seaside car park and beach (Ribas beach). All arms signal-controlled; turns left from southbound banned (signs at the median nose).",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "seen"
+  },
+  {
+   "s": 7512,
+   "side": "right",
+   "u": 16,
+   "type": "crossing",
+   "detail": "Zebra crossing across the seaside access arm behind the island.",
+   "length": 0,
+   "pano": "2025-02",
+   "confidence": "partly"
+  },
+  {
+   "s": 7520,
+   "side": "right",
+   "u": 12,
+   "type": "median_island",
+   "detail": "Triangular traffic island with yellow-painted kerbs between the main road and the seaside access, about 12 m long; carries a signal pole, a blue keep-right disc on a red-and-white post and a small blue direction board.",
+   "length": 12,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7520,
+   "side": "right",
+   "u": 12,
+   "type": "traffic_light",
+   "detail": "Three-aspect head on a grey pole on the right island, serving the seaside access and the far side.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 7528,
+   "side": "road",
+   "u": 0,
+   "type": "crossing",
+   "detail": "Zebra crossing (white bars) across the whole main road on the south side of the junction, signal-controlled.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7528,
+   "side": "left",
+   "u": -9,
+   "type": "traffic_light",
+   "detail": "Cantilever mast arm on the far-left corner: grey pole with an arm reaching over the road, one three-aspect head; poles with heads on both left corners for northbound and the side road.",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  },
+  {
+   "s": 7530,
+   "side": "left",
+   "u": -28,
+   "type": "landmark_building",
+   "detail": "Ribas Riviera club: low white pavilions with curved shell-like white roofs, a tall dark sign pylon with a red RIBAS logo near the road, palms and stepped white planters along the frontage.",
+   "length": 70,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7530,
+   "side": "median",
+   "u": 0,
+   "type": "median_kerb",
+   "detail": "Raised median 2 m wide, yellow-painted kerbs, paved top; at its start a no left turn and a no U-turn roundel on one grey post facing southbound.",
+   "length": 70,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7530,
+   "side": "left",
+   "u": -20,
+   "type": "palm_row",
+   "detail": "Row of tall palms and pines along the Ribas Riviera frontage behind a low wall.",
+   "length": 90,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7530,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Raised central median 2 m wide, yellow-painted kerbs, paved top, ending about 7600; southbound 2 lanes; right guard rail on the low sea cliff.",
+   "length": 70,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7600,
+   "side": "right",
+   "u": 8.5,
+   "type": "guard_rail",
+   "detail": "W-beam guard rail on the low sea cliff, sea and islands beyond.",
+   "length": 650,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7600,
+   "side": "left",
+   "u": -8.5,
+   "type": "lamp_post",
+   "detail": "Tall single-arm grey lamp posts on the left edge about 40 m apart.",
+   "length": 650,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7600,
+   "side": "left",
+   "u": -8.5,
+   "type": "other",
+   "detail": "Concrete drainage channel about 1 m wide with low kerb at the foot of the rock cut.",
+   "length": 650,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7600,
+   "side": "both",
+   "u": 0,
+   "type": "road",
+   "detail": "Undivided 2+2 with double solid centre line; left a tall limestone rock cut behind a 1 m concrete drainage channel and kerb; right guard rail with open sea; tall single-arm lamp posts on the left only.",
+   "length": 650,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 7722,
+   "side": "right",
+   "u": 10,
+   "type": "bus_shelter",
+   "detail": "Southbound bus shelter: steel frame with flat canopy on two posts, open front, on the seaward verge; bus stop pole beside it.",
+   "length": 4,
+   "pano": "2026-04",
+   "confidence": "seen"
+  },
+  {
+   "s": 8000,
+   "side": "left",
+   "u": -9,
+   "type": "sign_other",
+   "detail": "Sign on a grey post on the left facing northbound (back seen only).",
+   "length": 0,
+   "pano": "2026-04",
+   "confidence": "partly"
+  }
+ ]
+}

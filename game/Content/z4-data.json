@@ -1,0 +1,1685 @@
+{
+ "about": "BMW Z4 M40i (G29) measured and published data for the handling and sound lanes. Twin of docs/z4-data.md. Compiled 13 December 2026 by the car-data lane. Confidence: high = read in a primary document or the tester's own data page; medium = one tester, a syndicated copy, a parts listing, or a derivation from high data; low = search snippet, owner report, analogue, or estimate.",
+ "conventions": "value may be a number, a [min, max] range or a list in gear/test order as the note says; null = not found. source is the address read; \"docs/z4-data.md\" marks this lane's own derivation.",
+ "quantities": {
+  "engine.code_eu": {
+   "value": "B58B30M1 (2019 launch sheet); B58B30C with petrol particulate filter on 2024-25 EU cars",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/emea/download/0493bd28-ff96-48f6-a6fd-0722e79b8aa2/20260824075005061-951.pdf",
+   "confidence": "high",
+   "note": "Code from the BMW UK technical data sheet; later code from the ADAC catalogue https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/bmw/z4/g29-facelift/332362/"
+  },
+  "engine.displacement": {
+   "value": 2998,
+   "unit": "cm3",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.bore": {
+   "value": 82.0,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.stroke": {
+   "value": 94.6,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.compression": {
+   "value": 11.0,
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "BMW US 2023 and 2025 tables print 10.2 for the M40i, which looks copied from the four-cylinder column"
+  },
+  "engine.eu.power": {
+   "value": 250,
+   "unit": "kW",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "340 PS / 335 bhp; unchanged at the 2022 update (bmw_lci_eu)"
+  },
+  "engine.eu.power_rpm": {
+   "value": [
+    5000,
+    6500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.eu.torque": {
+   "value": 500,
+   "unit": "Nm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.eu.torque_rpm": {
+   "value": [
+    1600,
+    4500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "engine.us.power": {
+   "value": 285,
+   "unit": "kW",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high",
+   "note": "382 hp (387 PS is the same figure in metric horsepower; there is no separate 387 hp tune). Also Australia and some other markets"
+  },
+  "engine.us.power_rpm_2020": {
+   "value": [
+    5000,
+    6500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high"
+  },
+  "engine.us.power_rpm_2023": {
+   "value": [
+    5800,
+    6500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/americas/the-2023-bmw-z4-roadster-pure-driving-pleasure",
+   "confidence": "high",
+   "note": "Same peak, narrower published band from model year 2023"
+  },
+  "engine.us.torque": {
+   "value": 500,
+   "unit": "Nm",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high",
+   "note": "369 lb-ft"
+  },
+  "engine.us.torque_rpm_2020": {
+   "value": [
+    1600,
+    4500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high"
+  },
+  "engine.us.torque_rpm_2023": {
+   "value": [
+    1800,
+    4500
+   ],
+   "unit": "rpm",
+   "source": "https://newsroom.bmwgroup.com/americas/the-2023-bmw-z4-roadster-pure-driving-pleasure",
+   "confidence": "high",
+   "note": "2025 manual: 1800-5000 rpm (bmw_us2025mt)"
+  },
+  "engine.eu.measured_peak_power": {
+   "value": 349,
+   "unit": "PS",
+   "source": "https://admin.bcconsulting.lu/storage/pictures/original/bmw-g29-z4-m40i-30t-b58b30tu-kbv-60-g-site.jpg",
+   "confidence": "medium",
+   "note": "Digitised from the BR-Performance stock trace (DIN engine figure as the shop reports it). sport auto measured 357 PS on its Supertest car (sa_reprint, medium)"
+  },
+  "engine.eu.measured_peak_torque": {
+   "value": 529,
+   "unit": "Nm",
+   "source": "https://admin.bcconsulting.lu/storage/pictures/original/bmw-g29-z4-m40i-30t-b58b30tu-kbv-60-g-site.jpg",
+   "confidence": "medium",
+   "note": "Digitised; flat 525-529 Nm from 2500 to 4000 rpm"
+  },
+  "engine.us.measured_peak_wheel_power": {
+   "value": 399.3,
+   "unit": "whp",
+   "source": "https://cdn.shopify.com/s/files/1/0890/2048/files/z4_b58_dyno.png?v=1663633668",
+   "confidence": "medium",
+   "note": "Burger Motorsports Dynojet, STD correction (about 4% above SAE), smoothing 5, at 5840 rpm; legend value"
+  },
+  "engine.us.measured_peak_wheel_torque": {
+   "value": 409.5,
+   "unit": "lb-ft",
+   "source": "https://cdn.shopify.com/s/files/1/0890/2048/files/z4_b58_dyno.png?v=1663633668",
+   "confidence": "medium",
+   "note": "At 2570 rpm; Dynojet torque is wheel power at engine rpm"
+  },
+  "engine.us.other_dynos": {
+   "value": "373 whp / 400 lb-ft (owner, AWD dyno, motor1); about 381 whp / 382 lb-ft (European Auto Source, 91 octane)",
+   "unit": "",
+   "source": "https://www.motor1.com/news/355876/2020-bmw-z4-dyno-test/",
+   "confidence": "medium",
+   "note": "Second source: dyno_eas"
+  },
+  "engine.limiter": {
+   "value": 7000,
+   "unit": "rpm",
+   "source": "https://autos.yahoo.com/2020-bmw-z4-m40i-drive-170000016.html",
+   "confidence": "medium",
+   "note": "Car and Driver: \"pulling like a mule to its 7000-rpm redline\"; carsales and Drive say the same. The stock dyno runs cut at about 6650 rpm (US, BMS) and 6375 rpm (EU, BR-Performance), which may be the operator lifting or a gear-dependent limiter. No BMW figure"
+  },
+  "engine.limiter_behaviour": {
+   "value": "In SPORT with the selector in M/S the gearbox does not upshift at the limiter: the whole shift-light display flashes red and fuel is cut",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual 2019 US edition pp. 125 and 136"
+  },
+  "engine.idle": {
+   "value": null,
+   "unit": "rpm",
+   "source": "https://g20.bimmerpost.com/forums/showthread.php?p=31615729",
+   "confidence": "low",
+   "note": "Not published. B58 owners report 500-700 rpm warm (forum). Cold start flares higher for 20-30 s (supramkv forum)"
+  },
+  "engine.boost_peak": {
+   "value": [
+    1.1,
+    1.3
+   ],
+   "unit": "bar gauge",
+   "source": "https://www.supramkv.com/threads/factory-boost-levels-of-2020.11542/post-167924",
+   "confidence": "low",
+   "note": "16-19 psi peaks logged on stock 2020-21 Supras (same engine family, owner logs). The ECU targets load, not a fixed boost. Analogue, not a Z4 measurement"
+  },
+  "engine.turbo": {
+   "value": "single twin-scroll turbocharger, exhaust manifold integrated in the head, 350 bar direct injection",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high",
+   "note": "Maker and part number not found"
+  },
+  "engine.spool_full_torque_rpm": {
+   "value": 2500,
+   "unit": "rpm",
+   "source": "https://admin.bcconsulting.lu/storage/pictures/original/bmw-g29-z4-m40i-30t-b58b30tu-kbv-60-g-site.jpg",
+   "confidence": "medium",
+   "note": "In a full-load dyno sweep torque reaches 396 Nm at 1750, 491 at 2000, 525 by 2500 rpm. BMW claims 500 Nm from 1600 rpm (steady state). No tester measured a time to full boost"
+  },
+  "engine.ams_60_100": {
+   "value": [
+    2.3,
+    2.4
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Kickdown elasticity, three AMS tests (2.4 / 2.3 / 2.3 s)"
+  },
+  "engine.ams_80_120": {
+   "value": [
+    2.8,
+    3.0
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Three AMS tests (2.9 / 2.8 / 3.0 s)"
+  },
+  "engine.adac_60_100_D": {
+   "value": 2.6,
+   "unit": "s",
+   "source": "https://res.cloudinary.com/adacde/image/upload/v1572336625/ADAC-eV/KOR/Text/PDF/BMW_Z4_Roadster_M40i_Steptronic_Sport_kdwdyv.pdf",
+   "confidence": "high",
+   "note": "Overtaking 60-100 km/h in D"
+  },
+  "engine.ams_idle_noise": {
+   "value": 47,
+   "unit": "dB(A)",
+   "source": "http://web.archive.org/web/20201130231834/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-roadster/technische-daten/",
+   "confidence": "high",
+   "note": "Standing; max 81 dB(A); 80/100/130/160/180 km/h: 67/69/71/75/78 dB(A) inside"
+  },
+  "gearbox.type": {
+   "value": "ZF 8HP51 eight-speed Steptronic Sport (torque converter)",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/emea/download/0493bd28-ff96-48f6-a6fd-0722e79b8aa2/20260824075005061-951.pdf",
+   "confidence": "high"
+  },
+  "gearbox.ratios": {
+   "value": [
+    5.25,
+    3.36,
+    2.172,
+    1.72,
+    1.316,
+    1.0,
+    0.822,
+    0.64
+   ],
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "gearbox.reverse": {
+   "value": 3.712,
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "gearbox.final_drive": {
+   "value": 3.154,
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "gearbox.manual_ratios": {
+   "value": [
+    4.11,
+    2.32,
+    1.54,
+    1.18,
+    1.0,
+    0.85
+   ],
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-2025-bmw-z4-m40i-6-speed-manual",
+   "confidence": "high",
+   "note": "Six-speed manual (Handschalter), from model year 2025 / production March 2024; reverse 3.73; final drive 3.46; 285/30 R20 rears"
+  },
+  "gearbox.kmh_per_1000rpm": {
+   "value": [
+    7.4,
+    11.6,
+    18.0,
+    22.7,
+    29.7,
+    39.1,
+    47.6,
+    61.1
+   ],
+   "unit": "km/h",
+   "source": "https://tiresize.com/tires/Michelin/Pilot-Super-Sport-275-35R19.htm",
+   "confidence": "medium",
+   "note": "Computed: rear rolling circumference 2.055 m (Tire Rack 783 rev/mile for the 275/35 ZR19 PSS) and BMW ratios"
+  },
+  "gearbox.speed_at_6500": {
+   "value": [
+    48,
+    76,
+    117,
+    148,
+    193,
+    254,
+    309,
+    397
+   ],
+   "unit": "km/h",
+   "source": "https://tiresize.com/tires/Michelin/Pilot-Super-Sport-275-35R19.htm",
+   "confidence": "medium",
+   "note": "Computed. 250 km/h limiter is reached in 6th at about 6400 rpm"
+  },
+  "gearbox.speed_at_7000": {
+   "value": [
+    52,
+    81,
+    126,
+    159,
+    208,
+    274,
+    333,
+    428
+   ],
+   "unit": "km/h",
+   "source": "https://tiresize.com/tires/Michelin/Pilot-Super-Sport-275-35R19.htm",
+   "confidence": "medium",
+   "note": "Computed"
+  },
+  "gearbox.shift_time": {
+   "value": 0.2,
+   "unit": "s",
+   "source": "https://en.wikipedia.org/wiki/ZF_8HP_transmission",
+   "confidence": "low",
+   "note": "Generic ZF 8HP figure. BMW only says shifts in Sport are \"almost instantaneous\" (BMW UK equipment list). No Z4 measurement found"
+  },
+  "gearbox.converter_stall": {
+   "value": null,
+   "unit": "rpm",
+   "source": "",
+   "confidence": "low",
+   "note": "Not found in any BMW or ZF source"
+  },
+  "gearbox.lockup": {
+   "value": null,
+   "unit": "",
+   "source": "",
+   "confidence": "low",
+   "note": "Not found. ZF 8HP converters lock up from about second gear in normal driving (general knowledge, not a Z4 source)"
+  },
+  "gearbox.kickdown": {
+   "value": "Kickdown past the pedal detent; in SPORT with M/S no kickdown downshift; kickdown plus left paddle selects the lowest possible gear",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual pp. 124-126. Kickdown delay not measured by anyone found"
+  },
+  "gearbox.paddles": {
+   "value": "Right up, left down; hold left for the lowest possible gear; in D a paddle gives temporary manual mode that returns to D after gentle driving, or at once by holding the right paddle and briefly pulling the left; in S the paddles stay manual",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual p. 126"
+  },
+  "gearbox.launch_control": {
+   "value": "Engine warm (10 km driven); press DSC briefly so TRACTION shows; selector to S; brake hard with left foot; full throttle through kickdown, flag symbol shows; launch revs set themselves; release brake within 3 s; about 5 minutes between launches",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual p. 127"
+  },
+  "gearbox.launch_rpm": {
+   "value": 2000,
+   "unit": "rpm",
+   "source": "https://g29.bimmerpost.com/forums/showthread.php?p=26737052",
+   "confidence": "low",
+   "note": "One owner: \"seems to want to launch at 2000 rpm\". BMW M quotes about 2700 rpm for the M3/M4 converter 8-speed (bmw_m_launch, different car)"
+  },
+  "gearbox.shift_lights": {
+   "value": "Only in SPORT or SPORT PLUS with M/S: yellow segments rising, orange shift point near, red shift now, whole display flashes red at the cut-off",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual p. 136"
+  },
+  "perf.bmw_0_100_eu": {
+   "value": 4.5,
+   "unit": "s",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "UK sheet: 0-62 mph 4.6 s"
+  },
+  "perf.bmw_0_60_us": {
+   "value": 3.9,
+   "unit": "s",
+   "source": "https://newsroom.bmwgroup.com/americas/the-new-bmw-z4",
+   "confidence": "high",
+   "note": "2025 manual: 4.2 s"
+  },
+  "perf.top_speed": {
+   "value": 250,
+   "unit": "km/h",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "Electronically limited; US 155 mph"
+  },
+  "perf.ams_0_50": {
+   "value": [
+    1.8,
+    1.7,
+    1.6
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "AMS 02/2019, 04/2019, 07/2022 in that order (sources ams0219, ams0419, ams0722)"
+  },
+  "perf.ams_0_100": {
+   "value": [
+    4.7,
+    4.3,
+    4.4
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "02/2019 was a winter test"
+  },
+  "perf.ams_0_130": {
+   "value": [
+    7.2,
+    6.9,
+    7.0
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.ams_0_160": {
+   "value": [
+    10.7,
+    10.3,
+    10.5
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.ams_0_180": {
+   "value": [
+    13.7,
+    13.1,
+    13.3
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.ams_0_200": {
+   "value": [
+    17.4,
+    16.8,
+    16.9
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.ams_0_220": {
+   "value": 21.6,
+   "unit": "s",
+   "source": "http://web.archive.org/web/20230322133936/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-jaguar-f-type-p300/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.ams_100_200": {
+   "value": [
+    12.7,
+    12.5,
+    12.5
+   ],
+   "unit": "s",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Derived: 0-200 minus 0-100 from the same runs"
+  },
+  "perf.ab2019": {
+   "value": {
+    "0-100": 4.5,
+    "0-200": 16.5,
+    "100-0 cold m": 34.4,
+    "100-0 warm m": 32.6
+   },
+   "unit": "s / m",
+   "source": "https://www.autobild.de/artikel/bmw-z4-m40i-2019-roadster-im-test-14655539.html",
+   "confidence": "medium",
+   "note": "Auto Bild 2019, automatic, PSS. Auto Swiat (same publisher) adds 0-50 1.9, 0-130 7.0, 0-160 10.3, 60-100 2.2, 80-120 2.7 s, 1567 kg"
+  },
+  "perf.ab2024_manual": {
+   "value": {
+    "0-50": 1.8,
+    "0-100": 4.6,
+    "0-130": 7.1,
+    "0-160": 10.2,
+    "0-180": 13.1,
+    "0-200": 16.4,
+    "0-230": 24.0,
+    "60-100 4th": 3.6,
+    "60-100 5th": 4.5,
+    "80-120 5th": 4.2,
+    "80-120 6th": 5.2,
+    "100-0 cold m": 34.5,
+    "100-0 warm m": 33.0
+   },
+   "unit": "s / m",
+   "source": "https://www.autobild.de/artikel/bmw-z4-m40i-test-26382565.html",
+   "confidence": "medium",
+   "note": "Six-speed manual, 1580 kg, Michelin Pilot Sport 255/35 R19 and 285/30 R20"
+  },
+  "perf.sa_0_100": {
+   "value": 4.9,
+   "unit": "s",
+   "source": "https://www.auto-motor-und-sport.de/test/toyota-gr-supra-und-bmw-z4-m40i-von-ac-schnitzer/",
+   "confidence": "medium",
+   "note": "sport auto Supertest 10/2018, pre-production car, as quoted by AMS 2021"
+  },
+  "perf.sa_0_200": {
+   "value": 17.6,
+   "unit": "s",
+   "source": "https://www.auto-motor-und-sport.de/test/toyota-gr-supra-und-bmw-z4-m40i-von-ac-schnitzer/",
+   "confidence": "medium"
+  },
+  "perf.cd2020_0_60": {
+   "value": [
+    3.7,
+    3.8
+   ],
+   "unit": "s",
+   "source": "https://autos.yahoo.com/stepsibling-rivalry-2020-bmw-z4-130000096.html",
+   "confidence": "medium",
+   "note": "Car and Driver (1-ft rollout), US 382 hp, PSS star 255/35 + 275/35 R19. 3.8 s in the single test (cd2020), 3.7 s in the Supra comparison; probably the same car"
+  },
+  "perf.cd2020_quarter": {
+   "value": [
+    12.3,
+    116
+   ],
+   "unit": "s / mph",
+   "source": "https://autos.yahoo.com/stepsibling-rivalry-2020-bmw-z4-130000096.html",
+   "confidence": "medium"
+  },
+  "perf.cd2023_0_60": {
+   "value": 3.5,
+   "unit": "s",
+   "source": "https://www.caranddriver.com/reviews/a44389572/2023-bmw-z4-m40i-by-the-numbers/",
+   "confidence": "low",
+   "note": "Second-hand copies only (cd2023_relay); quarter 12.0 s at 116 mph; 0-100 mph 8.8 s; rolling 5-60 4.4 s"
+  },
+  "perf.cd_top_gear": {
+   "value": {
+    "30-50 mph": 2.3,
+    "50-70 mph": 2.7
+   },
+   "unit": "s",
+   "source": "https://fastestlaps.com/models/bmw-z4-m40i-g29-us-spec",
+   "confidence": "low",
+   "note": "Second-hand"
+  },
+  "perf.mt_0_60": {
+   "value": 3.9,
+   "unit": "s",
+   "source": "https://www.0-60specs.com/bmw/z4-0-60-times",
+   "confidence": "low",
+   "note": "Motor Trend, two 2020 tests: quarter 12.3 s at 114.1 mph and 12.4 s at 112.0 mph (aggregator)"
+  },
+  "perf.cd2025mt": {
+   "value": {
+    "0-60": 3.9,
+    "quarter s": 12.4,
+    "trap mph": 113
+   },
+   "unit": "s / mph",
+   "source": "https://www.0-60specs.com/bmw/z4-0-60-times",
+   "confidence": "low",
+   "note": "Manual"
+  },
+  "perf.edmunds2025mt": {
+   "value": {
+    "0-60": 4.5,
+    "quarter s": 12.6,
+    "trap mph": 111.9,
+    "60-0 ft": 110,
+    "skidpad g": 1.05
+   },
+   "unit": "",
+   "source": "https://www.edmunds.com/car-news/2025-bmw-z4-manual-track-tested.html",
+   "confidence": "low",
+   "note": "Search snippet only"
+  },
+  "perf.autocar2024_30_70_4th": {
+   "value": 5.9,
+   "unit": "s",
+   "source": "https://www.autocar.co.uk/car-review/bmw/z4",
+   "confidence": "medium",
+   "note": "Manual, wet MIRA"
+  },
+  "perf.brake_100_0": {
+   "value": {
+    "ADAC (10-stop mean)": 32.3,
+    "AMS 04/2019 cold": 32.3,
+    "AMS 07/2022 cold": 32.7,
+    "Auto Bild 2019 warm": 32.6,
+    "sport auto warm": 32.9,
+    "AMS 02/2019 cold (winter)": 34.1,
+    "Auto Bild 2019 cold": 34.4
+   },
+   "unit": "m",
+   "source": "https://res.cloudinary.com/adacde/image/upload/v1572336625/ADAC-eV/KOR/Text/PDF/BMW_Z4_Roadster_M40i_Steptronic_Sport_kdwdyv.pdf",
+   "confidence": "high",
+   "note": "Median 32.7 m = 11.8 m/s2 mean. sport auto value via sa_forum (medium)"
+  },
+  "perf.brake_130_0": {
+   "value": {
+    "AMS 02/2019 cold/warm": [
+     55.4,
+     55.2
+    ],
+    "AMS 04/2019 cold/warm": [
+     54.1,
+     55.4
+    ],
+    "AMS 07/2022 cold/warm": [
+     56.1,
+     56.2
+    ]
+   },
+   "unit": "m",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high"
+  },
+  "perf.brake_190_0": {
+   "value": [
+    120.2,
+    116.6
+   ],
+   "unit": "m",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "AMS 02/2019 and 04/2019; 11.6-11.9 m/s2 mean"
+  },
+  "perf.brake_200_0": {
+   "value": 135.7,
+   "unit": "m",
+   "source": "https://germancarforum.com/threads/sport-auto-supertest-bmw-z4-m40i-world-exclusive.58785/",
+   "confidence": "low",
+   "note": "sport auto Supertest, warm; peak -1.24 g; forum relay / snippet"
+  },
+  "perf.brake_70_0": {
+   "value": 148,
+   "unit": "ft",
+   "source": "https://autos.yahoo.com/stepsibling-rivalry-2020-bmw-z4-130000096.html",
+   "confidence": "medium",
+   "note": "45.1 m, 10.9 m/s2 mean including the C/D pedal application. 149 ft in 2023 (second-hand)"
+  },
+  "perf.brake_60_0_mt": {
+   "value": 99,
+   "unit": "ft",
+   "source": "https://compare.lithia.com/comparison/266180",
+   "confidence": "low",
+   "note": "Motor Trend via a dealer page"
+  },
+  "perf.skidpad": {
+   "value": {
+    "Car and Driver 2020 (300 ft, PSS star)": 1.02,
+    "Motor Trend (dealer page)": 1.0,
+    "Edmunds 2023 auto": 1.05,
+    "Edmunds 2025 manual": 1.05,
+    "Car and Driver 2025 manual (snippet)": 1.01
+   },
+   "unit": "g",
+   "source": "https://autos.yahoo.com/stepsibling-rivalry-2020-bmw-z4-130000096.html",
+   "confidence": "medium"
+  },
+  "perf.figure_eight": {
+   "value": {
+    "MT vs Supra": [
+     24.0,
+     0.84
+    ],
+    "MT vs Boxster S": [
+     23.8,
+     0.84
+    ]
+   },
+   "unit": "s / g average",
+   "source": "https://www.motortrend.com/reviews/2020-bmw-z4-m40i-vs-2020-toyota-supra-car-comparison-test",
+   "confidence": "medium",
+   "note": "Motor Trend; second value from mt_boxster"
+  },
+  "perf.slalom_18m": {
+   "value": {
+    "AMS 02/2019 on/off": [
+     68.6,
+     68.9
+    ],
+    "AMS 04/2019 on/off": [
+     68.8,
+     69.2
+    ],
+    "AMS 07/2022 on": 68.9,
+    "sport auto 2018": 69.5
+   },
+   "unit": "km/h",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "on/off = ESP on / off"
+  },
+  "perf.double_lane_change": {
+   "value": {
+    "AMS 02/2019 on/off": [
+     138.0,
+     138.5
+    ],
+    "AMS 04/2019 on/off": [
+     138.0,
+     138.9
+    ],
+    "AMS 07/2022 on": 144.5
+   },
+   "unit": "km/h",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "AMS double lane change (motorway evasion), highest steady entry"
+  },
+  "perf.lap_nordschleife": {
+   "value": "7:55.41",
+   "unit": "min",
+   "source": "https://www.bmwblog.com/2018/09/12/bmw-z4-m40i-faster-than-bmw-m2-around-nurburgring-nordschleife",
+   "confidence": "high",
+   "note": "sport auto, Christian Gebhardt, September 2018, pre-production 340 PS car on PSS"
+  },
+  "perf.lap_hockenheim_short": {
+   "value": "1:12.8",
+   "unit": "min",
+   "source": "https://mail.freenet.de/auto/tests/pictureshow/bmw-z4-m40i-im-test-40362044.html",
+   "confidence": "medium",
+   "note": "sport auto Supertest; probably the Kleiner Kurs"
+  },
+  "perf.lap_sachsenring": {
+   "value": "1:37",
+   "unit": "min",
+   "source": "https://www.autobild.de/artikel/ac-schnitzer-acs4-4.0i-test-18380139.html",
+   "confidence": "medium",
+   "note": "Auto Bild sportscars 5/2019; 1:37.35 on fastestlaps"
+  },
+  "chassis.kerb_din": {
+   "value": 1535,
+   "unit": "kg",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "Launch car, 18-inch wheels, no driver"
+  },
+  "chassis.kerb_eu": {
+   "value": 1610,
+   "unit": "kg",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "With 75 kg driver and 90% fuel. Later EU cars list 1630-1640 kg (AMS 07/2022 lists 1630)"
+  },
+  "chassis.kerb_us": {
+   "value": 3443,
+   "unit": "lb",
+   "source": "https://www.bmwblog.com/2019/01/14/bmw-usa-announces-the-official-0-60-mph-time-for-the-z4-m40i/",
+   "confidence": "medium",
+   "note": "1562 kg; 2023 US release 3543 lb"
+  },
+  "chassis.measured_mass": {
+   "value": {
+    "AMS 02/2019": 1577,
+    "AMS 04/2019": 1585,
+    "AMS 07/2022": 1591,
+    "ADAC": 1585,
+    "sport auto": 1588,
+    "Auto Bild 2019": 1567,
+    "Car and Driver 2020 (lb)": 3535
+   },
+   "unit": "kg",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Full tank, no driver; C/D in lb (1603 kg)"
+  },
+  "chassis.front_share": {
+   "value": 50.7,
+   "unit": "%",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Measured: AMS 50.8 / 50.7 / 50.8, sport auto 50.6; BMW: rear 49.2% empty (bmw_uk). Marketing says 50:50"
+  },
+  "chassis.front_share_with_driver": {
+   "value": 49.7,
+   "unit": "%",
+   "source": "docs/z4-data.md",
+   "confidence": "low",
+   "note": "Estimate: 1585 kg at 50.7% plus a 75 kg driver 1.75 m behind the front axle (assumed hip point)"
+  },
+  "chassis.wheelbase": {
+   "value": 2470,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "chassis.track_front": {
+   "value": 1594,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "M40i; 20i/30i 1609"
+  },
+  "chassis.track_rear": {
+   "value": 1589,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "M40i; 20i/30i 1616"
+  },
+  "chassis.length_width_height": {
+   "value": [
+    4324,
+    1864,
+    1304
+   ],
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "Overhangs 907 front / 947 rear (bmw_uk)"
+  },
+  "chassis.ground_clearance": {
+   "value": 114,
+   "unit": "mm",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "AMS measured 117 mm. Adaptive M suspension lowers the car 10 mm (bmw_kit)"
+  },
+  "chassis.fuel_tank": {
+   "value": 52,
+   "unit": "l",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "chassis.cog_height": {
+   "value": [
+    0.44,
+    0.48
+   ],
+   "unit": "m",
+   "source": "docs/z4-data.md",
+   "confidence": "low",
+   "note": "Estimate. No published figure. BMW: \"low centre of gravity\". Toyota said the Supra (same platform) sits lower than the GT86; the GT86 figure of 460 mm is quoted from memory"
+  },
+  "chassis.yaw_inertia_per_mass": {
+   "value": [
+    1.3,
+    1.5
+   ],
+   "unit": "m2",
+   "source": "docs/z4-data.md",
+   "confidence": "low",
+   "note": "Estimate: dynamic index k2/(ab) of 0.85-1.0 for a front-mid-engined roadster with short overhangs (a=1.22, b=1.25 m). Nothing published"
+  },
+  "chassis.suspension_front": {
+   "value": "Double-joint spring strut, aluminium control arms and swivel bearings, hydraulically damped torque strut bearings",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "chassis.suspension_rear": {
+   "value": "Five-link, aluminium-steel, rigid subframe with shear panels",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "chassis.dampers": {
+   "value": "Adaptive M suspension (electronically controlled dampers) standard on M40i; softer in COMFORT, firmer in SPORT / SPORT+",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/5d48643d-b571-4800-925e-6b1ef4c54a24/20260722124235319-499.pdf",
+   "confidence": "high",
+   "note": "No damper data published"
+  },
+  "chassis.springs_arb": {
+   "value": null,
+   "unit": "",
+   "source": "https://www.hks-power.co.jp/",
+   "confidence": "low",
+   "note": "No OE spring rates or bar diameters found. Aftermarket HKS coilovers 43 N/mm front / 117 N/mm rear (snippet); H&R say their springs are 10-20% stiffer than stock. The 2025 Handschalter got a stiffer front anti-roll bar (tested review syndicated at cd2025mt)"
+  },
+  "chassis.steering_ratio": {
+   "value": 15.1,
+   "unit": ":1",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high",
+   "note": "Overall ratio (centre). Variable sport steering; end ratio not published"
+  },
+  "chassis.steering_turns": {
+   "value": 2.0,
+   "unit": "turns lock to lock",
+   "source": "http://web.archive.org/web/20210418085619/https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-porsche-718-boxster-s/technische-daten/",
+   "confidence": "high",
+   "note": "Wheel diameter 370 mm"
+  },
+  "chassis.steering_mean_ratio_to_lock": {
+   "value": 12.0,
+   "unit": ":1",
+   "source": "docs/z4-data.md",
+   "confidence": "medium",
+   "note": "Derived: 360 degrees of wheel each way over about 30 degrees of road wheel"
+  },
+  "chassis.max_road_wheel_angle": {
+   "value": 30,
+   "unit": "deg",
+   "source": "docs/z4-data.md",
+   "confidence": "medium",
+   "note": "Derived single-track equivalent from the 11.3 m measured turning circle (outer wheel 26, inner 35 deg)"
+  },
+  "chassis.turning_circle": {
+   "value": {
+    "BMW": 11.0,
+    "AMS": 11.3,
+    "ADAC": 11.4
+   },
+   "unit": "m",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "chassis.cd": {
+   "value": [
+    0.31,
+    0.35
+   ],
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/emea/download/0493bd28-ff96-48f6-a6fd-0722e79b8aa2/20260824075005061-951.pdf",
+   "confidence": "high",
+   "note": "Range by equipment; roof state not stated"
+  },
+  "chassis.frontal_area": {
+   "value": 2.07,
+   "unit": "m2",
+   "source": "https://newsroom.bmwgroup.com/emea/download/0493bd28-ff96-48f6-a6fd-0722e79b8aa2/20260824075005061-951.pdf",
+   "confidence": "high"
+  },
+  "chassis.cda": {
+   "value": [
+    0.64,
+    0.72
+   ],
+   "unit": "m2",
+   "source": "https://newsroom.bmwgroup.com/emea/download/0493bd28-ff96-48f6-a6fd-0722e79b8aa2/20260824075005061-951.pdf",
+   "confidence": "high"
+  },
+  "chassis.lift_200": {
+   "value": {
+    "front kg": 24,
+    "rear kg": 7
+   },
+   "unit": "kg",
+   "source": "https://germancarforum.com/threads/sport-auto-supertest-bmw-z4-m40i-world-exclusive.58785/",
+   "confidence": "low",
+   "note": "sport auto wind tunnel at 200 km/h, lift (not downforce), forum relay"
+  },
+  "tyre.oe_front": {
+   "value": "Michelin Pilot Super Sport 255/35 ZR19 96Y XL star on 9J x 19 ET32",
+   "unit": "",
+   "source": "https://www.werksraeder24.com/bmw-sommerkomplettraeder-z4-g29-19-zoll-800-m-doppelspeiche-wr0006446.html",
+   "confidence": "high",
+   "note": "AMS, ADAC, Auto Bild and Car and Driver test cars all on this tyre. 18-inch standard: 255/40 ZR18 / 275/40 ZR18 on 9J / 10J (bmw_spec)"
+  },
+  "tyre.oe_rear": {
+   "value": "Michelin Pilot Super Sport 275/35 ZR19 100Y XL star on 10J x 19 ET40",
+   "unit": "",
+   "source": "https://www.werksraeder24.com/bmw-sommerkomplettraeder-z4-g29-19-zoll-800-m-doppelspeiche-wr0006446.html",
+   "confidence": "high"
+  },
+  "tyre.oe_alternatives": {
+   "value": "Continental SportContact 6 star (same sizes, off a new car); Michelin Pilot Sport 4S listed by Michelin for 2020-26; 2025+ 20-inch rear 285/30 ZR20",
+   "unit": "",
+   "source": "https://www.werksraeder24.com/bmw-sommerkomplettraeder-z4-g29-19-zoll-styling-799-m-doppelspeiche-wr240028365.html",
+   "confidence": "medium",
+   "note": "Second source michelin_fit. No evidence for Pirelli P Zero or Bridgestone as Z4 factory fitment"
+  },
+  "tyre.front_rolling_circumference": {
+   "value": 2.014,
+   "unit": "m",
+   "source": "https://tiresize.com/tires/Michelin/Pilot-Super-Sport-255-35R19.htm",
+   "confidence": "medium",
+   "note": "799 rev/mile; r_eff 0.3206 m; diameter 660 mm; 10.9 kg; tread 7.9 mm"
+  },
+  "tyre.rear_rolling_circumference": {
+   "value": 2.055,
+   "unit": "m",
+   "source": "https://tiresize.com/tires/Michelin/Pilot-Super-Sport-275-35R19.htm",
+   "confidence": "medium",
+   "note": "783 rev/mile; r_eff 0.3271 m; diameter 676 mm; 12.5 kg"
+  },
+  "tyre.z4_test_2026": {
+   "value": {
+    "SportContact 7 dry 100-0 m": 34.2,
+    "SportContact 7 wet 100-0 m": 42.4,
+    "Goodyear F1 SuperSport wet 100-0 m": 51.5,
+    "PS4S dry 100-0 m": ">36",
+    "PS4S front aquaplaning km/h": 90.2
+   },
+   "unit": "",
+   "source": "https://www.continental.com/de/presse/pressemitteilungen/20260305-autobild-sportscars/",
+   "confidence": "medium",
+   "note": "Auto Bild sportscars 4/2026 on a BMW Z4 in the OE sizes (Continental press release; ranks via absc2026_agg). PS4S joint 5th"
+  },
+  "tyre.mu_brake_dry_z4": {
+   "value": 1.15,
+   "unit": "",
+   "source": "https://www.continental.com/de/presse/pressemitteilungen/20260305-autobild-sportscars/",
+   "confidence": "medium",
+   "note": "Derived v2/(2 g d) from 34.2 m; mean ABS deceleration, 5-10% under tyre peak"
+  },
+  "tyre.mu_brake_wet_z4": {
+   "value": 0.93,
+   "unit": "",
+   "source": "https://www.continental.com/de/presse/pressemitteilungen/20260305-autobild-sportscars/",
+   "confidence": "medium",
+   "note": "Derived from 42.4 m wet; worst tyre 0.76"
+  },
+  "tyre.wet_dry_ratio": {
+   "value": [
+    0.67,
+    0.81
+   ],
+   "unit": "",
+   "source": "https://www.evo.co.uk/tyre-reviews/206340/best-19-inch-tyres-r19-23535-performance-tyre-test",
+   "confidence": "medium",
+   "note": "From same-test braking: Z4 test SC7 0.81; Golf GTI PS4S 0.67"
+  },
+  "tyre.ps4s_tests": {
+   "value": {
+    "evo 2023 225/40R18 GR86 dry 100-0 m": 35.8,
+    "wet 80-0 m": 25.1,
+    "evo 235/35R19 Golf dry 100-0 m": 32.3,
+    "wet 80-0 m (Golf)": 30.7
+   },
+   "unit": "",
+   "source": "https://www.evo.co.uk/features/18309/best-car-tyres-evo-performance-tyre-test/page/0/6",
+   "confidence": "high",
+   "note": "Golf figures from evo_19"
+  },
+  "tyre.pss_vs_ps4s_265_35_19": {
+   "value": {
+    "PSS dry 100-0 m": 33.93,
+    "PS4S dry 100-0 m": 34.14,
+    "PSS dry lap s": 72.1,
+    "PS4S dry lap s": 72.34
+   },
+   "unit": "",
+   "source": "https://www.tyrereviews.com/Article/OE-vs-Aftermarket---Is-the-tyre-your-vehicle-came-with-always-the-best-tyre.htm",
+   "confidence": "low",
+   "note": "Tyre Reviews, snippet only"
+  },
+  "tyre.analogue_peak_slip_angle": {
+   "value": [
+    6,
+    10
+   ],
+   "unit": "deg",
+   "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+   "confidence": "low",
+   "note": "Analogue: TNO 205/60R15 MF6.1 9.3 deg at 4 kN (95% at 5.8), Pacejka book 205/60R15 95% at 7.7 deg, Bakker 1987 9.4 deg, AC street FRICTION_LIMIT_ANGLE 8.8-8.9 deg. A 255-275 UHP tyre on a stiff sidewall probably peaks at the low end"
+  },
+  "tyre.analogue_peak_slip_ratio": {
+   "value": [
+    0.08,
+    0.15
+   ],
+   "unit": "",
+   "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+   "confidence": "low",
+   "note": "Analogue: TNO 0.12, Pacejka book 0.145, Bakker 0.10"
+  },
+  "tyre.analogue_mux_over_muy": {
+   "value": [
+    1.15,
+    1.22
+   ],
+   "unit": "",
+   "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+   "confidence": "low",
+   "note": "Analogue: TNO 1.04/0.88, Pacejka book 1.21/0.99, Bakker 1.06/0.92"
+  },
+  "tyre.analogue_load_exponent": {
+   "value": [
+    0.08,
+    0.18
+   ],
+   "unit": "",
+   "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+   "confidence": "low",
+   "note": "mu proportional to (Fz/Fz0)^-n. TNO 2-8 kN n=0.084; Bakker 4-8 kN n=0.15; AC street LS_EXPY 0.82 gives n=0.18"
+  },
+  "tyre.analogue_relaxation_length": {
+   "value": [
+    0.3,
+    0.6
+   ],
+   "unit": "m",
+   "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+   "confidence": "low",
+   "note": "TNO lateral 0.52 m (cornering stiffness / lateral carcass stiffness)"
+  },
+  "tyre.cold_limit": {
+   "value": 7,
+   "unit": "degC",
+   "source": "https://www.michelin.co.uk/auto/advice/choose-tyres/summer-winter-all-season-tyres",
+   "confidence": "high",
+   "note": "Michelin: summer tyres perform best above 7 C; do not use below -7 C"
+  },
+  "tyre.analogue_temp_curve": {
+   "value": {
+    "0": 0.8,
+    "20": 0.97,
+    "40": 0.98,
+    "60": 0.995,
+    "80": 1.0,
+    "100": 0.98,
+    "160": 0.95,
+    "220": 0.9
+   },
+   "unit": "grip multiplier by tread degC",
+   "source": "https://github.com/daniruiz/AC_MAZDA_MX5-ND2/blob/master/ks_mazda_mx5_nd2/data/tcurve_street.lut",
+   "confidence": "low",
+   "note": "Assetto Corsa street tyre curve, analogue"
+  },
+  "brakes.front": {
+   "value": "348 x 36 mm vented two-piece discs, four-piston fixed callipers (M Sport, blue)",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "medium",
+   "note": "Calliper type from BMW; disc size from BimmerWorld parts listing"
+  },
+  "brakes.rear": {
+   "value": "345 x 24 mm vented discs, single-piston floating callipers",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "medium",
+   "note": "Disc size from parts listings (snippet)"
+  },
+  "brakes.systems": {
+   "value": "DSC with ABS, DTC, CBC, DBC, Dry Braking, Fading Compensation, Start-Off Assistant; electric parking brake",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/2282707a-901e-41d5-8428-ee41298aff12/20260722124236624-305.pdf",
+   "confidence": "high"
+  },
+  "brakes.feel": {
+   "value": "ADAC: responds well and doses finely. R&T (2025 manual): fades under hard track use. Forum: fade after about 7 min on the Nordschleife",
+   "unit": "",
+   "source": "https://res.cloudinary.com/adacde/image/upload/v1572336625/ADAC-eV/KOR/Text/PDF/BMW_Z4_Roadster_M40i_Steptronic_Sport_kdwdyv.pdf",
+   "confidence": "medium"
+  },
+  "diff.type": {
+   "value": "Electronically controlled M Sport differential: an electric motor builds a locking effect between the rear wheels",
+   "unit": "",
+   "source": "https://newsroom.bmwgroup.com/global/download/5d48643d-b571-4800-925e-6b1ef4c54a24/20260722124235319-499.pdf",
+   "confidence": "high",
+   "note": "BMW: \"nips any understeer or oversteer in the bud without the need to brake\". Plus brake-based Performance Control"
+  },
+  "diff.locking_range": {
+   "value": [
+    0,
+    100
+   ],
+   "unit": "%",
+   "source": "https://www.auto-motor-und-sport.de/test/bmw-z4-m40i-roadster/",
+   "confidence": "high",
+   "note": "AMS: \"Die Sperrwirkung variiert zwischen 0 und 100 Prozent\""
+  },
+  "dsc.modes": {
+   "value": "DSC on; short press: TRACTION (DTC, DSC OFF lamp lit); hold: DSC OFF. DSC comes back on by itself for a flat tyre or an emergency-brake intervention",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual pp. 173-174"
+  },
+  "controls.parking_brake_moving": {
+   "value": "Pull and hold: \"The vehicle brakes hard while the switch is being pulled\"; red lamp, chime, brake lights, Check Control message; stays set once stopped",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "Owner's manual p. 117. Which wheels are braked is not stated; other BMWs do this through DSC on all four. There is no mechanical handbrake lever"
+  },
+  "controls.auto_hold": {
+   "value": "Holds the car when stationary and releases on drive-off; lamp green, turning red when the parking brake takes over",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high"
+  },
+  "controls.drive_modes": {
+   "value": "Buttons: SPORT (press again for SPORT PLUS), COMFORT (default at start), ECO PRO, ADAPTIVE; SPORT INDIVIDUAL and ECO PRO INDIVIDUAL set in iDrive",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "pp. 128-129. ADAPTIVE may be gone on 2023+ cars (forum, low)"
+  },
+  "controls.cluster": {
+   "value": "10.25-inch Live Cockpit Professional; layout changes with drive mode; Sport displays (power and torque) optional; shift lights in SPORT / SPORT PLUS with M/S",
+   "unit": "",
+   "source": "https://www.manualslib.com/manual/2228256/Bmw-Z4.html",
+   "confidence": "high",
+   "note": "pp. 130-143"
+  },
+  "controls.active_sound": {
+   "value": "Active Sound Design fitted on the M40i (engine sound through the speakers); owners code it off",
+   "unit": "",
+   "source": "https://g29.bimmerpost.com/forums/showthread/2185749/disabling-asd-on-an-m40i?p=32105793",
+   "confidence": "medium"
+  },
+  "sound.flap": {
+   "value": "Exhaust flaps closed in COMFORT / ECO PRO and when cold, open in SPORT once warm",
+   "unit": "",
+   "source": "https://g29.bimmerpost.com/forums/showthread/1701623/m40i-exhaust-valve-flap",
+   "confidence": "low",
+   "note": "Owner reports; no BMW document; no rpm threshold"
+  },
+  "sound.opf": {
+   "value": "EU cars from 2018 carry a petrol particulate filter and are quieter than US cars, which have none",
+   "unit": "",
+   "source": "https://www.bmwblog.com/2023/03/15/2023-bmw-z4-m40i-review",
+   "confidence": "medium"
+  }
+ },
+ "tables": {
+  "engine.eu.dyno_stock": {
+   "source": "https://admin.bcconsulting.lu/storage/pictures/original/bmw-g29-z4-m40i-30t-b58b30tu-kbv-60-g-site.jpg",
+   "page": "https://www.br-performance.lu/en-lu/chiptuning/1-cars/5-bmw/707-z4/10391-g29-2019-2023/10394-m40i",
+   "confidence": "medium",
+   "note": "Digitised by this lane from the BR-Performance chart, white (stock) trace, pixel by pixel; axis calibration from tick marks; power and torque agree within 2 PS at every point. DIN \"engine\" figures as the tuner prints them (how they derive engine from wheel is not stated). Full-load sweep: below 2500 rpm it shows spool during a ramp, not steady state. Run ends at 6375 rpm.",
+   "rpm": [
+    1750,
+    2000,
+    2250,
+    2500,
+    2750,
+    3000,
+    3250,
+    3500,
+    3750,
+    4000,
+    4250,
+    4500,
+    4750,
+    5000,
+    5250,
+    5500,
+    5750,
+    6000,
+    6250
+   ],
+   "torque_Nm": [
+    396,
+    491,
+    514,
+    525,
+    529,
+    529,
+    527,
+    529,
+    527,
+    526,
+    519,
+    506,
+    492,
+    473,
+    460,
+    444,
+    426,
+    406,
+    392
+   ],
+   "power_PS": [
+    96,
+    141,
+    165,
+    189,
+    207,
+    227,
+    244,
+    265,
+    282,
+    299,
+    313,
+    326,
+    331,
+    338,
+    343,
+    349,
+    349,
+    347,
+    347
+   ]
+  },
+  "engine.us.dyno_stock_wheel": {
+   "source": "https://cdn.shopify.com/s/files/1/0890/2048/files/z4_b58_dyno.png?v=1663633668",
+   "page": "https://burgertuning.com/products/b58-jb4",
+   "confidence": "medium",
+   "note": "Digitised by this lane from the Burger Motorsports Dynojet chart, red \"2020_Z4_Baseline\" trace. Wheel figures, STD correction (about 4% above SAE), smoothing 5. Torque is wheel power at engine rpm (hp*5252/rpm), so it includes driveline loss. Run starts about 2350 rpm and cuts at about 6650 rpm.",
+   "rpm": [
+    2500,
+    2750,
+    3000,
+    3250,
+    3500,
+    3750,
+    4000,
+    4250,
+    4500,
+    4750,
+    5000,
+    5250,
+    5500,
+    5750,
+    6000,
+    6250,
+    6500,
+    6600
+   ],
+   "torque_lbft": [
+    397,
+    393,
+    395,
+    398,
+    400,
+    408,
+    404,
+    401,
+    401,
+    400,
+    396,
+    382,
+    378,
+    362,
+    346,
+    326,
+    309,
+    304
+   ],
+   "power_whp": [
+    189,
+    205,
+    226,
+    247,
+    267,
+    291,
+    308,
+    325,
+    344,
+    362,
+    376,
+    382,
+    395,
+    396,
+    396,
+    388,
+    383,
+    382
+   ]
+  },
+  "engine.supra_335hp_dyno_wheel_analogue": {
+   "source": "https://dsportmag.com/wp-content/uploads/2020/03/213-Tech-ToyotaSupraDTE-008-Torque.png",
+   "page": "https://dsportmag.com/the-tech/education/dte-systems-2020-toyota-supra/",
+   "confidence": "low",
+   "note": "ANALOGUE, not a Z4: 2020 US Toyota Supra, 335 hp / 500 Nm tune (B58B30C). DSport Dynojet 224x, SAE, wheel. Digitised by a research agent and checked by eye only.",
+   "rpm": [
+    2500,
+    2750,
+    3000,
+    3500,
+    4000,
+    4500,
+    5000,
+    5500,
+    6000,
+    6500
+   ],
+   "torque_lbft": [
+    296,
+    338,
+    340,
+    341,
+    342,
+    326,
+    318,
+    293,
+    261,
+    236
+   ],
+   "power_whp": [
+    142,
+    178,
+    195,
+    228,
+    261,
+    278,
+    303,
+    307,
+    297,
+    291
+   ]
+  },
+  "tyre.pacejka_analogues": {
+   "confidence": "low",
+   "note": "ANALOGUES for passenger tyres, none measured on the Z4 tyres",
+   "tno_205_60R15_mf61": {
+    "source": "https://github.com/Tencent/TAD_Sim/blob/main/simcore/catalogs/Dynamics/CS_car225_60R18.tir",
+    "Fz0_N": 4000,
+    "PCX1": 1.579,
+    "PDX1": 1.0422,
+    "PDX2": -0.08285,
+    "PEX1": 0.11113,
+    "PEX2": 0.3143,
+    "PEX4": 0.001719,
+    "PKX1": 21.687,
+    "PKX2": 13.728,
+    "PKX3": -0.4098,
+    "PCY1": 1.338,
+    "PDY1": 0.8785,
+    "PDY2": -0.06451,
+    "PEY1": -0.804,
+    "PEY2": -0.6099,
+    "PEY3": 0.09907,
+    "PEY4": -6.694,
+    "PKY1": -15.323,
+    "PKY2": 1.7132,
+    "PKY3": 0.3699,
+    "PKY4": 2,
+    "LONGITUDINAL_STIFFNESS_N_per_m": 371840,
+    "LATERAL_STIFFNESS_N_per_m": 102674,
+    "derived_at_4kN": {
+     "mu_y": 0.88,
+     "mu_x": 1.04,
+     "cornering_stiffness_N_per_deg": 931,
+     "peak_slip_angle_deg": 9.3,
+     "slip_angle_95pct_deg": 5.8,
+     "peak_slip_ratio": 0.12
+    }
+   },
+   "pacejka_2006_tableA3_1_205_60R15": {
+    "source": "https://github.com/GaijinEntertainment/DagorEngine/blob/main/prog/gameLibs/vehiclePhys/carDynamics/tireForces2.cpp",
+    "Fz0_N": 4000,
+    "pCx1": 1.685,
+    "pDx1": 1.21,
+    "pDx2": -0.037,
+    "pEx1": 0.344,
+    "pEx2": 0.095,
+    "pEx3": -0.02,
+    "pKx1": 21.51,
+    "pKx2": -0.163,
+    "pKx3": 0.245,
+    "pCy1": 1.193,
+    "pDy1": -0.99,
+    "pDy2": 0.145,
+    "pDy3": -11.23,
+    "pEy1": -1.003,
+    "pEy2": -0.537,
+    "pEy3": -0.083,
+    "pEy4": -4.787,
+    "pKy1": -14.95,
+    "pKy2": 2.13,
+    "pKy3": -0.028,
+    "derived_at_4kN": {
+     "mu_y": 0.99,
+     "mu_x": 1.21,
+     "cornering_stiffness_N_per_deg": 803,
+     "slip_angle_95pct_deg": 7.7,
+     "peak_slip_ratio": 0.145
+    }
+   },
+   "bakker_1987": {
+    "source": "https://github.com/AmerijckxCedric/LMECA2215/blob/main/Car_V2/Car/userfctR/tgc_bakker_contact.py",
+    "units": "Fz kN, alpha deg, kappa %",
+    "Fy": {
+     "C": 1.3,
+     "D": "-22.1*Fz^2+1011*Fz",
+     "BCD": "1078*sin(1.82*atan(0.208*Fz))",
+     "E": "-0.354*Fz+0.707"
+    },
+    "Fx": {
+     "C": 1.65,
+     "D": "-21.3*Fz^2+1144*Fz",
+     "BCD": "(49.6*Fz^2+226*Fz)/exp(0.069*Fz)",
+     "E": "-0.006*Fz^2+0.056*Fz+0.486"
+    },
+    "derived_at_4kN": {
+     "mu_y": 0.92,
+     "peak_slip_angle_deg": 9.4,
+     "mu_x": 1.06,
+     "peak_slip_ratio": 0.1
+    }
+   },
+   "assetto_corsa_street_mx5": {
+    "source": "https://github.com/daniruiz/AC_MAZDA_MX5-ND2/blob/master/ks_mazda_mx5_nd2/data/tyres.ini",
+    "DY_REF": 1.23,
+    "DX_REF": 1.26,
+    "FZ0_N": 2517,
+    "LS_EXPY": 0.8243,
+    "LS_EXPX": 0.8914,
+    "FRICTION_LIMIT_ANGLE_deg": 8.88,
+    "RELAXATION_LENGTH": 0.0714,
+    "FALLOFF_LEVEL": 0.87,
+    "PRESSURE_IDEAL_psi": 35,
+    "note": "Game-tuned, includes the game surface grip scaling; not lab mu"
+   }
+  }
+ },
+ "gaps": [
+  {
+   "quantity": "Parking brake when pulled while moving",
+   "real": "Electric switch: the car brakes hard (all wheels through DSC on other BMWs; not stated for the Z4); no mechanical lever, no rear lock",
+   "game": "Space locks the rear wheels (handbrake turn)",
+   "gap": "Different behaviour. A real Z4 cannot do a handbrake turn. Owner decision: keep as a game control or make it realistic",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Gears and torque curve in the driving model",
+   "real": "8 ratios (5.25-0.64), final 3.154, torque 525-529 Nm 2500-4000 rpm falling to 392 Nm at 6250, shifts about 0.2 s",
+   "game": "rear-drive.js: no gears; flat 150 W/kg power envelope with a 9.6 m/s2 thrust cap. motor.js has a gearbox for sound only",
+   "gap": "Structural: no torque dips between gears, no shift pauses, no engine braking by gear, no rev limiter in physics; the sound gear and the physics can disagree",
+   "confidence": "high"
+  },
+  {
+   "quantity": "100-200 km/h",
+   "real": "12.0-12.7 s (AMS 12.5/12.5/12.7, Auto Bild 12.0)",
+   "game": "10.93 s (handling.md target 11 s)",
+   "gap": "Game about 1.3 s (11%) quick; 0-200 about 15.4 s against 16.5-17.6 s measured",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Wheel power",
+   "real": "about 226 kW at the wheels peak (349 PS crank x 0.88 assumed) = about 136 W/kg at 1660 kg with driver",
+   "game": "150 W/kg at the wheels at every speed (continuously at peak)",
+   "gap": "Game +10% at peak, more on average (the real car is below peak between shifts). This lane's integration: about 135 W/kg with the game's drag gives 100-200 near 12.3 s",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Front longitudinal over lateral grip",
+   "real": "1.15-1.22 (analogue tyre data)",
+   "game": "brakeGrip 1.47 (front mu_x 1.52)",
+   "gap": "Game front can brake about 25% harder than a tyre of its lateral grip would; affects trail braking and the combined circle",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Tyre load sensitivity exponent",
+   "real": "0.08-0.18 (analogues)",
+   "game": "0.066",
+   "gap": "Game tyres lose less grip under load",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Yaw inertia over mass",
+   "real": "about 1.3-1.5 m2 (estimate, dynamic index 0.85-1.0)",
+   "game": "1.59 m2",
+   "gap": "Game 6-22% high: slower yaw response than the estimate",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Brakes 100-0 km/h",
+   "real": "32.3-32.9 m warm (median 32.7 m, 11.8 m/s2); 34.1-34.4 m cold/winter",
+   "game": "34.1 m",
+   "gap": "Game 1.4 m (4%) long against warm tests",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Brakes from 190-200 km/h",
+   "real": "116.6-120.2 m from 190 (AMS); 135.7 m from 200 (sport auto, low)",
+   "game": "not measured",
+   "gap": "Unknown; worth a test",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Stability control modes",
+   "real": "DSC on / TRACTION (DTC) / DSC OFF, plus COMFORT / SPORT / SPORT PLUS drive modes",
+   "game": "On / Sport / Off",
+   "gap": "Names: Sport corresponds to TRACTION (DTC). Slip thresholds in the game are game rules; no tester measured the real ones",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Rear differential",
+   "real": "Electronically controlled locking 0-100%",
+   "game": "Not modelled (single track)",
+   "gap": "Structural; the diff shapes power oversteer and lift-off",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Weight distribution (front)",
+   "real": "50.7% empty measured; about 49.7% with driver (estimate)",
+   "game": "48.8% (CoM 1.265 m behind the front axle)",
+   "gap": "Game about 1-2 points rear-biased",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Aerodynamic and rolling drag at 200 km/h",
+   "real": "about 0.87 m/s2 (CdA 0.66 m2, Crr 0.013, 1660 kg)",
+   "game": "1.03 m/s2",
+   "gap": "Game +18% drag at 200 (offset by its extra power)",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Aero lift at 200 km/h",
+   "real": "24 kg front, 7 kg rear",
+   "game": "none",
+   "gap": "Small (1.5% of front load at 200)",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Rev limiter",
+   "real": "7000 rpm quoted; stock dyno runs cut at 6375-6650 rpm",
+   "game": "7000 (motor.js)",
+   "gap": "Possibly 350-600 rpm high; unconfirmed",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Launch",
+   "real": "0-50 km/h 1.6-1.8 s, 0-100 4.3-4.7 s; launch control about 2000 rpm (one owner)",
+   "game": "0-100 4.44 s; motor.js stall floor idle + 2000 rpm at full load",
+   "gap": "Matches",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Peak lateral acceleration",
+   "real": "1.00-1.05 g (skidpad)",
+   "game": "1.01 g",
+   "gap": "Matches",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Max road-wheel angle",
+   "real": "about 30 deg single-track equivalent (11.3 m circle)",
+   "game": "maxLock 0.55 rad = 31.5 deg",
+   "gap": "Matches within 1.5 deg",
+   "confidence": "medium"
+  },
+  {
+   "quantity": "Peak slip angle",
+   "real": "6-10 deg (analogues)",
+   "game": "front 6.7 deg, rear 5.4 deg",
+   "gap": "Rear on the sharp side of the analogues",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Gear ratios and rolling circumference (sound)",
+   "real": "2.172, 1.316, final 3.154, 2.055 m",
+   "game": "2.17, 1.32, 3.15, 2.07 m (motor.js)",
+   "gap": "Under 1%",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Centre of gravity height",
+   "real": "0.44-0.48 m (estimate)",
+   "game": "0.45 m",
+   "gap": "Within the estimate",
+   "confidence": "low"
+  },
+  {
+   "quantity": "Wheelbase",
+   "real": "2.470 m",
+   "game": "2.47 m",
+   "gap": "None",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Top speed",
+   "real": "250 km/h limited",
+   "game": "249.7 km/h",
+   "gap": "None",
+   "confidence": "high"
+  },
+  {
+   "quantity": "Idle",
+   "real": "not published (forum 500-700 rpm)",
+   "game": "700 rpm",
+   "gap": "Unknown",
+   "confidence": "low"
+  }
+ ]
+}

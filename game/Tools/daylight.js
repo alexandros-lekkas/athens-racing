@@ -1,0 +1,418 @@
+import * as T from 'three';
+import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
+import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
+
+// Times of day, cycled by L in this order (day, golden, dusk, night); play.js
+// names the opening state.
+// Sun vectors use the browser's Y-up coordinates. Dusk looks down the
+// coast, golden hour comes lower along it from the sea side, and the
+// higher afternoon sun crosses the road from the sea.
+//
+// `direct` is matched to the sky shader's sun disc and sea glitter at the
+// same `daylight` blend (Tools/aegean.js), so lit faces, the disc and the
+// reflected path agree. `sky` is the linear irradiance a level surface in
+// cast shadow receives from the open sky, after the probe's share. Faces
+// looking down receive the terrain's own albedo times the ground's
+// irradiance; `bounce` is the share of that ground in sun. `matte` scales
+// the sky reflected by rough surfaces (asphalt, stone, plaster), so a dusk
+// road in shade is not lit blue by the zenith. `envDiffuse` scales only the
+// diffuse light of the sky probe; `environment` scales its reflections.
+// `fog` keeps a distinct colour per state for review tools; the aerial
+// perspective itself follows the sky (see `air` below). `haze` is the
+// sea-level extinction per metre shared by sea, islands and land.
+// `islands` is the rock before any air. `tint` and `chroma` white-balance the
+// probe's diffuse sky light. `beams` and `lamps` scale the car's lamps and the
+// street lamps and shop spill (Tools/night-light.js).
+export const presets = {
+  day: {
+    name: 'day', direction: [-.34,.69,.64], direct: 0xfff5e4, power: 4.85, daylight: 1,
+    sky: [.58,.62,.67], bounce: .75, envDiffuse: .34, environment: .72, matte: .55,
+    tint: [1,1,1], chroma: .35, beams: 0, lamps: 0,
+    fog: 0xc3daeb, density: .00265, islands: 0x4f6072, haze: .00007, exposure: .95
+  },
+  golden: {
+    name: 'golden', direction: [.6,.255,.76], direct: 0xffdbb5, power: 4.6, daylight: .4,
+    sky: [.32,.29,.27], bounce: .6, envDiffuse: .9, environment: .8, matte: .6,
+    tint: [1.08,.99,.9], chroma: .3, beams: .55, lamps: 0,
+    fog: 0xe3cdb2, density: .003, islands: 0x585660, haze: .00007, exposure: 1.06
+  }
+};
+
+// ---- Atmosphere lane: blue hour and night (Tools/night.js) ----------------
+// Dusk is the blue hour after sunset and night is moonlit; both live in
+// night.js with the twilight sky, the sea's night look and the grade.
+Object.assign(presets, nightPresets);
+const order = ['day','golden','dusk','night'];
+// ---- end of the atmosphere block ------------------------------------------
+
+// One shared uniform block for every built-in lit material. The arrays are
+// copied by reference when three clones a material's uniforms, so these
+// three vectors drive every program without per-material hooks.
+//  air[0] = sun direction, daylight   air[1] = haze (extinction, sea-level
+//  excess, scale height), probe diffuse share   air[2] = fog density the
+//  preset was tuned for (review tools thin the air by lowering it), and
+//  the share of sky reflected by rough surfaces
+//  air[3] = white balance of the sky probe's diffuse light, and how much of
+//  its colour is kept (0 grey, 1 as captured)
+const air = [new T.Vector4(), new T.Vector4(), new T.Vector4(1,0,0,0), new T.Vector4(1,1,1,1)];
+
+// Rename the sky's atmosphere functions and uniforms into this block, so the
+// land fades through exactly the air the sky and sea are drawn with.
+function sharedAir(glsl) {
+  const names = ['horizon','gradient','glow','clearAir','airlight'];
+  let code = glsl.replace(/^\s*uniform .*$/gm, '');
+  for (const n of names) code = code.replace(new RegExp(`\\b${n}\\b`,'g'), 'air_'+n);
+  return code
+    .replace(/\bsolar\b/g, 'air[0].xyz')
+    .replace(/\bdaylight\b/g, 'air[0].w')
+    .replace(/\bhaze\b/g, 'air[1].xyz');
+}
+
+let installed = false;
+function install(atmosphere) {
+  if (installed) return;
+  installed = true;
+  const C = T.ShaderChunk;
+  // Zero-scale instances, cancelling vertex normals and opposite light/view
+  // directions must not feed NaN coordinates to PCF or cube-UV sampling.
+  C.common += `
+vec3 finiteUnit(vec3 v) {
+  float n = dot(v,v);
+  return n > 1e-24 && n < 1e36 ? v*inversesqrt(n) : vec3(0.,1.,0.);
+}
+`;
+  C.defaultnormal_vertex = C.defaultnormal_vertex.replace(/transformedNormal \/= (vec3[^;]+);/g,
+    'transformedNormal /= max($1,vec3(1e-20));') + '\nif (!(dot(transformedNormal,transformedNormal)>1e-24)) transformedNormal=vec3(0.,1.,0.);\n';
+  C.normal_fragment_begin = C.normal_fragment_begin.replaceAll('normalize(', 'finiteUnit(');
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replaceAll('normalize( lightDir + viewDir )','finiteUnit( lightDir + viewDir )');
+  C.envmap_physical_pars_fragment = C.envmap_physical_pars_fragment.replace('normalize( mix(', 'finiteUnit( mix(');
+  C.cube_uv_reflection_fragment = C.cube_uv_reflection_fragment.replace('log2( 1.16 * roughness )','log2( max( 1.16 * roughness, 1e-6 ) )');
+  // All scene radiance writers (including the custom sky and sea) use
+  // this chunk. Sanitize linear targets before mip generation and PMREM.
+  C.tonemapping_fragment += `
+#ifndef TONE_MAPPING
+  if (any(isnan(gl_FragColor)) || any(isinf(gl_FragColor))) gl_FragColor=vec4(0.,0.,0.,1.);
+  gl_FragColor=clamp(gl_FragColor,vec4(0.),vec4(1024.,1024.,1024.,1.));
+#endif
+`;
+  installGrade();
+  for (const shader of Object.values(T.ShaderLib))
+    if (shader.uniforms?.fogColor) {
+      shader.uniforms.air = {value: air};
+      shader.uniforms.night = {value: night};
+    }
+  const declare = '\n#ifndef AIR_BLOCK\n#define AIR_BLOCK\nuniform vec4 air[4];\n#endif\n';
+
+  // Aerial perspective in linear light before tone mapping, the same space
+  // the sky is drawn in. A path converges on the sky where it meets the
+  // horizon in the view direction. Haze thins with altitude, so the foot of
+  // a distant hill dissolves before its crest. AIR_RANGE lets stand-ins for
+  // farther land (the Hazy islands) count their path longer.
+  C.fog_pars_vertex = '#ifdef USE_FOG\nvarying float vFogDepth;\nvarying vec3 vAirSight;\n#endif\n';
+  C.fog_vertex = '#ifdef USE_FOG\nvFogDepth = - mvPosition.z;\nvAirSight = ( vec4( mvPosition.xyz, 0. ) * viewMatrix ).xyz;\n#endif\n';
+  C.fog_pars_fragment = `
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vAirSight;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+  ${declare}
+  ${nightGlsl}
+  ${sharedAir(twilightAtmosphere(atmosphere))}
+  #ifndef AIR_RANGE
+  #define AIR_RANGE 1.
+  #endif
+  vec3 aerialPerspective( vec3 color ) {
+    #ifdef FOG_EXP2
+      float thickness = fogDensity / max(air[2].x,1e-6);
+    #else
+      float thickness = 1.;
+    #endif
+    float range = AIR_RANGE*length( vAirSight ), height = cameraPosition.y + vAirSight.y;
+    // Distant land darkens a little toward its foot, where slopes face away
+    // from the open sky and scrub thickens, before the haze lifts it again.
+    color *= 1. - .16*smoothstep( 350., 1500., range )*( 1. - smoothstep( 3., 60., height ) );
+    float clear = air_clearAir( thickness*range, cameraPosition.y, height );
+    return mix( air_airlight( vAirSight ), color, clear );
+  }
+#endif
+`;
+  C.opaque_fragment += '\n#ifdef USE_FOG\ngl_FragColor.rgb = aerialPerspective( gl_FragColor.rgb );\n#endif\n';
+  // Every tier (performance round 4; was Ultra only): a non-finite or
+  // negative pixel poisons the sky probe and, through its blurred copy,
+  // every material in the next frame; a half-float target overflows above
+  // 65504. Metal carries NaN through where D3D clamps it, so the owner's
+  // Mac went black where a PC looked right. max() and min() return the
+  // other operand for NaN on Metal and D3D, so they clear NaN as well as
+  // clamp; the isnan test is a backstop where the compiler keeps it.
+  C.opaque_fragment += '\nif ( any( isnan( gl_FragColor ) ) || any( isinf( gl_FragColor ) ) ) gl_FragColor = vec4( 0., 0., 0., 1. );\ngl_FragColor.rgb = min( max( gl_FragColor.rgb, vec3( 0. ) ), vec3( 6e4 ) );\n';
+  C.fog_fragment = '';
+
+  // The sky probe's diffuse light has its own share, white balanced and
+  // partly desaturated: the eye adapts to a blue zenith in shade and to a
+  // pink one at dusk. Reflections keep the scene's environment intensity.
+  C.lights_pars_begin = declare + nightGlsl + reflectorKey + C.lights_pars_begin;
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(
+    'iblIrradiance += getIBLIrradiance( geometryNormal );',
+    `vec3 skyIrradiance = getIBLIrradiance( geometryNormal );
+    skyIrradiance = mix( vec3( dot( skyIrradiance, vec3( .2126, .7152, .0722 ) ) ), skyIrradiance, air[3].w );
+    iblIrradiance += air[1].w * air[3].rgb * skyIrradiance;`).replace(
+    'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+    'radiance += mix( 1., air[2].y, smoothstep( .5, .85, material.roughness ) ) * getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
+
+  // Headlamps, tail lamps, street lamps and shop spill (Tools/night-light.js).
+  C.lights_fragment_end = nightShading + C.lights_fragment_end;
+
+  // Two sun cascades. Directional shadow 0 is the sun itself, fitted
+  // tightly around the car; shadow 1 is a dark light that only carries the
+  // coarse far map. The near map fades into the far one over its outer
+  // edge, and the far one fades out toward its own.
+  C.shadowmap_pars_fragment += `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  float cascadeEdge( vec4 coord, float margin ) {
+    if (!(coord.w > 1e-6) || any(isnan(coord)) || any(isinf(coord))) return 0.;
+    vec3 c = coord.xyz / coord.w;
+    vec2 edge = min( c.xy, 1. - c.xy );
+    return c.z <= 1. ? smoothstep( 0., margin, min( edge.x, edge.y ) ) : 0.;
+  }
+  float sunShadow() {
+    float nearWeight = cascadeEdge( vDirectionalShadowCoord[ 0 ], .14 );
+    float shadow = 1.;
+    if ( nearWeight > 0. ) shadow = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize,
+      directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias,
+      directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+    if ( nearWeight < 1. ) {
+      float farWeight = cascadeEdge( vDirectionalShadowCoord[ 1 ], .1 );
+      float far = 1.;
+      if ( farWeight > 0. ) far = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize,
+        directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias,
+        directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
+      shadow = mix( mix( 1., far, farWeight ), shadow, nearWeight );
+    }
+    return shadow;
+  }
+#endif
+`;
+  const original = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+  if (!C.lights_fragment_begin.includes(original)) throw Error('three.js light chunk changed: update Tools/daylight.js');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(original, `
+    #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
+      directLight.color *= ( directLight.visible && receiveShadow ) ? sunShadow() : 1.0;
+    #elif NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 1
+      directLight.color = vec3( 0. );
+    #else
+      ${original}
+    #endif`);
+}
+
+// Place a shadow camera so its texels stay fixed on the ground as the view
+// moves. Only the centre moves, in whole texels of the light's own plane.
+const up = new T.Vector3(0,1,0), across = new T.Vector3(), rise = new T.Vector3(), point = new T.Vector3();
+function fit(light, sunward, center, half, back) {
+  if (!Number.isFinite(sunward.lengthSq()) || sunward.x**2+sunward.z**2 < 1e-10 ||
+      !Number.isFinite(center.lengthSq()) || !Number.isFinite(half+back) ||
+      !(half > 0 && back > 0 && light.shadow.mapSize.x > 0)) return;
+  across.crossVectors(up, sunward).normalize();
+  rise.crossVectors(sunward, across);
+  const texel = 2*half/light.shadow.mapSize.x;
+  const u = center.dot(across), v = center.dot(rise);
+  point.copy(center)
+    .addScaledVector(across, Math.round(u/texel)*texel - u)
+    .addScaledVector(rise, Math.round(v/texel)*texel - v);
+  light.target.position.copy(point);
+  light.position.copy(point).addScaledVector(sunward, back);
+  light.target.updateMatrixWorld();
+  light.updateMatrixWorld();
+}
+
+// `start` names the state the game opens in (see `order`).
+export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') {
+  const atmosphere = updateSea.atmosphere;
+  install(atmosphere.glsl);
+  const sunward = atmosphere.uniforms.solar.value;
+  // Where the direct light comes from: the sky's sun or moon, or at blue
+  // hour the bright band over the set sun (presets' `light`).
+  const lightward = new T.Vector3().copy(sunward);
+  patchSea(scene, atmosphere);
+  const fill = new T.HemisphereLight();
+  scene.add(fill);
+
+  // Mean albedo of the terrain, for light bounced up off sunlit ground.
+  const albedo = new T.Color(0,0,0);
+  let samples = 0;
+  road.traverse(o => {
+    const color = o.isMesh && o.name === 'Mainland' && o.geometry.attributes.color;
+    if (!color) return;
+    for (let i = 0; i < color.count; i += 7, samples++)
+      albedo.r += color.getX(i), albedo.g += color.getY(i), albedo.b += color.getZ(i);
+  });
+  if (samples) albedo.multiplyScalar(1/samples); else albedo.setRGB(.42,.37,.29);
+
+  // The far cascade: a coarse map 30 to 200 m ahead. It adds no light.
+  const far = new T.DirectionalLight(0xffffff, 0);
+  far.castShadow = true;
+  far.shadow.mapSize.copy(sun.shadow.mapSize);
+  const reach = {half: 105, ahead: 92, back: 1400};
+  Object.assign(far.shadow.camera, {left:-reach.half, right:reach.half, top:reach.half, bottom:-reach.half, near:1, far:2*reach.back});
+  far.shadow.camera.updateProjectionMatrix();
+  far.shadow.bias = -.00004;
+  far.shadow.normalBias = .32;
+  far.shadow.autoUpdate = false;
+  scene.add(far, far.target);
+  const cascade = {
+    // Refresh the far map every Nth main frame, and at once after a jump.
+    every: 2, frame: 0, last: new T.Vector3(Infinity,0,0), dirty: true,
+    near: {half: sun.shadow.camera.right, ahead: 10, back: (sun.shadow.camera.far + sun.shadow.camera.near)/2},
+    far, reach,
+    // Extra cost of the far map per refresh, for the performance lane.
+    get cost() {
+      const n = far.shadow.mapSize.x;
+      return {passes: 1, texels: n*n, bytes: n*n*8, every: this.every};
+    }
+  };
+
+  const islands = new Set();
+  road.traverse(o => {
+    if (o.isMesh && o.material.name.startsWith('Hazy')) {
+      const m = o.material;
+      m.fog = true;
+      // These ridges stand in for islands several times farther away.
+      m.onBeforeCompile = shader => { shader.fragmentShader = '#define AIR_RANGE 1.5\n' + shader.fragmentShader; };
+      m.customProgramCacheKey = () => 'hazy-1.5';
+      islands.add(m);
+    }
+  });
+
+  const lamps = nightLights(road, scene);
+  const decor = nightDecor(scene, road, lamps);
+
+  const state = {name: '', day: false, daylight: 0, preset: null};
+  const sunColor = new T.Color(), ground = new T.Color();
+  function apply(light) {
+    sun.color.setHex(light.direct);
+    sun.intensity = light.power;
+    updateSea.setLighting(light.direction, light.daylight >= .5, light.haze);
+    atmosphere.uniforms.daylight.value = light.daylight;
+    lightward.fromArray(light.light ?? light.direction).normalize();
+    setTwilight(light);
+    decor.set(light);
+    // Sunlit ground irradiance, then what the terrain's albedo returns of it
+    // and of the sky to faces that look down or across.
+    const height = Math.max(0, lightward.y);
+    sunColor.setHex(light.direct).multiplyScalar(light.power*height);
+    const [r,g,b] = light.sky;
+    ground.setRGB((sunColor.r*light.bounce + r)*albedo.r, (sunColor.g*light.bounce + g)*albedo.g,
+      (sunColor.b*light.bounce + b)*albedo.b);
+    fill.color.setRGB(r,g,b);
+    fill.groundColor.copy(ground);
+    fill.intensity = 1;
+    scene.environmentIntensity = light.environment;
+    scene.fog = new T.FogExp2(light.fog, light.density);
+    for (const m of islands) m.color.setHex(light.islands);
+    renderer.toneMappingExposure = light.exposure;
+    air[0].set(sunward.x, sunward.y, sunward.z, light.daylight);
+    air[1].copy(atmosphere.uniforms.haze.value).setW(light.envDiffuse);
+    air[1].x = light.haze;
+    air[2].set(light.density, light.matte, 0, 0);
+    air[3].set(...light.tint, light.chroma);
+    lamps.set(light);
+    Object.assign(state, {name: light.name, day: light.name === 'day', daylight: light.daylight, preset: light});
+    scene.userData.daylight = light.name;
+    cascade.dirty = true;
+    // Request a single new cube capture before the next main view.
+    scene.environment = null;
+  }
+  let index = Math.max(0, order.indexOf(start));
+  apply(presets[order[index]]);
+
+  // Advance to the next time of day and return the new state.
+  const next = name => {
+    index = name ? order.indexOf(name) : (index + 1) % order.length;
+    apply(presets[order[index]]);
+    return state;
+  };
+  next.state = state;
+  next.order = order;
+  next.cascade = cascade;
+  next.lamps = lamps;
+  next.decor = decor;
+  next.presets = presets;
+  next.missed = nightMissed;
+  // Review tools and tests reach the cycle through the scene.
+  scene.userData.lightCycle = next;
+
+  // The sky probe. A full capture when scene.environment is cleared (a new
+  // state or a jump), otherwise one face per frame once the car has moved
+  // `every` metres from the last capture, published when the sixth face is
+  // drawn. 0 turns the rolling refresh off.
+  const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0};
+  next.probe = probe;
+  next.capture = (cube, position, car) => {
+    if (!Number.isFinite(position.lengthSq())) return false;
+    const target = cube.renderTarget;
+    if (!scene.environment) {
+      car.visible = false;
+      cube.position.copy(position).y += 3;
+      cube.update(renderer, scene);
+      car.visible = true;
+      scene.environment = target.texture;
+      probe.at.copy(position);
+      probe.face = -1;
+      probe.captures++;
+      return true;
+    }
+    if (probe.face < 0) {
+      if (!probe.every || probe.at.distanceTo(position) < probe.every) return false;
+      probe.at.copy(position);
+      cube.position.copy(position).y += 3;
+      cube.updateMatrixWorld();
+      probe.face = 0;
+    }
+    const current = renderer.getRenderTarget();
+    const mips = target.texture.generateMipmaps;
+    target.texture.generateMipmaps = probe.face === 5 && mips;
+    car.visible = false;
+    renderer.setRenderTarget(target, probe.face);
+    renderer.render(scene, cube.children[probe.face]);
+    renderer.setRenderTarget(current);
+    car.visible = true;
+    target.texture.generateMipmaps = mips;
+    if (probe.face++ === 5) {
+      probe.face = -1;
+      target.texture.needsPMREMUpdate = true;
+      probe.captures++;
+    }
+    return false;
+  };
+
+  // Fit both cascades to the camera before the main render, and place the
+  // car's lamps and the nearest street lamps (car and braking are optional).
+  const ahead = new T.Vector3(), center = new T.Vector3();
+  next.update = (camera, car, braking) => {
+    if (!Number.isFinite(camera.position.lengthSq()) || (car && !Number.isFinite(car.position.lengthSq()))) return;
+    lamps.update(camera, car, braking);
+    camera.getWorldDirection(ahead);
+    ahead.y = 0;
+    if (!(ahead.lengthSq() >= 1e-6)) ahead.set(1,0,0);
+    ahead.normalize();
+    // Keep the car well inside the near map and spend the rest ahead of it.
+    center.copy(sun.target.position).addScaledVector(ahead, cascade.near.ahead);
+    fit(sun, lightward, center, cascade.near.half, cascade.near.back);
+    center.copy(camera.position).addScaledVector(ahead, reach.ahead);
+    center.y = sun.target.position.y;
+    const moved = center.distanceTo(cascade.last) > reach.half*.25;
+    if (cascade.dirty || moved || ++cascade.frame >= cascade.every) {
+      fit(far, lightward, center, reach.half, reach.back);
+      far.shadow.needsUpdate = true;
+      cascade.last.copy(center);
+      cascade.frame = 0;
+      cascade.dirty = false;
+    }
+  };
+  return next;
+}

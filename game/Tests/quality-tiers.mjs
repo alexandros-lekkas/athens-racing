@@ -1,0 +1,127 @@
+// Exercise tier selection and live render budgets without a WebGL context.
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {qualityControl,cullWorld,TIERS} from '../Tools/quality.js';
+
+const storage=new Map();
+Object.assign(globalThis,{
+ window:{},document:{body:{dataset:{}}},location:{hash:''},devicePixelRatio:3,
+ localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+});
+const nav={userAgent:'iPhone'};
+Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
+function start(gpu='Apple GPU'){
+ return qualityControl({getContext:()=>({getExtension:()=>null,getParameter:()=>gpu})},false);
+}
+for(const [ua,mobile] of [['iPhone',undefined],['Android 15 Mobile',undefined],['',true]]){
+ nav.userAgent=ua;
+ nav.userAgentData={mobile};
+ const q=start();
+ assert.equal(q.tier,'low');
+ assert.equal(q.auto,true);
+ assert.equal(q.pixelRatio(844,390),1);
+}
+storage.set('vouliagmeni.settings.v1',JSON.stringify({quality:'ultra',resolution:'native'}));
+const saved=start();
+assert.equal(saved.auto,false);
+assert.equal(saved.tier,'ultra');
+assert.equal(saved.pixelRatio(844,390),3);
+saved.reset();
+assert.equal(saved.tier,'low');
+assert.equal(saved.pixelRatio(844,390),3);
+location.hash='#quality=high&resolution=720';
+const forced=start();
+assert.equal(forced.tier,'high');
+assert.equal(forced.pixelRatio(844,390),720/390);
+storage.clear();
+location.hash='';
+nav.userAgentData={mobile:false};
+nav.userAgent='Macintosh';
+globalThis.devicePixelRatio=2;
+const control=start('Apple M4 Pro');
+assert.equal(control.tier,'high');
+assert.equal(start().tier,'high');
+assert.equal(control.pixelRatio(1512,839),Math.sqrt(2.1e6/(1512*839)));
+
+location.pathname='/play/embed';
+assert.equal(start().pixelRatio(800,450),1.6);
+assert.equal(start().pixelRatio(1920,1080),720/1080);
+assert.equal(start().pixelRatio(450,800),1.6);
+assert.equal(start().pixelRatio(2560,1080),.5);
+storage.set('vouliagmeni.settings.v1',JSON.stringify({quality:'ultra',resolution:'native'}));
+assert.equal(start().pixelRatio(800,450),2);
+storage.clear();
+location.pathname='/play';
+nav.deviceMemory=2;
+assert.equal(start().tier,'low');
+assert.equal(start().pixelRatio(1920,1080),720/1080);
+delete nav.deviceMemory;
+assert.equal(start().pixelRatio(1512,839),Math.sqrt(2.1e6/(1512*839)));
+location.pathname='/';
+const scene=new T.Scene(),road=new T.Group(),sea=new T.Mesh(new T.PlaneGeometry(252,252,252,252));
+sea.material.name='Aegean';
+scene.add(road);
+road.add(sea);
+const mirror=new T.WebGLRenderTarget(400,200);
+const world=cullWorld({scene,road,control,renderer:{shadowMap:{}},stats:{mirrorTargets:new Set([mirror])},
+ probe:{width:256,setSize(){assert.fail('High and Ultra must share the probe');}}});
+for(const name of ['high','ultra','high','ultra']){
+ control.set(name,{save:false});
+ world.frame();
+ const high=name==='high';
+ assert.equal(sea.geometry.index.count/3,high?31752:127008);
+ assert.deepEqual([mirror.width,mirror.height],high?[500,250]:[600,300]);
+ assert.equal(control.pixelRatio(1512,839),Math.sqrt(2.1e6/(1512*839)));
+}
+assert.ok(TIERS.high.farShadowSize<TIERS.ultra.farShadowSize);
+assert.ok(TIERS.high.farShadowEvery>TIERS.ultra.farShadowEvery);
+assert.ok(TIERS.high.mirrorPeriod>TIERS.ultra.mirrorPeriod);
+assert.equal(TIERS.high.shadowSize,TIERS.ultra.shadowSize);
+
+// Each step down costs clearly less (owner, 14 December; measured ratios in
+// docs/reviews/perf-gpu-1.md). Every GPU-side setting is at least as cheap
+// on the lower tier, and these differ outright.
+const [L,M,H]=['low','medium','high'].map(n=>TIERS[n]);
+const cheaper=(a,b,keys,dir=1)=>{for(const k of keys){const x=k.split('.').reduce((o,p)=>o[p],a),y=k.split('.').reduce((o,p)=>o[p],b);assert.ok(dir>0?x<y:x>y,k+' '+x+' vs '+y);}};
+for(const [lo,hi] of [[L,M],[M,H]]){
+ cheaper(lo,hi,['shadowSize','shadowRange','farShadowSize','farShadowHalf','mirrorScale','probe','particles','flora.density','flora.reach','view','town','dressing','small','townShadowDetail','mirror.view','mirror.flora','probeCull.view']);
+ cheaper(lo,hi,['farShadowEvery','mirrorPeriod','probeEvery'],-1);
+ assert.ok(lo.sea>=hi.sea);
+}
+assert.ok(L.sea>H.sea&&!L.cabinShadow&&!L.floraFarShadow&&!M.floraFarShadow&&H.floraFarShadow);
+// Render resolution under Auto on the owner's MacBook window: High about
+// 1080p of pixels, Medium 1.5 MP, Low 1 MP.
+storage.clear();location.hash='';location.pathname='/';
+const mac=start('Apple M4 Pro'),pixels=()=>{const r=mac.pixelRatio(1512,839);return Math.floor(1512*r)*Math.floor(839*r)/1e6;};
+const mp={};
+for(const n of ['low','medium','high','ultra']){mac.set(n,{save:false});mp[n]=pixels();}
+assert.ok(Math.abs(mp.high-2.1)<.01&&mp.ultra===mp.high,JSON.stringify(mp));
+assert.ok(Math.abs(mp.medium-1.5)<.01&&Math.abs(mp.low-1)<.01,JSON.stringify(mp));
+
+// Auto steps down while driving when the frame rate stays under 50, once
+// per two slow windows, never up, and stops when a step did not help.
+storage.clear();location.hash='';
+const reports=[];globalThis.report=(k,d)=>reports.push([k,d]);
+const auto=start('Apple M4 Pro');
+assert.equal(auto.tier,'high');assert.equal(auto.auto,true);
+document.body.dataset.trial='running';
+let clock=1000;
+const drive=(ms,frame)=>{for(const end=clock+ms;clock<end;clock+=frame)auto.frame(clock);};
+drive(3000,16);                      // start-up warm-up: fast, keeps High
+assert.equal(auto.tier,'high');
+drive(4000,25);                      // one slow window is not enough
+assert.equal(auto.tier,'high');
+drive(10000,25);                     // two: one tier down
+assert.equal(auto.tier,'medium');
+drive(30000,25);                     // the drop did not help: stop there
+assert.equal(auto.tier,'medium');
+assert.deepEqual(reports.filter(([k])=>k==='quality').map(([,d])=>[d.from,d.tier]),[['high','medium']]);
+const fixed=start('Apple M4 Pro');fixed.set('high',{save:false});
+for(let t=1000;t<40000;t+=25)fixed.frame(t);
+assert.equal(fixed.tier,'high','a chosen tier is never changed');
+const helped=start('Apple M4 Pro');clock=1000;
+for(const [ms,frame] of [[3000,16],[14000,25],[6000,19],[16000,30]])for(const end=clock+ms;clock<end;clock+=frame)helped.frame(clock);
+assert.equal(helped.tier,'low','a drop that helped allows the next');
+document.body.dataset.trial='';
+delete globalThis.report;
+console.log('PASS phone Auto, overrides, Mac resolution, sea and mirror switches, probe and shadow budgets, tier steps, sustained Auto');

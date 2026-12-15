@@ -1,0 +1,194 @@
+{
+  "sampleRate": 48000,
+  "loops": [
+    {
+      "name": "slow",
+      "file": "slow.m4a",
+      "samples": 153600,
+      "pad": 0.08533333333333333,
+      "source": 591079,
+      "start": 16,
+      "overlap": 0.4
+    },
+    {
+      "name": "roll",
+      "file": "roll.m4a",
+      "samples": 182272,
+      "pad": 0.08533333333333333,
+      "source": 403667,
+      "start": 8,
+      "overlap": 0.5
+    },
+    {
+      "name": "fast",
+      "file": "fast.m4a",
+      "samples": 196608,
+      "pad": 0.08533333333333333,
+      "source": 520999,
+      "start": 126,
+      "overlap": 0.6
+    },
+    {
+      "name": "scrub",
+      "file": "scrub.m4a",
+      "samples": 55296,
+      "pad": 0.08533333333333333,
+      "source": 71738,
+      "start": 2.45,
+      "overlap": 0.12
+    },
+    {
+      "name": "light",
+      "file": "light.m4a",
+      "samples": 65536,
+      "pad": 0.08533333333333333,
+      "source": 71737,
+      "start": 6.42,
+      "overlap": 0.16
+    },
+    {
+      "name": "squeal",
+      "file": "squeal.m4a",
+      "samples": 54272,
+      "pad": 0.08533333333333333,
+      "source": 71738,
+      "start": 5.91,
+      "overlap": 0.17
+    },
+    {
+      "name": "gravel",
+      "file": "gravel.m4a",
+      "samples": 148480,
+      "pad": 0.08533333333333333,
+      "source": 251662,
+      "start": 7,
+      "overlap": 0.32
+    },
+    {
+      "name": "dirt",
+      "file": "dirt.m4a",
+      "samples": 173056,
+      "pad": 0.08533333333333333,
+      "source": 637192,
+      "start": 6.2,
+      "overlap": 0.35
+    },
+    {
+      "name": "kerb",
+      "file": "kerb.m4a",
+      "samples": 86016,
+      "pad": 0.08533333333333333,
+      "source": 62652,
+      "start": 5,
+      "overlap": 0.24
+    },
+    {
+      "name": "wind",
+      "file": "wind.m4a",
+      "samples": 264192,
+      "pad": 0.08533333333333333,
+      "source": 439242,
+      "start": 11,
+      "overlap": 0.65
+    },
+    {
+      "name": "spool",
+      "file": "spool.m4a",
+      "samples": 34816,
+      "pad": 0.08533333333333333,
+      "source": 659544,
+      "start": 0.13,
+      "overlap": 0.12
+    },
+    {
+      "name": "vent",
+      "file": "vent.m4a",
+      "samples": 32768,
+      "pad": 0,
+      "source": 659544,
+      "start": 1.08,
+      "overlap": 0
+    },
+    {
+      "name": "pop",
+      "file": "pop.m4a",
+      "samples": 17408,
+      "pad": 0,
+      "source": 675723,
+      "start": 5.79,
+      "overlap": 0
+    },
+    {
+      "name": "crunch",
+      "file": "crunch.m4a",
+      "samples": 47104,
+      "pad": 0,
+      "source": 451665,
+      "start": 30.79,
+      "overlap": 0
+    },
+    {
+      "name": "scrape",
+      "file": "scrape.m4a",
+      "samples": 128000,
+      "pad": 0.08533333333333333,
+      "source": 534853,
+      "start": 2.85,
+      "overlap": 0.32
+    },
+    {
+      "name": "post",
+      "file": "post.m4a",
+      "samples": 22528,
+      "pad": 0,
+      "source": 531378,
+      "start": 0,
+      "overlap": 0
+    },
+    {
+      "name": "plastic",
+      "file": "plastic.m4a",
+      "samples": 26624,
+      "pad": 0,
+      "source": 405655,
+      "start": 0,
+      "overlap": 0
+    },
+    {
+      "name": "sea",
+      "file": "sea.m4a",
+      "samples": 393216,
+      "pad": 0.08533333333333333,
+      "source": 648860,
+      "start": 14,
+      "overlap": 1
+    },
+    {
+      "name": "cicadas",
+      "file": "cicadas.m4a",
+      "samples": 321536,
+      "pad": 0.08533333333333333,
+      "source": 438977,
+      "start": 15,
+      "overlap": 0.85
+    },
+    {
+      "name": "town",
+      "file": "town.m4a",
+      "samples": 297984,
+      "pad": 0.08533333333333333,
+      "source": 732690,
+      "start": 18,
+      "overlap": 0.72
+    },
+    {
+      "name": "pass",
+      "file": "pass.m4a",
+      "samples": 187392,
+      "pad": 0,
+      "source": 176215,
+      "start": 5.55,
+      "overlap": 0
+    }
+  ]
+}

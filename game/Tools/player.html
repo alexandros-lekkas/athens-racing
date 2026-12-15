@@ -1,0 +1,266 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vouliagmeni</title>
+<style>
+body{margin:0;background:#070b11;color:#f4f6f8;font:500 clamp(12px,min(2.2vh,1.6vw),22px) "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv11","ss03";overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas{width:100vw;height:100vh;display:block}
+aside,header,main,footer{position:fixed;z-index:1}
+/* Tools/play.js still writes the progress bar and key list; Tools/trial.js draws its own. */
+header,footer{display:none}
+/* Keep the background warm-up indicator off menu transitions. */
+body[data-view]:not([data-view=drive]) #load-strip{visibility:hidden}
+/* Speed and gear: a steering-wheel dash in the bottom-right corner, flush
+   with both edges, its open side at 10 degrees: a rev strip along the top
+   (the last three segments hot), the gear on a white block, the speed in
+   heavy italic numerals. One rem is 1/120 of the window's width (Tools/trial.js
+   uses the same), one SVG unit a tenth of it; the numerals are live text in
+   fixed boxes, so nothing moves as they change. */
+html{--accent:#ff3b2f;font-size:min(1.4815vh,.8333vw)}
+aside{right:1rem;bottom:1rem;width:34rem;height:14.6rem;font-variant-numeric:tabular-nums;transition:transform .26s cubic-bezier(.2,.9,.2,1),opacity .26s}
+/* Off screen through the count; in on GO (Tools/trial.js sets data-trial). */
+body[data-trial=countdown] aside{transform:translateX(105%);opacity:0}
+aside svg{filter:drop-shadow(0 .36rem .3rem #02081080);position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+aside .rev{fill:#3b4654}aside .rev.on{fill:#fff}aside .rev.hot{fill:var(--accent)}
+aside b{position:absolute;right:9.55rem;bottom:1.5rem;width:11.8rem;font:italic 800 8.1rem/1 "Barlow Condensed","Inter",sans-serif;letter-spacing:-.01em;text-align:right;color:#fff}
+#unit{position:absolute;right:1.1rem;bottom:2.55rem;font:600 3.6rem/1 "Barlow Condensed","Inter",sans-serif;font-style:normal;letter-spacing:.03em;text-transform:uppercase;color:#dfe5ec}
+#gear{position:absolute;left:5.45rem;bottom:1.9rem;width:5rem;height:8.2rem;font:italic 900 7.4rem/8.1rem "Barlow Condensed","Inter",sans-serif;text-align:center;color:#0c1015}
+aside{scale:.61;transform-origin:bottom right}
+aside .rev{opacity:0}
+aside.shift .rev{opacity:1}
+@media (prefers-reduced-motion:reduce){aside{transition:opacity .12s}}
+main{left:7vw;right:7vw;bottom:4vh;z-index:6;font-size:.8em;color:#ffb547;pointer-events:none}
+body:not([data-hud=on]) aside,body[data-camera=cockpit] aside{display:none}
+</style><body><script>
+// Report what happens on the player's machine to the local server (Tools/serve.py writes client.log).
+(()=>{const buildId='__PACK_BUILD_ID__',t0=performance.now(),q=[];let n=0;
+// The public build (Tools/leaderboard/package.py sets perfUrl) sends anonymous
+// performance summaries to its Worker instead of /log: a random id made per
+// page load and kept in memory only, the device class, browser, GPU, load
+// times and frame-time statistics while driving, and distinct errors. At most
+// four posts: once loaded, after 30 s of driving, at the first finish or pause,
+// and when the page is hidden. Nothing from file:, with Do Not Track or Global
+// Privacy Control, or once the server says stop. No await in the frame loop;
+// every failure is swallowed.
+const perfUrl='',perfSample=1;
+const perf=perfUrl&&location.protocol!=='file:'?(()=>{try{return perfSession();}catch{return null;}})():null;
+if(perfUrl&&!perf)return;
+function perfSession(){
+ const nav=navigator,day=new Date().toISOString().slice(0,10),OFF='vouliagmeni.perf.off';
+ if(nav.doNotTrack==='1'||nav.globalPrivacyControl===true||!(Math.random()<perfSample))return null;
+ try{if(localStorage.getItem(OFF)===day)return null;}catch{}
+ // Parsed here; the user-agent string itself is never sent.
+ const ua=nav.userAgent||'',has=re=>re.test(ua);
+ const ipad=has(/iPad/)||has(/Macintosh/)&&nav.maxTouchPoints>1;
+ const os=has(/Windows/)?'windows':ipad||has(/iPhone|iPod/)?'ios':has(/Android/)?'android':has(/CrOS/)?'chromeos':has(/Mac OS X|Macintosh/)?'macos':has(/Linux/)?'linux':'other';
+ let browser='other',major=0;
+ for(const [name,re] of [['edge',/Edg(?:A|iOS)?\/(\d+)/],['opera',/OPR\/(\d+)/],['samsung',/SamsungBrowser\/(\d+)/],['firefox',/(?:Firefox|FxiOS)\/(\d+)/],['chrome',/(?:Chrome|CriOS)\/(\d+)/],['safari',/Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari\//]]){
+  const m=ua.match(re);if(m){browser=name;major=+m[1];break;}
+ }
+ const coarse=matchMedia('(pointer:coarse)').matches,short=Math.min(screen.width,screen.height);
+ const device=ipad||os==='android'&&!has(/Mobile/)?'tablet':has(/iPhone|iPod|Mobile/)?'phone':coarse?(short>=600?'tablet':'phone'):'desktop';
+ const s={id:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''),
+  build:buildId,route:location.pathname==='/play/embed'?'/play/embed':'/play',device,os,browser,major:0,gpu:'unknown',cores:0,memory:null,
+  vw:0,vh:0,dpr:0,rw:0,rh:0,titleMs:null,frameMs:null,longMs:null,
+  worstMs:0,over50:0,over250:0,frames:0,distance:0,finished:0,resChanges:0,tierChanges:0,lost:0,errors:0};
+ // Frame times while driving (running and visible), in quarter milliseconds; the last bin is 250 ms and over.
+ const hist=new Uint32Array(1001),errs=new Map(),used={};
+ let state='',tier='',last=0,counting=false,drivenMs=0,stationAt=0,posts=0,stopped=false,dirty=true,loaded=false,paused=false,drove=false;
+ const later=f=>setTimeout(()=>{try{f();}catch{}},0);
+ try{new PerformanceObserver(list=>{if(s.titleMs==null)for(const e of list.getEntries())s.longMs+=Math.round(e.duration);}).observe({type:'longtask',buffered:true});s.longMs=0;}catch{}
+ addEventListener('keydown',()=>{used.keyboard=1;},{capture:true,passive:true});
+ addEventListener('pointerdown',e=>{if(e.pointerType==='touch')used.touch=1;},{capture:true,passive:true});
+ addEventListener('gamepadconnected',()=>{used.gamepad=1;});
+ addEventListener('pagehide',()=>post(true));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){post(true);invalid=true;counting=false;}});
+ setTimeout(()=>{if(!loaded){loaded=true;post();}},60000);
+ const check=()=>{if(!loaded&&s.frameMs!=null&&s.titleMs!=null){loaded=true;post();}};
+ let sampleKey='',wall=0,callback=0,measured=0,invalid=false;
+ const tiers=['low','medium','high','ultra'];
+ const bin=x=>Math.round(x/100)*100;
+ const fps=p=>{if(!s.frames)return null;const k=Math.ceil(s.frames*p);let c=0;for(let i=0;i<hist.length;i++){c+=hist[i];if(c>=k)return Math.round(40000/(i+.5))/10;}return null;};
+ function post(final){
+  if(stopped||posts>=4||!final&&posts>=3||final&&!dirty)return;
+  const q=window.quality,out={...s,n:++posts,tier:q?.tier??tier,auto:q?(q.auto?1:0):null,resolution:q?.resolution??'',
+   input:used.touch||document.documentElement.hasAttribute('data-touch')?'touch':used.gamepad?'gamepad':used.keyboard?'keyboard':'',
+   worstMs:Math.round(s.worstMs),drivenS:Math.round(drivenMs/100)/10,fpsMedian:fps(.5),fpsP5:fps(.95),errs:[]};
+  out.gpu=q?.family??'unknown';
+  out.rw=bin(out.rw);out.rh=bin(out.rh);
+  if(!out.timing&&measured>=30&&!invalid)out.timing={wall:wall/measured,callback:callback/measured,camera:document.body.dataset.camera,tier:out.tier,height:out.rh};
+  for(const e of errs.values())if(out.errs.length<3&&e.count>e.sent){out.errs.push({message:e.message,at:e.at,count:e.count-e.sent});e.sent=e.count;}
+  let body=JSON.stringify(out);
+  if(new TextEncoder().encode(body).length>3800){out.errs.length=0;out.gpu=out.gpu.slice(0,60);body=JSON.stringify(out);}
+  dirty=false;
+  if(final&&nav.sendBeacon?.(perfUrl,body))return;
+  fetch(perfUrl,{method:'POST',body,keepalive:true,headers:{'content-type':'application/json'}})
+   .then(r=>r.ok?null:r.json().then(d=>{stopped=true;if(d?.stop==='day')try{localStorage.setItem(OFF,day);}catch{}}))
+   .catch(()=>{});
+ }
+ return {
+  event(kind,data){
+   if(kind==='state'){
+    const next=data.state||'',quality=data.quality||'';
+    if(next!==state){
+     if(s.titleMs==null&&(next==='menu'||next==='countdown')){s.titleMs=Math.round(performance.now());later(check);}
+     if(next==='finished'&&!s.finished){s.finished=1;later(post);}
+     else if(next==='paused'&&!paused){paused=true;later(post);}
+     state=next;dirty=true;
+    }
+    if(quality&&tier&&quality!==tier)s.tierChanges++;
+    if(quality)tier=quality;
+   }
+   else if(kind==='passStart'){wall=callback=measured=0;invalid=false;}
+   else if(kind==='passes'&&!invalid&&measured>=30&&data.frames>=30){
+    const avg=wall/measured,gpu=data.total?.mean;
+    // Allow for a few queued frames at the ends of the sample, never
+    // turn invalid timing into a bottleneck claim or clamp it to wall.
+    const rejected=data.disjoint?'disjoint':!(gpu>0&&gpu<=avg*1.25)?'invalid':'';
+    const hottest=data.method==='frame'?null:Object.entries(data.passes).sort((a,b)=>b[1].mean-a[1].mean)[0];
+    s.timing={wall:avg,callback:callback/measured,method:data.method,frames:data.frames,rejected,
+     gpu:rejected?undefined:gpu,pass:rejected?undefined:hottest?.[0],passMs:rejected?undefined:hottest?.[1].mean,
+     camera:data.camera,tier:data.quality,height:bin(data.buffer[1])};
+    dirty=true;
+   }
+   else if(kind==='governor')s.resChanges++;
+   else if(kind==='contextlost')s.lost++;
+   else if(kind==='error'||kind==='rejection'||kind==='console.error'){
+    s.errors++;dirty=true;
+    const message=kind,at=kind==='error'&&data.line?data.line+':'+data.column:'';
+    const key=message+'|'+at;
+    let e=errs.get(key);
+    if(!e){if(errs.size>=20)return;errs.set(key,e={message,at,count:0,sent:0});}
+    e.count++;
+   }
+  },
+  // Once per animation frame: counters only.
+  frame(t,width,height,sample,cpu,mode){
+   if(s.frameMs==null){s.frameMs=Math.round(performance.now());later(check);}
+   const running=state==='running'&&!document.hidden;
+   if(!running){
+    if(counting&&!invalid&&measured>=30&&!s.timing){
+     s.timing={wall:wall/measured,callback:callback/measured,camera:document.body.dataset.camera,tier,height:bin(s.rh)};
+    }
+    counting=false;sampleKey='';invalid=true;return;
+   }
+   if(running){
+    const key=((width*20000+height)*8+mode)*5+tiers.indexOf(tier);
+    if(key!==sampleKey){
+     sampleKey=key;wall=callback=measured=0;invalid=!!window.__passTimer?.active;counting=false;
+    }
+    if(!window.__passTimer?.active&&invalid){invalid=false;wall=callback=measured=0;}
+    if(counting&&t>last&&t-last<1000&&Number.isFinite(cpu)){wall+=t-last;callback+=cpu;measured++;}
+
+    s.rw=width;s.rh=height;
+    const dt=t-last;
+    if(counting&&dt>0&&dt<60000){
+     hist[Math.min(1000,dt*4|0)]++;s.frames++;drivenMs+=dt;dirty=true;
+     if(dt>s.worstMs)s.worstMs=dt;
+     if(dt>50)s.over50++;
+     if(dt>250)s.over250++;
+     if(!drove&&drivenMs>=30000){drove=true;later(post);}
+    }
+    if(t-stationAt>=1000){
+     stationAt=t;
+     const c=window.course,station=sample?.()?.station;
+     if(c&&Number.isFinite(station))s.distance=Math.max(s.distance,Math.min(c.finish-c.start,Math.round(station-c.start)));
+    }
+   }
+   counting=running;last=t;
+  },
+ };
+}
+// Bound the delay from the first report even if every frame queues another.
+let timer=null,dropped=0;
+function send(){
+ clearTimeout(timer);timer=null;
+ if(!q.length)return;
+ const body=JSON.stringify({buildId,dropped,events:q.splice(0)});
+ try{if(navigator.sendBeacon?.('/log',body))return;}catch{}
+ try{
+  fetch('/log',{method:'POST',body,keepalive:true}).then(r=>{if(!r.ok)dropped++;},()=>dropped++);
+ }catch{dropped++;}
+}
+window.report=(kind,data)=>{
+ if(location.protocol==='file:')return;
+ if(perfUrl){try{perf?.event(kind,data||{});}catch{}return;}
+ if(n++>400)return;
+ q.push({t:Math.round(performance.now()-t0),kind,...data});
+ timer??=setTimeout(send,400);
+};
+addEventListener('pagehide',send);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)send();});
+if(perfUrl){
+ addEventListener('error',e=>report('error',{line:e.lineno,column:e.colno}));
+ addEventListener('unhandledrejection',()=>report('rejection',{}));
+ const original=console.error.bind(console);
+ console.error=(...args)=>{original(...args);report('console.error',{});};
+}else{
+addEventListener('error',e=>report('error',{message:String(e.message).slice(0,300),where:(e.filename||'').slice(-40)+':'+e.lineno+':'+e.colno,stack:String(e.error&&e.error.stack||'').slice(0,900)}));
+addEventListener('unhandledrejection',e=>report('rejection',{message:String(e.reason&&(e.reason.stack||e.reason.message)||e.reason).slice(0,900)}));
+for(const k of ['error','warn']){const o=console[k].bind(console);let c=0;console[k]=(...x)=>{o(...x);if(c++<12)report('console.'+k,{message:x.map(v=>typeof v==='string'?v:(v&&v.message)||String(v)).join(' ').slice(0,1500)});};}
+}
+addEventListener('webglcontextlost',e=>report('contextlost',{}),true);
+// Keep the render counters bracketing the longest frame in each FPS
+// window. Reading Three's counters does not synchronise with the GPU.
+let frames=0,last=performance.now(),worst=0,prev=last,peak;
+let programs,geometries,textures,face,captures;
+let hiddenAtStart,visibilityChanged=false;
+document.addEventListener('visibilitychange',()=>{visibilityChanged=true;mixed=true;});
+// The last tier alone cannot describe a window spanning a pause or tier change.
+let mixed=false,callbackTotal=0,callbackCount=0;
+// Compare primitives on each tick so an out-and-back switch is visible
+// without allocating a full render sample per frame.
+let lastMode,lastWidth,lastHeight,lastLight;
+window.reportFrame=(t,info,probe,previousCallbackMs,sample,mode,width,height,light)=>{
+ if(perfUrl){try{perf?.frame(t,width,height,sample,previousCallbackMs,mode);}catch{}return;}
+ if(mode!=null){
+  if(lastMode!=null&&(mode!==lastMode||width!==lastWidth||height!==lastHeight||light!==lastLight))mixed=true;
+  lastMode=mode;lastWidth=width;lastHeight=height;lastLight=light;
+ }
+ if(previousCallbackMs!=null){callbackTotal+=previousCallbackMs;callbackCount++;}
+ const dt=t-prev;
+ frames++;prev=t;
+ if(dt>worst){
+  worst=dt;
+  peak=dt>=100&&info&&probe&&programs!=null?{
+   ms:Math.round(dt),state:document.body.dataset.trial||'',quality:document.body.dataset.quality||'',
+   callbackMs:previousCallbackMs==null?undefined:Math.round(previousCallbackMs),
+   hidden:hiddenAtStart||document.hidden,visibilityChanged,
+   programs:[programs,info.programs.length],geometries:[geometries,info.memory.geometries],
+   textures:[textures,info.memory.textures],face:[face,probe.face],captures:[captures,probe.captures]
+  }:undefined;
+ }
+ hiddenAtStart=document.hidden;visibilityChanged=false;
+ if(info&&probe){
+  programs=info.programs.length;geometries=info.memory.geometries;textures=info.memory.textures;
+  face=probe.face;captures=probe.captures;
+ }else programs=undefined;
+ if(t-last>=5000){
+  report('fps',{fps:+(frames*1000/(t-last)).toFixed(1),worst:Math.round(worst),peak,
+   mixed:mixed||!!document.hidden,render:sample?.(),meanCallbackMs:callbackCount?+(callbackTotal/callbackCount).toFixed(2):undefined,
+   state:document.body.dataset.trial||'',quality:document.body.dataset.quality||'',ready:document.body.dataset.ready||''});
+  frames=0;worst=0;peak=undefined;last=t;mixed=false;callbackTotal=callbackCount=0;
+ }
+};
+new MutationObserver(()=>{mixed=true;report('state',{state:document.body.dataset.trial||'',ready:document.body.dataset.ready||'',quality:document.body.dataset.quality||''});}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['data-trial','data-ready','data-quality']});
+if(!perfUrl)try{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');report('start',{buildId,gpu:x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'unknown',size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,cores:navigator.hardwareConcurrency,mem:navigator.deviceMemory});}catch(e){}
+})();
+</script><header><progress max="500" value="0"></progress></header><style>
+#boot{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#070b11;pointer-events:none}
+body[data-ready] #boot{opacity:0}
+body[data-ready][data-gate] #boot{opacity:1}
+#boot .load{display:flex;flex-direction:column;align-items:center;gap:1.15em;width:min(21em,72vw)}
+#boot .mark{width:3.4em;height:3.4em}
+#load-stage{max-width:100%;min-height:1.3em;overflow:hidden;color:#ffffffb8;font:500 .8em/1.3 "Inter",system-ui,sans-serif;letter-spacing:.03em;text-align:center;white-space:nowrap;text-overflow:ellipsis}
+#load-row{display:flex;align-items:center;gap:.9em;width:100%}
+#load-bar{position:relative;flex:1;height:4px;overflow:hidden;background:#ffffff1f}
+#load-bar i{position:absolute;inset:0;background:#ff3b2f;transform-origin:0 50%;transform:scaleX(var(--load,0));transition:transform .4s cubic-bezier(.2,.7,.25,1)}
+#load-bar span{position:absolute;top:0;bottom:0;left:0;width:28%;background:linear-gradient(90deg,#fff0,#ffffff55,#fff0);animation:load-sheen 1.6s linear infinite;will-change:transform}
+@keyframes load-sheen{from{transform:translateX(-100%)}to{transform:translateX(360%)}}
+#load-pct{min-width:2.6em;color:#fff;font:600 1em/1 "Barlow Condensed","Inter",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.03em;text-align:right}
+@media (prefers-reduced-motion:reduce){#load-bar span{display:none}}
+</style>
+<div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="load">
+<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z" fill="#fff"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z" fill="#ff3b2f"/></svg>
+<div id="load-stage">Opening the page</div>
+<div id="load-row"><div id="load-bar"><i></i><span></span></div><div id="load-pct">0%</div></div>
+</div></div>
+
+<main></main><aside><svg viewBox="0 0 340 146" aria-hidden="true"><defs><linearGradient id="glass-speed" x2="0" y2="1"><stop stop-color="#435b74"/><stop offset=".18" stop-color="#203146"/><stop offset=".55" stop-color="#121e2c"/><stop offset="1" stop-color="#070b11"/></linearGradient></defs><path d="M25.74 0H340V146H0Z" fill="url(#glass-speed)" fill-opacity=".94"/><path d="M25.74 6L1.5 145M339 145V6" fill="none" stroke="#c1dfff" stroke-opacity=".42" stroke-width="2"/><path d="M25.74 0H340V5H24.86Z" fill="var(--accent)"/><path d="M26 1H340" stroke="#fff" stroke-opacity=".65" stroke-width="2"/><path d="M1 144H340" stroke="#030810" stroke-width="4"/><path d="M47.46 48H126L111.54 124H33Z" fill="#fff"/><path class="rev" d="M50.12 16H62.12L60.00 28H48.00Z"/><path class="rev" d="M64.32 16H76.32L74.20 28H62.20Z"/><path class="rev" d="M78.52 16H90.52L88.40 28H76.40Z"/><path class="rev" d="M92.72 16H104.72L102.60 28H90.60Z"/><path class="rev" d="M106.92 16H118.92L116.80 28H104.80Z"/><path class="rev" d="M121.12 16H133.12L131.00 28H119.00Z"/><path class="rev" d="M135.32 16H147.32L145.20 28H133.20Z"/><path class="rev" d="M149.52 16H161.52L159.40 28H147.40Z"/><path class="rev" d="M163.72 16H175.72L173.60 28H161.60Z"/><path class="rev" d="M177.92 16H189.92L187.80 28H175.80Z"/><path class="rev" d="M192.12 16H204.12L202.00 28H190.00Z"/><path class="rev" d="M206.32 16H218.32L216.20 28H204.20Z"/><path class="rev" d="M220.52 16H232.52L230.40 28H218.40Z"/><path class="rev" d="M234.72 16H246.72L244.60 28H232.60Z"/><path class="rev" d="M248.92 16H260.92L258.80 28H246.80Z"/><path class="rev" d="M263.12 16H275.12L273.00 28H261.00Z"/><path class="rev" d="M277.32 16H289.32L287.20 28H275.20Z"/><path class="rev" d="M291.52 16H303.52L301.40 28H289.40Z"/></svg><span id="gear"></span><b>0</b><i id="unit">km/h</i></aside><script>new MutationObserver((m,o)=>{if(document.body.dataset.ready){o.disconnect();setTimeout(()=>document.getElementById('boot')?.remove(),700);}}).observe(document.body,{attributes:true,attributeFilter:['data-ready']});</script></body></html>

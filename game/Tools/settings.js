@@ -1,0 +1,151 @@
+// Player settings: stored in localStorage and applied to the running game.
+// Every hook is optional so the menu still works when a lane has not landed yet.
+const KEY = 'vouliagmeni.settings.v1';
+
+// localStorage, or null when the browser denies it (site data blocked throws
+// SecurityError on access). Every user copes with a missing store.
+export function safeStorage(scope = globalThis) {
+  try { const s = scope.localStorage; s?.length; return s ?? null; } catch { return null; }
+}
+
+// ---- Time-trial rules, in one place ---------------------------------------------
+// Medal times in seconds for the full course, wall penalties included. They come
+// from the handling lane's scripted keyboard and pad drivers in
+// docs/reviews/driving-2.md, re-run on 13 December at 60 fps with the penalty
+// below (lap + 0.5 s × hard hits): good 5:06.3 + 23 = 5:17.8, good with
+// handbrake 5:19.3 + 33 = 5:35.8, trail-braker 5:20.2 + 37 = 5:38.7, stick
+// 5:40.9 + 36 = 5:58.9, average 5:38.8 + 43 = 6:00.3, tapper 5:43.4 + 38 =
+// 6:02.4, drifter 5:52.7 + 35 = 6:10.2, never-brake 5:59.6 + 50 = 6:24.6,
+// nervous 9:22 + 114 = 10:19. Author beats every scripted driver; gold needs
+// the good driver's line; silver is a tidy average run.
+export const TIERS = [
+  {id:'author', name:'Author', time:315},
+  {id:'gold', name:'Gold', time:335},
+  {id:'silver', name:'Silver', time:365},
+  {id:'bronze', name:'Bronze', time:420},
+];
+// A hard wall hit (one that trips the handling lane's engine cut, drive.wallTime)
+// costs `penalty` seconds. A light graze costs nothing. A run with more than
+// `perMinute` hard hits per minute of driving is not counted: honest scripted
+// drivers make 4.5 to 16.1 per minute (16.1 is the panicky beginner, a 15:25
+// lap), a run with the throttle held and no steering makes about 70 at any
+// frame rate from 20 to 144 fps. `floor` spares short runs.
+export const RULES = {penalty:.5, perMinute:30, floor:20};
+
+const percent = v => Math.round(v * 100) + '%';
+export const SETTINGS = [
+  {id:'quality', label:'Graphics', values:['auto','low','medium','high','ultra'],
+    names:{auto:'Recommended', low:'Low', medium:'Medium', high:'High', ultra:'Ultra'}},
+  // Performance lane (owner, 13 December): the render height, the window size unchanged.
+  {id:'resolution', label:'Resolution', values:['auto','720','900','1080','1440','native'],
+    names:{auto:'Auto', 720:'720p', 900:'900p', 1080:'1080p', 1440:'1440p', native:'Native'},
+    about:'How many pixels are drawn; the picture is scaled to the window. Auto keeps about 1080p. Native is sharpest and slowest.'},
+  {id:'volume', label:'Volume', values:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1], format:percent, clamp:true},
+  // Kept for M, which mutes; Volume already covers it in the list.
+  {id:'mute', label:'Sound', values:[false,true], format:v => v ? 'Off' : 'On', hidden:true},
+  {id:'stability', label:'DSC', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
+  {id:'light', label:'Time of day', values:['day','golden','dusk','night'], names:{day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
+  // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.
+  {id:'damage', label:'Damage', hidden:true, values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
+    about:'Off keeps the collisions with no visible or mechanical damage. Cosmetic shows it only.'},
+  // Effects lane (Tools/chase-camera.js shake, Tools/effects.js padRumble). Hidden for the same reason.
+  {id:'shake', label:'Camera shake', hidden:true, values:[1,.5,0], names:{1:'Full',0.5:'Low',0:'Off'},
+    about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed.'},
+  {id:'vibration', label:'Vibration', hidden:true, values:[1,0], names:{1:'On',0:'Off'},
+    about:'The controller rumbles on kerbs, hits and wheelspin.'},
+];
+export const DEFAULTS = {quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', damage:'full', shake:1, vibration:1};
+
+export function formatSetting(row, value) {
+  return row.format ? row.format(value) : row.names?.[value] ?? String(value);
+}
+
+export function loadSettings(storage = safeStorage()) {
+  const settings = {...DEFAULTS};
+  try {
+    const saved = JSON.parse(storage?.getItem(KEY));
+    for (const row of SETTINGS)
+      if (saved && row.values.includes(saved[row.id])) settings[row.id] = saved[row.id];
+  } catch {}
+  return settings;
+}
+
+export function saveSettings(settings, storage = safeStorage()) {
+  try { storage?.setItem(KEY, JSON.stringify(settings)); return true; } catch { return false; }
+}
+
+// Step a setting left (-1) or right (+1). Lists wrap unless they are a scale.
+export function stepSetting(settings, id, direction) {
+  const row = SETTINGS.find(r => r.id === id);
+  const i = row.values.indexOf(settings[id]), n = row.values.length;
+  const j = row.clamp ? Math.max(0, Math.min(n - 1, i + direction)) : (i + direction + n) % n;
+  settings[id] = row.values[j];
+  return j !== i;
+}
+
+// The performance lane exposes window.quality. Accept a plain property with a
+// setter, an object with a tier and set(), or a function.
+export function readQuality(scope = globalThis) {
+  const q = scope.quality;
+  if (typeof q === 'string') return q;
+  if (typeof q === 'function') { try { return q(); } catch { return null; } }
+  if (q && typeof q === 'object') return q.tier ?? q.name ?? q.current ?? null;
+  return null;
+}
+
+export function writeQuality(tier, scope = globalThis) {
+  const q = scope.quality;
+  if (q == null) return false;
+  // Auto hands the choice back to the start-up guess (Tools/quality.js reset()).
+  if (tier === 'auto') {
+    if (typeof q !== 'object' || typeof q.reset !== 'function') return false;
+    try { q.reset(); return true; } catch { return false; }
+  }
+  try {
+    if (typeof q === 'function') q(tier);
+    else if (typeof q === 'object' && typeof q.set === 'function') q.set(tier);
+    else scope.quality = tier;
+    return true;
+  } catch { return false; }
+}
+
+
+// Master level of the synthesiser in Tools/motor.js. Use a volume setter when
+// the sound lane provides one; until then scale its master gain directly and
+// keep motor.mute() and motor.start() from restoring the full level.
+const FULL = .78;
+export function applyVolume(motor, volume) {
+  if (!motor) return;
+  if (typeof motor.setVolume === 'function') { motor.setVolume(volume); return; }
+  if (!motor.rescale) {
+    const {mute, start} = motor;
+    motor.rescale = () => {
+      const c = motor.ctx, g = motor.master?.gain;
+      if (!c || !g) return;
+      g.cancelScheduledValues(c.currentTime);
+      g.setTargetAtTime(motor.muted ? 0 : FULL * motor.level, c.currentTime, .02);
+    };
+    motor.mute = function(value) { mute.call(this, value); motor.rescale(); };
+    motor.start = function() { const result = start.call(this); motor.rescale(); return result; };
+  }
+  motor.level = volume;
+  motor.rescale();
+}
+
+export function applySettings(settings, game, only) {
+  const want = id => !only || only === id;
+  // Auto at start-up leaves the tier alone (a #quality= override stands);
+  // choosing Auto in the menu returns to the automatic tier.
+  if (want('quality') && (settings.quality !== 'auto' || only === 'quality')) writeQuality(settings.quality);
+  if (want('resolution') && (only || !new URLSearchParams(globalThis.location?.hash.slice(1)).has('resolution')) && typeof globalThis.quality?.setResolution === 'function') globalThis.quality.setResolution(settings.resolution);
+  if (want('mute')) game.mute ? game.mute(settings.mute) : game.motor?.mute?.(settings.mute);
+  if (want('volume')) applyVolume(game.motor, settings.volume);
+  if (want('stability') && game.drive) game.drive.stability = settings.stability;
+  if (game.drive && 'mode' in game.drive && game.drive.mode !== 'sport') game.drive.mode = 'sport';
+  if (want('volume') && game.ambience?.setVolume) game.ambience.setVolume(settings.volume);
+  if (want('light') && game.light) game.light(settings.light);
+  if (want('shake') && game.follow) game.follow.shake = settings.shake;
+  if (want('vibration') && game.rumble) game.rumble.level = settings.vibration;
+  const hash = new URLSearchParams(globalThis.location?.hash?.slice(1) ?? '');
+  if (want('damage') && game.drive && !hash.has('damage')) game.drive.damageSetting = settings.damage;
+}

@@ -1,0 +1,246 @@
+import * as T from 'three';
+import {PART} from './town-facades.js';
+import {lin,scale,WHITE,STEEL,WARM,NONE,add,mul,cross,UP} from './town-kit.js';
+
+// Small models for the town's lots and streets, written straight into a
+// town Builder (one merged mesh per cell): parked cars and scooters, taverna
+// tables, parasols, menu boards, ice-cream fridges, pots, bins, street
+// lamps, utility poles, cables, pergolas, washing lines and string lights.
+// Positions are Three world [x, y, z] with y the ground; `x` is a unit
+// horizontal axis [cx, 0, cz] along the object's length.
+
+const side=x=>[-x[2],0,x[0]];
+const at=(o,x,l,h,w)=>{const z=side(x);return [o[0]+x[0]*l+z[0]*w,o[1]+h,o[2]+x[2]*l+z[2]*w];};
+const sub=(r,f)=>[r[0]+(r[2]-r[0])*f[0],r[1]+(r[3]-r[1])*f[1],r[0]+(r[2]-r[0])*f[2],r[1]+(r[3]-r[1])*f[3]];
+
+// Greek street colours: mostly white, silver and grey, some red and blue, dusty.
+export const PAINT=[0xe9e9e6,0xe4e4e0,0xd9dadb,0xb7bbbf,0xa9adb1,0x6a6e72,0x3a3d41,0x26282b,
+  0x8c2a25,0x2f4d72,0x5d6b55,0xcfc6b0,0x7c1f1c,0xe6e2d6].map(lin);
+
+// Side silhouettes [length along x, height] from the rear bumper, and the
+// indices of the edges that are glass (rear window .. windscreen).
+const BODY={
+  hatch:{len:3.95,w:1.72,wheel:[-1.25,1.27],r:.31,glass:[4,6],pts:[[-1.97,.3],[1.97,.3],[2,.55],[1.94,.78],[1.25,.93],[.5,1.43],[-1.15,1.46],[-1.82,1.22],[-1.98,.88]]},
+  saloon:{len:4.6,w:1.78,wheel:[-1.38,1.4],r:.32,glass:[4,6],pts:[[-2.3,.3],[2.3,.3],[2.33,.56],[2.26,.8],[1.35,.95],[.58,1.42],[-.82,1.44],[-1.55,1.0],[-2.27,.96],[-2.33,.62]]},
+  suv:{len:4.4,w:1.82,wheel:[-1.35,1.35],r:.36,glass:[4,6],pts:[[-2.2,.38],[2.2,.38],[2.24,.7],[2.15,.96],[1.45,1.09],[.82,1.64],[-1.9,1.67],[-2.16,1.32],[-2.22,.82]]},
+  van:{len:4.75,w:1.86,wheel:[-1.5,1.6],r:.33,glass:[4],pts:[[-2.37,.34],[2.37,.34],[2.4,.66],[2.3,.96],[1.72,1.16],[1.2,1.98],[-2.33,2.0],[-2.4,.72]]},
+};
+export const CAR_KINDS=['hatch','hatch','hatch','saloon','saloon','suv','van'];
+
+// A parked car, about 110 triangles. o: ground point under its centre.
+export function car(B,o,x,kind,paint){
+  const m=BODY[kind],pts=m.pts,W=m.w/2;
+  const belt=pts.reduce((a,p)=>Math.max(a,p[1]<1.05?p[1]:a),0);
+  const half=h=>h>belt?W-.2*Math.min(1,(h-belt)/.5):W;
+  const body=PART.white,glass=PART.glass,col=paint;
+  const P=(p,s)=>at(o,x,p[0],p[1],s*half(p[1]));
+  // Both sides: triangulated silhouette, glass band drawn over it.
+  const tris=T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p[0],p[1])),[]);
+  const uvb=[[body[0],body[1]],[body[2],body[1]],[body[2],body[3]]];
+  for(const s of [-1,1])for(const [a,b,c] of tris){
+    const A=P(pts[a],s),Bp=P(pts[b],s),Cp=P(pts[c],s);
+    if(s>0)B.tri(A,Bp,Cp,uvb,col);else B.tri(A,Cp,Bp,uvb,col);
+  }
+  // Perimeter: roof, bonnet, bumpers; the glass edges get the glass tile.
+  for(let k=0;k<pts.length;k++){
+    const p=pts[k],q=pts[(k+1)%pts.length];
+    const isGlass=m.glass.includes(k);
+    B.quad(P(p,-1),P(q,-1),P(q,1),P(p,1),isGlass?glass:body,isGlass?WHITE:col);
+  }
+  // Side windows: the part of the silhouette above the belt, inset.
+  const top=pts.filter(p=>p[1]>belt+.05);
+  if(top.length>=2){
+    const xs=top.map(p=>p[0]),x0=Math.min(...xs)+.12,x1=Math.max(...xs)-.12,roof=Math.min(...top.map(p=>p[1]))-.06;
+    const h0=belt+.04,h1=Math.max(h0+.2,roof);
+    for(const s of [-1,1]){
+      const n=s*(half(h0)+.012),n2=s*(half(h1)+.012);
+      const a=at(o,x,x0+.25,h0,n),b=at(o,x,x1-.1,h0,n),c=at(o,x,x1-.35,h1,n2),d=at(o,x,x0+.45,h1,n2);
+      if(s>0)B.quad(a,b,c,d,glass,WHITE);else B.quad(b,a,d,c,glass,WHITE);
+    }
+  }
+  // Wheels: hexagonal, outer caps only.
+  for(const l of m.wheel)for(const s of [-1,1]){
+    const c=at(o,x,l,m.r,s*(W-.08)),ax=mul(side(x),s);
+    const ring=[];
+    for(let k=0;k<6;k++){const t=k/6*Math.PI*2+.26;ring.push(add(add(c,mul(x,Math.cos(t)*m.r)),[0,Math.sin(t)*m.r,0]));}
+    const outer=ring.map(p=>add(p,mul(ax,.11))),inner=ring.map(p=>add(p,mul(ax,-.09)));
+    const t=PART.tyre,tc=[(t[0]+t[2])/2,(t[1]+t[3])/2];
+    for(let k=0;k<6;k++){
+      const j=(k+1)%6;
+      B.quad(inner[k],inner[j],outer[j],outer[k],[t[0],t[1],t[0]+.001,t[1]+.001],WHITE);
+      const uv=[[tc[0],tc[1]],[tc[0]+(t[2]-t[0])*.4*Math.cos(k/6*6.28),tc[1]+(t[3]-t[1])*.4*Math.sin(k/6*6.28)],
+        [tc[0]+(t[2]-t[0])*.4*Math.cos(j/6*6.28),tc[1]+(t[3]-t[1])*.4*Math.sin(j/6*6.28)]];
+      const cc=add(c,mul(ax,.115));
+      if(s>0)B.tri(cc,outer[k],outer[j],uv,WHITE);else B.tri(cc,outer[j],outer[k],uv,WHITE);
+    }
+  }
+  // Lamps and plate on the end faces.
+  const rear=pts[0][0],front=pts[1][0];
+  for(const s of [-1,1]){
+    B.face(at(o,x,rear-.012,.82,s*(W-.22)),mul(x,-1),mul(side(x),-1),.16,.07,PART.tail,WHITE);
+    B.face(at(o,x,front+.03,.66,s*(W-.25)),x,side(x),.17,.07,PART.head,WHITE);
+  }
+  B.face(at(o,x,rear-.014,.55,0),mul(x,-1),mul(side(x),-1),.26,.06,PART.plate,WHITE);
+}
+
+// A scooter on its stand, about 50 triangles.
+export function scooter(B,o,x,paint){
+  for(const l of [-.6,.62]){
+    const c=at(o,x,l,.22,0),z=side(x);
+    B.prism(c,z,.22,.09,6,PART.tyre,WHITE);
+  }
+  B.box(at(o,x,-.05,.48,0),x,.5,.16,.17,{side:PART.white},paint,{bottom:1});
+  B.box(at(o,x,-.28,.73,0),x,.34,.06,.15,{side:PART.dark},WHITE,{bottom:1});
+  B.box(at(o,x,.52,.72,0),x,.08,.42,.16,{side:PART.white},paint,{});
+  B.box(at(o,x,.56,1.16,0),x,.04,.03,.34,{side:PART.dark},WHITE,{});
+}
+
+// A taverna table with a cloth and two to four chairs (about 60 triangles).
+export function tableSet(B,o,x,chairs,cloth,wood){
+  const z=side(x),top=cloth?PART.cloth:PART.wood;
+  B.box(at(o,x,0,.74,0),x,.38,.025,.38,{side:top,top},WHITE,{bottom:1});
+  if(cloth)for(const [l,w,n,u] of [[.39,0,x,z],[-.39,0,mul(x,-1),z],[0,.39,z,x],[0,-.39,mul(z,-1),x]])
+    B.face(at(o,x,l,.6,w),n,u,.38,.13,PART.cloth,WHITE);
+  const leg=sub(PART.dark,[0,0,.2,1]);
+  for(const d of [x,z])B.quad(add(o,mul(d,-.05)),add(o,mul(d,.05)),add(add(o,mul(d,.05)),[0,.72,0]),add(add(o,mul(d,-.05)),[0,.72,0]),leg,WHITE);
+  const spots=[[.62,0,Math.PI],[-.62,0,0],[0,.62,-Math.PI/2],[0,-.62,Math.PI/2]].slice(0,chairs);
+  for(const [l,w,a] of spots){
+    const c=at(o,x,l,0,w),cx=Math.cos(a),sx=Math.sin(a);
+    const f=[x[0]*cx-z[0]*sx,0,x[2]*cx-z[2]*sx],sf=side(f);  // chair faces the table along f
+    const P=(u,v,h)=>add(add(add(c,mul(f,u)),mul(sf,v)),[0,h,0]);
+    // Seat, front edge, back rest and two leg frames.
+    B.quad(P(-.2,-.2,.46),P(-.2,.2,.46),P(.2,.2,.46),P(.2,-.2,.46),wood,WHITE);
+    B.quad(P(-.2,-.2,.95),P(-.2,.2,.95),P(-.2,.2,.46),P(-.2,-.2,.46),wood,WHITE);
+    for(const v of [-.19,.19])B.quad(P(-.2,v,0),P(.2,v,0),P(.2,v,.45),P(-.2,v,.45),leg,WHITE);
+  }
+}
+
+// A square parasol on a pole: canvas pyramid and a short valance.
+export function parasol(B,o,x,size,canvas){
+  const z=side(x),h=2.35,top=add(o,[0,h+.35,0]);
+  B.box(add(o,[0,(h+.3)/2,0]),x,.03,(h+.3)/2,.03,{side:PART.white},STEEL,{top:1,bottom:1});
+  const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(add(add(o,[0,h,0]),mul(x,a*size)),mul(z,b*size)));
+  const uv=PART.canvas;
+  for(let k=0;k<4;k++){
+    const a=c[k],b=c[(k+1)%4];
+    B.tri(a,b,top,[[uv[0],uv[1]],[uv[2],uv[1]],[(uv[0]+uv[2])/2,uv[3]]],canvas);
+    B.quad(add(a,[0,-.22,0]),add(b,[0,-.22,0]),b,a,sub(uv,[0,0,1,.3]),scale(canvas,.9));
+  }
+}
+
+export function menuBoard(B,o,x){
+  const z=side(x);
+  for(const s of [-1,1]){
+    const f=add(o,mul(z,s*.28)),t=add(o,[0,1.05,0]);
+    const a=add(f,mul(x,-.3)),b=add(f,mul(x,.3));
+    const c=add(t,mul(x,.3)),d=add(t,mul(x,-.3));
+    if(s>0)B.quad(a,b,c,d,PART.menu,WHITE);else B.quad(b,a,d,c,PART.menu,WHITE);
+  }
+}
+
+export function fridge(B,o,x){
+  B.box(add(o,[0,.43,0]),x,.45,.43,.32,{side:PART.white,front:PART.fridge,top:PART.glass},WHITE,{bottom:1});
+}
+
+export function pot(B,o,r,h){
+  B.prism(add(o,[0,h/2,0]),UP,r,h,6,PART.pot,WHITE);
+  B.polygon([0,1,2,3,4,5].map(k=>[o[0]+Math.cos(k/6*6.283)*r*.95,o[2]+Math.sin(k/6*6.283)*r*.95]),[],o[1]+h-.06,true,PART.lawn,[.42,.36,.28]);
+}
+
+export function bin(B,o,x){
+  B.box(add(o,[0,.62,0]),x,.62,.58,.5,{side:PART.bin,top:PART.bin},WHITE,{bottom:1});
+}
+
+// Street lamp: tapered pole, arm and a head that glows at dusk.
+export function streetLamp(B,o,toward){
+  const x=toward,h=6.2;
+  B.box(add(o,[0,h/2,0]),x,.07,h/2,.07,{side:PART.white},[.42,.43,.44],{top:1,bottom:1});
+  B.box(add(add(o,mul(x,.6)),[0,h-.05,0]),x,.65,.035,.035,{side:PART.white},[.42,.43,.44],{});
+  const head=add(add(o,mul(x,1.2)),[0,h-.12,0]);
+  B.box(head,x,.3,.07,.14,{side:PART.white,top:PART.white,bottom:PART.glowPanel},[.42,.43,.44],{});
+  B.face(add(head,[0,-.075,0]),[0,-1,0],x,.26,.11,PART.glowPanel,WHITE,WARM);
+  return add(head,[0,-.3,0]);
+}
+
+// Wooden utility pole with a crossarm; returns the wire attachment points.
+export function utilityPole(B,o,along,h=8.5){
+  const z=side(along);
+  B.box(add(o,[0,h/2,0]),along,.11,h/2,.11,{side:PART.wood},[.86,.82,.76],{bottom:1});
+  B.box(add(o,[0,h-.5,0]),z,.85,.05,.05,{side:PART.wood},[.8,.76,.7],{});
+  return [-.7,0,.7].map(s=>add(add(o,mul(z,s)),[0,h-.42,0]));
+}
+
+// A sagging cable from a to b: a strip of thin quads facing up and sideways.
+export function cable(B,a,b,sag=.5,segs=6,width=.025){
+  const pts=[];
+  for(let k=0;k<=segs;k++){const t=k/segs;pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t]);}
+  const d=[b[0]-a[0],0,b[2]-a[2]],l=Math.hypot(d[0],d[2])||1,s=[-d[2]/l*width,0,d[0]/l*width];
+  const uv=sub(PART.dark,[.3,.3,.7,.7]);
+  for(let k=0;k<segs;k++){
+    const p=pts[k],q=pts[k+1];
+    B.quad(add(p,[0,-width,0]),add(q,[0,-width,0]),add(q,[0,width,0]),add(p,[0,width,0]),uv,WHITE);
+    B.quad(add(p,mul(s,-1)),add(q,mul(s,-1)),add(q,s),add(p,s),uv,WHITE);
+  }
+}
+
+// Bulbs strung under a canopy edge from a to b, glowing at dusk.
+export function stringLights(B,a,b,sag=.25){
+  const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/2));
+  const d=[b[0]-a[0],0,b[2]-a[2]],l=Math.hypot(d[0],d[2])||1,u=[d[0]/l,0,d[2]/l];
+  const nrm=[-u[2],0,u[0]];
+  for(let k=0;k<n;k++){
+    const t0=k/n,t1=(k+1)/n;
+    const p=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0-sag*4*t0*(1-t0),a[2]+(b[2]-a[2])*t0];
+    const q=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1-sag*4*t1*(1-t1),a[2]+(b[2]-a[2])*t1];
+    B.quad(add(p,[0,-.42,0]),add(q,[0,-.42,0]),add(q,[0,.08,0]),add(p,[0,.08,0]),PART.bulbs,WHITE,WARM);
+    void nrm;
+  }
+}
+
+// Timber pergola with a vine or cane roof over a rectangle centred at o.
+export function pergola(B,o,x,hl,hw,h,roof='vine',col=[.86,.8,.72]){
+  const z=side(x);
+  for(const a of [-1,1])for(const b of [-1,1])
+    B.box(add(add(add(o,mul(x,a*(hl-.1))),mul(z,b*(hw-.1))),[0,h/2,0]),x,.07,h/2,.07,{side:PART.wood},col,{bottom:1,top:1});
+  for(const b of [-1,1])B.box(add(add(o,mul(z,b*(hw-.1))),[0,h+.05,0]),x,hl,.06,.06,{side:PART.wood},col,{});
+  const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(add(add(o,mul(x,a*hl)),mul(z,b*hw)),[0,h+.13,0]));
+  B.quad(c[0],c[1],c[2],c[3],roof==='vine'?PART.vine:PART.cane,WHITE);
+  if(roof==='vine'){
+    // Trailing growth down one post.
+    const p=add(add(o,mul(x,-(hl-.1))),mul(z,hw-.02));
+    B.quad(add(p,mul(x,-.4)),add(p,mul(x,.5)),add(add(p,mul(x,.5)),[0,h+.1,0]),add(add(p,mul(x,-.4)),[0,h+.1,0]),sub(PART.vine,[0,0,.5,1]),WHITE);
+  }
+}
+
+// Washing on a line between two T posts (roofs) or on a balcony rail.
+export function washing(B,o,x,len=2.4,h=1.7,posts=true){
+  const z=side(x);
+  if(posts)for(const s of [-1,1]){
+    const p=add(o,mul(x,s*len/2));
+    B.box(add(p,[0,h/2,0]),x,.025,h/2,.025,{side:PART.white},STEEL,{bottom:1});
+    B.box(add(p,[0,h,0]),z,.35,.02,.02,{side:PART.white},STEEL,{});
+  }
+  for(const s of posts?[-.25,.25]:[0]){
+    const a=add(add(o,mul(x,-len/2)),mul(z,s)),b=add(add(o,mul(x,len/2)),mul(z,s));
+    B.quad(add(a,[0,h-.95,0]),add(b,[0,h-.95,0]),add(b,[0,h+.05,0]),add(a,[0,h+.05,0]),PART.washing,WHITE);
+  }
+}
+
+// Low hexagonal shrub pot for steps and shop fronts, with a plant record.
+export function potPlant(B,plants,o,i,kind='oleander',s=.45){
+  pot(B,o,.3,.55);
+  plants.push({kind,v:i,x:o[0],y:o[1]+.5,z:o[2],s,i:i>>0});
+}
+
+// Citrus tree: short trunk and three crossed cards of glossy leaves and
+// oranges (about 22 triangles).
+export function citrus(B,o,s=1,yaw=0){
+  const h=2.6*s,r=1.15*s;
+  B.box(add(o,[0,.45*s,0]),[1,0,0],.06*s,.45*s,.06*s,{side:PART.wood},[.7,.62,.52],{top:1,bottom:1});
+  for(let k=0;k<3;k++){
+    const a=yaw+k*Math.PI/3,d=[Math.cos(a)*r,0,Math.sin(a)*r];
+    const c=add(o,[0,h-r,0]);
+    B.quad(add(add(c,mul(d,-1)),[0,-r*.95,0]),add(add(c,d),[0,-r*.95,0]),add(add(c,d),[0,r,0]),add(add(c,mul(d,-1)),[0,r,0]),PART.citrus,WHITE);
+  }
+  B.quad(add(o,[-r,h-r*.55,-r]),add(o,[r,h-r*.55,-r]),add(o,[r,h-r*.55,r]),add(o,[-r,h-r*.55,r]),PART.citrus,[.9,.95,.9]);
+}

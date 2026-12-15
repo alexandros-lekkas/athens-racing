@@ -52,3 +52,7 @@ Manufacturer documents verify layouts and intended stock character. Timbre setti
 The car-by-car audit, five-phase timeline, before/after metrics and capture scripts are in `.scratch/engine-realism-2026-10-20/`. Owner evidence is `/home/dev/data/agent-feed/sound-design/engines/`: `{id}.webp`, `{id}.txt`, `before-{id}.ogg`, `after-{id}.ogg`. All 31 use the same exterior-camera mix and no normalization.
 
 A complete real-world, same-RPM five-phase recording set for all 31 cars is not available in this task. Several family samples remain substitutes, especially Focus→M139/EA888, M4→B58/M256, ST→991.1 and Aventador→SL65. Further exact-car fidelity needs suitable licensed recordings or owner feedback; the current evidence makes those judgments reviewable. No purchase, music, upload of source masters, push or deployment is part of this change.
+
+## Vouliagmeni time trial
+
+See [the game’s audio inventory](../game/docs/audio-sources.md) for the CC0 clips, processing details and licences. The cover is a capture of the game. [Model and font credits](../game/LICENSING.md) document the procedural models, CC0 hand mesh and embedded typefaces.

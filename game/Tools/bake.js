@@ -1,0 +1,193 @@
+// Pack-time bakes.
+//
+// Some world plans are pure functions of Content/ (the course, terrain and
+// town data) and cost hundreds of milliseconds each at load. Tools/pack.mjs
+// runs the world build once in Node with recording on, encodes every value
+// passed through baked(name, compute) into one compact binary block, and
+// ships it in the page. At load, baked() returns the shipped value instead
+// of computing it.
+//
+// Staleness: the block carries a fingerprint of the Content/ data it was
+// computed from and pack.mjs records the hash of the sources it ran; the
+// page checks the fingerprint against the course and terrain it loads and
+// throws if they differ, so a stale bake fails loudly rather than drawing
+// the wrong world. Opening the page with #bakecheck computes every bake as
+// well and logs an error for any that differs from the shipped one
+// (Tests/budget.mjs does this).
+//
+// Values: null, booleans, numbers (exact doubles), strings, arrays, plain
+// objects and typed arrays. Arrays of plain objects are stored by column,
+// numbers as the narrowest exact type, so a 31k-plant plan is a few
+// hundred kilobytes before gzip.
+let shipped=null;
+const record=globalThis.__bakeRecord??null;
+export function useBakes(bytes,check){
+  const decoded=decode(bytes);
+  shipped={...shipped,...decoded.values};
+  if(check&&decoded.fingerprint!==check())throw new Error('stale bake: Content/ changed since Tools/pack.mjs baked the world plans; rebuild the page');
+  return decoded;
+}
+// A value computed elsewhere at load (a worker), used like a shipped one.
+export function provide(name,value){(shipped??={})[name]=value;}
+const checking=()=>typeof location!=='undefined'&&location.hash.includes('bakecheck');
+// {float32:true}: non-integer numbers are shipped as 32-bit floats (for
+// positions in metres: 0.5 mm at 10 km, what GPU matrices hold anyway).
+export function baked(name,compute,{float32=false}={}){
+  if(shipped&&name in shipped){
+    const value=shipped[name];
+    if(checking()){
+      const computed=compute(),fresh=encodeValue(computed,[],float32);
+      const same=equal(fresh,encodeValue(value,[],float32));
+      let where='';
+      if(!same&&Array.isArray(computed)&&Array.isArray(value)){
+        const round=x=>JSON.stringify(x,(k,v)=>typeof v==='number'&&float32&&!Number.isInteger(v)?Math.fround(v):v);
+        const i=computed.findIndex((r,j)=>round(r)!==round(value[j]));
+        where=` (${computed.length} rows here, ${value.length} shipped; first difference at row ${i}: ${round(computed[i])?.slice(0,300)} vs ${round(value[i])?.slice(0,300)})`;
+      }
+      console[same?'info':'error'](`bake ${name}: ${same?'matches':'DIFFERS from'} a fresh computation${where}`);
+    }
+    return value;
+  }
+  const value=compute();
+  if(record)record.set(name,encodeValue(value,[],float32));
+  return value;
+}
+// A cheap fingerprint of the Content/ inputs (FNV-1a over the numbers).
+export function fingerprint(...arrays){
+  let h=0x811c9dc5;
+  const f=new Float64Array(1),u=new Uint32Array(f.buffer);
+  const mix=x=>{f[0]=x;h=Math.imul(h^u[0],16777619);h=Math.imul(h^u[1],16777619);};
+  for(const a of arrays){
+    const walk=v=>{if(typeof v==='number')mix(v);else if(Array.isArray(v)||ArrayBuffer.isView(v)){mix(v.length);for(const x of v)walk(x);}};
+    walk(a);
+  }
+  return (h>>>0).toString(16);
+}
+
+// ---------------------------------------------------------------- codec
+// encodeValue -> {tree, chunks}: a JSON-able tree whose large numeric parts
+// are typed-array chunks. pack() writes [json length][json][aligned chunks].
+const TYPED={Float64Array,Float32Array,Int32Array,Uint32Array,Int16Array,Uint16Array,Int8Array,Uint8Array,Uint8ClampedArray};
+let lossy=false;
+function narrowest(nums){
+  let int=true,min=Infinity,max=-Infinity,f32=true;
+  for(const x of nums){
+    if(int&&!(Number.isInteger(x)&&!Object.is(x,-0)))int=false;
+    if(x<min)min=x;if(x>max)max=x;
+    if(f32&&Math.fround(x)!==x&&!Number.isNaN(x))f32=false;
+  }
+  if(int){
+    if(min>=0&&max<256)return Uint8Array;
+    if(min>=-32768&&max<32768)return Int16Array;
+    if(min>=-2147483648&&max<2147483648)return Int32Array;
+  }
+  return f32||lossy?Float32Array:Float64Array;
+}
+function encodeValue(v,chunks=[],float32=false){
+  lossy=float32;
+  let tree;
+  try{tree=enc(v,chunks);}finally{lossy=false;}
+  return {tree,chunks};
+}
+function chunk(chunks,array){chunks.push(array);return chunks.length-1;}
+function enc(v,chunks){
+  if(v===null||typeof v==='boolean'||typeof v==='string')return v;
+  if(v===undefined)return {$u:1};
+  if(typeof v==='number')return Number.isFinite(v)&&!Object.is(v,-0)?(lossy&&!Number.isInteger(v)?Math.fround(v):v):{$n:String(Object.is(v,-0)?'-0':v)};
+  if(ArrayBuffer.isView(v))return {$t:v.constructor.name,$c:chunk(chunks,v)};
+  if(Array.isArray(v)){
+    if(v.length>=16&&v.every(x=>typeof x==='number')){const T=narrowest(v);return {$a:T.name,$c:chunk(chunks,T.from(v))};}
+    if(v.length>=16&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&!ArrayBuffer.isView(x)&&Object.getPrototypeOf(x)===Object.prototype))return columns(v,chunks);
+    return v.map(x=>enc(x,chunks));
+  }
+  if(typeof v==='object'){
+    if(Object.getPrototypeOf(v)!==Object.prototype)throw new Error('bake: cannot ship '+(v.constructor?.name??'object'));
+    const o={};for(const k of Object.keys(v)){if(typeof v[k]==='function')throw new Error('bake: cannot ship a function ('+k+')');o[k]=enc(v[k],chunks);}
+    return {$o:o};
+  }
+  throw new Error('bake: cannot ship '+typeof v);
+}
+// Arrays of plain objects by column: per key, which rows have it, then the
+// values as one typed array (numbers), dictionary indices (strings),
+// fixed-length number tuples, or a plain encoded list.
+function columns(rows,chunks){
+  const keys=[];const seen=new Set();
+  for(const r of rows)for(const k of Object.keys(r))if(!seen.has(k)){seen.add(k);keys.push(k);}
+  const cols={};
+  for(const k of keys){
+    const has=rows.map(r=>k in r),present=rows.filter(r=>k in r).map(r=>r[k]);
+    const col={};
+    if(!has.every(Boolean))col.has=chunk(chunks,Uint8Array.from(has,Number));
+    // Keys in the order each row had them, if it differs from `keys`.
+    if(present.every(x=>typeof x==='number')){const T=narrowest(present);col.num=T.name;col.c=chunk(chunks,T.from(present));}
+    else if(present.every(x=>typeof x==='string')){const dict=[...new Set(present)];col.dict=dict;col.c=chunk(chunks,(dict.length<256?Uint8Array:Uint16Array).from(present,x=>dict.indexOf(x)));}
+    else if(present.length&&present.every(x=>Array.isArray(x)&&x.length===present[0].length&&x.every(y=>typeof y==='number'))){
+      const flat=present.flat(),T=narrowest(flat);col.tuple=present[0].length;col.num=T.name;col.c=chunk(chunks,T.from(flat));
+    }else col.list=present.map(x=>enc(x,chunks));
+    cols[k]=col;
+  }
+  // Rows whose own key order differs (kept, since code may iterate keys).
+  const order=[];const ref=keys.join();
+  rows.forEach((r,i)=>{const own=Object.keys(r).join();if(own!==keys.filter(k=>k in r).join())order.push([i,Object.keys(r)]);});
+  return {$rows:rows.length,keys,cols,order:order.length?order:undefined,ref:undefined};
+}
+function dec(t,chunks){
+  if(t===null||typeof t!=='object')return t;
+  if(Array.isArray(t))return t.map(x=>dec(x,chunks));
+  if(t.$u)return undefined;
+  if(t.$n)return t.$n==='-0'?-0:Number(t.$n);
+  if(t.$t)return chunks[t.$c];
+  if(t.$a)return Array.from(chunks[t.$c]);
+  if(t.$o){const o={};for(const k of Object.keys(t.$o))o[k]=dec(t.$o[k],chunks);return o;}
+  if(t.$rows!=null){
+    const n=t.$rows,rows=Array.from({length:n},()=>({}));
+    const values={};
+    for(const k of t.keys){
+      const col=t.cols[k],has=col.has!=null?chunks[col.has]:null;
+      let vals;
+      if(col.tuple){const a=chunks[col.c],w=col.tuple;vals=Array.from({length:a.length/w},(_,i)=>Array.from(a.subarray(i*w,i*w+w)));}
+      else if(col.num)vals=chunks[col.c];
+      else if(col.dict){const ix=chunks[col.c];vals=Array.from(ix,i=>col.dict[i]);}
+      else vals=col.list.map(x=>dec(x,chunks));
+      values[k]=[has,vals];
+    }
+    const reorder=new Map((t.order??[]).map(([i,ks])=>[i,ks]));
+    for(let i=0,at={};i<n;i++){
+      const ks=reorder.get(i)??t.keys;
+      for(const k of ks){
+        const [has,vals]=values[k];
+        if(has&&!has[i])continue;
+        at[k]=(at[k]??0);
+        rows[i][k]=vals[at[k]++];
+      }
+    }
+    return rows;
+  }
+  throw new Error('bake: bad tree');
+}
+function equal(a,b){
+  if(JSON.stringify(a.tree)!==JSON.stringify(b.tree)||a.chunks.length!==b.chunks.length)return false;
+  return a.chunks.every((c,i)=>c.length===b.chunks[i].length&&c.every((x,j)=>Object.is(x,b.chunks[i][j])));
+}
+// Binary layout: u32 json bytes, json, then each chunk 8-byte aligned.
+export function pack(map,fingerprint){
+  const all=[],index={};
+  for(const [name,{tree,chunks}] of map){const base=all.length;all.push(...chunks);index[name]={tree,base};}
+  const meta=[],parts=[];let offset=0;
+  for(const c of all){offset=Math.ceil(offset/8)*8;meta.push([c.constructor.name,offset,c.length]);parts.push([offset,c]);offset+=c.byteLength;}
+  const json=new TextEncoder().encode(JSON.stringify({fingerprint,index,meta}));
+  const head=Math.ceil((4+json.length)/8)*8,out=new Uint8Array(head+offset);
+  new DataView(out.buffer).setUint32(0,json.length,true);
+  out.set(json,4);
+  for(const [o,c] of parts)out.set(new Uint8Array(c.buffer,c.byteOffset,c.byteLength),head+o);
+  return out;
+}
+export function decode(bytes){
+  const n=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
+  const {fingerprint,index,meta}=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+n)));
+  const head=Math.ceil((4+n)/8)*8,buffer=bytes.buffer.slice(bytes.byteOffset+head,bytes.byteOffset+bytes.byteLength);
+  const chunks=meta.map(([type,offset,length])=>new TYPED[type](buffer,offset,length));
+  const values={};
+  for(const [name,{tree,base}] of Object.entries(index))values[name]=dec(tree,chunks.slice(base));
+  return {fingerprint,values};
+}
