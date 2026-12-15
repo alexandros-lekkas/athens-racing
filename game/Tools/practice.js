@@ -1,20 +1,15 @@
 import {autopilot} from './lap.js';
+import {sectorSpans} from './modes.js';
 
-export function predict(stamp,n,bests){
-  const remaining=bests?.slice(n);
-  return remaining?.length===3-n&&remaining.every(Number.isFinite)
-    ?remaining.reduce((sum,t)=>sum+t,stamp):null;
-}
-
+// A rolling start into one landmark sector (Tools/modes.js).
 export class Practice {
-  constructor(course){this.course=course;}
+  constructor(course){this.course=course;this.spans=sectorSpans(course);}
   start(sector){
-    if(![1,2,3].includes(sector))throw RangeError('Sector must be 1, 2 or 3');
+    const span=this.spans[sector-1];
+    if(!Number.isInteger(sector)||!span)throw RangeError('Sector must be 1 to '+this.spans.length);
     this.sector=sector;
-    const {start,finish}=this.course;
-    const span=(finish-start)/3;
-    this.entry=start+span*(sector-1);
-    this.exit=start+span*sector;
+    this.entry=span.from;
+    this.exit=span.to;
   }
   reset(drive){
     drive.s=this.entry-150;

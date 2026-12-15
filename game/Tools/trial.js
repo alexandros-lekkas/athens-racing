@@ -1,7 +1,7 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
 import {connectedPad,controllerReader,padLabels} from './gamepad.js';
 import {titlePose,finishPose} from './title.js';
-import {predict} from './practice.js';
+import {predict,timingPlan,sectorSpans,SECTORS} from './modes.js';
 import {minimap} from './minimap.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
@@ -26,6 +26,7 @@ const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th');
 // The gantry's five lamps light 1, 3 and 5 on the beats and go green on GO.
 const FULL=3,QUICK=1,LAMPS={3:1,2:3,1:5};
 const tiers=[...TIERS].sort((a,b)=>a.time-b.time);
+const durationsOf=splits=>splits.map((t,i)=>t-(i?splits[i-1]:0));
 
 const css=`
 /* A console racing game, in the grammar of a motorsport broadcast and a pit
@@ -141,13 +142,13 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial #trial-runs{--e:90rem}
 #trial #trial-runs:has(#trial-history>span:only-child){--e:47rem}
 #trial #trial-runs::before,#trial #trial-credits::before{background:linear-gradient(100deg,#15283fe0,#08111ee6 55%,#51698942 96%,#afdbff66)}
-#trial #trial-history>span:nth-child(7n+1){padding-left:4rem}
-#trial #trial-history>span:nth-child(7n){min-width:6.5rem;font-size:2.65rem}
+#trial #trial-history>span:nth-child(8n+1){padding-left:4rem}
+#trial #trial-history>span:nth-child(8n){min-width:6.5rem;font-size:2.65rem}
 #trial-reset:not(:focus) .num{visibility:hidden}
 #trial #trial-runs .act,#trial #trial-runs .num{font-size:2.7rem;letter-spacing:0}
 #trial #trial-history>span{padding-inline-end:1.1rem}
-#trial #trial-history>span:nth-child(7n){padding-inline-end:3.4rem}
-#trial-history>span:not(:nth-child(7n+1)){padding-inline-start:1rem}
+#trial #trial-history>span:nth-child(8n){padding-inline-end:3.4rem}
+#trial-history>span:not(:nth-child(8n+1)){padding-inline-start:1rem}
 /* Reserve both action rows and the prompt bar on a 67.5rem-high screen. */
 #trial-settings{--pitch:min(5.85rem,calc((100vh - 28.5rem)/var(--rows)))}
 #trial .list{position:absolute;left:0;top:12rem}
@@ -207,16 +208,16 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-keys kbd:nth-child(3n){color:var(--mute);min-width:15rem;clip-path:polygon(0 0,100% 0,calc(100% - 3.05rem*var(--k)) 100%,0 100%)}
 #trial-rules{position:absolute;left:22rem;bottom:2.1rem;height:4.9rem;margin:0;padding:0 2.4rem;display:flex;align-items:center;gap:1rem;background:var(--plate);font:600 2.57rem/1 var(--display);letter-spacing:.01em;color:white;text-transform:none;white-space:nowrap}
 #trial-rules::before{content:"";width:.6rem;height:2.6rem;background:var(--behind);transform:skewX(-10deg)}
-#trial-history{position:absolute;left:0;top:12.2rem;display:grid;grid-template-columns:repeat(7,max-content);row-gap:.3rem;font:italic 600 2.75rem/1 var(--display);animation:trial-in var(--slow) var(--out) both}
+#trial-history{position:absolute;left:0;top:12.2rem;display:grid;grid-template-columns:repeat(8,max-content);row-gap:.3rem;font:italic 600 2.75rem/1 var(--display);animation:trial-in var(--slow) var(--out) both}
 #trial-history>span{height:3.57rem;padding:0 1.5rem;display:flex;align-items:center;justify-content:flex-end;background:var(--slab);color:var(--soft);white-space:nowrap}
-#trial-history>span:nth-child(7n+1){padding-left:6rem;min-width:19rem;justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4}
-#trial-history>span:nth-child(7n+2){min-width:17rem;gap:.8rem;font:italic 800 3.14rem/1 var(--display);color:#fff;background:rgba(10,13,18,.96)}
-#trial-history>span:nth-child(7n){min-width:13rem;padding-right:calc(3.75rem*var(--k) + 1.6rem);justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4;clip-path:polygon(0 0,100% 0,calc(100% - 3.75rem*var(--k)) 100%,0 100%)}
+#trial-history>span:nth-child(8n+1){padding-left:6rem;min-width:19rem;justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4}
+#trial-history>span:nth-child(8n+2){min-width:17rem;gap:.8rem;font:italic 800 3.14rem/1 var(--display);color:#fff;background:rgba(10,13,18,.96)}
+#trial-history>span:nth-child(8n){min-width:13rem;padding-right:calc(3.75rem*var(--k) + 1.6rem);justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4;clip-path:polygon(0 0,100% 0,calc(100% - 3.75rem*var(--k)) 100%,0 100%)}
 #trial-history>.head{height:3.3rem;font:700 var(--history-label,2.22rem)/1 var(--face)!important;letter-spacing:0;color:var(--soft)!important;background:var(--ink3)!important}
 #trial-history>span.best{color:var(--ahead);font-weight:900}
 #trial-history .mb{display:block;font-size:2.3rem;font-style:normal}
 #trial-history>.void{color:#8a95a2!important}
-#trial #trial-history>span:nth-child(7n){padding-left:1.55rem;border-left:.12rem solid #b2cfe137}
+#trial #trial-history>span:nth-child(8n){padding-left:1.55rem;border-left:.12rem solid #b2cfe137}
 #trial-history .invalid-mark{flex:none;width:2.1rem;height:2.1rem;color:var(--behind)}
 #trial-credit-list{position:absolute;left:0;top:12.2rem;margin:0;display:grid;grid-template-columns:max-content 60rem;row-gap:.4rem;user-select:text;-webkit-user-select:text;animation:trial-in var(--slow) var(--out) both}
 #trial-credit-list dt{padding:0 2.4rem 0 6rem;display:flex;align-items:center;background:var(--ink3);font:italic 800 2.5rem/1 var(--display);letter-spacing:.01em;white-space:nowrap}
@@ -311,6 +312,11 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-banner small{margin-left:2.35rem;font-size:3.14rem;color:#c5d4e5}
 #trial-banner.purple em{color:var(--purple)}#trial-banner.ahead em{color:var(--ahead)}#trial-banner.behind em{color:var(--behind)}
 #trial-banner.off{transform:translateX(-100%);opacity:0}
+/* Splits (Tools/modes.js): each figure in its own colour, the ghost's behind its mark. */
+#trial #trial-banner em.ahead{color:var(--ahead)}#trial #trial-banner em.behind{color:var(--behind)}#trial #trial-banner em:not(.ahead,.behind){color:var(--soft)}
+#trial #trial-banner em.gh{display:flex;align-items:center;gap:.55rem;margin-left:2rem;font-size:3.1rem}
+#trial #trial-banner em.gh :is(.ic,.md){width:2.6rem;height:2.6rem;flex:none}#trial #trial-banner em.gh .ic{color:var(--soft)}
+#trial #trial-banner em.gh .mdi{display:contents}
 #trial-pen,#trial-hold{--h:5.2rem;left:calc(50% + 11.25rem);height:var(--h);padding:0 1.8rem 0 calc(var(--h)*var(--k) + 1.3rem);gap:.8rem;background:linear-gradient(110deg,#223145ed,#090e17f5);color:white;font:italic 800 3.6rem/1 var(--display);
  clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%)}
 #trial-pen .ic{font-size:2.3rem}
@@ -379,7 +385,7 @@ body[data-trial=menu] #trial-help{display:none}
 #trial .headbar{background:none;min-width:28rem}
 #trial .headbar .blk{background:none;color:var(--accent)}
 #trial h2{font-size:4rem}
-#trial-keys>*,#trial-keys kbd,#trial-credit-list dt,#trial-credit-list dd,#trial-history>span,#trial-history>span:nth-child(7n+2){background:none}
+#trial-keys>*,#trial-keys kbd,#trial-credit-list dt,#trial-credit-list dd,#trial-history>span,#trial-history>span:nth-child(8n+2){background:none}
 #trial-keys>*,#trial-credit-list>*,#trial-history>span{box-shadow:inset 0 -.1rem #c1e0ff1e}
 #trial-keys kbd:nth-child(3n),#trial-credit-list dd{color:var(--soft)}
 #trial-history .void{color:#b4bfcc!important}
@@ -485,7 +491,7 @@ body[data-trial=menu] #trial-help{display:none}
 #trial-facts .medal i{color:var(--m)}
 
 #trial #trial-history>span.best{color:#7aeca7;text-shadow:0 .12rem .2rem #051018}
-#trial-history>span:nth-child(7n+2){user-select:text;-webkit-user-select:text;cursor:text}
+#trial-history>span:nth-child(8n+2){user-select:text;-webkit-user-select:text;cursor:text}
 #trial-history .item{color:inherit;gap:.8rem;height:100%;padding:0 .6rem;margin-right:-.6rem}
 #trial-history .item .ic{font-size:1.9rem}
 #trial-history .item:focus{background:linear-gradient(145deg,#364c64,#132335);box-shadow:inset 0 -.36rem var(--accent);color:white}
@@ -945,7 +951,7 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 #trial-goal.bad{color:var(--behind)}
 #trial-history{display:grid;grid-template-columns:1fr 1fr 48px 30px;align-items:center;font-size:17px}
 #trial-history>span{display:flex;align-items:center;justify-content:center;min-height:48px}
-#trial-history>span:is(:nth-child(7n+3),:nth-child(7n+4),:nth-child(7n+5)){display:none}
+#trial-history>span:is(:nth-child(8n+3),:nth-child(8n+4),:nth-child(8n+5),:nth-child(8n+6)){display:none}
 #trial-history .item{width:100%;gap:4px;padding:0}
 #trial-history .best{color:var(--ahead)}
 #trial-history svg{width:16px;height:16px}
@@ -1160,14 +1166,14 @@ const PROMPTS={
 // with the ghost's marker under it; below, the plate for the gap.
 const trackStart=27,trackWidth=196;
 const trackX=fraction=>(trackStart+trackWidth*fraction).toFixed(2);
-function topSvg(){
-  const x0=trackStart,x1=x0+trackWidth,y=65,w=trackWidth,gap=3,third=w/3;
-  const seg=i=>`<rect class="seg" id="trial-seg${i+1}" x="${f1(x0+third*i+(i?gap/2:0))}" y="${y}" width="${f1(third-(i&&i<2?gap:gap/2))}" height="10"/>`;
+function topSvg(fractions){
+  const x0=trackStart,x1=x0+trackWidth,y=65,w=trackWidth,gap=3,edges=[0,...fractions,1],n=edges.length-1;
+  const seg=i=>{const a=x0+w*edges[i]+(i?gap/2:0),b=x0+w*edges[i+1]-(i<n-1?gap/2:0);return `<rect class="seg" id="trial-seg${i+1}" x="${f1(a)}" y="${y}" width="${f1(b-a)}" height="10"/>`;};
   return `<svg viewBox="0 0 250 126" aria-hidden="true"><defs><linearGradient id="glass-clock" x2="0" y2="1"><stop stop-color="#485f78" stop-opacity=".95"/><stop offset=".19" stop-color="#1b2b3d" stop-opacity=".92"/><stop offset=".58" stop-color="#0d1724" stop-opacity=".91"/><stop offset="1" stop-color="#070b10" stop-opacity=".89"/></linearGradient><pattern id="trial-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-55)"><rect width="6" height="6" fill="#161c25"/><rect width="2.2" height="6" fill="#33404f"/></pattern></defs>
 <path class="house" d="M0 0H250L235.37 83H14.63Z"/><path class="edge" d="M0 0H250L249.12 5H.88Z"/>
 <path d="M1 1H249" stroke="#fff" stroke-opacity=".66" stroke-width="2"/><path d="M15 82H235" stroke="#03060b" stroke-width="3"/>
-<g id="trial-line"><rect class="track" x="${x0}" y="${y}" width="${w}" height="10"/><rect id="trial-fill" x="${x0}" y="${y}" width="${w}" height="10"/>${[0,1,2].map(seg).join('')}
-<rect class="tick k" x="${f1(x0+third-gap/2)}" y="${y-4}" width="${gap}" height="13"/><rect class="tick k" x="${f1(x0+2*third-gap/2)}" y="${y-4}" width="${gap}" height="13"/>
+<g id="trial-line"><rect class="track" x="${x0}" y="${y}" width="${w}" height="10"/><rect id="trial-fill" x="${x0}" y="${y}" width="${w}" height="10"/>${Array.from({length:n},(_,i)=>seg(i)).join('')}
+${fractions.map(f=>`<rect class="tick k" x="${f1(x0+w*f-gap/2)}" y="${y-4}" width="${gap}" height="13"/>`).join('')}
 <rect class="tick" x="${x1}" y="${y-4}" width="3" height="13"/><path id="trial-position" d="M-7 ${y-2}h14v14h-14z"/><path id="trial-ghostmark" d="M0 ${y+10}l7 7h-14z" hidden/></g>
 <g class="plate"><path d="M45 82H219L211 126H37Z" fill="#0c1015" fill-opacity=".72"/><path class="tab" stroke="#0c1015" stroke-width="2" d="M${f1(42+37*SLANT)} 87H${f1(208+37*SLANT)}L208 124H42Z"/><path class="tab wide" d="M${f1(13+37*SLANT)} 85H${f1(237+37*SLANT)}L237 125H13Z"/></g></svg>`;
 }
@@ -1210,10 +1216,14 @@ export function trialMenu(course,onReset,hooks={}){
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
   const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';
-  const key='vouliagmeni.lomvarda.v1.'+id,sectorKey='vouliagmeni.sectors.v1.'+id,
+  const key='vouliagmeni.lomvarda.v1.'+id,sectorKey='vouliagmeni.sectors.v2.'+id,splitKey='vouliagmeni.splits.v1.'+id,
     wallKey='vouliagmeni.walls.v1.'+id,historyKey='vouliagmeni.history.v1.'+id;
   const span=course.finish-course.start,first=course.start;
-  const fractions=[1/3,2/3];
+  // Sectors end at landmarks (Tools/modes.js). The run also stamps the two
+  // thirds the leaderboard stores, unseen.
+  const plan=timingPlan(course),spans=sectorSpans(course),SN=spans.length;
+  const fractions=plan.gates.slice(0,-1).map(g=>(g-first)/span);
+  game.gates=plan.gates.slice(0,-1);
   const calm=globalThis.matchMedia?.('(prefers-reduced-motion:reduce)');
   const read=(k,ok)=>{try{const v=JSON.parse(store?.getItem(k));return ok(v)?v:null;}catch{return null;}};
   const write=(k,v)=>{try{if(!store)return false;store.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
@@ -1246,7 +1256,7 @@ export function trialMenu(course,onReset,hooks={}){
   const touch=document.documentElement.hasAttribute('data-touch');
   root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+'}'+touchCss+boardTouchCss:css+boardCss}</style>
 <div id="trial-hud">
- <div id="trial-top">${topSvg()}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
+ <div id="trial-top">${topSvg(fractions)}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
  <div id="trial-hold" role="status" aria-atomic="true"></div>
  <div id="trial-pen" class="off">${icon('wall')}<span></span></div>
  <div id="trial-banner" class="off"></div>
@@ -1266,7 +1276,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-practice"><i class="wedge"></i><i class="stripe"></i>
  ${head('flag','<h2>Practice</h2>')}
  <nav class="tower sheet" data-tower="12,43,5.25,5.25,.45,2,1.3">
-  ${[1,2,3].map(n=>word('sector'+n,null,'Sector '+n)).join('')}<button class="item" id="trial-practice-back"><span class="lab">${back}</span></button>
+  ${spans.map((sp,i)=>word('sector'+(i+1),null,sp.name)).join('')}<button class="item" id="trial-practice-back"><span class="lab">${back}</span></button>
  </nav></div>
 <div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
  ${head('pause','<h2>Paused</h2>')}
@@ -1354,11 +1364,14 @@ export function trialMenu(course,onReset,hooks={}){
   // ---- Stored runs -------------------------------------------------------------
   const ordered=v=>times(3)(v)&&v[0]<v[1]&&v[1]<v[2];
   let best=read(key,ordered);
-  let bestSectors=read(sectorKey,v=>Array.isArray(v)&&v.length===3&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
+  let bestSectors=read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
+  // Cumulative sector stamps of the best run, for the splits against it.
+  let bestSplits=read(splitKey,v=>times(SN)(v)&&v.every((t,i)=>!i||t>v[i-1]));
   let bestWalls=read(wallKey,v=>Array.isArray(v)&&v.every(Number.isFinite))??[];
   // A hand-edited or older entry keeps only the fields that read back.
   let history=(read(historyKey,v=>Array.isArray(v))??[]).filter(r=>r&&Number.isFinite(r.time)&&Number.isFinite(r.date)).map(r=>({
     date:r.date,time:r.time,sectors:Array.isArray(r.sectors)&&r.sectors.length===3&&r.sectors.every(Number.isFinite)?r.sectors:null,
+    splits:Array.isArray(r.splits)&&r.splits.length===SN&&r.splits.every(Number.isFinite)?r.splits:null,
     // Legacy hits include recovery charges. Only show measured impacts.
     impacts:Number.isSafeInteger(r.impacts)&&r.impacts>=0?r.impacts:undefined,
     hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
@@ -1689,7 +1702,7 @@ export function trialMenu(course,onReset,hooks={}){
     shownHistory=history;
     const day=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'}),clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const lights={sunrise:'Sunrise',golden:'Golden',dusk:'Dusk',day:'Day',night:'Night'};
-    const head=['','Time','S1','S2','S3','Hits',''].map((h,i)=>`<span class="head${i===0||i===6?' left':''}">${h}</span>`).join('');
+    const head=['','Time',...spans.map((_,i)=>'S'+(i+1)),'Hits',''].map((h,i)=>`<span class="head${i===0||i===SN+3?' left':''}">${h}</span>`).join('');
     // The best counted run is marked in the accent, each counted run carries
     // its medal's bar, and the light is named only where it changes.
     // Equal times leave the first counted winner highlighted.
@@ -1698,7 +1711,7 @@ export function trialMenu(course,onReset,hooks={}){
     const rows=[...history].reverse().map(r=>{
       const d=new Date(r.date),won=r.valid!==false?medalFor(r.time):null;
       const cls=r.valid===false?' class="void"':r===top?' class="best"':'';
-      const s=(r.sectors??[]).map(t=>`<span>${formatTime(t).slice(0,-2)}</span>`).join('')||'<span></span><span></span><span></span>';
+      const s=r.splits?r.splits.map(t=>`<span>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
       const light=r.light!==lastLight&&Object.hasOwn(lights,r.light)
         ?`<i role="img" aria-label="${lights[r.light]}">${icon(CHOICES.light[r.light])}</i>`:'';
       lastLight=r.light;
@@ -1758,7 +1771,7 @@ export function trialMenu(course,onReset,hooks={}){
     get('lights').classList.add('off');
     setClock(0);
     get('fill').style.transform='scaleX(0)';
-    for(const n of [1,2,3])get('seg'+n).setAttribute('class','seg');
+    for(let n=1;n<=SN;n++)get('seg'+n).setAttribute('class','seg');
     get('top').classList.toggle('solo',practice||!!session?.sector);
     guide=firstStart||!introDone;firstStart=false;movingFor=0;
     show('countdown');
@@ -1868,8 +1881,8 @@ export function trialMenu(course,onReset,hooks={}){
     renderSettings(id==='quality'?undefined:id);
   }
   function eraseBest(){
-    best=bestSectors=null;bestWalls=[];
-    for(const k of [key,sectorKey,wallKey,key+'.wet'])try{store?.removeItem(k);}catch{}
+    best=bestSectors=bestSplits=null;bestWalls=[];
+    for(const k of [key,sectorKey,splitKey,wallKey,key+'.wet'])try{store?.removeItem(k);}catch{}
     game.ghosts?.sync(null,[]);
     const ghost=game.ghost;
     if(ghost){ghost.best=null;try{ghost.storage?.removeItem(ghost.key);}catch{}}
@@ -1920,7 +1933,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('start',start);
   on('practice-open',()=>enter('practice','trial-practice-open'));
   on('practice-back',leave);
-  for(const n of [1,2,3])on('sector'+n,()=>game.practice(n));
+  for(let n=1;n<=SN;n++)on('sector'+n,()=>game.practice(n));
   on('open',()=>enter('settings','trial-open'));
   on('runs-open',()=>enter('runs','trial-runs-open'));
   on('history',e=>{
@@ -2202,7 +2215,8 @@ export function trialMenu(course,onReset,hooks={}){
   // Countdown lights: one source for the HUD and the gantry (Tools/play.js).
   // Sector i starts at the previous split, or at the grid; a practice start
   // part-way through a sector leaves it untimed.
-  const sectorStart=i=>i?marks[i-1]:from<=first+1e-6?0:NaN;
+  const split=i=>marks[plan.display[i]];
+  const sectorStart=i=>i?split(i-1):from<=first+1e-6?0:NaN;
   const beatNow=()=>Math.max(1,Math.ceil(remaining-1e-6));
   function lightCount(){return LAMPS[beatNow()]??5;}
   // Show a beat: the numeral lands, and its sound plays (GO a higher one).
@@ -2229,17 +2243,29 @@ export function trialMenu(course,onReset,hooks={}){
     return {tone:e<0?'ahead':e>0?'behind':'',diff:e/1000,reference:Number.isFinite(last)?'Last':'Best'};
   }
   const sectorTone=(i,t)=>sectorCompare(i,t).tone;
-  function banner(n,sector){
+  // The ghost the splits compare with, when it is not the best run itself.
+  function ghostMark(){
+    if(practice||!ghosts||ghosts.disabled||!ghosts.reference)return null;
+    if(!ghosts.pinned&&ghosts.kind==='best')return null;
+    if(!ghosts.pinned&&ghosts.kind==='next')return {art:disc(ghosts.tier),name:ghosts.tier.name};
+    return {art:icon('ghost'),name:'ghost'};
+  }
+  function banner(n,sector,stamp,ghostGap){
     const el=get('banner');
     el.toggleAttribute('data-interrupted',holdStart!=null);
-    const {tone,diff,reference='Best'}=sectorCompare(n-1,sector);
+    const {tone}=sectorCompare(n-1,sector);
     el.className=practice?'':tone;
-    el.innerHTML=`<div><b>S${n}</b><span>${formatTime(sector)}</span>`+(practice||diff==null?'':`<em>${signed(diff)}</em>`)+'</div>';
-    if(!practice&&diff!=null){
-      el.querySelector('b').dataset.vs=reference;
-      el.querySelector('em').dataset.vs=reference;
-      el.querySelector('em').setAttribute('aria-label',signed(diff)+' versus '+reference.toLowerCase()+' sector');
+    const pb=practice||!Number.isFinite(bestSplits?.[n-1])?null:stamp-bestSplits[n-1];
+    const mark=ghostGap==null?null:ghostMark();
+    const diff=(d,cls='')=>`<em class="${cls} ${ms(d)===0?'':d<0?'ahead':'behind'}">${signed(d,2)}</em>`;
+    // Against the best run, or the sector's own time on a first run.
+    el.innerHTML=`<div><b>S${n}</b>`+(pb!=null?diff(pb,'pb'):`<span>${formatTime(sector)}</span>`)+
+      (mark?diff(ghostGap,'gh').replace('">',`">${mark.art}`):'')+'</div>';
+    if(pb!=null){
+      el.querySelector('b').dataset.vs='PB';
+      el.querySelector('em.pb').setAttribute('aria-label',signed(pb)+' versus personal best');
     }
+    if(mark)el.querySelector('em.gh').setAttribute('aria-label',signed(ghostGap)+' versus '+mark.name);
     get('seg'+n)?.setAttribute('class','seg '+(practice?'':tone));
     if(timing.predicted!=null){
       // Match the clock's quieter fractions without rounding the prediction.
@@ -2395,21 +2421,27 @@ export function trialMenu(course,onReset,hooks={}){
     }
     // A practice start past a split leaves that split untimed (NaN).
     if(from==null){from=lastS=drive.s;lastTime=raw;}
-    while(marks.length<3){
-      const n=marks.length+1,gate=first+span*n/3;
+    const stations=plan.stations;
+    while(marks.length<stations.length){
+      const k=marks.length,gate=stations[k];
       if(drive.s<gate)break;
-      const stamp=gate<=from?NaN:lastTime+(raw-lastTime)*(gate-lastS)/Math.max(1e-6,drive.s-lastS)
-        +pen+dueAtGate(drive,gate,servedThisFrame);
+      const at=lastTime+(raw-lastTime)*(gate-lastS)/Math.max(1e-6,drive.s-lastS);
+      const stamp=gate<=from?NaN:at+pen+dueAtGate(drive,gate,servedThisFrame);
       marks.push(stamp);
-      if(n<3&&Number.isFinite(stamp)){
+      const n=plan.display.indexOf(k)+1;
+      if(n>0&&n<SN&&Number.isFinite(stamp)){
         timing.predicted=practice?null:predict(stamp,n,bestSectors);
         const sector=stamp-sectorStart(n-1);
-        const t=Number.isFinite(sector)?banner(n,sector):'';
-        if(Number.isFinite(sector)){splitUntil=raw+2.5;get('banner').classList.remove('off');}
-        if(!practice)sound(t==='behind'?'split-behind':'split-ahead');
+        if(Number.isFinite(sector)){
+          const base=practice?null:hooks.delta?.(at,gate);
+          const ghostGap=base==null?null:stamp-(at-base)-penaltyAt(game.ghosts?.walls??bestWalls)(gate);
+          const t=banner(n,sector,stamp,ghostGap);
+          splitUntil=raw+2.5;get('banner').classList.remove('off');
+          if(!practice)sound(t==='behind'?'split-behind':'split-ahead');
+        }
       }
     }
-    if(marks.length===3){finish(drive);return;}
+    if(marks.length===stations.length){finish(drive);return;}
     lastTime=raw;
     lastS=drive.s;
     setClock(time);
@@ -2435,10 +2467,11 @@ export function trialMenu(course,onReset,hooks={}){
   function finish(drive,sectorTime){
     const index=(session?.sector??0)-1;
     drive.penaltyDue=0;
-    const total=sectorTime??marks[2],pen=pens.length*RULES.penalty,raw=total-pen;
+    const total=sectorTime??marks.at(-1),pen=pens.length*RULES.penalty,raw=total-pen;
+    const splits=plan.display.map(i=>marks[i]),thirds=plan.board.map(i=>marks[i]);
     const previous=best,prevSectors=bestSectors;
     const practising=isPractice()||index>=0;
-    const complete=marks.every(Number.isFinite);
+    const complete=index<0&&marks.every(Number.isFinite);
     // Keep the score in half-second units for ghosts and old history readers.
     // Only timed events reach pens, so sector run-up hits stay out too.
     const hits=pens.length,impacts=hits-recoveryUnits;
@@ -2453,7 +2486,7 @@ export function trialMenu(course,onReset,hooks={}){
     // Multiplayer lane: a Contact room run reports to the room only, not to the board or the best ghost.
     const ranked=counts&&!game.rooms?.unranked;
     const record=ranked&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
-    const sectors=index>=0?[0,1,2].map(i=>i===index?total:NaN):marks.map((t,i)=>t-sectorStart(i));
+    const sectors=index>=0?spans.map((_,i)=>i===index?total:NaN):splits.map((t,i)=>t-sectorStart(i));
     // Sector colours: purple a best sector, green faster than the last run,
     // amber slower. A run that does not count gets none.
     const compared=sectors.map((t,i)=>(practising&&index<0)||invalid?{tone:'',diff:null}:sectorCompare(i,t));
@@ -2463,17 +2496,18 @@ export function trialMenu(course,onReset,hooks={}){
       bestSectors=sectors.map((t,i)=>Number.isFinite(t)&&tones[i]==='purple'?t:prevSectors?.[i]??null);
       saved=write(sectorKey,bestSectors)&&saved;
     }
-    if(record&&wet)saved=write(key+'.'+condition,marks.slice())&&saved;
+    if(record&&wet)saved=write(key+'.'+condition,thirds)&&saved;
     else if(record){
-      best=marks.slice();bestWalls=pens.slice();
+      best=thirds;bestWalls=pens.slice();bestSplits=splits;
       saved=write(key,best)&&saved;
+      saved=write(splitKey,bestSplits)&&saved;
       saved=write(wallKey,bestWalls)&&saved;
     }
     if(!practising&&complete){
       const date=Date.now();
       hooks.finish?.(raw,record&&!wet,pens.slice(),date,total);
       game.ghosts?.sync(best?.[2],bestWalls);
-      history.push({date,time:total,sectors:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
+      history.push({date,time:total,sectors:durationsOf(thirds).map(t=>+t.toFixed(3)),splits:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
         light:game.lightName?.()??settings.light,weather:game.weatherName?.()??settings.weather,condition,valid:!invalid});
       history=history.slice(-10);
       saved=write(historyKey,history)&&saved;
@@ -2535,12 +2569,12 @@ export function trialMenu(course,onReset,hooks={}){
     box.hidden=!(possible&&(index>=0||!practising&&best&&ms(possible)<=ms(best[2])-50));
     if(!box.hidden)box.querySelector('b').textContent=formatTime(possible);
     get('top-speed').innerHTML=Math.round(top*unit)+`<small>${label}</small>`;
-    get('average').innerHTML=Math.round((index>=0?span/3:course.finish-from)/raw*unit)+`<small>${label}</small>`;
+    get('average').innerHTML=Math.round((index>=0?spans[index].to-spans[index].from:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
     if(ranked&&!wet){
-      const t=ms(total),[a,b]=sectors.map(ms);
+      const t=ms(total),[a,b]=durationsOf(thirds).map(ms);
       board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',condition});
     }
     get('lights').classList.add('off');
