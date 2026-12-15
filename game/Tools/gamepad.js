@@ -92,6 +92,7 @@ export function gamepadControls(pressed,settings={}) {
   let previousIndex, previousId;
   let recoveryArmed = false, heldSince;
   const wheelInput={steer:0,gas:0,brake:0};
+  let latched=false,wasSqueezed=false;
   return function readControls(now = performance.now()) {
     const pad = connectedPad();
     // Feel lane: a calibrated wheel and pedals (Tools/wheel.js) drive alongside any pad.
@@ -105,7 +106,14 @@ export function gamepadControls(pressed,settings={}) {
     const gas=settings.pedals==='stick'?Math.max(0,-pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('gas'))));
     const brake=settings.pedals==='stick'?Math.max(0,pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('brake'))));
     const handbrake=!!input?.getButtonByIndex(button('handbrake'));
-    const gasIn=Math.max(gas,w.gas),brakeIn=Math.max(brake,w.brake);
+    let gasIn=Math.max(gas,w.gas);const brakeIn=Math.max(brake,w.brake);
+    // Settings › Accessibility › Throttle: a squeeze latches full throttle, another or the brake lets go.
+    if(settings.throttle==='toggle'){
+      const squeezed=gasIn>.5,live=globalThis.document?.body?.dataset.trial==='running';
+      if(squeezed&&!wasSqueezed&&live)latched=!latched;
+      if(brakeIn>.3||!live)latched=false;
+      wasSqueezed=squeezed;gasIn=latched?1:0;
+    }else latched=false;
     const restart=!!input?.getButtonByIndex(button('restart'));
     // Round 7 (handling): bumpers are the paddles (LB down, RB up), View
     // the selector lever, D-pad up Driving Experience Control, D-pad down DSC.

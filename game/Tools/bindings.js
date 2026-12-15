@@ -120,6 +120,8 @@ export function translate(code,driving,b=bindings){
   return defaultCodes.has(code)?null:code;
 }
 const synthetic=new WeakSet();
+// Events another input module makes itself (Tools/access.js) are already the game's codes.
+export const markSynthetic=e=>{synthetic.add(e);return e;};
 const down=new Map();
 const driving=()=>{const d=globalThis.document?.body?.dataset;return !!d&&(d.trial==='running'||d.trial==='countdown')&&(d.view??'drive')==='drive';};
 export function installKeyboard(scope=globalThis){

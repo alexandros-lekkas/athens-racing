@@ -1,5 +1,6 @@
 // Player settings: stored in localStorage and applied to the running game.
 // Every hook is optional so the menu still works when a lane has not landed yet.
+import {applyAccess,applyHands,access} from './access.js';
 const KEY = 'vouliagmeni.settings.v1';
 
 // localStorage, or null when the browser denies it (site data blocked throws
@@ -58,8 +59,17 @@ export const SETTINGS = [
   {id:'damage', label:'Damage', page:'driving', values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
     about:'Off keeps the collisions with no visible or mechanical damage. Cosmetic shows it only.'},
   // Effects lane (Tools/chase-camera.js shake, Tools/effects.js padRumble). Hidden for the same reason.
-  {id:'shake', label:'Camera shake', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Low',0:'Off'},
-    about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed.'},
+  {id:'shake', label:'Motion', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Reduced',0:'Minimal'},
+    about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed; below Full, menus and the HUD stop animating too.'},
+  // Feel lane accessibility (Tools/access.js).
+  {id:'palette', label:'HUD colours', page:'access', values:['standard','cb'], names:{standard:'Standard',cb:'Colour-blind'},
+    about:'Ahead, behind and best sector in blue, orange and magenta, which stay distinct for red-green colour blindness.'},
+  {id:'hud', label:'HUD size', page:'access', values:[.8,.9,1,1.15,1.3], format:percent, clamp:true},
+  {id:'contrast', label:'High contrast', page:'access', values:[false,true], format:v=>v?'On':'Off'},
+  {id:'throttle', label:'Throttle', page:'access', values:['hold','toggle'], names:{hold:'Hold',toggle:'Toggle'},
+    about:'Toggle: tap the accelerator to keep it down, tap again or brake to let go.'},
+  {id:'hands', label:'One-handed', page:'access', values:['off','left','right'], names:{off:'Off',left:'Left hand',right:'Right hand'},
+    about:'Every driving key under one hand: WASD and the keys round it, or the arrows and the keys round them. Changes the key bindings.'},
   // Feel lane: a strength, not a switch (Tools/rumble.js). Old saves of 1 and 0 still read.
   {id:'vibration', label:'Vibration', page:'controls', values:[0,.25,.5,.75,1], format:percent, clamp:true,
     about:'Kerbs, hits and rail scrapes in the body; wheelspin, the limiter and gear changes in the hands; ABS and wheelspin in the triggers where the pad has trigger motors.'},
@@ -71,7 +81,7 @@ export const PAGES = [
   {id:'controls', label:'Controls', icon:'controls'},
   {id:'access', label:'Accessibility', icon:'access'},
 ];
-export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', weather:'clear', damage:'full', shake:1, vibration:1};
+export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
 
 export function formatSetting(row, value) {
   return row.format ? row.format(value) : row.names?.[value] ?? String(value);
@@ -165,6 +175,9 @@ export function applySettings(settings, game, only) {
   if (want('light') && game.light) game.light(settings.light);
   if (want('weather') && game.weather) game.weather(settings.weather);
   if (want('shake') && game.follow) game.follow.shake = settings.shake;
+  if (['shake','palette','hud','contrast'].some(want)) applyAccess(settings);
+  if (only === 'hands') applyHands(settings.hands);
+  if (want('throttle')) access.throttle = settings.throttle;
   if (want('vibration') && game.rumble) game.rumble.level = settings.vibration;
   const hash = new URLSearchParams(globalThis.location?.hash?.slice(1) ?? '');
   if (want('damage') && game.drive && !hash.has('damage')) game.drive.damageSetting = settings.damage;

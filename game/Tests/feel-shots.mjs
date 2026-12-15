@@ -171,6 +171,21 @@ const SCENES={
     await g.shot('rescue',200);
     await g.context.close();
   },
+  // Accessibility: colour-blind HUD, large HUD, high contrast, reduced motion; throttle toggle.
+  async access(){
+    const g=await open('access',{store:{'vouliagmeni.settings.v1':{palette:'cb',hud:1.3,contrast:true,shake:.5,throttle:'toggle'},'vouliagmeni.lesson.v1':'1'}});
+    await g.page.click('#trial-open');await g.page.click('[data-page=access]');await g.shot('page');
+    await g.key('Escape');await g.key('Escape');
+    await g.key('Enter');await g.until(()=>document.body.dataset.trial==='running');
+    await g.key('KeyW',60);await g.page.waitForTimeout(2500);
+    const latched=await g.state();
+    await g.shot('hud',0);
+    await g.key('KeyS',60);await g.page.waitForTimeout(2500);
+    const released=await g.state();
+    console.log('toggle: tap W ->',latched.speed,'m/s; tap S ->',released.speed);
+    if(!(latched.speed>8&&released.speed<latched.speed-3))errors.push('access: throttle toggle did not latch and release');
+    await g.context.close();
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);

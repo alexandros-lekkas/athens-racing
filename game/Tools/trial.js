@@ -2057,6 +2057,7 @@ export function trialMenu(course,onReset,hooks={}){
       saveSettings(settings,store);
       if(controller)updateLabels(padId);
       else applySettings(settings,game,id);
+      if(id==='hands')updateLabels(padId);
     }
     sound('move');
     renderSettings(id==='quality'?undefined:id);

@@ -48,8 +48,11 @@ import {courseStreet,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
 import {holdManual} from './gearbox.js';
 import {installKeyboard} from './bindings.js';
+import {throttleToggle,access} from './access.js';
 // Rebound keys become the game's own before any listener below sees them.
 installKeyboard();
+// Settings › Accessibility › Throttle: Toggle latches the accelerator key.
+throttleToggle(globalThis,()=>access.throttle==='toggle');
 import {sliceFitSteps} from './slice-fit.js';
 import {courseColliders} from './colliders.js';
 import {debris,colliderView} from './debris.js';
