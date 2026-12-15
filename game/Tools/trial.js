@@ -1716,6 +1716,8 @@ export function trialMenu(course,onReset,hooks={}){
   const medal=m=>`<span class="medal ${m.id}"><i>${DISC}</i>${m.name}</span>`;
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
+  // Still to come: listed so the screen is laid out for them.
+  const MORE=[{id:'daily',kind:'daily',name:'Daily',note:'Varkiza · Dusk'},{id:'reverse',kind:'reverse',name:'Reverse',note:''},{id:'drift',kind:'drift',name:'Drift',note:''}];
   // What the mode screen lists (Tools/mode-select.js contract).
   function modeEntries(){
     return RUNS.map(r=>{
@@ -1726,7 +1728,7 @@ export function trialMenu(course,onReset,hooks={}){
       const i=won?list.indexOf(won):list.length;
       return {id:r.id,kind:full?'full':'stage',name:r.name,stage:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
         best:t,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:'',soon:false};
-    });
+    }).concat(MORE.map(m=>({...m,stage:null,km:m.kind==='reverse'?10.3:null,best:null,medal:null,next:null,soon:true})));
   }
   function renderHead(){
     const stage=run.stage;
