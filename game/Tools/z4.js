@@ -365,7 +365,10 @@ function gearbox(car,dt,throttle,brake){
   // downshift: Manual pp. 124–126.)
   if((press||(a>.95&&P.kick>0)) && !(P.selector==='S' && P.mode>0)){
     let k=g;
-    while(k>1 && k>g-4 && rpmAt(u,k-1)<(S?Z4.modes[2].kick:mo.kick))k--;
+    // Weather lane: in the wet no kickdown while cornering hard (it would
+    // snap the tail out at the last bit of pedal). Dry: wetMu is unset.
+    const most=car.wetMu && Math.abs(u*car.yawRate)>.5*car.wetMu*9.81 ? 0 : 4;
+    while(k>1 && k>g-most && rpmAt(u,k-1)<(S?Z4.modes[2].kick:mo.kick))k--;
     if(k<g){begin(car,k,mo.react);P.kick=1;return;}
   }
   if(a<.95)P.kick=0;

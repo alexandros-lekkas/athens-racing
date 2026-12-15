@@ -1319,8 +1319,7 @@ export class ContactWorld{
       R.prevLvl[i]=R.lvl[i];
       R.lvl[i]=target;R.zone[i]=zone;R.side[i]=side;R.surf[i]=surf;
       const S=SURFACES[surf];
-      // Weather lane: a puddle under this wheel (wet-grip.js); split pulls only.
-      R.grip[i]=S.grip*(zone===0&&car.puddleGrip?car.puddleGrip[i]:1);
+      R.grip[i]=S.grip;
       if(i<2)gripF+=S.grip/2;else gripR+=S.grip/2;
       drag+=S.drag/4;
     }

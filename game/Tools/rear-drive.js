@@ -84,7 +84,7 @@ export const tune={
   dsc:{powerPeak:.5,powerFloor:.5,powerSlip:.05,powerSwing:.45,
     slip:[.22,.1],liftSlip:.17,liftMoment:4,lead:[.05,.15],moment:[2.5,4.5],gain:[15,14],cut:[.3,1],cutSpan:[.2,.06],
     tc:[2,1],floor:[.8,0],tcHigh:1.6,tcFade:[25,38],firm:[.1,.12],swing:[1.3,.3],fight:[.6,.05,.1,.1,.3],firmCut:.25,firmHold:.5,firmMoment:2.5,
-    yaw:[1.12,1.1],yawGain:[0,150],cbc:[1,1],after:.3},
+    yaw:[1.12,1.1],yawGain:[0,150],cbc:[1,1],after:.3,split:[.5,.9]},
   // Road edge. An impact rubs off along-road speed: `impact` per m/s into
   // the barrier, plus `hard` per (m/s)² over the `kiss` speed, that term at
   // most `cap` times the speed into it, so the loss grows smoothly with the
@@ -273,8 +273,8 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
 function stability(car,dt,throttle,emergency){
   // The parking brake switch's emergency stop is DSC's: fully on while it lasts.
   const level=emergency ? 1 : clamp(car.stability??.5,0,1), D=tune.dsc;
-  // Weather lane (wet-grip.js): what the tyres can turn the path by, and
-  // one braked wheel's moment, scale with the wet road's friction.
+  // Weather lane (wet-grip.js): what the tyres can turn the path by scales
+  // with the wet road's friction.
   const g=G*(car.wetMu??1);
   // 0 at Sport, 1 at On; below Sport everything fades out to Off.
   const k=clamp(2*level-1,0,1), on=clamp(2*level,0,1);
@@ -286,7 +286,7 @@ function stability(car,dt,throttle,emergency){
   car.tcFloor=mix(D.floor[0],D.floor[1],k);
   car.yawBrake=car.dsc=0;
   // How much of a split-surface pull it brakes away (see splitMoment).
-  car.splitHold=on*mix(.5,.9,k);
+  car.splitHold=on*mix(D.split[0],D.split[1],k);
   const u=car.speed;
   if(!on || u<5)return throttle;
   const strength=on;
@@ -317,7 +317,7 @@ function stability(car,dt,throttle,emergency){
   const power=clamp(throttle/.5,0,1);
   const powerLimit=D.slip[0]+demand*D.powerSlip-slide*.025;
   const over=Math.max(side*beta,ahead)-mix(mix(D.liftSlip,powerLimit,power),D.slip[1],k);
-  const most=mix(mix(D.liftMoment,D.moment[0],power),D.moment[1],k)*(car.wetMu??1);
+  const most=mix(mix(D.liftMoment,D.moment[0],power),D.moment[1],k);
   // The body may not rotate much faster than the tyres can turn its path.
   // (In Sport only off the power: a power slide is the driver's until the
   // slip itself is too much.)
@@ -383,7 +383,10 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const braking=pedal*u<0 || ((emergency>0 || holdStop>0) && speed>.05);
     const reversing=!braking && P.reverse && pedal<0;
     const stop=Math.max(pedal*u<0 ? brakeDemand(Math.abs(pedal)) : 0,emergency,holdStop);
-    const transfer=tune.height/wheelbase*car.accel/G;
+    // Weather lane: in the wet the load shift is taken against the wet
+    // road's grip, so braking into a bend turns the car as it does in the dry
+    // (wet-grip.js). Dry: wetMu is unset.
+    const transfer=tune.height/wheelbase*car.accel/(G*(car.wetMu??1));
     // Aerodynamic lift (Z4.lift200, in kg at 200 km/h) unloads each axle with v².
     const aero=u*u/(200/3.6)**2*G/Z4.mass;
     const frontLoad=clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[0], rearLoad=G*lift-clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[1];
@@ -486,7 +489,10 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     // Split surfaces (round 9): the contact world's grip under each wheel.
     const split=splitMoment(car,stop-brakeR,Math.abs(flF*cos),frontPeak,fxR,rearPeak,braking);
     // Equivalent one-sided braking at a 0.8 m half-track costs forward speed.
-    const fx=fxR-Math.abs(car.yawBrake)/.8+flF*cos-fsF*sin, fy=fyR+flF*sin+fsF*cos;
+    let fx=fxR-Math.abs(car.yawBrake)/.8+flF*cos-fsF*sin;
+    const fy=fyR+flF*sin+fsF*cos;
+    // Weather lane: standing water drags the wheels in it (wet-grip.js).
+    if(car.waterDecel)fx-=car.waterDecel*Math.sign(u);
     car.rearForce=fyR;
     car.travelRate=(u*fy-v*fx)/Math.max(1,u*u+v*v);
     const drag=u*(tune.drag[1]+tune.drag[2]*speed);
@@ -534,6 +540,14 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
   return {force:fxSum,lateral:fySum};
 }
 
+// Weather lane: grip under each wheel: the contact world's ground, times a puddle's.
+function wheelGrip(car){
+  const g=car.ride?.grip, p=car.puddleGrip;
+  if(!p)return g;
+  const out=car.wheelGrip||=new Float64Array(4);
+  for(let i=0;i<4;i++)out[i]=(g?g[i]:1)*p[i];
+  return out;
+}
 // Split surfaces (round 9, review 4 defect 3): the single-track axles use
 // the mean grip of their two wheels, so a car with two wheels on gravel
 // would feel no pull. This adds the yaw moment (m²/s², towards positive yaw
@@ -551,12 +565,15 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
 // TRACTION, none at DSC OFF (`car.splitHold`, set in stability). With no
 // key held the unequal front braking also steers the free wheels towards
 // the grippy side (`car.brakePull`, `tune.scrub`, in steering).
+// Weather lane: the one path for puddles too. Each wheel's grip is the
+// ground's times its puddle's (wet-grip.js `car.puddleGrip`), and the water
+// drag on one side (`car.waterMoment`) joins the moment, so DSC holds both.
 function splitMoment(car,demandF,forceF,frontPeak,fxR,rearPeak,braking){
-  const g=car.ride?.grip;
+  const g=wheelGrip(car), split=!!g && !(g[0]===g[1] && g[2]===g[3]);
   car.brakePull=0;
-  if(!g || (g[0]===g[1] && g[2]===g[3]))return 0;
-  let m=0;
-  if(braking && demandF>0 && forceF>0){
+  let m=car.waterMoment||0;
+  if(!m && !split)return 0;
+  if(split && braking && demandF>0 && forceF>0){
     const sum=g[0]+g[1], capL=frontPeak*tune.brakeGrip*g[0]/sum, capR=frontPeak*tune.brakeGrip*g[1]/sum;
     const fL=Math.min(demandF/2,capL), fR=Math.min(demandF/2,capR);
     if(fL+fR>0){
@@ -566,7 +583,7 @@ function splitMoment(car,demandF,forceF,frontPeak,fxR,rearPeak,braking){
       // so it takes the steering pull away with the moment.)
       car.brakePull=dF*(1-(car.splitHold||0));
     }
-  }else if(!braking && fxR){
+  }else if(split && !braking && fxR){
     const sum=g[2]+g[3], F=Math.abs(fxR), cap=rearPeak*tune.driveGrip/sum;
     const low=Math.min(g[2],g[3])*cap;
     if(F/2>low)m-=Z4.track[1]/2*Math.sign(fxR)*Math.sign(g[3]-g[2])*(F-2*low);

@@ -688,6 +688,7 @@ async function play(){
  // Centre of the outermost right-hand lane, clear of the lane lines.
  drive.laneAt=s=>half(s).width-(course.points[Math.max(0,Math.min(course.points.length-1,Math.round(s/2)))][5]||0)-1.75;
  drive.startS=course.start-4;
+ drive.finishS=course.finish; // weather lane: puddles stay in the timed range (wet-grip.js)
  drive.startOffset=drive.laneAt(drive.startS);
  drive.reset();
  // Small, horizontally flipped rear view. Refresh independently of steering.

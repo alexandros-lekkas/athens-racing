@@ -261,6 +261,9 @@ export class Drive {
     // brakes override the accelerator.
     this.handbrakeSwitch = !!handbrake;
     this.grade = origin.grade;
+    // Weather lane: wet road and puddles under the tyres (`this.weather`,
+    // wet-grip.js), before the gearbox, steering and DSC read them.
+    wetStep(this,step);
     const emergency = powertrain(this,step,controls,clamp(throttle,0,1),clamp(brake,0,1));
     if (emergency) throttle = 0;
     if (this.world) this.world.pose(this, this.prior);
@@ -270,8 +273,6 @@ export class Drive {
     const turn = Math.tan(this.steer)/wheelbase;
     // Crests unload the tyres and dips load them: vertical curvature × v².
     const bend = (this.at(this.s+4).grade-this.at(this.s-4).grade)/8;
-    // Weather lane: wet road and puddles under the tyres (`this.weather`, wet-grip.js).
-    wetStep(this,step);
     const {force,lateral:lateralForce} = rearDrive(this,step,clamp(throttle,0,1),
       clamp(brake,0,1),emergency,origin.grade,1+this.speed*this.speed*bend/9.81);
     const rate=this.yawRate;

@@ -12,14 +12,14 @@
 //                     cloud deck relative to the sky it hides)
 //
 // `condition` is the single field the leaderboard keys on: 'dry' for Clear
-// and Overcast, 'wet' for Rain and Storm (grip is lower, Tools/rear-drive.js).
+// and Overcast, 'wet' for Rain and Storm (grip is lower, Tools/wet-grip.js).
 import {night, WEATHER} from './night-light.js';
 
 export const WEATHERS = ['clear','overcast','rain','storm'];
 export const NAMES = {clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'};
 
 // fog: multiplier on the preset's fog density. sun: share of direct sun
-// that reaches the ground. grip: tyre grip multiplier on a wet road.
+// that reaches the ground. wet and puddles also set the grip (wet-grip.js).
 export const PRESETS = {
   clear:    {name:'clear', cover:0, cloud:1, wet:0, rain:0, sea:0, puddles:0, fog:1, sun:1, thunder:0},
   overcast: {name:'overcast', cover:1, cloud:.82, wet:0, rain:0, sea:.35, puddles:0, fog:1.7, sun:.1, thunder:0},
