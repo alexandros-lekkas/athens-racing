@@ -20,8 +20,18 @@ copyFileSync(join(game, 'cover.jpg'), join(out, 'play', 'cover.jpg'));
 writeFileSync(join(out, 'play.html'), '<!doctype html><title>play</title>');
 
 const site = join(game, 'Tools', 'leaderboard', 'site.py');
+// python3 is the interpreter. On Windows it may be a python3.cmd shim, which only cmd.exe can
+// start, so ask it once for the real executable and spawn that directly.
+const env = {...process.env, PYTHONUTF8: '1'};
+const probe = ['-c', "print(__import__('sys').executable)"];
+let interpreter = 'python3';
+if (spawnSync(interpreter, probe, {env}).error?.code === 'ENOENT' && process.platform === 'win32') {
+  const shim = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'python3', ...probe], {encoding: 'utf8', env});
+  interpreter = shim.status === 0 && shim.stdout.trim().split(/\r?\n/).pop();
+  assert(interpreter, `python3 not found: ${shim.stderr}`);
+}
 const python = args => {
-  const run = spawnSync('python3', [site, ...args], {encoding: 'utf8', env: {...process.env, PYTHONUTF8: '1'}});
+  const run = spawnSync(interpreter, [site, ...args], {encoding: 'utf8', env});
   assert.equal(run.status, 0, `python3 site.py ${args.join(' ')} failed: ${run.error || run.stderr}`);
   return run.stdout;
 };
