@@ -1,5 +1,6 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
-import {connectedPad,controllerReader,padLabels} from './gamepad.js';
+import {connectedPad,controllerReader,padLabels,buttonName} from './gamepad.js';
+import {bindings,keysFor,padButton} from './bindings.js';
 import {titlePose,finishPose} from './title.js';
 import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,REVERSE as REVERSE_RUN,RUNS,STAGES,runById,dailyRun} from './modes.js';
 import {minimap} from './minimap.js';
@@ -1051,18 +1052,25 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 // Owner's taste: the fewest words that still say what a control does.
 // Read across each Keyboard row. Gamepad skips the five unbound
 // commands, keeping the same reading order and recovery position.
+// Feel lane: keys and buttons come from Tools/bindings.js, so every prompt
+// follows a rebinding. k() is an action's keys, p() its button (face buttons
+// drawn by position, so labelButtons can print the pad's own legend).
+const k=(id,all=false)=>{const n=keysFor(bindings,id);return (all?n:n.slice(0,1)).join('  ')||'—';};
+const p=(id,pad)=>{const i=padButton(id);return i>=0&&i<4?btn('ABXY'[i]):buttonName(i,pad);};
+const arrowsKept=()=>['gas','left','brake','right'].every((id,i)=>bindings.keys[id][1]===['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'][i]);
+const driveKeys=()=>['gas','left','brake','right'].map(id=>k(id)).join(' ')+(arrowsKept()?'  or arrows':'');
 const controlRows=(cost,pad,stick)=>[
-  ['Drive','W A S D  or arrows',stick?'Left stick ↔ ↑ ↓':`Left stick, ${pad.RT}, ${pad.LT}`,1],
-  ['Parking brake','Space','A',2],
-  ['Paddles','Q  E',`${pad.LB}  ${pad.RB}`,3],
+  ['Drive',driveKeys(),stick?'Left stick ↔ ↑ ↓':`Left stick, ${p('gas',pad)}, ${p('brake',pad)}`,1],
+  ['Parking brake',k('handbrake'),p('handbrake',pad),2],
+  ['Paddles',`${k('down')}  ${k('up')}`,`${p('down',pad)}  ${p('up',pad)}`,3],
   ['Look','Move mouse','Right stick',4],
-  [`Recover <em class="seconds">+${cost} s</em>`,'Backspace','Hold R3 <time class="seconds">0.75 s</time>',5],
+  [`Recover <em class="seconds">+${cost} s</em>`,k('recover'),`Hold ${p('recover',pad)} <time class="seconds">0.75 s</time>`,5],
   [`Tow & repair <em class="seconds">+${cost} s</em>`,'T',null,6],
   ['D / S · Driving','G',pad.View,7,'pair'],
   ['DSC','V','D-pad down',7,'second'],
-  ['Camera','C','Y',8,'pair'],
+  ['Camera',k('camera'),p('camera',pad),8,'pair'],
   ['Centre screen','I',null,8,'second'],
-  ['Restart','R','X',9,'pair'],
+  ['Restart',k('restart'),p('restart',pad),9,'pair'],
   ['Pause','Esc',pad.Start,9,'second'],
   ['Photo · Results','P',pad.View,10,'pair'],
   ['Sound','M',null,10,'second'],
@@ -1073,8 +1081,8 @@ const controlRow=([label,key,pad,line,slot=''])=>{
   const binding=!pad?'—':/^[AXY]$/.test(pad)?btn(pad):pad;
   return `<span class="${slot}" style="--line:${line}">${label}</span><kbd style="--line:${line}"${pad?'':' class="shortcut" aria-label="Keyboard '+key+'"'}>${key}</kbd><kbd>${binding}</kbd>`;
 };
-const introKeys=cost=>[['A D','Steer'],['W','Gas'],['S','Brake'],['Backspace','Recover','+'+cost+' s'],['Esc','Pause']];
-const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':pad.RT,'Gas'],[stick?'↓':pad.LT,'Brake'],['Hold R3','Recover','+'+cost+' s'],[pad.Start,'Pause']];
+const introKeys=cost=>[[`${k('left')} ${k('right')}`,'Steer'],[k('gas'),'Gas'],[k('brake'),'Brake'],[k('recover'),'Recover','+'+cost+' s'],['Esc','Pause']];
+const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':p('gas',pad),'Gas'],[stick?'↓':p('brake',pad),'Brake'],['Hold '+p('recover',pad),'Recover','+'+cost+' s'],[pad.Start,'Pause']];
 
 // ---- Vector parts ------------------------------------------------------------------
 // Everything is inline SVG on one 24-unit grid; shapes scale with the type.
@@ -1267,7 +1275,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
-  let setup=false,asked=settings.padReady,settingsPage=null;
+  let setup=false,asked=settings.padReady,settingsPage=null,rescueReady=false;
   const rows=[...SETTINGS.filter(r=>!r.hidden&&!r.page),ghostRow,...SETTINGS.filter(r=>!r.hidden&&r.page)];
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
@@ -1514,7 +1522,9 @@ export function trialMenu(course,onReset,hooks={}){
     labels=padLabels(id,settings.padLabels);
     const stick=settings.pedals==='stick';
     get('keys').innerHTML=controlRows(recoveryCost,labels,stick).map(controlRow).join('');
+    help.querySelector('.kb').innerHTML=card(introKeys(recoveryCost));
     help.querySelector('.gp').innerHTML=card(introPad(recoveryCost,labels,stick));
+    if(rescueReady)rescueLabel();
     labelButtons(root);
     if(setup)previewPad();
   }
@@ -1569,7 +1579,8 @@ export function trialMenu(course,onReset,hooks={}){
   // One line while the car is off the road, stuck or facing back down it for
   // two seconds; it goes once the car is back on the road. A tap on phones.
   const rescue=get('rescue'),roadFrame={};let troubleFor=0;
-  rescue.innerHTML=`<span class="kb"><kbd>Backspace</kbd></span><span class="gp"><kbd>Hold R3</kbd></span>${touch?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M9 15l3-6 3 6-3-1Z"/></svg>':''}Recover<em>+${recoveryCost} s</em>`;
+  function rescueLabel(){rescue.innerHTML=`<span class="kb"><kbd>${k('recover')}</kbd></span><span class="gp"><kbd>Hold ${p('recover',labels)}</kbd></span>${touch?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M9 15l3-6 3 6-3-1Z"/></svg>':''}Recover<em>+${recoveryCost} s</em>`;labelButtons(rescue);}
+  rescueLabel();rescueReady=true;
   rescue.classList.toggle('tp',touch);
   rescue.addEventListener('click',()=>{if(state==='running')document.querySelector('#touch-drive [data-control=recover]')?.click();});
   function rescueHint(d,dt){
@@ -2120,7 +2131,7 @@ export function trialMenu(course,onReset,hooks={}){
   function previewPad(){
     const preview=get('pad-preview');
     const stick=settings.pedals==='stick';
-    preview.innerHTML=`<span>${stick?'↑':labels.RT} Gas</span><span>${stick?'↓':labels.LT} Brake</span><span>${btn('A')} Select</span><span>${btn('B')} Back</span>`;
+    preview.innerHTML=`<span>${stick?'↑':p('gas',labels)} Gas</span><span>${stick?'↓':p('brake',labels)} Brake</span><span>${btn('A')} Select</span><span>${btn('B')} Back</span>`;
     labelButtons(preview);
   }
   on('pad-done',()=>{
@@ -2331,7 +2342,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(pad&&(pad.id??'')!==padId)updateLabels(pad.id??'');
     if(timedFrame)recoveryHint(pad);
     timedFrame=false;
-    padThrottle=settings.pedals==='stick'?pad?.axes[1]<-.3:(pad?.buttons[7]?.value??0)>.2;
+    padThrottle=settings.pedals==='stick'?pad?.axes[1]<-.3:(pad?.buttons[padButton('gas')]?.value??0)>.2;
     if(!pad){heldDir=repeatDir=null;return null;}
     const begin=input.getButtonDown('CC_RIGHT'),a=input.getButtonDown('RC_BOTTOM'),b=input.getButtonDown('RC_RIGHT');
     const lb=input.getButtonDown('BUMPER_LEFT'),rb=input.getButtonDown('BUMPER_RIGHT'),view=input.getButtonDown('CC_LEFT');
@@ -2506,10 +2517,10 @@ export function trialMenu(course,onReset,hooks={}){
     get('hold').style.removeProperty('--held');
   }
   function recoveryHint(pad){
-    if(document.hidden||!pad||pad.buttons[9]?.pressed||pad.buttons[2]?.pressed){
+    if(document.hidden||!pad||pad.buttons[9]?.pressed||pad.buttons[padButton('restart')]?.pressed){
       clearHold();return;
     }
-    if(!pad.buttons[11]?.pressed){
+    if(!pad.buttons[padButton('recover')]?.pressed){
       clearHold();armedPad=pad.index;return;
     }
     if(armedPad!==pad.index){clearHold();return;}
@@ -2517,7 +2528,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(holdStart==null){
       holdStart=now;
       if(splitUntil)get('banner').toggleAttribute('data-interrupted',true);
-      el.innerHTML=`<span>R3 · Recover +${recoveryCost}<small> s</small></span>`;
+      el.innerHTML=`<span>${buttonName(padButton('recover'),labels)} · Recover +${recoveryCost}<small> s</small></span>`;
     }
     el.style.setProperty('--held',Math.min(1,(now-holdStart)/750));
   }
@@ -2550,7 +2561,7 @@ export function trialMenu(course,onReset,hooks={}){
     const pinned=driving&&(d.onEdge||d.pinGrace>0)&&d.contactThrottle>.2&&!d.contactBrake&&
       !d.handbrakeSwitch&&Math.abs(d.speed)<1&&Math.abs(d.lateral)<1&&Math.abs(d.yawRate)<.35;
     blocked=pinned?blocked+dt:0;
-    const key=blocked>=1.35&&blocked<4.35&&penUntil<=0?(padThrottle?(settings.pedals==='stick'?'↓':labels.LT):'S'):'';
+    const key=blocked>=1.35&&blocked<4.35&&penUntil<=0?(padThrottle?(settings.pedals==='stick'?'↓':buttonName(padButton('brake'),labels)):k('brake')):'';
     if(key===hint)return;
     hint=key;
     const el=get('pen');
@@ -3042,6 +3053,7 @@ export function trialMenu(course,onReset,hooks={}){
       actions=listActions('rooms').filter(el=>!el.closest('[hidden]')&&!el.disabled);
       if(!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
     },
+    relabel:()=>updateLabels(padId),
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
     enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch,
     // Another module's screen (Tools/replay-screen.js over the results and the

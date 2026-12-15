@@ -153,6 +153,24 @@ const SCENES={
     await l.page.click('#trial-open');await l.shot('main');await l.page.click('[data-page=controls]');await l.shot('controls');
     await l.context.close();
   },
+  // Rebound keys: gas on I, steer on J L; W does nothing while driving; menus keep Enter.
+  async bindings(){
+    const store={'vouliagmeni.bindings.v1':{keys:{gas:['KeyI','ArrowUp'],left:['KeyJ','ArrowLeft'],right:['KeyL','ArrowRight']}}};
+    const g=await open('bindings',{store});
+    await g.page.click('#trial-open');await g.page.click('[data-page=controls]');await g.page.click('#trial-controls');await g.shot('keys');
+    await g.key('Escape');await g.key('Escape');await g.key('Escape');
+    await g.key('Enter');await g.until(()=>document.body.dataset.trial==='running');
+    await g.page.keyboard.down('KeyW');await g.page.waitForTimeout(1500);await g.page.keyboard.up('KeyW');
+    const w=await g.state();
+    await g.page.keyboard.down('KeyI');await g.page.waitForTimeout(1500);
+    await g.page.keyboard.down('KeyJ');await g.page.waitForTimeout(500);
+    const i=await g.page.evaluate(()=>({speed:__debug.drive.speed,steer:__debug.drive.steerInput}));
+    await g.page.keyboard.up('KeyJ');await g.page.keyboard.up('KeyI');
+    console.log('W gives',w.speed,'m/s; I gives',i.speed.toFixed(1),'m/s, J steers',i.steer.toFixed(2));
+    if(!(w.speed<.5&&i.speed>3&&i.steer<0))errors.push('bindings: rebound keys did not drive as expected');
+    await g.shot('rescue',200);
+    await g.context.close();
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);

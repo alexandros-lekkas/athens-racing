@@ -22,7 +22,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
-import {GamepadWrapper,STANDARD_BUTTONS as B,STANDARD_AXES as A} from './vendor/gamepad-wrapper/index.js';
+import {GamepadWrapper,STANDARD_AXES as A} from './vendor/gamepad-wrapper/index.js';
+import {padButton as button} from './bindings.js';
 
 // The standard Gamepad API reports positions. The legends printed at
 // those positions differ, and USB adapters can hide the controller name.
@@ -32,6 +33,13 @@ const layouts={
   ps:{A:'×',B:'○',X:'□',Y:'△',RT:'R2',LT:'L2',RB:'R1',LB:'L1',Start:'Options',View:'Share'},
   generic:{A:'↓',B:'→',X:'←',Y:'↑',RT:'RT',LT:'LT',RB:'RB',LB:'LB',Start:'Start',View:'View'}
 };
+// The printed name of a standard-mapping button index for this layout.
+const POSITIONS=['A','B','X','Y','LB','RB','LT','RT','View','Start'];
+export function buttonName(index,labels){
+  if(index==null||index<0)return '—';
+  if(index<10)return labels[POSITIONS[index]];
+  return ['L3','R3','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Home'][index-10]??'#'+index;
+}
 export function padLabels(id='',choice='auto'){
   if(choice!=='auto'&&Object.hasOwn(layouts,choice))return layouts[choice];
   if(/mora[ _-]*2|nintendo|switch|joy-con|057e/i.test(id))return layouts.switch;
@@ -87,13 +95,15 @@ export function gamepadControls(pressed,settings={}) {
     const input=sample(pad);
     const stick=axis(input?.getAxis(A.THUMBSTICK_LEFT_X));
     const pedals=settings.pedals==='stick'?axis(input?.getAxis(A.THUMBSTICK_LEFT_Y)):0;
-    const gas=settings.pedals==='stick'?Math.max(0,-pedals):Math.max(0,axis(input?.getButtonValue(B.TRIGGER_RIGHT)));
-    const brake=settings.pedals==='stick'?Math.max(0,pedals):Math.max(0,axis(input?.getButtonValue(B.TRIGGER_LEFT)));
-    const handbrake=!!input?.getButton(B.RC_BOTTOM);
-    const restart=!!input?.getButton(B.RC_LEFT);
+    // Feel lane: every driving button comes from Tools/bindings.js (defaults:
+    // RT gas, LT brake, A parking brake, X restart, Y camera, LB RB paddles, R3 recover).
+    const gas=settings.pedals==='stick'?Math.max(0,-pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('gas'))));
+    const brake=settings.pedals==='stick'?Math.max(0,pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('brake'))));
+    const handbrake=!!input?.getButtonByIndex(button('handbrake'));
+    const restart=!!input?.getButtonByIndex(button('restart'));
     // Round 7 (handling): bumpers are the paddles (LB down, RB up), View
     // the selector lever, D-pad up Driving Experience Control, D-pad down DSC.
-    const shiftDown = !!pad?.buttons[4]?.pressed, shiftUp = !!pad?.buttons[5]?.pressed;
+    const shiftDown = !!pad?.buttons[button('down')]?.pressed, shiftUp = !!pad?.buttons[button('up')]?.pressed;
     const gearLever = !!pad?.buttons[8]?.pressed, modeButton = !!pad?.buttons[12]?.pressed, dscButton = !!pad?.buttons[13]?.pressed;
     const same = pad?.index === previousIndex && pad?.id === previousId;
     // R3 is separate from the look axes. Require a release in live driving
@@ -104,7 +114,7 @@ export function gamepadControls(pressed,settings={}) {
       recoveryArmed = false;
       heldSince = undefined;
     }
-    if (pad && driving && !pad.buttons[11]?.pressed) {
+    if (pad && driving && !pad.buttons[button('recover')]?.pressed) {
       recoveryArmed = true;
       heldSince = undefined;
     } else if (recoveryArmed) {
@@ -127,8 +137,8 @@ export function gamepadControls(pressed,settings={}) {
       gearLever: pressed.has('KeyG') || gearLever, modeButton: pressed.has('KeyX') || modeButton,
       dscButton: pressed.has('KeyV') || dscButton,
       active: !!(stick || gas || brake || handbrake),
-      camera: !!input?.getButtonDown(B.RC_TOP),
-      restart: !!input?.getButtonDown(B.RC_LEFT),
+      camera: !!input?.getButtonDownByIndex(button('camera')),
+      restart: !!input?.getButtonDownByIndex(button('restart')),
     };
     previousIndex = pad?.index;
     previousId = pad?.id;
