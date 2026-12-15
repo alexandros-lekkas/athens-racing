@@ -280,6 +280,35 @@ const SCENES={
       await g.context.close();
     }
   },
+  // Every racing line build (LINEVIEWS=a,b,c) on the same drive: the bot at
+  // 22 m/s, then 33 m/s at the R41 approach (braking cue), into the bend at 19,
+  // chase and cockpit, day (golden and dusk in the bend) and night.
+  async linejudge(){
+    for(const v of (process.env.LINEVIEWS||'a,b,c').split(','))for(const light of ['day','night']){
+      const g=await open(`line${v}-${light}`,{hash:'&lineview='+v,store:{'vouliagmeni.settings.v1':{line:'on',light},'vouliagmeni.lesson.v1':'1'}});
+      await g.page.click('#trial-start');
+      await g.shot('countdown',1500);
+      await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.evaluate(()=>window.bot.start('pad',22));
+      const at=async(s,label)=>{await g.until(s=>__debug.drive.s-241>=s,s,120000).catch(()=>console.log(v,light,'never reached',s));await g.shot(label,0);};
+      await at(700,'r22-cockpit');
+      await g.page.evaluate(()=>{window.bot.speed=33;});
+      await at(1150,'straight-cockpit');
+      await g.key('KeyC');await at(1210,'straight-chase');
+      await at(1290,'brake-chase');
+      await g.key('KeyC');await at(1330,'brake-cockpit');
+      await g.page.evaluate(()=>{window.bot.speed=19;});
+      await at(1400,'bend-cockpit');
+      await g.key('KeyC');await at(1430,'bend-chase');
+      if(light==='day'){
+        await g.page.evaluate(()=>__debug.game.light('golden'));await at(1470,'golden-chase');
+        await g.page.evaluate(()=>__debug.game.light('dusk'));await at(1510,'dusk-chase');
+        await g.key('KeyC');await at(1550,'dusk-cockpit');
+      }
+      await g.page.evaluate(()=>window.bot.stop());
+      await g.context.close();
+    }
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);
