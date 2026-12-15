@@ -42,7 +42,7 @@ function probe(memory){
   if(d.ready)mark('ready');
   if(d.trial)mark(d.trial);
   if(d.gate)mark('gate');
- }).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['data-ready','data-trial','data-gate']});
+ }).observe(document,{attributes:true,subtree:true,attributeFilter:['data-ready','data-trial','data-gate']});
  try{new PerformanceObserver(list=>{for(const e of list.getEntries())m.long.push([Math.round(e.startTime),Math.round(e.duration)]);}).observe({type:'longtask',buffered:true});}catch{}
  const raf=window.requestAnimationFrame.bind(window);let last=0;
  window.requestAnimationFrame=callback=>raf(t=>{
@@ -94,9 +94,9 @@ async function measure(browser,id){
  const context=await browser.newContext({viewport:{width:d.width,height:d.height},deviceScaleFactor:d.dpr,userAgent:d.ua,hasTouch:true,isMobile:true});
  const page=await context.newPage(),cdp=await context.newCDPSession(page);
  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log(id,'page error:',e.message);});
- page.on('console',m=>{const t=m.text();if(m.type()==='error'||m.type()==='warning'||/^load:|render buffer|title view ready/.test(t))console.log(id,m.type()+':',t.slice(0,400));});
+ page.on('console',m=>{const t=m.text();if(m.type()==='error'||m.type()==='warning'&&!/toNonIndexed|GPU stall/.test(t)||/^load:|render buffer|title view ready|^warm/.test(t))console.log(id,m.type()+':',t.slice(0,1500));});
  // Progress every 15 s, so a stall says where it stopped.
- const progress=setInterval(()=>page.evaluate(()=>[document.getElementById('load-stage')?.textContent,document.getElementById('load-pct')?.textContent,document.body.dataset.ready,document.body.dataset.trial,document.body.dataset.gate,Math.round(performance.now()/1000)+' s'].join(' | ')).then(x=>console.log(id,'progress',x),()=>{}),15000);
+ const progress=setInterval(()=>page.evaluate(()=>[document.getElementById('load-stage')?.textContent,document.getElementById('load-pct')?.textContent,document.body.dataset.ready,document.body.dataset.trial,document.body.dataset.gate,JSON.stringify(window.game?.count??null),window.perf?.times?.().average?.toFixed(0)+' ms/frame',Math.round(performance.now()/1000)+' s'].join(' | ')).then(x=>console.log(id,'progress',x),()=>{}),15000);
  await page.addInitScript(probe,d.memory??null);
  await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:d.cores});
  await cdp.send('Emulation.setCPUThrottlingRate',{rate:d.cpu});
