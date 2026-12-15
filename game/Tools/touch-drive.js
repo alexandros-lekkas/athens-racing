@@ -34,7 +34,7 @@ html[data-touch] body{height:100dvh;user-select:none;-webkit-user-select:none}
 html[data-touch] aside{bottom:calc(10px + env(safe-area-inset-bottom));right:50%;translate:50% 0;transform-origin:center bottom;scale:.62;pointer-events:none}
 @media(orientation:portrait),(max-width:560px){html[data-touch] aside{bottom:calc(var(--touch-pedals,170px) + 22px + env(safe-area-inset-bottom));scale:.9}}
 #touch-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#touch-drive{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;--glass:#0a0f1657;--edge:#ffffffb3;
+#touch-drive{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;--glass:#0a0f1670;--edge:#ffffffbf;
  font:italic 800 15px/1 "Barlow Condensed",sans-serif;color:#fff;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-drive,#touch-drive:is(.edit,.preview){display:block}
 #touch-drive .group{position:absolute;opacity:.8;transition:opacity .25s}

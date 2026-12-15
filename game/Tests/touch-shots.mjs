@@ -129,13 +129,6 @@ try{
  // Title-screen prompts first, before any is dismissed for the session.
  for(const [tag,w,h] of [['390x844',390,844],['390x220',390,220],['220x390',220,390]]){await size(w,h);await shot(tag+'-title');}
  await size(844,390);
- // Menus by touch, at every phone size, before the first run.
- for(const [tag,w,h] of AUDIT){
-  await size(w,h);
-  if(await centre('#touch-rotate:not([hidden])')){await measure(tag,'prompt');await tap('#touch-rotate .stay');}
-  await auditTitle(tag);
- }
- await size(844,390);
  await tap('#trial-start');
  await page.waitForFunction(()=>document.body.dataset.trial==='countdown'&&document.body.hasAttribute('data-intro'),null,{timeout:60000}).catch(()=>{});
  await wait(1200);await notch(true);await shot('844x390-countdown');await notch(false);
@@ -149,11 +142,6 @@ try{
   await drive(tag+'-drive');
   await notch(false);
   if(tag!=='1180x820')await pauseShots(tag);
- }
- // Menus left behind the prompts once dismissed, and the in-run menus at every size.
- for(const [tag,w,h] of AUDIT){
-  await size(w,h);await prompt(tag+'-audit').catch(()=>{});
-  await auditPause(tag);
  }
  // The other landscape: notch on the right (Chromium cannot rotate the insets; the outline is moved).
  await size(844,390);
@@ -183,20 +171,29 @@ try{
    if(await centre('#trial-resume'))await tap('#trial-resume');
   }
  }
- // Results: a rolling start near the line, held on the gas to the finish.
- await size(844,390);
- await page.goto(pathToFileURL(path.resolve(file)).href+'#debug&quality=low&m=10450');await page.reload();
- await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
- await wait(1500);
+ // Tap-target audit on a page that skips drawing (fast on any GPU): every menu before a run,
+ // the in-run menus, then the results after a rolling start near the line held on the gas.
+ const plain=async hash=>{await page.goto(pathToFileURL(path.resolve(file)).href+'#debug&norender&quality=low'+hash);await page.reload();
+  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});await wait(1200);};
+ await size(844,390);await plain('');
+ for(const [tag,w,h] of AUDIT){
+  await size(w,h);
+  if(await centre('#touch-rotate:not([hidden])')){await measure(tag,'prompt');await tap('#touch-rotate .stay');}
+  await auditTitle(tag);
+ }
+ await size(844,390);await tap('#trial-start');
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
+ for(const [tag,w,h] of AUDIT){await size(w,h);await auditPause(tag);}
+ await size(844,390);await plain('&m=10450');
  await tap('#trial-start');
- await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:400000});
+ await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
  const gas=await centre('[data-control=ArrowUp]');
  await touch('Start',{...gas,id:1});
  await page.waitForFunction(()=>document.body.dataset.trial==='finished',null,{timeout:120000});
  await touch('End');await wait(1500);
  for(const [tag,w,h] of AUDIT){
-  await size(w,h);await prompt(tag+'-results').catch(()=>{});
-  if(tag==='844x390'||tag==='390x844')await shot(tag+'-results');
+  await size(w,h);
+  if(await centre('#touch-rotate:not([hidden])'))await tap('#touch-rotate .stay');
   await measure(tag,'results');
  }
  writeFileSync(path.join(out,'audit.json'),JSON.stringify(audit,null,1));
