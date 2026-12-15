@@ -4,6 +4,7 @@ import {titlePose,finishPose} from './title.js';
 import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,RUNS,runById} from './modes.js';
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
+import {recordResult} from './results.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
@@ -2007,7 +2008,7 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('runs-back',leave);
   on('credits-open',()=>enter('credits','trial-credits-open'));
-  on('board-open',()=>{enter('board','trial-board-open');board.openScreen();});
+  on('board-open',()=>{enter('board','trial-board-open');board.openScreen(run.category);});
   on('board-back',leave);
   on('credits-back',leave);
   on('resume',pause);
@@ -2575,8 +2576,8 @@ export function trialMenu(course,onReset,hooks={}){
       if(!stage){bestSplits=splits;saved=write(splitKey,bestSplits)&&saved;}
       saved=write(wallKey,bestWalls)&&saved;
     }
+    const date=Date.now();
     if(!practising&&complete){
-      const date=Date.now();
       hooks.finish?.(raw,record&&!wet,pens.slice(),date,total);
       game.ghosts?.sync(best?.at(-1),bestWalls);
       history.push({date,time:total,sectors:stage?null:durationsOf(thirds).map(t=>+t.toFixed(3)),splits:stage?null:sectors.map(t=>+t.toFixed(3)),hits,impacts,contacts:drive.contacts??0,
@@ -2597,6 +2598,9 @@ export function trialMenu(course,onReset,hooks={}){
     // The summary pairs a single comparison with the earned medal.
     const strap=[],chips=[];
     const won=counts?medalFor(total):null,next=counts?nextTier(total):null;
+    // Lane 4 and anything else reads finished runs here (Tools/results.js).
+    if(!practising&&complete)recordResult(store,{run:run.id,category:run.category??'',date,time:+total.toFixed(3),counted:counts,record,
+      medal:won?.id??null,sectors:stage?null:sectors.map(t=>+t.toFixed(3)),hits:impacts,light:game.lightName?.()??settings.light});
     if(practising&&!invalid)strap.push('<span class="tag muted">Practice</span>');
     else if(invalid){
       const limit=Math.floor(budget)*RULES.penalty;
@@ -2645,11 +2649,15 @@ export function trialMenu(course,onReset,hooks={}){
     get('average').innerHTML=Math.round((index>=0?spans[index].to-spans[index].from:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
+    const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard';
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
     if(ranked&&!wet&&!stage){
       const t=ms(total),[a,b]=durationsOf(thirds).map(ms);
-      board.offer({ms:t,sectors:[a,b,t-a-b],device:touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',condition});
+      board.offer({ms:t,sectors:[a,b,t-a-b],device,condition});
     }
+    // Other runs post to their own boards (Tools/leaderboard/worker.js categories).
+    // Wet runs and Contact rooms stay off these boards too (weather and multiplayer lanes).
+    else if(ranked&&!wet&&run.category)board.offer({category:run.category,ms:ms(total),device});
     get('lights').classList.add('off');
     get('pen').classList.add('off');
     details(false);
