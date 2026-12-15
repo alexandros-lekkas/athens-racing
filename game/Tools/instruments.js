@@ -28,15 +28,17 @@ const OUTSIDE = {sunrise: '+22.5', day: '+29.5', golden: '+26.0', dusk: '+24.0',
 // it moves with the sprung shell and depth-tests against the driver and trim.
 function windshieldHUD(body) {
   const canvas = document.createElement('canvas');
-  canvas.width = 352; canvas.height = 112;
+  // Feel lane: 24 px on top hold the shift light (manual and paddle driving).
+  const TOP = 24;
+  canvas.width = 352; canvas.height = 112 + TOP;
   const g = canvas.getContext('2d');
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshBasicMaterial({map, transparent: true, depthWrite: false, toneMapped: false, fog: false});
-  const mesh = new T.Mesh(new T.PlaneGeometry(.110, .035), material);
+  const mesh = new T.Mesh(new T.PlaneGeometry(.110, .035 * canvas.height / 112), material);
   mesh.name = 'WindshieldHUD';
   // Keep the figures below the bright verge on bends and above the bonnet.
-  mesh.position.set(.32, .9965, -.381);
+  mesh.position.set(.32, .9965 + .035 * TOP / 112 / 2, -.381);
   mesh.rotation.y = -Math.PI / 2;
   mesh.userData.mirror = false;
   body.add(mesh);
@@ -60,12 +62,22 @@ function windshieldHUD(body) {
     body.worldToLocal(camera.getWorldPosition(local));
     material.opacity = (night ? 1 : .96) * (1 - T.MathUtils.smoothstep(local.distanceToSquared(eye), .01, .04));
   };
-  let speed = -1, letter, number;
+  let speed = -1, letter, number, leds = -1;
   clusterFont.then(() => { speed = -1; });
+  // Ten LEDs fill green, amber, red from 5,500 rpm to the cut (z4.js
+  // shiftLights); on the limiter they all flash. The canvas is redrawn only
+  // when the lit count or the flash changes.
+  const LED = ['#3ddc84', '#3ddc84', '#3ddc84', '#3ddc84', '#ffc233', '#ffc233', '#ffc233', '#ff3b2f', '#ff3b2f', '#ff3b2f'];
   function draw(s) {
-    if (speed === s.kmh && letter === s.gear && number === s.gearNo) return;
-    speed = s.kmh; letter = s.gear; number = s.gearNo;
+    const lit = s.shift > 0 ? (s.limiter ? (s.flash ? 11 : 0) : Math.ceil(s.shift * 10)) : -1;
+    if (speed === s.kmh && letter === s.gear && number === s.gearNo && lit === leds) return;
+    speed = s.kmh; letter = s.gear; number = s.gearNo; leds = lit;
     g.clearRect(0, 0, canvas.width, canvas.height);
+    if (lit >= 0) for (let i = 0; i < 10; i++) {
+      g.fillStyle = lit === 11 ? '#ff3b2f' : i < lit ? LED[i] : '#ffffff26';
+      g.fillRect(66 + i * 23, 4, 18, 12);
+    }
+    g.save(); g.translate(0, TOP);
     // A dark edge keeps white lane stripes and headlight
     // spill from washing out the digits. Leave the space between them clear.
     g.lineJoin = 'round';
@@ -75,6 +87,7 @@ function windshieldHUD(body) {
     // A flat stem and round bowl distinguish D from the squared speed zero.
     tabular(g, letter, 245, 86, '750 78px Inter', '#e4f7ff', 'center', true);
     tabular(g, number, 308, 86, '600 86px "Cluster Semi Condensed"', '#e4f7ff', 'center', true);
+    g.restore();
     map.needsUpdate = true;
   }
   return {draw, canvas, map};
@@ -184,7 +197,7 @@ export function instruments(body, knots, finish, opts = {}) {
   const display = centrePainter(centre.canvas, {course, routeXY, dirty: centre.dirty});
 
   // State handed to the painters, reused every update.
-  const dialState = {kmh: 0, krpm: 0, gear: 'D', gearNo: '1', sport: 0, lap: '0:00.0', clock: '00:00', range: '0', outside: '+24.0', night: true, fuel: .78, coolant: .5};
+  const dialState = {shift: 0, limiter: false, flash: false, kmh: 0, krpm: 0, gear: 'D', gearNo: '1', sport: 0, lap: '0:00.0', clock: '00:00', range: '0', outside: '+24.0', night: true, fuel: .78, coolant: .5};
   const centreState = {mode: 0, light: 'dusk', clock: '00:00', bars: 4, x: 0, y: 0, s: 0, distance: '', eta: '', track: 0, progress: 0, range: '0', outside: '+24.0', street: 'Leof. Poseidonos', limit: 50};
   const stats = {cluster: 0, clusterMap: 0, clusterMapDraws: 0, clusterDraws: 0, centre: 0, centreUploads: 0, clusterMs: 0, centreMs: 0, mode: 0, sport: 0, level: 1};
   let mode = 0;
@@ -253,6 +266,8 @@ export function instruments(body, knots, finish, opts = {}) {
         s.gearNo = NUMS[p.gear ?? (motor.gear + 1)] ?? '';
       }
       s.sport = 1; s.night = light === 'dusk' || light === 'night';
+      // Shift light (feel lane): manual and paddle driving only, flashing at 8 Hz on the cut.
+      s.shift = p.shiftLights || 0; s.limiter = !!p.limiter && s.shift > 0; s.flash = (t / 62.5 | 0) % 2 === 0;
       // The trial's clock (penalties included, Tools/trial.js) to the tenth,
       // so the cluster and the HUD agree; the drive's raw clock without it.
       clockEl ??= document.getElementById('trial-clock');

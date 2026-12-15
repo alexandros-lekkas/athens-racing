@@ -186,6 +186,23 @@ const SCENES={
     if(!(latched.speed>8&&released.speed<latched.speed-3))errors.push('access: throttle toggle did not latch and release');
     await g.context.close();
   },
+  // Manual gearbox: shift light filling, flashing on the limiter, cockpit and chase.
+  async gearbox(){
+    const g=await open('gearbox',{store:{'vouliagmeni.settings.v1':{gearbox:'manual'},'vouliagmeni.lesson.v1':'1'}});
+    await g.key('Enter');await g.until(()=>document.body.dataset.trial==='running');
+    await g.page.keyboard.down('KeyW');
+    await g.until(()=>__debug.drive.pose().rpm>6000,null,20000);await g.shot('cockpit-rising',0);
+    await g.until(()=>__debug.drive.pose().limiter,null,20000);await g.shot('cockpit-limiter',0);
+    const first=await g.page.evaluate(()=>{const p=__debug.drive.pose();return {gear:p.gear,label:p.gearLabel,rpm:p.rpm,lights:p.shiftLights};});
+    await g.key('KeyC');await g.shot('chase-limiter',100);
+    await g.key('KeyE');await g.page.waitForTimeout(800);
+    const second=await g.page.evaluate(()=>{const p=__debug.drive.pose();return {gear:p.gear,label:p.gearLabel,rpm:p.rpm};});
+    await g.shot('chase-second',0);
+    await g.page.keyboard.up('KeyW');
+    console.log('manual',JSON.stringify(first),'->',JSON.stringify(second));
+    if(!(first.gear===1&&first.label==='M1'&&second.gear===2))errors.push('gearbox: manual did not hold first and shift on E');
+    await g.context.close();
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);

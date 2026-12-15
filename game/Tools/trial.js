@@ -744,6 +744,11 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-online-pause{--slot:3}
 #trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
 #trial-skip-lesson{--slot:3}
+aside.manual .rev{opacity:1}
+aside.limit .rev{animation:shift-flash .125s steps(1) infinite}
+@keyframes shift-flash{0%{fill:var(--accent)}50%{fill:#3b4654}}
+html[data-motion] aside.limit .rev,html[data-motion] aside.limit .rev{animation:none;fill:var(--accent)}
+@media (prefers-reduced-motion:reduce){aside.limit .rev{animation:none;fill:var(--accent)}}
 #trial-pause .tower:has(#trial-skip-lesson:focus){--pause-row:3}
 #trial #trial-menu .tower #trial-online{position:absolute;bottom:6.5rem;left:24.6rem;height:7.8rem;padding:0 2.8rem;clip-path:polygon(1.54rem 0,100% 0,calc(100% - 1.54rem) 100%,0 100%);background:linear-gradient(163deg,#45586ceb,#111e30ed)}
 #trial #trial-menu .tower #trial-online:focus{background:linear-gradient(163deg,var(--accent),#bd1714 55%,#961016)}
@@ -3012,6 +3017,14 @@ export function trialMenu(course,onReset,hooks={}){
       // Rev ladder under the speed housing's top edge (Tools/player.html):
       // idle to the 7,000 rpm limit, the last three segments hot.
       const rpm=game.motor?.rpm;
+      // Feel lane: in manual (and paddle) driving the strip stays up as a shift
+      // light, and flashes on the limiter (held steady with reduced motion).
+      const aside=revs[0]?.closest('aside');
+      if(aside){
+        const manual=(p.shiftLights??0)>0||!!p.manual,limit=manual&&!!p.limiter;
+        if(aside.classList.contains('manual')!==manual)aside.classList.toggle('manual',manual);
+        if(aside.classList.contains('limit')!==limit)aside.classList.toggle('limit',limit);
+      }
       if(revs.length&&Number.isFinite(rpm)){
         const lit=Math.max(0,Math.min(revs.length,Math.round((rpm-700)/6300*revs.length)));
         if(lit!==litRevs){litRevs=lit;gearText.parentElement.classList.toggle('shift',rpm>=5600);revs.forEach((r,i)=>{r.classList.toggle('on',i<lit&&i<revs.length-3);r.classList.toggle('hot',i<lit&&i>=revs.length-3);});}
