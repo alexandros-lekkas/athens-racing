@@ -143,6 +143,7 @@ check('rotate prompt and small viewports',()=>{
   const base={screenShort:390,devicePortrait:true,embed:false,fullscreen:false,canFullscreen:false,dismissed:false};
   assert.deepEqual(orientState({...base,W:390,H:844}),{kind:'portrait',rotate:true,full:false});
   assert.equal(orientState({...base,W:844,H:390,devicePortrait:false}),null);
+  assert.equal(orientState({...base,W:390,H:844,devicePortrait:false}).rotate,true,'an upright viewport always gains from turning');
   assert.equal(orientState({...base,W:667,H:375,devicePortrait:false}),null);
   assert.equal(orientState({...base,W:568,H:320,devicePortrait:false}),null);
   assert.equal(orientState({...base,W:820,H:1180,screenShort:820}),null,'tablets never see it');

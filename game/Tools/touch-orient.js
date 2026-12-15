@@ -32,7 +32,8 @@ export function orientState({W,H,screenShort,devicePortrait,embed,fullscreen,can
   // Dismissed for the session: everything (true) or one kind (a Set of kinds).
   if(dismissed===true||dismissed?.has?.(kind))return null;
   return {kind,
-    rotate:phone&&devicePortrait,
+    // An upright viewport on a phone always gains from turning; a small card only if the phone is upright.
+    rotate:phone&&(portrait||devicePortrait),
     full:!fullscreen&&(canFullscreen||embed)};
 }
 

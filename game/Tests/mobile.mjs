@@ -119,6 +119,8 @@ try{
   assert.equal((await state()).held,0);
   for(const [width,height] of [[390,844],[844,390]]){
    await size(width,height);
+   // A fresh page: upright gets the prompt again, over the results.
+   if(width<height){await page.locator('#touch-rotate').waitFor({timeout:3000});await tap('#touch-rotate .stay');}
    await shot('finish-'+width);assert.equal((await state()).state,'finished');
    assert.ok(await page.locator('#trial-post').isHidden(),'no name field without the leaderboard API (Tests/leaderboard.mjs covers it)');
    const details=page.locator('#trial-details');
