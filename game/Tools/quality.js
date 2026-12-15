@@ -1,3 +1,4 @@
+import {capStartTier} from './device-class.js';
 import * as T from 'three';
 import {PROP_BANDS} from './props.js';
 
@@ -409,7 +410,11 @@ export function gpuFamily(gpu){
  if(m)return m[1]?'Apple M'+m[1]:m[2]?'RTX '+m[2]+'0':m[3]?'GTX '+m[3]:m[4]?'RX '+m[4]+'000':'Adreno '+m[5]+'00';
  return ['Apple','Intel','Mali','GeForce','Radeon','PowerVR','Adreno','NVIDIA'].find(n=>gpu.toLowerCase().includes(n.toLowerCase()))??'unknown';
 }
+// Mobile lane: phones and tablets start no higher than their cap (Tools/device-class.js).
 export function guessTier(gpu,software,dpr=globalThis.devicePixelRatio??1){
+ return capStartTier(guessFromGpu(gpu,software,dpr));
+}
+function guessFromGpu(gpu,software,dpr){
  if(software)return ['low','software renderer'];
  // iPhones can report the same Apple GPU string as a Mac.
  const nav=globalThis.navigator;
