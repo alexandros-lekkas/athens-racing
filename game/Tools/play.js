@@ -1203,7 +1203,7 @@ async function play(){
   p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
    paused:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
    throttle:p.finished?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw)};
-  p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;p.touching=drive.onEdge||drive.inContact;
+  p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
   if(!motor.data)amb.update(p,dt,p.environment); // #synth comparison only. UI stays on amb.ui.
   // Stepped previews only advance the simulation by up to 100 ms per frame.

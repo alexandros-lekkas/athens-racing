@@ -27,13 +27,13 @@ import {SIGNAL, STREET} from './course-street.js';
 //    grade    [rod shift, rod knee (linear luminance), lamp saturation]
 export const presets = {
   dusk: {
-    name: 'dusk', direction: [.77,-.075,.63], light: [.77,.2,.63], direct: 0xffa8a0, power: .05, daylight: 0,
-    sky: [.05,.058,.097], bounce: .25, envDiffuse: 1, environment: .75, matte: .55,
-    tint: [.97,.98,1.04], chroma: .75, beams: 1, lamps: 1, cabin: .18,
-    fog: 0x2c3450, density: .00355, islands: 0x3b3d4a, haze: .00007, exposure: 2.6,
-    twilight: {dark: 1, zenith: [.0085,.018,.06], horizon: [.036,.039,.07], band: .55, width: .045,
-      bandColour: [1,.4,.12], stars: .35, moon: 0, halo: 0, sea: .3, seaSky: [.05,.06,.1], seaSun: 0,
-      glint: [0,0,0], clouds: .9, grade: [.3,.025,0]}
+    name: 'dusk', direction: [.77,-.045,.63], light: [.77,.18,.63], direct: 0xffb182, power: .32, daylight: 0,
+    sky: [.105,.133,.215], bounce: .38, envDiffuse: .75, environment: .82, matte: .57,
+    tint: [1,.99,1.03], chroma: .54, beams: .78, lamps: .82, cabin: .16,
+    fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 2.15,
+    twilight: {dark: 1, zenith: [.012,.037,.113], horizon: [.115,.095,.151], band: .85, width: .102,
+      bandColour: [1,.34,.165], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
+      glint: [0,0,0], clouds: .72, grade: [.14,.025,0]}
   },
   night: {
     name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .13, daylight: 0,
@@ -69,7 +69,7 @@ vec3 twilight( float h, float facing ) {
   float e = max( h, 0. );
   vec3 color = mix( night[ ${S+2} ].rgb, night[ ${S+1} ].rgb, pow( smoothstep( 0., .75, e ), .6 ) );
   float toward = pow( facing, 1.6 );
-  // A thin warm band over the set sun, rose and violet above it.
+  // The warm band over the set sun, rose and violet above it.
   color += night[ ${S+1} ].w*night[ ${S+3} ].rgb*exp( -e/night[ ${S+2} ].w )*( .06 + .94*toward );
   color += night[ ${S+1} ].w*vec3( .09, .05, .1 )*exp( -e/( 5.*night[ ${S+2} ].w ) )*toward;
   return color;

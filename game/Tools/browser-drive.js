@@ -193,7 +193,7 @@ export class Drive {
     if (!this.world || !R) return {groundRoll:0, groundPitch:0, groundLift:0, wheelLift:null, impact:null, shake:0};
     return {groundRoll:-R.r, groundPitch:R.p, groundLift:R.z, wheelLift:R.lift, impact:this.impact, shake:this.shake,
       surface:R.surf, kerbs:this.kerbs, hits:this.hits, knocked:this.knocked,
-      damage:this.damage, rub:this.damage?.rub ?? 0, stuck:this.stuckTime ?? 0, edge:this.onEdge ? this.edgeKind : ''};
+      damage:this.damage, rub:this.damage?.rub ?? 0, stuck:this.stuckTime ?? 0, touching:this.inContact, edge:this.onEdge ? this.edgeKind : ''};
   }
 
   tick(dt, controls = {}) {

@@ -11,7 +11,7 @@
 //
 // Built once by Tools/colliders.js from what the world modules place, or by
 // hand in Tests/contact.mjs. Nothing here allocates per simulation step.
-import {edgeContact,tune} from './rear-drive.js';
+import {tune} from './rear-drive.js';
 import {Z4} from './z4.js';
 
 const G=9.81;
@@ -76,7 +76,7 @@ export const KINDS={
 // the crumple), Coulomb friction along it, so the speed a hit takes grows
 // with the angle and a car leaning on one scrapes to a stop.
 export const EDGES=[
-  {name:'bank',   e:.02,mu:.6, sound:'wall'},
+  {name:'bank',   e:.04,mu:.32, sound:'wall'},
   {name:'rail',   e:.15,  mu:.45,sound:'wall'},
   {name:'wall',   e:.03,mu:.5, sound:'wall'},
   {name:'seawall',e:.03,mu:.5, sound:'wall'},
@@ -116,7 +116,7 @@ export const MARK={scrape:1,railScrape:2,dirt:3,railDent:4,kerb:5,skid:6,stain:7
 const SURFACE_INDEX=Object.fromEntries(SURFACES.map((s,i)=>[s.name,i]));
 const BUCKET=4;
 
-// Kerb mounting rules (see wheelKerb). A wheel climbs a step of height h if
+// Low rolled edges up to 55 mm are traversable. A wheel climbs a taller step if
 // it meets the face at more than `angle[0] + angle[1]·h` rad, or with more
 // than `speed`·√(2gh) m/s into it; slower, at a shallower angle, the tyre's
 // shoulder rides along the face. Above `impact` m/s into a full kerb
@@ -213,11 +213,26 @@ export class ContactWorld{
     this.sideKind=a[2];
     return a[1]+(b[1]-a[1])*(s-a[0])/(b[0]-a[0]);
   }
+  // Taper the run-out before a narrowing instead of presenting a square
+  // end at each terrain sample. Only trim the open side, never extend it
+  // past the measured terrain. Apply before installing any solid rails.
+  smoothBanks(){
+    const delta=Math.min(END_STEP-.05,.27*this.step2);
+    for(const L of this.limit){
+      for(let i=1;i<this.n;i++)L[i]=Math.min(L[i],L[i-1]+delta);
+      for(let i=this.n-2;i>=0;i--)L[i]=Math.min(L[i],L[i+1]+delta);
+    }
+  }
   sideLimit(k,s,i){
     const points=this.sliceRail;
     if(k&&points&&s>=points[0][0]&&s<=points[points.length-1][0])return this.sliceLimit(s);
     this.sideKind=this.limitKind[k][i];
-    return this.limit[k][i];
+    const L=this.limit[k];
+    if(this.sideKind===0){
+      const t=s/this.step2-i,j=i+Math.sign(t);
+      if(this.limitKind[k][j]===0)return L[i]+Math.abs(t)*(L[j]-L[i]);
+    }
+    return L[i];
   }
   // At a bend in the boundary both corners can clear the steel while
   // the door between them clips the tip. Test the other polygon's vertices
@@ -419,10 +434,10 @@ export class ContactWorld{
     if(D){D.zone.fill(0);D.lamp.fill(0);D.mirror.fill(0);D.crack.fill(0);D.wobble.fill(0);D.loose=D.drivetrain=D.bonnet=D.steam=D.rub=0;D.reset++;}
   }
   // Record a contact for sound, effects and the camera: the strongest in a step wins.
-  impact(car,kind,dv,x,y,z){
+  impact(car,kind,dv,x,y,z,material=kind){
     const I=car.impact,strength=clamp(dv/12,0,1);
-    if(I.age<.05&&strength<=I.strength)return;
-    I.id++;I.kind=kind;I.strength=strength;I.dv=dv;I.x=x;I.y=y;I.z=z;I.age=0;
+    if(I.age<.05&&dv<=I.dv)return;
+    I.id++;I.material=material;I.kind=kind;I.strength=strength;I.dv=dv;I.x=x;I.y=y;I.z=z;I.age=0;
     car.shake=Math.max(car.shake,clamp(dv/10,0,1));
   }
   event(body,vx,vy,vz,spin,strength,x,y){
@@ -838,7 +853,7 @@ export class ContactWorld{
     if(j>0||Math.abs(jt)>0){
       this.stats.hits++;
       const K=KINDS[b.kind];
-      if(fresh||dv>.3)this.impact(car,K.sound,dv,C.px,C.py,z);
+      if(fresh||dv>.3)this.impact(car,K.sound,dv,C.px,C.py,z,b.kind);
       if(broke){
         b.down=true;this.stats.breaks++;car.knocked++;
         // The thing takes the car's velocity at the point, a little more,
@@ -1004,7 +1019,7 @@ export class ContactWorld{
       const f=this.frame(car.s);
       const ln=Math.hypot(1,g);
       // Normal pushing the car back onto the road, in road (along, across) terms, then world.
-      const na=end?-end:side*g/ln,nu=end?0:-side/ln;
+      const na=end?-end:g/ln,nu=end?0:-side/ln;
       const nx=na*f.tx-nu*f.ty,ny=na*f.ty+nu*f.tx;
       // The deepest corner, in the world.
       const yaw=Math.atan2(f.ty,f.tx)+car.relativeYaw,cy=Math.cos(yaw),sy=Math.sin(yaw);
@@ -1019,7 +1034,7 @@ export class ContactWorld{
       if(!end)car.offset-=side*worst;
       if(fresh)car.contacts=(car.contacts||0)+1;
       const px=x1+rx,py=y1+ry;
-      if(fresh||dv>.6)this.impact(car,E.sound,dv+(fresh?.6:0),px,py,f.z+.4);
+      if(fresh||dv>.6)this.impact(car,E.sound,dv,px,py,f.z+.4,E.name);
       if(fresh&&dv>HARD)this.scoreEdge(car,side);
       this.hardHit(car,dv,wx,wy,nx,ny,cy,sy,E.name,px,py,fresh);
       this.edgeCharge(car,v0);
@@ -1287,7 +1302,7 @@ export class ContactWorld{
     const angle=Math.atan2(Math.max(0,vIn),Math.abs(vAlong));
     const v=Math.hypot(vIn,vAlong);
     const need=K.speed*Math.sqrt(2*G*h);
-    const up=vIn>0&&(v>K.road&&vIn>K.into&&h<K.tall||angle>K.angle[0]+K.angle[1]*h||vIn>need||v<K.park[0]&&vIn>.15&&angle>K.park[1]);
+    const up=vIn>0&&(h<=.055||v>K.road&&vIn>K.into&&h<K.tall||angle>K.angle[0]+K.angle[1]*h||vIn>need||v<K.park[0]&&vIn>.15&&angle>K.park[1]);
     const nx=-f.ty*side,ny=f.tx*side;  // outwards across the road
     const m=CAR.mass,I=m*tune.inertia;
     const cy=Math.cos(yaw),sy=Math.sin(yaw);

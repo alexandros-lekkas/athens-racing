@@ -7,6 +7,10 @@
 
 ## Fixed
 
+- Open verges taper before banks. The left and right shoulders now deflect the car consistently.
+- Contact sounds distinguish soil, light objects, scrapes and hard impacts.
+- Dusk has more ambient light and streetlight halos sit at the lens.
+
 - The checkout follows staging with normal Git commands. The reviewer account now matches the GitHub repository owner.
 - CI installs Chromium before building the scenery and runs on staging without deploying.
 - Multiplayer uses compact binary position updates. Hosted pages share content-hashed game assets across visits.

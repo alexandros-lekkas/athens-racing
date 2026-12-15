@@ -140,7 +140,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
       world.surface[k][i]=['asphalt','kerb','paving','gravel','sand','grass'].indexOf(SURFACE_OF[surface.code]??'gravel');
       // The bank: march out until the ground leaves the road's level.
       const top=points[i][2],town=s>=3964&&s<5545;
-      let L=w+.48,most=w+.48+(town?9:5);
+      let L=w+.48,most=w+.48+(town?9:8);
       for(let u=w+.98;u<=most;u+=.5){
         const [gx,gy]=at(s,side*u),g=groundAt(gx,gy);
         if(!(g>-.5)||Math.abs(g-(top-.09))>.55)break;
@@ -161,11 +161,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
     const i=world.index(s),k=b.side>0?1:0;
     world.kerbH[k][i]=0;world.verge[k][i]=0;world.surface[k][i]=0;
   }
-  // Smooth the banks (no notches a corner can catch in).
-  for(let k=0;k<2;k++){
-    const L=world.limit[k],c=Float32Array.from(L);
-    for(let i=1;i<n-1;i++)L[i]=Math.min(c[i-1],c[i],c[i+1])+.0;
-  }
+  world.smoothBanks();
   // Guard rails: the rail face, where the beam stands full height.
   for(const run of CR.runs||[]){
     const [lo,hi]=run;

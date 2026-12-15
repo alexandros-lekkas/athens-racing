@@ -162,8 +162,6 @@ export class WorldSound {
     for (const source of this.active) source.stop();
     this.active.clear();
     this.hit = this.charge = this.barking = 0; this.popping = false;
-    this.edge = false;
-    this.previousSpeed = null;
     this.wall.reset();
     this.body.reset();
     this.nextKerb = this.nextProp = this.nextVent = this.nextPass = 0;
@@ -223,16 +221,39 @@ export class WorldSound {
     } else source.start(at);
   }
 
-  crunch(wall, dv, edge, rate, side) {
-    const m = this.motor;
-    if (!(wall ? this.wall : this.body).strike(m.now,dv,wall ? .2 : .3)) return;
-    // Keep fast glancing strikes when a kerb has already taken the load.
-    const rail = wall && edge==='rail' ? .62*ramp(m.v,17,25)*ramp(dv,.25,.68) : 0;
-    const level = Math.min(1,.07+.105*dv+.16*ramp(dv,1,4)+rail);
-    this.shot('crunch','contact',level,rate,side);
-    // At quiet settings the master compressor backs off. Taper the
-    // extra body layer too so it doesn't dominate the quieter recording.
-    if (dv>2) this.playSample('pulse','contact',3.2*m.volume*ramp(dv,2,5.4),rate,0,0);
+  contact(I, edge, side) {
+    const m=this.motor, kind=I.kind, material=I.material||kind;
+    const dv=I.dv, rate=.94+.03*(I.id%5);
+    const soft=material==='bank'||material==='shrub';
+    if(kind==='kerb'||soft){
+      // A tyre over a lip or a bumper in soil. Keep the short, low-passed
+      // thump separate from the long metal folding recording.
+      if(dv<.3||m.now<this.nextKerb)return;
+      this.nextKerb=m.now+.13;
+      this.shot('kerbHit','contact',.06+.42*ramp(dv,.3,6),rate*(soft?.74:1),side);
+      if(soft&&dv>2)this.playSample('pulse','contact',.65*ramp(dv,2,8),.85,side,0);
+      return;
+    }
+    if(kind==='post'||kind==='bollard'||kind==='plastic'){
+      if(m.now<this.nextProp||dv<=0)return;
+      this.nextProp=m.now+.12;
+      // A loose prop absorbs very little momentum, even when sent flying.
+      const metal=kind==='post';
+      this.shot(metal?'post':'plastic','contact',.09+.31*ramp(m.v,1,24)+.16*ramp(dv,0,3),
+        rate*(metal?.79:1.05),side);
+      if(dv<3)return;
+    }
+    const wall=kind==='wall';
+    if(!(wall?this.wall:this.body).strike(m.now,dv,.35))return;
+    const rail=material==='rail'||(!I.material&&edge==='rail');
+    const body=kind==='car'||kind==='glass';
+    // Tangential speed belongs to the scrape loop. A grazing contact
+    // should not sound like a high-energy collision at motorway speed.
+    if(dv<3||kind==='tree')
+      this.shot(rail?'post':'kerbHit','contact',.07+.29*ramp(dv,.35,3),rate*(rail?.68:.88),side);
+    const crush=ramp(dv,body?1.2:2.4,body?7:10);
+    if(crush>0)this.shot('crunch','contact',(.27+.55*crush)*(kind==='tree'?.57:1),rate,side);
+    if(dv>1)this.playSample('pulse','contact',1.15*m.volume*ramp(dv,1,7),rate,side,0);
   }
 
   set(voice, level, rate, pan) {
@@ -348,48 +369,19 @@ export class WorldSound {
     if (m.bark && !this.barking) this.shot('pop','crackle',.17*m.bark,1.38,0);
     this.barking = m.bark;
 
-    const I = p.impact, side = Math.sign(p.offset||0)*.51;
-    const edge = p.edge ?? (p.touching && I?.kind==='wall');
-    const scrape = Math.max(p.scrape||0, edge ? .26 : 0);
-    // Slow the recorded metal rasp under pressure. Keep a little texture
-    // through gaps between solver impulses, then let the gain slot release.
-    const pressure = Math.sqrt(unit(scrape));
-    this.set(a.scrape,(.43+.09*speed)*moving*pressure,.78+.75*speed-.18*pressure,side);
-    const rubbing = !!(p.touching || p.edge || scrape > .04);
-    this.wall.update(m.now, rubbing);
-    this.body.update(m.now, rubbing);
-    const fresh = edge && !this.edge;
-    this.edge = !!edge;
-    const event = I && I.id!==this.hit && I.age<.25;
-    if (event) {
-      this.hit = I.id;
-      const kind = I.kind, strength = unit(I.dv/12);
-      const name = kind==='post' ? 'post' : kind==='kerb' ? 'kerbHit' : kind==='bollard'||kind==='plastic' ? 'plastic' : 'crunch';
-      const rate = (name==='post' ? .64 : .93)+.04*(I.id%5);
-      if (name === 'crunch') {
-        // ContactWorld adds .6 m/s to report a fresh edge even at rest.
-        const wall = kind==='wall';
-        const dv = wall && fresh ? I.dv-.6 : I.dv;
-        this.crunch(wall, dv, edge, rate, side);
-      } else if (kind === 'kerb') {
-        if (I.dv>=.3 && (m.now>=this.nextKerb || strength>.65)) {
-          this.nextKerb = m.now + .14;
-          this.shot(name,'contact',.24+.47*Math.max(speed,strength),rate,side);
-        }
-      } else if (m.now>=this.nextProp || strength>.65) {
-        // Light breakables transfer very little speed even when knocked down.
-        this.nextProp = m.now + .14;
-        this.shot(name,'contact',.24+.47*Math.max(speed,strength),rate,side);
-      }
+    const I=p.impact, edge=p.edge, side=Math.sign(p.offset||0)*.51;
+    const scrape=Math.sqrt(unit(p.scrape||0));
+    const metal=edge==='rail';
+    const rub = edge === "bank" ? 0 : metal ? .34 : (edge || p.touching) ? .14 : 0;
+    this.set(a.scrape,rub*moving*scrape,.77+.52*speed-.13*scrape,side);
+    this.wall.update(m.now,!!edge);
+    this.body.update(m.now,!!p.touching);
+    if(I&&I.id!==this.hit&&I.age<.25){
+      this.hit=I.id;
+      // The hit can be on the left of a car in the right lane.
+      const across=(I.y-p.y)*Math.cos(p.yaw)-(I.x-p.x)*Math.sin(p.yaw);
+      this.contact(I,edge,Number.isFinite(across)?Math.max(-.65,Math.min(.65,across*.6)):side);
     }
-    // A larger kerb report can hide a wall for 50 ms. Only infer a blow
-    // on edge entry, from the change in the car's planar velocity.
-    if (fresh && I?.kind==='kerb' && I.age<.07 && this.previousSpeed!=null) {
-      const dv = Math.hypot(p.speed-this.previousSpeed,(p.lateral||0)-this.previousLateral);
-      if (dv>=.2) this.crunch(true,Math.min(dv,I.dv),edge,1,side);
-    }
-    this.previousSpeed = p.speed;
-    this.previousLateral = p.lateral||0;
 
     const env = p.environment || empty;
     const town = env.town||0, sideSea = env.seaSide??1;

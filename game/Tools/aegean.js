@@ -1204,8 +1204,8 @@ const water = `
     // sky above the horizon and keep grazing water short of a mirror.
     float incidence = min(1.,sqrt(pow(clamp(-dot(d,n),0.,1.),2.) + 6.*variance));
     float mirror = .02 + .98*pow(1.-incidence,5.);
-    // The dusk horizon band falls off over .045 in sine elevation.
-    // Sample about two band widths up at grazing incidence so small
+    // Filter about .09 in sine elevation at the dusk horizon.
+    // Sample above the horizon at grazing incidence so small
     // normal changes cannot switch a whole facet from blue to salmon.
     // Keep the actual slope variance for Fresnel and glitter below.
     // Average the facet with the mean water plane for the broad

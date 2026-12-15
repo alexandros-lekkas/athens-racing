@@ -275,7 +275,7 @@ function lampGlow(heads) {
   const group = new T.Group();
   group.name = 'Street lamp glow';
   if (!heads.length) return group;
-  const head = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial({color: new T.Color(5.5,3.9,2.2)}), heads.length);
+  const head = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial({color: new T.Color(3.2,2.25,1.28)}), heads.length);
   head.name = 'Street lamp heads';
   const halo = new T.InstancedMesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -286,17 +286,20 @@ function lampGlow(heads) {
         spot = position.xy;
         vec4 centre = viewMatrix*modelMatrix*vec4( instanceMatrix[3].xyz, 1. );
         float range = -centre.z;
-        // Grow slowly with range so distant lamps stay a point of light.
-        centre.xy += position.xy*( .5 + .006*range );
-        fade = 1. - smoothstep( 900., 2200., range );
+        // A small diffuser under the housing, fading with the lamp LOD.
+        centre.xy += position.xy*vec2(.36,.24)*(1. + .011*range);
+        fade = smoothstep(0., .055, (instanceMatrix[3].y-cameraPosition.y)/max(range, .01))
+             * (1. - smoothstep(100., 550., range));
         gl_Position = projectionMatrix*centre;
       }`,
     fragmentShader: `
       uniform float strength; varying vec2 spot; varying float fade;
       void main() {
         float r2 = dot( spot, spot );
-        float glow = exp( -12.*r2 ) + .3*exp( -3.5*r2 );
-        gl_FragColor = vec4( vec3( 1., .66, .36 )*glow*strength*fade*.45, 1. );
+        // Attenuate with alpha after colour conversion. Applying the falloff
+        // before sRGB conversion used to brighten the entire billboard.
+        float glow = (.44*exp(-18.*r2) + .095*exp(-4.*r2))*(1.-smoothstep(.55,1.,r2));
+        gl_FragColor = vec4(vec3(1.,.69,.39),glow*strength*fade);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -308,7 +311,7 @@ function lampGlow(heads) {
     s.set(h.scale.x*1.04, .03, h.scale.z*1.03);
     p.copy(h.position); p.y -= .012;
     head.setMatrixAt(i, m.compose(p, h.quaternion, s));
-    p.y -= .08;
+    p.y -= .018;
     halo.setMatrixAt(i, m.makeTranslation(p));
   });
   for (const mesh of [head, halo]) {
