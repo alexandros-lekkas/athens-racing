@@ -591,6 +591,17 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-results.expanded #trial-walls-box:has(em:empty){display:none}
 #trial-results.expanded #trial-recovery-box,#trial-results.expanded #trial-walls-box{display:flex;align-items:baseline;margin:0}
 #trial-results.expanded .facts em:not(:empty)::after{content:"s";margin-left:.45rem;font:600 2.45rem/1 var(--display);text-transform:none}
+/* Details: one row per landmark sector, its colour on the chip and the gap. */
+#trial-results.expanded{--action-top:34rem}
+#trial-results #trial-table{top:9.6rem;flex-direction:column;gap:.5rem}
+#trial-results #trial-table>div{width:auto;display:grid;grid-template-columns:4.8rem 14.5rem 13rem 9rem;align-items:baseline}
+#trial-results #trial-table :is(.chip,span,b,em){grid-row:1;height:auto;padding:0}
+#trial-results #trial-table .chip{grid-column:1;font-size:2.9rem}
+#trial-results #trial-table span{grid-column:2;font:600 2.2rem/1 var(--face);letter-spacing:.02em;color:#c7d4e4}
+#trial-results #trial-table b{grid-column:3;justify-self:end}
+#trial-results #trial-table em{grid-column:4;display:block;justify-self:end;font-size:2.5rem;color:var(--soft)}
+#trial-results #trial-table :is(.chip,em).purple{color:var(--purple)}#trial-results #trial-table :is(.chip,em).ahead{color:var(--ahead)}#trial-results #trial-table :is(.chip,em).behind{color:var(--behind)}
+#trial-results.expanded .facts{top:29rem}
 /* Start the award when the time settles, independent of CSS playback during the count. */
 #trial-results.rolling #trial-verdict :is(.tag.ahead,.medal i){animation:none}
 #trial-results:not(.rolling) #trial-verdict .tag.ahead{animation:trial-best-arrive .24s var(--out) both}
@@ -2554,7 +2565,7 @@ export function trialMenu(course,onReset,hooks={}){
     get('table').innerHTML=sectors.map((t,i)=>{
       if(!Number.isFinite(t))return '';
       const diff=compared[i].diff==null?'':signed(compared[i].diff);
-      return `<div><i class="chip ${tones[i]}">S${i+1}</i><b>${formatTime(t)}</b><em class="${tones[i]}">${diff}</em></div>`;
+      return `<div><i class="chip ${tones[i]}">S${i+1}</i><span>${spans[i].name}</span><b>${formatTime(t)}</b><em class="${tones[i]}">${diff}</em></div>`;
     }).join('');
     // A late practice start can reach the line with no timed sectors.
     get('details').hidden=!pen&&!get('table').childElementCount;
