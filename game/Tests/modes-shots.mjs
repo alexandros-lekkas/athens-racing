@@ -64,6 +64,7 @@ if(drive){
   await jump(gates[i]-20,lose[i]);
   await p.waitForFunction(()=>!document.querySelector('#trial-banner').classList.contains('off'),null,{timeout:60000});
   await shot('split'+(i+1));
+  log('banner',JSON.stringify(await p.evaluate(()=>{const r=document.querySelector('#trial-banner').getBoundingClientRect();return {x:Math.round(r.x),w:Math.round(r.width),text:document.querySelector('#trial-banner').textContent};})));
   await p.waitForFunction(()=>document.querySelector('#trial-banner').classList.contains('off'),null,{timeout:60000});
  }
  await jump(await p.evaluate(()=>course.finish-30),lose[3]);
