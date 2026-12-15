@@ -48,6 +48,7 @@ import {courseStreet,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
 import {holdManual} from './gearbox.js';
 import {installKeyboard} from './bindings.js';
+import {installControls} from './controls.js';
 import {throttleToggle,access} from './access.js';
 // Rebound keys become the game's own before any listener below sees them.
 installKeyboard();
@@ -1004,6 +1005,7 @@ async function play(){
  });
  if(window.__debug)window.__debug.game=trial.game;
  const touchPad=touchDrive(driver,trial);
+ installControls(trial); // feel lane: Settings › Controls › Buttons
  // Mobile lane: a lost WebGL context pauses the run and recovers (Tools/context-guard.js).
  contextGuard({canvas:renderer.domElement,trial,refresh:()=>{probeDue=true;lastMirror=lastSide=-Infinity;renderer.shadowMap.needsUpdate=true;}});
  // Mobile lane: the second visit starts from disk and solo play works offline (Tools/offline.js).
