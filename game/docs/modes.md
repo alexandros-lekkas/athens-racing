@@ -20,7 +20,7 @@ The full run is split at landmarks you can see from the car:
 - 5375 m: Varkiza's signalised crossroads, where the dual carriageway starts.
 - 7600 m: the end of the Ribas median, after the Ribas junction.
 
-At each gate the split shows the sector in its colour. Purple is a best sector, green is quicker than your last run and amber is slower. Next comes the gap to your best run and, when you race another ghost, the gap to that ghost. The results' Details list each sector with its gap. The leaderboard still receives the three equal thirds it has always stored.
+At each gate the split shows the sector in its colour. Purple is a best sector, green is quicker than your last run and amber is slower. Next comes the gap to your best run at that point; on a first run, the gap to the ghost you race (with its medal), or else the sector's time. The plate under the clock keeps the live gap to the ghost. The results' Details list each sector with its gap. The leaderboard still receives the three equal thirds it has always stored.
 
 ## Stages
 

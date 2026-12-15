@@ -1405,6 +1405,10 @@ export function trialMenu(course,onReset,hooks={}){
     bestWalls=read(wallKey,v=>Array.isArray(v)&&v.every(Number.isFinite))??[];
     history=readHistory();
     shownHistory=null;
+    // Only today's challenge keeps records: earlier days' go.
+    if(run.store?.startsWith('daily-'))try{
+      for(let i=store.length;i--;){const k=store.key(i);if(/^vouliagmeni\.\w+\.daily-/.test(k)&&!k.includes(run.store))store.removeItem(k);}
+    }catch{}
   }
   // A hand-edited or older entry keeps only the fields that read back.
   const readHistory=()=>(read(historyKey,v=>Array.isArray(v))??[]).filter(r=>r&&Number.isFinite(r.time)&&Number.isFinite(r.date)).map(r=>({
@@ -1419,23 +1423,30 @@ export function trialMenu(course,onReset,hooks={}){
   const home=course.reversed?{...REVERSE_RUN,from:course.start,to:course.finish}:COURSE_RUN;
   if(course.reversed)ghosts?.use?.(home);
   loadRun(home);
+  if(course.reversed)renderHead();
   // Lane modes: drive the full course or a stage (Tools/modes.js runById).
   game.useRun=runId=>{
     const next=runById(runId);
     if(!next||game.rooms?.active)return false;
     session?.use?.(next);
     ghosts?.use?.(next);
-    const lit=run.light;
-    loadRun(next);
-    if(run.light)game.light?.(run.light);
-    else if(lit)game.light?.(settings.light);
+    switchRun(next);
     renderHead();
     if(visible()==='menu')renderTitle();
     return true;
   };
   game.run=()=>run;
+  // The day's challenge brings its light; leaving it restores the player's.
+  function switchRun(next){
+    const lit=run.light;
+    loadRun(next);
+    if(run.light)game.light?.(run.light);
+    else if(lit)game.light?.(settings.light);
+  }
   // A mode chosen across a reload (#run=, from the reverse page) is chosen again.
-  {const want=params.get('run');if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
+  {const want=params.get('run');
+   if(want){params.delete('run');globalThis.history.replaceState?.(null,'',location.pathname+location.search+(params.size?'#'+params.toString().replace(/=(?=&|$)/g,''):''));}
+   if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
   // A stored target that does not parse is dropped (it would block nothing,
   // but it would show as an error the player never typed).
   let goal=null;
@@ -1745,7 +1756,7 @@ export function trialMenu(course,onReset,hooks={}){
     const list=[...RUNS.filter(r=>!r.drift),dailyRun(),{...REVERSE_RUN,from:0,to:10307},...RUNS.filter(r=>r.drift)];
     return list.map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
-      const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+id:`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
+      const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+(course.forwardCourse?.id??id):`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
       const t=saved?.at(-1)??null,list=r.drift?[]:mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
       const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
       const i=won?list.indexOf(won):list.length;
@@ -1766,11 +1777,12 @@ export function trialMenu(course,onReset,hooks={}){
   function renderTitle(){
     const facts=[];
     if(practice)facts.push('<div><b>Practice</b>Not counted</div>');
+    else if(run.drift){if(best)facts.push(`<div><b id="trial-best">${formatPoints(best[0])}</b>Best${icon('flag')}</div>`);}
     else{
       const next=nextTier(best?.at(-1)),won=medalFor(best?.at(-1));
       if(best)facts.push(`<div><b id="trial-best">${formatTime(best.at(-1))}</b>Best${won&&!next?medal(won):won?disc(won):icon('flag')}</div>`);
       if(next&&!best)facts.push(`<div><b>${shortTime(next.time)}</b>${medal(next)}</div>`);
-      if(goal&&(best||goal!==next?.time))facts.push(`<div><b>${shortTime(goal)}</b>Target${icon('target')}</div>`);
+      if(goal&&run.id==='full'&&(best||goal!==next?.time))facts.push(`<div><b>${shortTime(goal)}</b>Target${icon('target')}</div>`);
       // A shared run from a link (Tools/ghost-race.js) is the ghost to beat.
       if(ghosts?.pinned?.shared)facts.push(`<div><b>${formatTime(ghosts.pinned.time)}</b>Ghost${icon('ghost')}</div>`);
     }
@@ -1843,7 +1855,7 @@ export function trialMenu(course,onReset,hooks={}){
   function retry(quick=true,online=false){
     if(game.rooms?.active&&!online)return game.rooms.open();
     runWet=game.condition?.()==='wet';
-    if(online&&run!==home){session?.use?.(home);ghosts?.use?.(home);loadRun(home);renderHead();}
+    if(online&&run!==home){session?.use?.(home);ghosts?.use?.(home);switchRun(home);renderHead();}
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
@@ -1853,7 +1865,7 @@ export function trialMenu(course,onReset,hooks={}){
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
     seenContacts=seenHits=seenRecovered=lastWall=lastSpeed=blocked=0;hint='';
     tenth=-1;from=null;
-    drift=run.drift?new DriftScore():null;
+    drift=run.drift?new DriftScore():null;shownDrift='';lostFor=0;
     // The numeral, its sound and the gantry's lamps wait for the first tick of the clock:
     // play.js holds the count at its start gate until the start can be drawn smoothly.
     lit=0;pending=true;
@@ -2277,7 +2289,7 @@ export function trialMenu(course,onReset,hooks={}){
     const row=current();
     if(row?.matches('.row'))change(row.dataset.id,x);
     else if(row?.matches('.field'))nudgeTarget(x,repeating);
-    else if(ui==='menu'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);
+    else if(ui==='menu'||ui==='modes'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);
   }
   // Typed times and the directional controls share the same target.
   function nudgeTarget(seconds,repeating=false){
@@ -2288,7 +2300,8 @@ export function trialMenu(course,onReset,hooks={}){
       return;
     }
     if(repeating&&goal==null)return;
-    const base=goal??(best?Math.ceil(best.at(-1)):nextTier(best?.at(-1))?.time??420);
+    const full=run.id==='full';
+    const base=goal??(full&&best?Math.ceil(best.at(-1)):full?nextTier(best?.at(-1))?.time??420:420);
     const next=Math.max(30,Math.round(base)+(goal==null?0:seconds));
     target.value=shortTime(next);
     commitTarget();if(!touch)target.select();sound('move');
@@ -2522,7 +2535,7 @@ export function trialMenu(course,onReset,hooks={}){
     const pen=pens.length*RULES.penalty,time=raw+pen;
     if(sectorRun&&drift){
       // Drift: the clock housing shows the banked points, the plate the open chain.
-      drift.update(dt,drive,game.drive?.courseWidth);
+      drift.update(dt,drive,game.drive?.courseWidth);lastDt=dt;
       showDrift();
       if(sectorRun.done)finishDrift(drive,sectorRun.seconds+pen+dueAtGate(drive,session.exit,servedThisFrame));
       lastS=drive.s;
@@ -2586,15 +2599,16 @@ export function trialMenu(course,onReset,hooks={}){
     }
   }
   // ---- Drift (Tools/drift.js) -----------------------------------------------------
-  let shownDrift='';
+  let shownDrift='',lostFor=0,lastDt=0;
   function showDrift(){
     const text=formatPoints(drift.score);
     if(clockMain.textContent!==text){clockMain.textContent=text;clockFrac.textContent='';}
     const live=get('gap'),open=drift.pending;
-    const chain=open?`×${drift.multiplier.toFixed(1).replace('.0','')} ${formatPoints(open)}`:drift.event==='lost'?'Lost':'';
-    if(drift.event==='lost'){shownDrift='Lost';penUntil=Math.max(penUntil,0);}
-    if(chain&&chain!==shownDrift||!chain&&shownDrift&&shownDrift!=='Lost'){
-      shownDrift=chain;live.textContent=chain;live.className=drift.event==='lost'?'behind':chain?'ahead':'';
+    if(drift.event==='lost')lostFor=1.2;
+    else if(lostFor>0)lostFor-=lastDt;
+    const chain=open?`×${drift.multiplier.toFixed(1).replace('.0','')} ${formatPoints(open)}`:lostFor>0?'Lost':'';
+    if(chain!==shownDrift){
+      shownDrift=chain;live.textContent=chain;live.className=chain==='Lost'?'behind':chain?'ahead':'';
     }
   }
   function finishDrift(drive,total){
@@ -2711,7 +2725,7 @@ export function trialMenu(course,onReset,hooks={}){
     else if(previous)strap.push(`<span class="vs ${tone(total-previous.at(-1))}">${signed(total-previous.at(-1))}<span>${formatTime(previous.at(-1))}</span></span>`);
     if(next)chips.push(`<span class="next-medal ${next.id}">${(total-next.time).toFixed(1)} s<span>to ${next.name}</span></span>`);
     const goalBox=get('target-box');
-    goalBox.hidden=!(goal&&counts&&goal!==next?.time);
+    goalBox.hidden=!(goal&&counts&&run.id==='full'&&goal!==next?.time);
     if(!goalBox.hidden){
       get('target-diff').className='target-diff '+tone(total-goal);
       get('target-diff').textContent=signed(total-goal);
@@ -2826,6 +2840,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(!applied){
       applied=true;
       applySettings(settings,game);
+      if(run.light)game.light?.(run.light);
       if(game.mode)lastMode=game.mode();
       if(orbitMenu&&game.mode&&state==='menu')game.mode(0);
     }

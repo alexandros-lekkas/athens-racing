@@ -6,12 +6,14 @@
 //     detail = {v:1, run, category, date, time, counted, record, medal,
 //               sectors, hits, light, streak}
 //       run       'full' | 'stage-limanakia' | 'stage-varkiza' | 'stage-ribas' |
-//                 'stage-lomvarda' (Tools/modes.js RUNS); later 'reverse', 'drift-<stage>'
+//                 'stage-lomvarda', 'reverse', 'drift' (Tools/modes.js); a daily
+//                 gives the run it drew
 //       category  '' for the full course, else its leaderboard category
 //                 ('stage-varkiza', 'daily-2026-12-15', ...)
 //       date      Date.now() at the line
 //       time      seconds, hit and recovery charges included
-//       counted   false for a run over the hit limit or a #m= practice start
+//       counted   false for a run over the hit limit (#m= practice starts send nothing)
+//       points    drift only: the points scored
 //       record    true when it beat the stored best for this run (or category)
 //       medal     'author' | 'gold' | 'silver' | 'bronze' | null, earned by this time
 //       sectors   landmark sector times in seconds (full course only), else null
@@ -20,9 +22,9 @@
 //
 //  2. The summary in localStorage key `athens.results.v1` (JSON), kept up to
 //     date before the event fires:
-//       {v:1, runs:{[run or category]: {best, medal, count, last}},
+//       {v:1, runs:{[category, or run for the full course]: {best, medal, count, last}},
 //        daily:{streak, longest, last (YYYY-MM-DD of the last counted daily)}}
-//       best   seconds of the best counted time; medal the best medal held
+//       best   seconds of the best counted time (drift: the most points); medal the best medal held
 //       count  finished runs, counted or not; last  Date.now() of the latest
 //     A missing or unreadable key reads as no results yet.
 export const RESULTS_KEY='athens.results.v1';
@@ -47,7 +49,9 @@ export function recordResult(store,result,{daily=null,target=globalThis}={}){
   const entry=all.runs[id]??={best:null,medal:null,count:0,last:0};
   entry.count++;entry.last=result.date;
   if(result.counted){
-    if(entry.best==null||result.time<entry.best)entry.best=result.time;
+    // Drift keeps its most points; everything else its least time.
+    const value=result.points??result.time,better=result.points!=null?value>entry.best:value<entry.best;
+    if(entry.best==null||better)entry.best=value;
     if(result.medal&&(entry.medal==null||ORDER.indexOf(result.medal)<ORDER.indexOf(entry.medal)))entry.medal=result.medal;
   }
   let streak=null;

@@ -967,7 +967,7 @@ async function play(){
   reset();
   race?.reset(); // rivals lane: race
   // Lane modes: a chosen stage stays chosen through the menu (Tools/modes.js).
-  if(practice.sector)practice.reset(drive);
+  if(practice.sector&&why!=='menu')practice.reset(drive);
   ghost.disabled=params.has('m')||params.has('race'); // rivals lane: no ghost in a race
   ghost.begin();
   replay.reset();
@@ -1339,8 +1339,8 @@ async function play(){
   if(hud('aside b').textContent!==kmh)hud('aside b').textContent=kmh;
   const gear=p.speed<-.01?'R':String(motor.gear+1);
   if(hud('#gear').textContent!==gear)hud('#gear').textContent=gear;
-  const done=p.s-route.start,bar=hud('progress');
-  if(bar.value!==Math.min(bar.max,Math.max(0,done)))bar.value=done;
+  const done=p.s-route.start,progress=hud('progress');
+  if(progress.value!==Math.min(progress.max,Math.max(0,done)))progress.value=done;
   if(!mainCleared&&hud('main').textContent)hud('main').textContent='';
   mainCleared=true;
   const hideSpeed=inspecting||mode===1;
@@ -1402,7 +1402,7 @@ async function play(){
    }
    else{
     show(1,'Ready');
-    if(rooms.invited)rooms.open();
+    if(rooms.invited&&!reversed)rooms.open();
     else if(trial.view==='menu'&&document.activeElement===document.body)$('#trial-start').focus({preventScroll:true});
    }
    checkProbe='first frame';

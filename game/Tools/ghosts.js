@@ -144,10 +144,11 @@ export class Ghosts extends Ghost {
 // (accelerating at about 3.5 m/s²), rounded up to half a second.
 export const ROLL=25;
 function stageMedal(ghost,run){
-  const cut=sliceRecording(ghost.samples,run.from,run.to);
+  const standing=run.from<=STAGES[0].from;
+  // From the grid the clock starts on GO, like the recordings: cut from their first sample.
+  const cut=sliceRecording(ghost.samples,standing?ghost.samples[5]:run.from,run.to);
   if(!cut)return ghost;
   const a=cut.samples,v=(a[11]-a[5])/Math.max(1e-3,a[6]-a[0]);
-  const standing=run.from<=STAGES[0].from;
   const lost=standing||v<=ROLL?0:(v-ROLL)**2/(2*3.5*v);
   const time=Math.ceil((cut.time+lost)*2)/2;
   // Slow the whole recording evenly so it crosses the line at `time`.

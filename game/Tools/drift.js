@@ -39,7 +39,7 @@ export class DriftScore{
     this.event=null;
     if(!(dt>0))return this;
     const speed=Math.abs(drive.speed??0),lateral=drive.lateral??0;
-    const angle=speed>1?Math.atan2(Math.abs(lateral),speed)*DEG:0;
+    const angle=speed>1?Math.atan2(Math.abs(lateral),drive.speed)*DEG:0;
     this.angle=angle;
     const contacts=drive.contacts??0;
     const hit=this.contacts!=null&&contacts>this.contacts;
