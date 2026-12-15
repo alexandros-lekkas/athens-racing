@@ -32,7 +32,8 @@ function realRun(cruise=32){
 const file=process.argv[2]||'dist/index.html';
 const dir='.scratch/ghost-link',port=9656,base=`http://127.0.0.1:${port}`;
 fs.rmSync(dir,{recursive:true,force:true});
-execFileSync(process.platform==='win32'?'python':'python3',['Tools/leaderboard/package.py',file,dir+'/release'],{stdio:'inherit'});
+// Through the shell on Windows, where python3 is found the way `npm run build` finds it.
+execFileSync('python3',['Tools/leaderboard/package.py',file,dir+'/release'],{stdio:'inherit',shell:process.platform==='win32'});
 const cfg=dir+'/release/wrangler.json';
 const quiet={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
 execFileSync('npx',['wrangler','d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','--file','Tools/leaderboard/schema.sql','-c',cfg],{stdio:'inherit',env:quiet,shell:process.platform==='win32'});
