@@ -21,6 +21,7 @@ const root = path.resolve(import.meta.dirname, '..');
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.error('page error', e.message));
+  page.on('console', e => console.log('page:', e.text()));
   await page.route('http://levels.test/**', route => {
     const file = path.join(root, new URL(route.request().url()).pathname);
     if (!file.startsWith(root) || !fs.existsSync(file)) return route.fulfill({status: 404});
@@ -91,6 +92,7 @@ try {
     const rows = [];
     for (const [label, s] of Object.entries(states))
       for (const weather of ['clear', 'overcast', 'rain', 'storm']) {
+        console.log('render', label, weather, (performance.now()/1000).toFixed(1) + ' s');
         const row = {state: label, weather, ...await render({...s, weather})};
         for (const [voice, solo] of Object.entries(voices))
           row[voice] = weather === 'clear' ? -Infinity : (await render({...s, weather, solo, puddle: voice === 'puddle' ? 1 : 0})).wx;
