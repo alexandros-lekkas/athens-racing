@@ -12,10 +12,12 @@ export function coastStep(car,world,dt){
   const h=world.terrain(x,y),shore=world.shore?.[world.index(car.s)];
   // A missing terrain triangle inland isn't water. Return from the
   // edge of the authored map through the normal timed recovery.
-  const water=h<=0&&(h!==-1||car.offset>=shore-2);
+  // Tools/reverse.js runs the route backwards: the sea is then on the left.
+  const seaward=(world.seaSide??1)*car.offset;
+  const water=h<=0&&(h!==-1||seaward>=shore-2);
   // Far inland the road projection folds over on tight bends. Recover
   // beyond the playable scenery instead of pushing against a hidden wall.
-  if(!water&&!c.wet&&((h===-1&&out>10)||(car.offset<0&&out>55))){
+  if(!water&&!c.wet&&((h===-1&&out>10)||(seaward<0&&out>55))){
     world.recover(car);
     return;
   }
