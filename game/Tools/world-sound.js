@@ -130,6 +130,7 @@ export class WorldSound {
     const route = c.createGain();
     route.connect(motor.mix);
     this.route = motor.slot(route.gain,.035);
+    this.output = route; // Weather lane: Tools/weather-sound.js joins the route.
     for (const bus of [buses.contact,buses.place,buses.tyres,buses.wind,buses.turbo,buses.crackle]) {
       bus.disconnect();
       bus.connect(route);

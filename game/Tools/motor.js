@@ -10,6 +10,7 @@
 import {SynthMotor, gears, rpmPerMps, clamp, approach, smooth, SCHEDULE} from './motor-synth.js';
 import {tune} from './rear-drive.js';
 import {WorldSound} from './world-sound.js';
+import {WeatherSound} from './weather-sound.js'; // Weather lane
 
 const IDLE = 720;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -237,6 +238,8 @@ export class Motor extends SynthMotor {
     onBus.connect(filter('lowpass', 1400, .5, filter('bandpass', 550, .8, induction)));
 
     this.world = new MotorSound(this);
+    // Weather lane: rain, wet hiss, thunder (Tools/weather-sound.js).
+    this.weather = new WeatherSound(this, this.world.output, this.world);
     const now = c.currentTime;
     limiter15.start(now); gateSource.start(now);
     master.gain.setTargetAtTime(this.masterLevel(), now, .04);
@@ -352,6 +355,7 @@ export class Motor extends SynthMotor {
     const fade = clamp((rpm - 1500) / 1200);
     T[this.burble] = level * (2.4 * s[7] * this.over * fade + .9 * this.bark * cutting) * (.4 + .6 * flap);
     this.world.update(cockpit, pose, s[8] * this.crackle * fade * (.3 + .7 * flap));
+    this.weather.update(cockpit, pose); // Weather lane
     // Bridge the loaded turn-in between the first scrub and the sustained
     // howl. Leave straight wheelspin and the high-speed blend alone.
     const lateral = Math.abs(Math.tan(pose?.rearSlipAngle || 0)) / tune.rearPeakSlip;
@@ -383,5 +387,6 @@ export class Motor extends SynthMotor {
   reset() {
     super.reset();
     this.world?.reset();
+    this.weather?.reset(); // Weather lane
   }
 }
