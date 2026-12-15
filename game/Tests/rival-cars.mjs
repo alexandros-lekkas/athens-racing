@@ -8,11 +8,15 @@
 // 100-300 m away at night (High).
 // Usage: node Tests/rival-cars.mjs [page] [tiers=potato,low,high]
 //   (default dist/index.html; GPU=1 uses ANGLE D3D11, otherwise SwiftShader)
+//        node Tests/rival-cars.mjs unit
+//   (no browser: builds the levels from Generated/car.glb in Node and checks
+//   the budgets, level choice per tier, culling, lamps and the probe pass)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {chromium} from 'playwright';
 
 const args=process.argv.slice(2);
+if(args.includes('unit')){await unit();process.exit(0);}
+const {chromium}=await import('playwright');
 const page=args.find(a=>!a.includes('='))||'dist/index.html';
 const tiers=(args.find(a=>a.startsWith('tiers='))?.slice(6)??'potato,low,high').split(',');
 const gpu=process.env.GPU==='1';
@@ -106,3 +110,98 @@ for(const tier of tiers){
  if(a&&b)console.log(`${tier}: 7 cars add ${b.day.main.calls-a.day.main.calls} main draws, ${b.day.main.triangles-a.day.main.triangles} main triangles, ${b.day.shadow.calls-a.day.shadow.calls}+${b.day.far.calls-a.day.far.calls} shadow draws, ${b.day.shadow.triangles+b.day.far.triangles-a.day.shadow.triangles-a.day.far.triangles} shadow triangles`);
 }
 fs.writeFileSync(`${out}/numbers.json`,JSON.stringify(rows,null,1));
+
+async function unit(){
+ const T=await import('three');
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+ const {MeshoptDecoder}=await import('three/addons/libs/meshopt_decoder.module.js');
+ const {rivalCars}=await import('../Tools/rival-cars.js');
+ const bytes=fs.readFileSync('Generated/car.glb');
+ const car=(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene;
+ // Tools/play.js unquantize: positions to metres, the node transform without the quantization.
+ const q=new T.Matrix4(),v=new T.Vector3(),done=new Set();
+ car.traverse(o=>{
+  const m=o.userData.unquantize;if(!m)return;q.fromArray(m);
+  for(const mesh of o.isMesh?[o]:o.children.filter(c=>c.isMesh&&!c.userData.unquantize)){
+   const g=mesh.geometry;if(done.has(g))continue;done.add(g);
+   const p=g.attributes.position,f=new Float32Array(3*p.count);
+   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(q);f.set([v.x,v.y,v.z],3*i);}
+   g.setAttribute('position',new T.BufferAttribute(f,3));
+  }
+  o.updateMatrix();o.matrix.multiply(q.invert());o.matrix.decompose(o.position,o.quaternion,o.scale);
+ });
+ // The player's car as play.js arranges it: Body, Interior and Windshield in a shell; the exterior clone.
+ const scene=new T.Scene(),shell=new T.Group();
+ scene.add(car);car.add(shell);
+ for(const n of ['Body','Interior','Steering','Windshield'])shell.add(car.getObjectByName(n));
+ const exterior=new T.Group();
+ for(const n of ['Body','Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR'])exterior.add(car.getObjectByName(n).clone(true));
+ const listeners=[],quality={tier:'high',settings:{dynamicShadows:true},onChange:f=>listeners.push(f)};
+ const before=scene.children.length;
+ const fleet=rivalCars({scene,exterior,quality,T});
+ await fleet.ready;
+ assert.equal(fleet.max,16);assert.equal(fleet.cars.length,16);
+ const [near,mid,far]=fleet.triangles;
+ console.log('levels (triangles per car)',fleet.triangles);
+ assert.ok(near>=18000&&near<=26000,'near '+near);
+ assert.ok(mid>=4500&&mid<=6500,'mid '+mid);
+ assert.ok(far>=900&&far<=1600,'far '+far);
+ // Nothing the mirror ghost batching or the solo tests look for.
+ assert.equal(scene.children.length,before+1);
+ fleet.root.traverse(o=>assert.ok(!/^(Body|Wheel_..|Steering|Interior)$/.test(o.name),o.name));
+ const camera=new T.PerspectiveCamera(56,16/9,.1,8000);
+ camera.position.set(-6,1.8,0);camera.lookAt(10,.7,0);camera.updateMatrixWorld();
+ // Cars straight ahead of the camera, 6 m to 706 m from it.
+ const place=list=>{fleet.hide();list.forEach((x,i)=>Object.assign(fleet.cars[i],{visible:true,x,y:0,z:0,yaw:0,pitch:0,roll:0,brake:i%2===1,color:0x2386ff,lights:true}));};
+ const field=[0,4,9,30,60,100,200,400,700];
+ for(const [tier,expect] of [['high',{near:2,mid:3,far:3,shown:8}],['low',{near:1,mid:4,far:2,shown:7}],['potato',{near:0,mid:3,far:4,shown:7}]]){
+  quality.tier=tier;
+  place(field);
+  fleet.update(camera,'day');
+  const {near,mid,far,shown}=fleet.info;
+  assert.deepEqual({near,mid,far,shown},expect,tier);
+  assert.ok(fleet.info.draws<=6,tier+' draws '+fleet.info.draws);
+  const caster=fleet.root.getObjectByName('Rival cars shadow');
+  assert.equal(caster.count>0,tier==='high',tier+': shadow casters only on Medium and up');
+  assert.equal(caster.visible,false,'casters draw only inside shadow passes');
+ }
+ // Lamps: nothing by day; heads, tails and pools at night.
+ // Levels hold a little past their boundary (no flicker): 36 m stays mid on Potato after being mid.
+ quality.tier='low';place(field);fleet.update(camera,'day');quality.tier='potato';fleet.update(camera,'day');
+ assert.equal(fleet.info.mid,4,'hysteresis');
+ quality.tier='high';
+ const lamps=fleet.root.getObjectByName('Rival cars lamps');
+ fleet.update(camera,'day');assert.equal(lamps.count,0,'no glow by day');
+ fleet.update(camera,'golden');assert.equal(lamps.count,0,'no glow at golden hour');
+ fleet.update(camera,'night');assert.ok(lamps.count>=8,'glows at night: '+lamps.count);
+ // Behind the camera: not drawn; an explicit level wins.
+ place([-60]);fleet.update(camera,'day');
+ assert.equal(fleet.info.shown,1);assert.equal(fleet.info.draws,0,'culled behind the camera');
+ place([40]);fleet.cars[0].lod=2;fleet.update(camera,'day');assert.equal(fleet.info.far,1);fleet.cars[0].lod=-1;
+ // Probe cube faces skip the fleet; mirror passes draw it again.
+ place([10]);fleet.update(camera,'day');
+ const renderer={shadowMap:{render(){}}};
+ scene.onBeforeRender(renderer,scene,camera,{isWebGLCubeRenderTarget:true});
+ assert.equal(fleet.root.visible,false,'hidden from the sky probe');
+ const mirror=camera.clone();mirror.position.set(16,1.2,0);mirror.lookAt(0,.7,0);mirror.updateMatrixWorld();
+ scene.onBeforeRender(renderer,scene,mirror,{isWebGLRenderTarget:true});
+ assert.equal(fleet.root.visible,true,'drawn in mirrors');
+ const midMesh=fleet.root.getObjectByName('Rival cars mid');
+ assert.equal(midMesh.count,1,'a near car is drawn at the mid level in mirrors');
+ // The caster draws only inside the shadow pass (a renderer is hooked on its first pass).
+ fleet.dispose();
+ assert.equal(scene.children.length,before,'dispose removes the fleet');
+ const again=rivalCars({scene,exterior,quality,T});await again.ready;
+ const caster=again.root.getObjectByName('Rival cars shadow');
+ let during=null;
+ const fresh={shadowMap:{render(){during=caster.visible&&caster.castShadow;}}};
+ Object.assign(again.cars[0],{visible:true,x:10,y:0,z:0,yaw:0});
+ scene.onBeforeRender(fresh,scene,camera,null);
+ again.update(camera,'day');
+ scene.onBeforeRender(fresh,scene,camera,null);
+ fresh.shadowMap.render([],scene,camera);
+ assert.equal(during,true,'the far level casts inside the shadow pass');
+ assert.equal(caster.visible,false,'and not in the main pass');
+ again.dispose();
+ console.log('rival cars unit: ok');
+}
