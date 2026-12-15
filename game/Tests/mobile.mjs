@@ -78,8 +78,10 @@ try{
  await tap(button('pause'));await shot('pause');console.log(await state());
  await tap('#trial-psettings');await shot('settings');
  await tap('#trial-back');await tap('#trial-resume');await wait(650);
+ // The run starts in the camera last used (cockpit on a first visit); the button switches it.
+ const before=(await state()).camera;
  await tap(button('camera'));await shot('cockpit');console.log(await state());
- assert.equal((await state()).camera,1);
+ assert.equal((await state()).camera,before===1?0:1);
  // Upright: the prompt pauses the solo run; Play upright dismisses it for the session.
  await tap(button('camera'));await size(390,844);
  await page.locator('#touch-rotate').waitFor({timeout:3000});assert.equal((await state()).state,'paused');
