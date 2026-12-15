@@ -186,12 +186,13 @@ export class WeatherSound {
     // Tyre hiss and puddle swish share one white noise source.
     loop(b.white, [filter('bandpass', 2000, .7, gain('hiss', .06), 'hissHz'),
       filter('bandpass', 600, 1.1, gain('spray', .05), 'sprayHz')]);
-    // A standing wind and a surf roar for rough weather, from brown noise.
+    // A standing wind from brown noise, and a dull surf roar from white
+    // noise (brown would put its energy below what speakers play).
     loop(b.brown, filter('bandpass', 420, .55, gain('wind', .3), 'windHz', .3));
     const surf = c.createStereoPanner();
     surf.connect(bus);
     S.surfPan = m.slot(surf.pan, .1);
-    loop(b.brown, filter('lowpass', 520, .5, gain('surf', .35, surf)), 2.1);
+    loop(b.white, filter('lowpass', 700, .5, gain('surf', .35, surf)), .9);
   }
 
   reset() {
@@ -245,12 +246,15 @@ export class WeatherSound {
       s.stop(at + stop);
     };
     const b = this.buffers;
+    // Cut the brown noise's subsonic weight: it would only work the limiter.
+    const firm = c.createBiquadFilter();
+    firm.type = 'highpass'; firm.frequency.value = 42; firm.Q.value = .7;
     const dark = c.createBiquadFilter();
     dark.type = 'lowpass'; dark.Q.value = .5;
     const open = (130 + 1500*near)*(inside ? .6 : 1);
     dark.frequency.setValueAtTime(open, at);
     dark.frequency.setTargetAtTime(95 + 70*near, at + .12, length/4);
-    voice(b.brown, rnd()*4, .5 + .35*rnd(), [dark], length + .05, g => g.setValueCurveAtTime(curve, at, length));
+    voice(b.brown, rnd()*4, .5 + .35*rnd(), [firm, dark], length + .05, g => g.setValueCurveAtTime(curve, at, length));
     if (near > 0) {
       // The crack: a bright burst with an echo off the hills behind.
       const bright = c.createBiquadFilter();
@@ -320,7 +324,7 @@ export class WeatherSound {
     T[S.wind] = .5*sea**1.5*(.35 + .9*gust)*(inside ? .7 : 1);
     T[S.windHz] = 300 + 420*gust;
     const distance = Math.max(12, env.shoreDistance ?? Infinity);
-    T[S.surf] = .55*sea*sea*air*Math.sqrt(12/distance)*(1 - ramp(distance, 140, 340))*(.6 + .4*swell);
+    T[S.surf] = 1.2*sea*sea*air*Math.sqrt(12/distance)*(1 - ramp(distance, 140, 340))*(.6 + .4*swell);
     T[S.surfPan] = .6*(env.seaSide ?? 1);
     // The recorded sea and the speed wind, louder in rough weather.
     const a = this.world?.voices;
