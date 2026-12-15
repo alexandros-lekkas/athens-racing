@@ -42,7 +42,7 @@ import {animatePaddles} from './paddles.js';
 import {sliceFitSteps} from './slice-fit.js';
 import {courseColliders} from './colliders.js';
 import {debris,colliderView} from './debris.js';
-import {monitorFrames,qualityControl,cullWorld,gpuName,warmer,loadProfile,warmBar,probeDoctor} from './quality.js';
+import {monitorFrames,qualityControl,startupAntialias,cullWorld,gpuName,warmer,loadProfile,warmBar,probeDoctor} from './quality.js';
 import {wheelBatches} from './wheel-batch.js';
 import {drawOrder} from './draw-order.js';
 import {carDamage} from './damage.js';
@@ -360,7 +360,7 @@ async function play(){
   }
  };
  show(.02,'Unpacking the car and the coast road');
- const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ const renderer=new T.WebGLRenderer({antialias:startupAntialias(),powerPreference:'high-performance'});
  renderer.toneMapping=T.ACESFilmicToneMapping;
  // No synchronous shader status queries (getShaderInfoLog, LINK_STATUS) on
  // first use unless debugging: with parallel compile they would block.
@@ -486,6 +486,9 @@ async function play(){
  // the original 2048² over ±29 m.
  let switchLight=null;
  function shadows(s){
+  // Keep the local car contact patch. Removing both casting lights also
+  // removes shadow lookups from the main and mirror shaders.
+  sun.castShadow=renderer.shadowMap.enabled=s.dynamicShadows!==false;
   const size=software?Math.min(1024,s.shadowSize):s.shadowSize,range=s.shadowRange;
   sun.shadow.mapSize.set(size,size);
   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
@@ -495,6 +498,7 @@ async function play(){
   const cascade=switchLight?.cascade;
   if(cascade){
    const far=cascade.far,farSize=software?Math.min(1024,s.farShadowSize):s.farShadowSize;
+   far.castShadow=sun.castShadow;
    cascade.near.half=range;
    far.shadow.mapSize.set(farSize,farSize);
    if(far.shadow.map){far.shadow.map.dispose();far.shadow.map=null;}

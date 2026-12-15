@@ -1180,6 +1180,11 @@ export function trialMenu(course,onReset,hooks={}){
   const orbitMenu=!practice&&!inspection,orbitEnd=!inspection;
   const store=safeStorage();
   const settings=loadSettings(store);
+  // The startup link can override an expensive saved preset before the first frame.
+  for(const id of ['quality','resolution']){
+    const value=params.get(id);
+    if(SETTINGS.find(row=>row.id===id).values.includes(value))settings[id]=value;
+  }
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
   const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';
@@ -1724,7 +1729,10 @@ export function trialMenu(course,onReset,hooks={}){
       let text=formatSetting(row,value);
       if(touch&&row.id==='quality'&&value==='auto')text='Auto';
       if(row.id==='quality'&&settings.quality==='auto'&&quality)text+=' · '+formatSetting(row,quality);
-      if(row.id==='resolution'&&value==='auto'&&globalThis.quality?.auto720)text='Auto · 720p';
+      if(row.id==='resolution'&&value==='auto'){
+        if(quality==='potato')text='Auto · 540p';
+        else if(globalThis.quality?.auto720)text='Auto · 720p';
+      }
       if(row.id==='quality')el.hidden=setup||globalThis.quality==null;
       const reading=row.id==='volume'&&settings.mute?'Muted':text;
       const previous=readings.get(row);
@@ -1753,7 +1761,7 @@ export function trialMenu(course,onReset,hooks={}){
       else applySettings(settings,game,id);
     }
     sound('move');
-    renderSettings(id);
+    renderSettings(id==='quality'?undefined:id);
   }
   function eraseBest(){
     best=bestSectors=null;bestWalls=[];

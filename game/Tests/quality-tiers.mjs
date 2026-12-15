@@ -1,7 +1,7 @@
 // Exercise tier selection and live render budgets without a WebGL context.
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {qualityControl,cullWorld,TIERS} from '../Tools/quality.js';
+import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
 
 const storage=new Map();
 Object.assign(globalThis,{
@@ -57,6 +57,22 @@ assert.equal(start().tier,'low');
 assert.equal(start().pixelRatio(1920,1080),720/1080);
 delete nav.deviceMemory;
 assert.equal(start().pixelRatio(1512,839),Math.sqrt(2.1e6/(1512*839)));
+location.hash='#quality=potato&resolution=auto';
+const potato=start();
+assert.equal(potato.tier,'potato');
+assert.equal(potato.pixelRatio(1920,1080),.5);
+assert.equal(potato.pixelRatio(2560,1080),960/2560);
+for(const height of [360,480,540]){
+ location.hash='#quality=potato&resolution='+height;
+ assert.equal(start().pixelRatio(1440,900),height/900);
+}
+assert.ok(potato.settings.shadowSize<TIERS.low.shadowSize);
+assert.equal(potato.settings.probeEvery,0);
+assert.equal(potato.settings.dynamicShadows,false);
+assert.equal(startupAntialias(),false);
+location.hash='';
+storage.clear();
+assert.equal(startupAntialias(),true);
 location.pathname='/';
 const scene=new T.Scene(),road=new T.Group(),sea=new T.Mesh(new T.PlaneGeometry(252,252,252,252));
 sea.material.name='Aegean';

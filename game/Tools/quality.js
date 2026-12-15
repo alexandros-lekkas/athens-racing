@@ -378,7 +378,15 @@ export const TIERS={
 // warm-up. Keep the full sea grid, mirrors and far cascade, plus cinema.js.
 TIERS.ultra={...TIERS.high,farShadowSize:2048,farShadowEvery:2,
  mirrorScale:1.5,mirrorPeriod:50,sea:1,post:true};
-const NAMES=['low','medium','high','ultra'];
+// Opt-in for laptops struggling on Low. Keep the road and barriers visible
+// well beyond stopping distance, trim decorative and secondary passes first.
+TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadowRange:14,
+ farShadowSize:256,farShadowHalf:48,farShadowEvery:12,mirrorScale:.4,mirrorPeriod:240,
+ sea:6,probe:32,probeEvery:0,particles:40,flora:{density:.16,reach:.4,limit:150},farCover:false,
+ view:1200,town:420,dressing:240,small:160,townShadowDetail:20,
+ mirror:{...TIERS.low.mirror,view:140,town:90,dressing:50,small:25,flora:20},
+ probeCull:{...TIERS.low.probeCull,view:400,town:180,dressing:90,small:35,flora:40}};
+const NAMES=['potato','low','medium','high','ultra'];
 // The start-up guess and the warm-up only ever pick from these.
 const AUTO=['low','medium','high'];
 const STORE='vouliagmeni.quality';
@@ -417,7 +425,7 @@ export function guessTier(gpu,software,dpr=globalThis.devicePixelRatio??1){
 
 // Render resolutions (Settings › Resolution) and Auto's pixel cap in
 // megapixels: 1920×1080 is 2.07.
-export const RESOLUTIONS=['auto','720','900','1080','1440','native'];
+export const RESOLUTIONS=['auto','360','480','540','720','900','1080','1440','native'];
 export const AUTO_PIXELS=2.1;
 function storedResolution(){
  try{const r=JSON.parse(localStorage.getItem(SETTINGS)??'null')?.resolution;return RESOLUTIONS.includes(String(r))?String(r):'auto';}catch{return 'auto';}
@@ -432,8 +440,14 @@ function storedChoice(){
  return NAMES.includes(saved)?[saved,'saved setting']:[null,''];
 }
 
+// WebGL multisampling is fixed when the context is created.
+export function startupAntialias(){
+ const hash=new URLSearchParams(location.hash.slice(1)).get('quality');
+ return (NAMES.includes(hash)?hash:storedChoice()[0])!=='potato';
+}
+
 // window.quality, as Tools/settings.js reads and sets it:
-//  quality.tier            'low' | 'medium' | 'high' | 'ultra'
+//  quality.tier            'potato' | 'low' | 'medium' | 'high' | 'ultra'
 //  quality.set(name)       a tier, saved; 'auto' (or 'recommended') returns to the start-up guess
 //  quality.effects         Ultra's post effects, each switchable (Tools/cinema.js, set by play.js)
 //  quality.cinema          the post pass itself: active, allocated, stats, profile, timings
@@ -493,7 +507,7 @@ export function qualityControl(renderer,software){
   // any tier; '720' to '1440' set the buffer height (never above the
   // display's own pixels); 'native' is the display's full resolution, opt-in.
   get resolution(){return resolution;},
-  get auto720(){return preview||location.pathname==='/play'&&(phone||tier==='low');},
+  get auto720(){return tier!=='potato'&&(preview||location.pathname==='/play'&&(phone||tier==='low'));},
   get resolutions(){return RESOLUTIONS.slice();},
   setResolution(value,{save=false}={}){
    value=String(value);
@@ -510,7 +524,7 @@ export function qualityControl(renderer,software){
    if(resolution!=='auto')return Math.min(devicePixelRatio,Number(resolution)/height);
    const s=TIERS[tier];
    // Bound the long edge too, including portrait and ultrawide previews.
-   const cap=control.auto720?Math.min(1280/Math.max(width,height),720/Math.min(width,height)):Infinity;
+   const cap=tier==='potato'?Math.min(960/Math.max(width,height),540/Math.min(width,height)):control.auto720?Math.min(1280/Math.max(width,height),720/Math.min(width,height)):Infinity;
    return Math.min(cap,devicePixelRatio,s.pixelRatio,Math.sqrt(Math.min(s.pixels,AUTO_PIXELS)*1e6/(width*height)))*governor.scale;
   },
   // The dynamic resolution governor (resolution 'auto' only; see below).
@@ -834,7 +848,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
  const limits={main:null,mirror:null,probe:null};
  function configure(s){
   settings=s;
-  limits.main={view:s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:Infinity};
+  limits.main={view:s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:s.flora.limit??Infinity};
   limits.mirror=s.mirror;limits.probe=s.probeCull;
   mainSea=seaIndex(s.sea)??sea?.geometry.index;
   if(mainSea&&sea.geometry.index!==mainSea)sea.geometry.setIndex(mainSea);
@@ -900,7 +914,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   // merge-perf: on main the far cover is built after the load (Tools/course-relief.js
   // defer), so it is picked up here once it exists rather than at attach time.
   if(!cover.length&&road.userData.relief?.meshes?.[1])cover.push(road.userData.relief.meshes[1]);
-  for(let i=0;i<cover.length;i++)cover[i].visible=!offscreen||limit.view>=1000;
+  for(let i=0;i<cover.length;i++)cover[i].visible=settings.farCover!==false&&(!offscreen||limit.view>=1000);
   const probePass=!!target?.isWebGLCubeRenderTarget;
   for(let i=0;i<glow.length;i++){if(probePass){glowWas[i]??=glow[i].visible;glow[i].visible=false;}else if(glowWas[i]!=null){glow[i].visible=glowWas[i];glowWas[i]=null;}}
   // Props: offscreen passes draw only the near band (within 90 m).

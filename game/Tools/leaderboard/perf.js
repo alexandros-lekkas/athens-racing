@@ -36,7 +36,7 @@ export const PERF_ENUMS={
   os:['windows','macos','ios','android','linux','chromeos','other'],
   browser:['chrome','edge','firefox','safari','samsung','opera','other'],
   input:['keyboard','gamepad','touch'],
-  resolution:['auto','720','900','1080','1440','native'],
+  resolution:['auto','360','480','540','720','900','1080','1440','native'],
 };
 const MEMORY=[.25,.5,1,2,4,8,16,32];
 
@@ -56,7 +56,7 @@ export function checkPerf(body,country){
   const t=body.timing??{};
   const timing=JSON.stringify(validTiming({method:pick(t.method,['frame']),frames:int(t.frames,1200),
     rejected:['invalid','disjoint'].includes(t.rejected)?t.rejected:'',wall:real(t.wall,1000),callback:real(t.callback,1000),gpu:real(t.gpu,1000),
-    camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,['low','medium','high','ultra']),height:int(t.height,16384),
+    camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,['potato','low','medium','high','ultra']),height:int(t.height,16384),
     pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000)}));
   const row={timing,
     build:typeof body.build==='string'&&/^[\w.-]{1,64}$/.test(body.build)?body.build.slice(0,16):'',   // the build id's first 16 characters
@@ -71,7 +71,7 @@ export function checkPerf(body,country){
     memory,
     viewport_w:int(body.vw,16384),viewport_h:int(body.vh,16384),
     dpr:real(body.dpr,8,2),
-    tier:pick(body.tier,['low','medium','high','ultra']),
+    tier:pick(body.tier,['potato','low','medium','high','ultra']),
     tier_auto:flag(body.auto),
     resolution:pick(body.resolution,PERF_ENUMS.resolution),
     render_w:int(body.rw,16384),render_h:int(body.rh,16384),

@@ -2,6 +2,12 @@
 
 [Play the Vouliagmeni coast](https://athensracing.com/play) in a BMW Z4 M40i. Race the 10.3 km time trial solo or invite friends to a browser-hosted race.
 
+## Slower laptops
+
+Try [Potato at 480p](https://athensracing.com/play#quality=potato&resolution=480) or [360p](https://athensracing.com/play#quality=potato&resolution=360) to start with a smaller render buffer. In Settings, Graphics controls scene detail and Resolution controls the 3D picture. The menus stay at screen resolution.
+
+Potato keeps the car’s contact shadow, skips dynamic sun shadows and captures reflections at scene changes. Auto resolution caps the long edge at 960 pixels and the short edge at 540. Multisampling is chosen at startup, so reload the plain game URL after changing presets to apply that part.
+
 ## Local play
 
 Install Node.js 22.13 or newer and Python 3. From the repository root run

@@ -76,7 +76,7 @@ export function wheelBatches(wheels,quality,probe){
  // first switch to Low from a paused run must not compile a new program.
  const batches=wheels.map(w=>batch(w,probe)).filter(Boolean);
  function apply(){
-  const low=quality.tier==='low';
+  const low=quality.tier==='low'||quality.tier==='potato';
   for(const set of batches)set(low);
  }
  apply();

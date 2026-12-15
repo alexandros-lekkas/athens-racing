@@ -34,11 +34,11 @@ export const RULES = {penalty:.5, perMinute:30, floor:20};
 
 const percent = v => Math.round(v * 100) + '%';
 export const SETTINGS = [
-  {id:'quality', label:'Graphics', values:['auto','low','medium','high','ultra'],
-    names:{auto:'Recommended', low:'Low', medium:'Medium', high:'High', ultra:'Ultra'}},
+  {id:'quality', label:'Graphics', values:['auto','potato','low','medium','high','ultra'],
+    names:{auto:'Recommended', potato:'Potato', low:'Low', medium:'Medium', high:'High', ultra:'Ultra'}},
   // Performance lane (owner, 13 December): the render height, the window size unchanged.
-  {id:'resolution', label:'Resolution', values:['auto','720','900','1080','1440','native'],
-    names:{auto:'Auto', 720:'720p', 900:'900p', 1080:'1080p', 1440:'1440p', native:'Native'},
+  {id:'resolution', label:'Resolution', values:['auto','360','480','540','720','900','1080','1440','native'],
+    names:{auto:'Auto', 360:'360p', 480:'480p', 540:'540p', 720:'720p', 900:'900p', 1080:'1080p', 1440:'1440p', native:'Native'},
     about:'How many pixels are drawn; the picture is scaled to the window. Auto keeps about 1080p. Native is sharpest and slowest.'},
   {id:'volume', label:'Volume', values:[0,.1,.2,.3,.4,.5,.6,.7,.8,.9,1], format:percent, clamp:true},
   // Kept for M, which mutes; Volume already covers it in the list.

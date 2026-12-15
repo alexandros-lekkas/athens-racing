@@ -2730,7 +2730,7 @@ function framesOf(course){
 const _eye=new T.Vector3();
 // Reach follows the graphics tier (Tools/quality.js window.quality.tier):
 // furniture 700 m and paint 250 m on high, less on the lower tiers.
-export const REACH_TIER={low:.6,medium:.8,high:1};
+export const REACH_TIER={potato:.45,low:.6,medium:.8,high:1};
 function reachScale(){
  const t=typeof window!=='undefined'?window.quality?.tier:null;
  return REACH_TIER[t]??1;
