@@ -150,6 +150,39 @@ try{
  // second per scored wall to the drive clock (which includes crash costs).
  await load('norender&debug');
  await p.keyboard.press('Enter');await p.keyboard.down('w');
+ // Reverse inland on the hand-modelled cut. The buried terrain underneath
+ // is at -0.03 m here and used to trigger sinking on dry ground.
+ const hillside=await p.evaluate(()=>{
+  const {drive:d,world:w}=__debug;
+  d.reset();d.s=1030;d.offset=-24;d.relativeYaw=Math.PI/2;d.speed=d.wheelSpeed=-11;
+  let gap=Infinity,wet=false;
+  for(let i=0;i<60;i++){
+   d.tick(1/120,{});
+   const p=d.pose();
+   gap=Math.min(gap,p.z-w.terrain(p.x,p.y));
+   wet||=!!p.submerged;
+  }
+  const result={height:d.pose().z,gap,wet,offset:d.offset,recovered:d.recovered};
+  d.reset();
+  return result;
+ });
+ console.log('Reverse on hillside',hillside);
+ assert.ok(hillside.height>7&&hillside.gap>-.1&&hillside.offset<-25);
+ assert.ok(!hillside.wet&&!hillside.recovered);
+ const cut=await p.evaluate(()=>{
+  const d=__debug.drive;
+  d.reset();d.s=1180;d.offset=-4;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=15;
+  let peak=0,hit=false;
+  for(let i=0;i<100;i++){
+   d.tick(1/120,{});
+   peak=Math.max(peak,d.pose().z);
+   hit||=d.lastContact?.kind==='rock';
+  }
+  d.reset();
+  return {hit,peak};
+ });
+ console.log('Upright rock face',cut);
+ assert.ok(cut.hit&&cut.peak<4);
  // Exercise both sides of a real beam and a breach on the live course.
  // Reset before the keyboard test, which starts on the grid.
  const coast=await p.evaluate(()=>{

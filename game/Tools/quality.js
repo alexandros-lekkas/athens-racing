@@ -382,8 +382,8 @@ TIERS.ultra={...TIERS.high,farShadowSize:2048,farShadowEvery:2,
 // well beyond stopping distance, trim decorative and secondary passes first.
 TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadowRange:14,
  farShadowSize:256,farShadowHalf:48,farShadowEvery:12,mirrorScale:.4,mirrorPeriod:240,
- sea:6,simpleSea:true,probe:32,probeEvery:0,particles:40,flora:{density:.16,reach:.4,limit:150},farCover:false,
- view:1200,town:420,dressing:240,small:160,townShadowDetail:20,
+ sea:6,simpleSea:true,probe:32,probeEvery:0,particles:18,flora:{density:.04,reach:.24,limit:90},farCover:false,
+ view:650,town:220,dressing:135,small:110,townShadowDetail:20,street:165,rockDetail:100,coarseTown:true,
  mirror:{...TIERS.low.mirror,view:140,town:90,dressing:50,small:25,flora:20},
  probeCull:{...TIERS.low.probeCull,view:400,town:180,dressing:90,small:35,flora:40}};
 const NAMES=['potato','low','medium','high','ultra'];
@@ -933,8 +933,9 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   // Town cells: offscreen passes take the massing level.
   for(let i=0;i<towns.length;i++){
    const lod=towns[i].object;
-   lod.autoUpdate=!offscreen;
-   if(offscreen){const L=lod.levels;for(let j=0;j<L.length;j++)L[j].object.visible=j===L.length-1;}
+   const coarse=offscreen||settings.coarseTown;
+   lod.autoUpdate=!coarse;
+   if(coarse){const L=lod.levels;for(let j=0;j<L.length;j++)L[j].object.visible=j===L.length-1;}
   }
   // Vegetation chunks: the FloraLOD picks bands for this camera; offscreen
   // passes also drop whole chunks beyond their limit.
@@ -963,7 +964,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
    after.call(this,r,s,camera);
   };
  }
- const canReuseIndex=courseBlocks(renderer,scene,road);
+ const canReuseIndex=courseBlocks(renderer,scene,road,control);
  // Shadow programs that do not depend on draw order. Three draws opaque
  // casters with one shared depth material and copies each caster's map
  // and side onto it without a version change, so which depth program a
@@ -1164,7 +1165,7 @@ function blockTests(frustum){
 // colour draw, after LOD selection and the object's own render callbacks.
 // Never change scene visibility (off-camera casters still matter).
 const COURSE_SOLID=/^(Mainland$|Course (asphalt|kerbs|edges|markings|mouths|signs) |Street (furniture|paint) |Riviera buildings |Shore_Limestone_Rocks$|Shore_Terrain_Ground$|Slice limestone beds$|Galvanised_steel$|Parking_aprons$|Rolled_margins$|Median_limestone$|Worn_asphalt$|Poseidonos$|Thermoplastic$)/;
-export function courseBlocks(renderer,scene,road){
+export function courseBlocks(renderer,scene,road,control){
  const solids=new WeakSet(),cache=new WeakMap();
  const clip=new T.Matrix4(),view=new T.Matrix4(),frustum=new T.Frustum(),point=new T.Vector3();
  const stride=3*32;
@@ -1213,7 +1214,15 @@ export function courseBlocks(renderer,scene,road){
   // Damage and resets can move vertices without replacing the attribute.
   if(!b||b.p!==p||b.version!==p.version||b.revision!==index.version)b=build(index,p);
   view.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld);
-  frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,view));
+  // A single street mesh spans 1.2 km. Trim its blocks in camera space
+  // without moving the real far plane or clipping the terrain and sky.
+  const street=control?.settings.street;
+  const far=street&&(/^Street /.test(o.name)?street:o.name==='Shore_Limestone_Rocks'?control.settings.rockDetail:0);
+  if(far&&camera.isPerspectiveCamera){
+   const e=clip.copy(camera.projectionMatrix).elements,n=camera.near;
+   e[10]=-(far+n)/(far-n);e[14]=-2*far*n/(far-n);
+   frustum.setFromProjectionMatrix(clip.multiply(view));
+  }else frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,view));
   let first=-1,last=-1,n=0,changed=false;
   for(let k=0;k<b.groups.length;k++){
    const start=k*16,end=Math.min(start+16,b.boxes.length);

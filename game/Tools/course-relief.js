@@ -1165,7 +1165,7 @@ function reachCulling(mesh,reach,tally,hook){
     cull(renderer,!camera.isPerspectiveCamera||camera.far<=reach?camera:pull(camera),geometry);
   };
   function pull(camera){
-    const n=camera.near,fa=reach;
+    const n=camera.near,fa=Math.min(reach,globalThis.quality?.settings?.rockDetail??Infinity);
     proxy.projectionMatrix.copy(camera.projectionMatrix);
     const e=proxy.projectionMatrix.elements;
     e[10]=-(fa+n)/(fa-n);e[14]=-2*fa*n/(fa-n);

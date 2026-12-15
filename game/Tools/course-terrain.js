@@ -125,7 +125,9 @@ export function courseTerrain(road,course){
     if(!flat(f,t))continue;
     for(let k=0;k<3;k++)caps.add(edge(f[t+(k+1)%3],f[t+k]));
   }
-  for(const faces of batches){
+  for(const [batch,faces] of batches.entries()){
+    const buried=terrain.buried?.[batch],skip=[];
+    let next=0;
     const indices=[],xyz=[],site=[],surf=[],track=[],ids=new Map();
     function vertex(id,dx=0,y=v[id*5+1]*.01,dz=0){
       const j=id*5,x=v[j]*.01+dx,z=v[j+2]*.01+dz;
@@ -138,6 +140,7 @@ export function courseTerrain(road,course){
     const banks=[];
     for(let t=0;t<faces.length;t+=3){
       if(flat(faces,t))continue;
+      if(t===buried?.[next]){skip.push(indices.length);next++;}
       for(let k=0;k<3;k++){
         const id=faces[t+k];
         if(!ids.has(id)){
@@ -166,6 +169,16 @@ export function courseTerrain(road,course){
     g.setAttribute('track',new T.Float32BufferAttribute(track,2));
     g.setIndex(indices);
     g.computeVertexNormals();
+    // Keep normals at the joins and the full terrain data for world generation.
+    if(skip.length){
+      const index=g.index.array;
+      let write=0,k=0;
+      for(let read=0;read<index.length;read+=3){
+        if(read===skip[k]){k++;continue;}
+        index[write++]=index[read];index[write++]=index[read+1];index[write++]=index[read+2];
+      }
+      g.setIndex(new T.BufferAttribute(index.subarray(0,write),1));
+    }
     g.computeBoundingSphere();
     const mesh=new T.Mesh(g,mat);
     mesh.name='Mainland';

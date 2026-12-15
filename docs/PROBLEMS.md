@@ -7,6 +7,8 @@
 
 ## Fixed
 
+- Potato now uses simpler car and building geometry and shorter scenery distances. The build skips fully buried ground triangles under the hand-modelled banks.
+- The car and chase camera follow the visible hillside around the first kilometre. The lower terrain beneath it could bury the car or trigger sinking on dry land.
 - Open shoulders follow the terrain. Steel rails catch cars from either side, bend and break. Water entry ends in a timed recovery.
 - Contact sounds distinguish soil, light objects, scrapes and hard impacts.
 - Dusk has more ambient light and streetlight halos sit at the lens.

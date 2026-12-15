@@ -1,3 +1,4 @@
+import {carDetail} from './car-detail.js';
 import {installRooms} from './rooms.js';
 import {touchDrive} from "./touch-drive.js";
 import {titleScene} from './title.js';
@@ -730,7 +731,7 @@ async function play(){
  const rumble=padRumble();
  // Move the mouse, drag, pinch, wheel or right stick to look around (Tools/look.js). Drags
  // start on the canvas or a menu screen's background, never on its panel.
- const look=lookAround(renderer.domElement,{contacts:world,storage:safeStorage(),canStart:el=>{
+ const look=lookAround(renderer.domElement,{contacts:world,ground:world.terrain,storage:safeStorage(),canStart:el=>{
   const v=document.body.dataset.view;
   if(v&&!['drive','menu','paused','finished'].includes(v)||!el?.closest)return false;
   return !el.closest('button,a,input,textarea,select,label,[tabindex],.item,.sheet,#trial-help')&&!!el.closest('#trial');
@@ -969,6 +970,7 @@ async function play(){
  let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  wheelBatches(wheels,quality,probe.texture);
+ await carDetail(car,quality);
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
  const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,off:(params.get('nodraw')??'').split(',')});

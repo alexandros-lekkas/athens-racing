@@ -5,7 +5,10 @@ export function coastStep(car,world,dt){
   const f=world.frame(car.s),out=Math.abs(car.offset)-f.w;
   if(out<.5&&!car.coast?.wet){car.coast=null;return;}
   const c=car.coast??={z:f.z,vz:0,pitch:0,roll:0,wet:0};
-  const x=f.x-car.offset*f.ty,y=f.y+car.offset*f.tx;
+  // Use the same arc length and heading as Drive.pose. The contact grid's
+  // uniformly spaced stations can land on a different face on steep cuts.
+  const pose=car.at(car.s);
+  const x=pose.x-car.offset*Math.sin(pose.yaw),y=pose.y+car.offset*Math.cos(pose.yaw);
   const h=world.terrain(x,y),shore=world.shore?.[world.index(car.s)];
   // A missing terrain triangle inland isn't water. Return from the
   // edge of the authored map through the normal timed recovery.
@@ -19,7 +22,7 @@ export function coastStep(car,world,dt){
   if(!c.wet){
     const blend=clamp((out-.5)/2,0,1);
     const target=water?0:h===-1?f.z:f.z+(h-f.z)*blend;
-    const yaw=car.relativeYaw+Math.atan2(f.ty,f.tx),cs=Math.cos(yaw),sn=Math.sin(yaw);
+    const yaw=car.relativeYaw+pose.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw);
     const sample=(dx,dy)=>{
       const v=world.terrain(x+dx,y+dy);
       return v===-1?h:v;

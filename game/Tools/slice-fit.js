@@ -55,6 +55,16 @@ export function* sliceFitSteps(road,course){
   yield;
   const rocks=find(o=>o.name==='Shore_Limestone_Rocks');
   const lay=ground.length?sliceGround(ground):()=>null;
+  // The bake dips under the hand-modelled banks. Keep the existing 4 m
+  // triangle index for driving and the camera, including the overlap at joins.
+  const cutHeight=road.userData.dressing?.cutHeight;
+  road.userData.driveGround=(x,z)=>{
+    const h=groundAt(x,z),bank=lay(x,z);
+    // The rest of the route can gain a raised rock skin after load.
+    const skin=road.userData.relief?.skin;
+    const base=skin&&h>.3?h+Math.max(0,skin.at(x,z)):h;
+    return Math.max(base,bank??-Infinity,cutHeight?.(x,z)??-Infinity);
+  };
   yield;
   if(rocks)report.rocks=yield* fitRocks(rocks,lay);
   if(cut.length)report.cut=yield* fitRocks(cut[0],cutFoot(cut[0],course),false);

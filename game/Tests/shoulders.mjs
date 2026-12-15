@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {Drive} from '../Tools/browser-drive.js';
 import {ContactWorld,CAR} from '../Tools/contact.js';
+import {Document} from '@gltf-transform/core';
+import {buriedTerrain} from '../Tools/buried-terrain.mjs';
 import {WorldSound} from '../Tools/world-sound.js';
 
 const points=Array.from({length:201},(_,i)=>[2*i,0,0,2]);
@@ -92,3 +94,19 @@ for(const rail of [true,false]){
   assert.ok(d.world.bodies.every((b,i)=>!b.down&&b.seam===seams[i]));
 }
 console.log('PASS glancing rail, breach, open cliff, fall, sinking, recovery and retry');
+
+// A sliver at the edge, a crest piercing the cover, and water must survive.
+// The covered triangle straddles the shared diagonal of the two top faces.
+{
+  const doc=new Document(),buffer=doc.createBuffer();
+  const positions=doc.createAccessor().setBuffer(buffer).setType('VEC3')
+    .setArray(new Float32Array([0,3,0, 0,3,10, 10,3,10, 10,3,0]));
+  const index=doc.createAccessor().setBuffer(buffer).setType('SCALAR')
+    .setArray(new Uint16Array([0,1,2,0,2,3]));
+  const mesh=doc.createMesh().addPrimitive(doc.createPrimitive().setAttribute('POSITION',positions).setIndices(index));
+  doc.createNode('Shore_Terrain_Cut').setMesh(mesh);
+  const vertices=[[2,1,2],[8,1,3],[3,1,8],[-.01,1,2],[3,4,8],[3,0,8]]
+    .flatMap(([x,y,z])=>[100*x,100*y,100*z,0,0]);
+  const batches=[[0,1,2, 3,1,2, 0,1,4, 0,1,5]];
+  assert.deepEqual(buriedTerrain(doc,{vertices,batches}),[[0]]);
+}

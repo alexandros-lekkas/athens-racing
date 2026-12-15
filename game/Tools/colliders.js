@@ -295,7 +295,29 @@ export function courseColliders(road,course,{reach=REACH}={}){
 
   // Two-sided finite beams. A car behind one can drive along its back
   // and rejoin through a gap. The sampled limits remain for route queries.
-  world.terrain=groundAt;
+  world.terrain=road.userData.driveGround??groundAt;
+  // A near-vertical cut is a rock face, not a ramp. Follow its measured
+  // foot and leave gaps wherever it gives way to a driveable slope.
+  const cuts=road.userData.dressing?.cutRuns??[];
+  for(const [start,end] of slice?[slice,...cuts]:cuts){
+    let prev=null,last=null;
+    for(let s=start;s<=end;s+=2){
+      const f=world.frame(s);
+      let foot=null,lo=f.z;
+      for(let u=f.w+.5;u<f.w+reach;u+=.5){
+        const x=f.x+f.ty*u,y=f.y-f.tx*u,h=world.terrain(x,y);
+        if(lo>0&&h-lo>1&&h>f.z+1){foot={x,y};break;}
+        lo=h;
+      }
+      if(foot&&prev&&Math.hypot(foot.x-prev.x,foot.y-prev.y)<2.7){
+        const dx=foot.x-prev.x,dy=foot.y-prev.y;
+        const b=add('rock',prev.x+dx/2,prev.y+dy/2,{s:s-1,yaw:Math.atan2(dy,dx),hl:Math.hypot(dx,dy)/2,hw:.24,run:true});
+        if(b&&last){last.seam|=2;b.seam|=1;}
+        last=b;
+      }else last=null;
+      prev=foot;
+    }
+  }
   world.shore=course.shore;
   for(const beams of [CR.beams,ST?.beams])for(const beam of beams||[])world.addRail(...beam);
   if(world.sliceRail){

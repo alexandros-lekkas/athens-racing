@@ -1,3 +1,4 @@
+import {buriedTerrain} from './buried-terrain.mjs';
 // Bundle the game and both models into one HTML file.
 // Usage: node Tools/pack.mjs road.glb car.glb [out.html]
 // CHROMIUM overrides browser discovery. PACK_BAKE=node forces a local
@@ -64,6 +65,11 @@ function invert(m){
 async function compress(file,kind){
  const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
  const doc=await io.read(file);
+ if(kind==='road'&&lateJson.has('Terrain')){
+  const terrain=lateJson.get('Terrain');
+  terrain.buried=buriedTerrain(doc,terrain);
+  console.log('Buried ground triangles skipped:',terrain.buried.flat().length);
+ }
  const names=doc.getRoot().listNodes().map(n=>n.getName()).filter(Boolean).sort().join('\n');
  await doc.transform(prune({keepAttributes:true}),dedup({keepUniqueNames:true}),weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
  const triangles=doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((n,p)=>n+(p.getIndices()?.getCount()??0)/3,0);

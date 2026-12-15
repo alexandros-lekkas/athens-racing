@@ -1,6 +1,7 @@
 // Exercise tier selection and live render budgets without a WebGL context.
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {carDetail} from '../Tools/car-detail.js';
 import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
 
 const storage=new Map();
@@ -70,6 +71,16 @@ assert.ok(potato.settings.shadowSize<TIERS.low.shadowSize);
 assert.equal(potato.settings.probeEvery,0);
 assert.equal(potato.settings.dynamicShadows,false);
 assert.equal(startupAntialias(),false);
+const detail=new T.Mesh(new T.SphereGeometry(1,96,64));
+detail.name='Interior_6';
+const full=detail.geometry.index;
+await carDetail(detail,potato);
+const reduced=detail.geometry.index;
+assert.ok(reduced.count>0&&reduced.count<full.count/2);
+potato.set('high',{save:false});
+assert.equal(detail.geometry.index,full);
+potato.set('potato',{save:false});
+assert.equal(detail.geometry.index,reduced);
 location.hash='';
 storage.clear();
 assert.equal(startupAntialias(),true);

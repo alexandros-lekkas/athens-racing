@@ -2110,7 +2110,9 @@ function* cutFace(W,out,r,toe){
   // relief flora when the faces are present, never above the bare TIN.
   const bankPlants=out.layout.shelfPlants=[];
   out.layout.ledgeShrubs=0;
+  const cutRuns=[CUT.map(i=>i*2)];
   function* bank(start,end,width,openFoot=false){
+    cutRuns.push([start*2,end*2]);
     const crests=[];
     for(let i=start;i<=end;i++){
       const e=W.edge[i],y=W.P[i][2];
@@ -2212,6 +2214,22 @@ function* cutFace(W,out,r,toe){
   // Keep the plan coordinates used by contact. Sample the highest fine
   // triangle at each root so a projecting lip cannot bury the shrub.
   const shelves=faceChunks.filter(c=>!c.bank).map(({fine})=>soupSource(fine.position,null,4));
+  // Reuse the shelf index and the coarse beds for the other road cuts.
+  // Index by plan cell so driving elsewhere never scans distant chunks.
+  const byCell=new Map();
+  for(const src of [...shelves,...faceChunks.filter(c=>c.bank).map(c=>soupSource(c.coarse.position,null,4))]){
+    for(const key of src.grid.keys()){
+      if(!byCell.has(key))byCell.set(key,[]);
+      byCell.get(key).push(src);
+    }
+  }
+  out.layout.cutRuns=cutRuns;
+  out.layout.cutHeight=(x,z)=>{
+    const list=byCell.get(Math.floor(x/4)*65536+Math.floor(z/4));
+    let height=-Infinity;
+    if(list)for(const src of list)height=Math.max(height,soupHeight(src,x,z)??-Infinity);
+    return height;
+  };
   for(const i in net){
     const list=net[i];if(+i%2||r()>.55)continue;
     for(let n=1;n<list.length;n++){
