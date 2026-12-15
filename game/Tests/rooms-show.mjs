@@ -4,9 +4,14 @@
 //   node Tests/rooms-show.mjs http://127.0.0.1:9652      (PROOF=<dir> saves screenshots)
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 const base=process.argv[2]||'http://127.0.0.1:9652';
 const proof=process.env.PROOF,quality=process.env.QUALITY||'low&resolution=480';
-const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+// GPU=1 uses the installed Chrome on its own GPU (Georgie's PC); otherwise SwiftShader.
+const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe',gpu=process.env.GPU==='1'&&existsSync(chrome);
+const keepAwake=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'];
+const browser=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new','--ignore-gpu-blocklist','--enable-gpu',...keepAwake]}:
+  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox',...keepAwake]});
 const errors=[],t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(1).padStart(6),...a);
 async function load(url,name,device){
   const context=await browser.newContext(device);

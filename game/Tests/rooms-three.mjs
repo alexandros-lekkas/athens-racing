@@ -77,19 +77,23 @@ try{
   for(const p of [A,B,C])await p.evaluate(()=>{window.net={lag:120,jitter:40,loss:.1};});
   // C parks ahead in the right-hand lane; B arrives from behind at 12 m/s and coasts into it.
   const s0=await C.evaluate(()=>window.course.start+300);
-  await C.evaluate(s0=>{const d=window.__debug.game.drive;d.s=s0;d.offset=d.laneAt(s0);d.relativeYaw=0;d.speed=d.wheelSpeed=d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
+  // C rolls freely (no Automatic Hold), so a push shows up as movement.
+  await C.evaluate(s0=>{const d=window.__debug.game.drive;d.autoHold=false;d.s=s0;d.offset=d.laneAt(s0);d.relativeYaw=0;d.speed=d.wheelSpeed=d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
   await C.waitForTimeout(1500);
   const before=await car(C);
-  await B.evaluate(s0=>{const d=window.__debug.game.drive;d.s=s0-34;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=12;d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
+  // B starts 40 m back in the same lane and drives into C on the throttle.
+  await B.evaluate(s0=>{const d=window.__debug.game.drive;d.autoHold=false;d.s=s0-40;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=8;d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
+  await B.keyboard.down('w');
   await B.waitForFunction(()=>window.__debug.game.drive.impact?.material==='car',null,{timeout:20000}).catch(async e=>{
     const why=p=>p.evaluate(()=>{const r=window.__debug.game.rooms.room,d=window.__debug.game.drive;
       return {state:document.body.dataset.trial,view:document.body.dataset.view,s:d.s,speed:d.speed,flags:r.flags,contact:r.contact,poses:[...r.poses.keys()].length,impact:d.impact?.material};});
     console.error('B',JSON.stringify(await why(B)),'C',JSON.stringify(await why(C)));throw e;});
+  await B.keyboard.up('w');
   await B.waitForTimeout(1500);
   const [hitB,hitC]=await Promise.all([car(B),car(C)]);
   log('contact B',hitB.speed.toFixed(2),'m/s at',hitB.s.toFixed(1),'· C moved',(hitC.s-before.s).toFixed(2),'m',hitC.impact);
   assert.ok(hitB.s<hitC.s-3,'B did not pass through C');
-  assert.ok(hitB.speed<9,'B lost speed in the hit');
+  assert.ok(hitB.speed<hitC.speed+6,'B lost speed in the hit');
   assert.ok(hitC.s-before.s>.3&&hitC.impact==='car','C was pushed in its own browser');
   await shot(B,'three-contact');
   for(const p of [A,B,C])await p.evaluate(()=>{window.net={lag:0,jitter:0,loss:0};});
