@@ -57,8 +57,18 @@ export function weatherLight(light, w) {
   };
 }
 
-export function weather({switchLight, quality} = {}) {
-  const state = {name: 'clear', preset: PRESETS.clear, flash: 0, time: 0};
+// Lightning in a Storm: a strike every 7 to 26 s of driving, 0.8 to 6 km away.
+// `strike` is the latest one ({time, distance} on the `time` clock); thunder
+// arrives distance/343 s later (Tools/weather-sound.js). A strike flickers
+// two or three times over 0.4 s.
+function flicker(age, seed) {
+  if (age < 0 || age > .5) return 0;
+  const pulse = (at, width, gain) => gain*Math.exp(-(((age - at)/width)**2));
+  return Math.min(1, pulse(0, .035, 1) + pulse(.11 + .05*seed, .03, .7) + (seed > .4 ? pulse(.3, .05, .45) : 0));
+}
+
+export function weather({switchLight, quality, random = Math.random} = {}) {
+  const state = {name: 'clear', preset: PRESETS.clear, flash: 0, time: 0, strike: null, next: 4 + 6*random()};
   const reflections = () => quality?.tier === 'potato' ? 0 : 1;
   function write() {
     const w = state.preset;
@@ -77,6 +87,14 @@ export function weather({switchLight, quality} = {}) {
   // Per frame (dt 0 while paused).
   function update(dt) {
     state.time += dt;
+    const w = state.preset;
+    if (w.thunder && dt > 0 && state.time >= state.next) {
+      const distance = 800 + 5200*random()**1.5;
+      state.strike = {time: state.time, distance, seed: random(), brightness: Math.min(1, 1600/distance)};
+      state.next = state.time + 7 + 19*random();
+    }
+    const s = state.strike;
+    state.flash = w.thunder && s ? s.brightness*flicker(state.time - s.time, s.seed) : 0;
     write();
   }
   return {

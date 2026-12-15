@@ -63,3 +63,26 @@ sky.set('clear');
 sky.update(0);
 assert.deepEqual(night[WEATHER].toArray(), [0, 0, 0, 0]);
 console.log('PASS weather presets, condition, light and setting');
+
+// Storm lightning: strikes on the driving clock, none while paused or in Clear.
+{
+  let n = 0;
+  const random = () => (n = (n*9301 + 49297) % 233280)/233280;
+  const storm = weather({random});
+  storm.set('storm');
+  let strikes = 0, last = null, peak = 0;
+  for (let t = 0; t < 120; t += 1/60) {
+    storm.update(1/60);
+    if (storm.state.strike !== last) { strikes++; last = storm.state.strike; }
+    peak = Math.max(peak, storm.state.flash);
+  }
+  assert.ok(strikes >= 4 && strikes <= 17, 'storm strikes in two minutes: ' + strikes);
+  assert.ok(peak > .2 && peak <= 1);
+  const before = storm.state.strike;
+  for (let i = 0; i < 6000; i++) storm.update(0);
+  assert.equal(storm.state.strike, before, 'no strikes while paused');
+  storm.set('rain');
+  for (let i = 0; i < 3600; i++) storm.update(1/60);
+  assert.equal(storm.state.flash, 0);
+  console.log('PASS storm lightning');
+}

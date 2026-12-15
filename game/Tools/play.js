@@ -958,7 +958,7 @@ async function play(){
   // Live handles for settings, the title camera and the pause menu.
   game:{motor,drive,ghost,ghosts:ghost,session:practice,replay,look,follow,rumble,ambience:amb,isDay:()=>isDay,lightName:()=>scene.userData.daylight,mute:v=>{motor.mute(muted=v);amb.mute(v);},mode:v=>v==null?mode:(mode=pin>=0&&v<2?pin:v),get startBeat(){return intro.beat;},
    light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench,
-   weather:name=>{if(sky.name!==name||!sky.state.applied){sky.set(name);lastMirror=-Infinity;}},weatherName:()=>sky.name,condition:()=>sky.condition}
+   weather:name=>{if(sky.name!==name||!sky.state.applied){sky.set(name);drive.weather=sky.preset;lastMirror=-Infinity;}},weatherName:()=>sky.name,condition:()=>sky.condition}
  });
  if(window.__debug)window.__debug.game=trial.game;
  const touchPad=touchDrive(driver,trial);
@@ -1239,7 +1239,7 @@ async function play(){
   cabinView=inside&&!inspecting&&!replay.active;
   p.environment={...around.at(p.s,drive.offset),cockpit:inside,daylight:isDay,
    paused:state==='paused'||(!bench&&!replay.active&&(state==='menu'||state==='finished')),
-   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw),weather:sky.preset};
+   throttle:p.finished||p.submerged?0:throttle,seaSide:Math.cos(p.yaw-drive.at(p.s).yaw),weather:sky.state};
   p.wheelSpeed=drive.wheelSpeed;p.accel=drive.accel;
   motor.update(p.speed,p.environment.throttle,dt,p.slip,inside,p);
   if(!motor.data)amb.update(p,dt,p.environment); // #synth comparison only. UI stays on amb.ui.
