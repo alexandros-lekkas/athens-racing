@@ -24,6 +24,7 @@ SOFTWARE.
 */
 import {GamepadWrapper,STANDARD_AXES as A} from './vendor/gamepad-wrapper/index.js';
 import {padButton as button} from './bindings.js';
+import {wheel,connectedWheel,readWheel} from './wheel.js';
 
 // The standard Gamepad API reports positions. The legends printed at
 // those positions differ, and USB adapters can hide the controller name.
@@ -90,16 +91,21 @@ export function gamepadControls(pressed,settings={}) {
   const sample=controllerReader();
   let previousIndex, previousId;
   let recoveryArmed = false, heldSince;
+  const wheelInput={steer:0,gas:0,brake:0};
   return function readControls(now = performance.now()) {
     const pad = connectedPad();
+    // Feel lane: a calibrated wheel and pedals (Tools/wheel.js) drive alongside any pad.
+    const rig = globalThis.document && !document.hasFocus() ? undefined : connectedWheel();
+    const w = readWheel(rig, rig && wheel.profile, wheelInput);
     const input=sample(pad);
-    const stick=axis(input?.getAxis(A.THUMBSTICK_LEFT_X));
+    const stick=rig?w.steer:axis(input?.getAxis(A.THUMBSTICK_LEFT_X));
     const pedals=settings.pedals==='stick'?axis(input?.getAxis(A.THUMBSTICK_LEFT_Y)):0;
     // Feel lane: every driving button comes from Tools/bindings.js (defaults:
     // RT gas, LT brake, A parking brake, X restart, Y camera, LB RB paddles, R3 recover).
     const gas=settings.pedals==='stick'?Math.max(0,-pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('gas'))));
     const brake=settings.pedals==='stick'?Math.max(0,pedals):Math.max(0,axis(input?.getButtonValueByIndex(button('brake'))));
     const handbrake=!!input?.getButtonByIndex(button('handbrake'));
+    const gasIn=Math.max(gas,w.gas),brakeIn=Math.max(brake,w.brake);
     const restart=!!input?.getButtonByIndex(button('restart'));
     // Round 7 (handling): bumpers are the paddles (LB down, RB up), View
     // the selector lever, D-pad up Driving Experience Control, D-pad down DSC.
@@ -128,15 +134,15 @@ export function gamepadControls(pressed,settings={}) {
       }
     }
     const controls = {
-      throttle: down('KeyW','ArrowUp') || gas,
-      brake: down('KeyS','ArrowDown') || brake,
+      throttle: down('KeyW','ArrowUp') || gasIn,
+      brake: down('KeyS','ArrowDown') || brakeIn,
       steer: stick,
       keySteer: down('KeyD','ArrowRight') - down('KeyA','ArrowLeft'),
       handbrake: pressed.has('Space') || handbrake,
       shiftUp: pressed.has('KeyE') || shiftUp, shiftDown: pressed.has('KeyQ') || shiftDown,
       gearLever: pressed.has('KeyG') || gearLever, modeButton: pressed.has('KeyX') || modeButton,
       dscButton: pressed.has('KeyV') || dscButton,
-      active: !!(stick || gas || brake || handbrake),
+      active: !!(stick || gasIn || brakeIn || handbrake),
       camera: !!input?.getButtonDownByIndex(button('camera')),
       restart: !!input?.getButtonDownByIndex(button('restart')),
     };
