@@ -30,7 +30,7 @@ try{
  await page.evaluate(()=>{window.__slow=70;});
  await trial('paused');
  const ask=await page.locator('#trial-ask').innerText();
- assert.match(ask,/FPS · Lower graphics\?/);
+ assert.match(ask,/\d+ FPS · Lower graphics\?/i);
  const keep=page.locator('#trial-cancel');
  assert.match(await keep.innerText(),/Keep settings/i);
  const box=await keep.boundingBox();assert.ok(box.height>=44&&box.width>=44,'Keep settings is a full-size target');

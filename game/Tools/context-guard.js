@@ -24,6 +24,7 @@ export function contextGuard({canvas,trial,refresh=()=>{},patience=8000}){
  const reload=box.querySelector('button');
  reload.addEventListener('click',()=>location.reload());
  let timer=0,lostAt=0;
+ const setInert=on=>{const menus=document.getElementById('trial');if(menus)menus.inert=on;};
  canvas.addEventListener('webglcontextlost',e=>{
   // Without this the browser never offers the context back.
   e.preventDefault();
@@ -32,14 +33,15 @@ export function contextGuard({canvas,trial,refresh=()=>{},patience=8000}){
   document.body.dataset.gl='lost';
   box.hidden=false;
   clearTimeout(timer);
-  timer=setTimeout(()=>{box.classList.add('stuck');reload.focus({preventScroll:true});},patience);
+  // The menus underneath go inert, so keys and pad buttons reach Reload and nothing else.
+  timer=setTimeout(()=>{box.classList.add('stuck');setInert(true);reload.focus({preventScroll:true});},patience);
  });
  // Keys and pad buttons still reach the pause menu underneath: no driving blind until it is back.
  new MutationObserver(()=>{if(!box.hidden&&trial.state==='running')document.getElementById('trial-pausebtn')?.click();})
   .observe(document.body,{attributes:true,attributeFilter:['data-trial']});
  canvas.addEventListener('webglcontextrestored',()=>{
   clearTimeout(timer);
-  box.hidden=true;box.classList.remove('stuck');
+  box.hidden=true;box.classList.remove('stuck');setInert(false);
   delete document.body.dataset.gl;
   refresh();
   try{window.report?.('contextrestored',{ms:Math.round(performance.now()-lostAt)});}catch{}
