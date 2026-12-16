@@ -332,3 +332,18 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   g.close();
   console.log('PASS takeover waits out hidden-tab timers; recent away drivers are not DNF');
 }
+// Review finding 7: horns stop when the race ends or the driver leaves.
+{
+  const {hornVoices}=await import('../Tools/horn.js');
+  const live=new Set();
+  const node=()=>({gain:{value:0,setTargetAtTime(){}},frequency:{value:0},Q:{value:0},connect(n){return n||this;},disconnect(){}});
+  const ctx={currentTime:0,destination:node(),createGain:node,createBiquadFilter:node,
+    createOscillator(){const o={...node(),start(){live.add(o);},stop(){live.delete(o);}};return o;}};
+  const h=hornVoices(()=>ctx);
+  h.sound('me',.55,.016);h.sound('other',.3,.016);
+  assert.equal(live.size,4,'two horns, two notes each');
+  h.silence();
+  assert.equal(live.size,0,'silence stops every oscillator');
+  assert.equal(h.count,0);
+  console.log('PASS horns stop when the room race ends');
+}

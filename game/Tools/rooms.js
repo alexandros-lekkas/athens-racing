@@ -161,6 +161,8 @@ export function installRooms({trial,scene,exterior,T}){
     return {car,paint,index,fade,dispose(){ghost.dispose();paint.dispose();}};
   }
   function clean(){
+    // No race, no horns: a horn held when the race ended or the driver left stops now.
+    if(!room?.round)show.silence();
     for(const [id,entry] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&p.paint===entry.index)){
       scene.remove(entry.car);entry.dispose();cars.delete(id);
     }

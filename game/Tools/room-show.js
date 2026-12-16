@@ -2,6 +2,7 @@
 // you finish or retire, the final order, quick reactions over the cars, and the horn.
 // Lives in the room panel (Tools/rooms.js); styled to match Tools/trial.js.
 import {PAINTS,nickname,REACTIONS,FLAG} from './peer-room.js';
+import {hornVoices} from './horn.js';
 
 // Four reactions, drawn (no emoji font is guaranteed). Order matches keys 1-4 and the d-pad ↑ → ↓ ←.
 export const REACTION_ICONS=[
@@ -314,28 +315,8 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
 
   // --- Horn sound ---------------------------------------------------------------
   // A two-note electric horn (roughly the Z4's), made on the game's own audio context.
-  const voices=new Map();
-  function voice(id){
-    let v=voices.get(id);
-    const ctx=trial.game.motor?.ctx;
-    if(v||!ctx)return v;
-    const out=ctx.createGain();out.gain.value=0;
-    const tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=2600;tone.Q.value=.7;
-    const body=ctx.createBiquadFilter();body.type='peaking';body.frequency.value=900;body.gain.value=6;
-    const oscs=[415,523].map(f=>{const o=ctx.createOscillator();o.type='square';o.frequency.value=f;const g=ctx.createGain();g.gain.value=.18;o.connect(g).connect(tone);o.start();return o;});
-    tone.connect(body).connect(out).connect(ctx.destination);
-    voices.set(id,v={out,oscs,ctx,quiet:0});
-    return v;
-  }
-  function sound(id,level,dt){
-    const v=level>0?voice(id):voices.get(id);
-    if(!v)return;
-    const s=trial.settings,master=s?.mute?0:(s?.volume??1)*.5;
-    v.out.gain.setTargetAtTime(level*master,v.ctx.currentTime,.012);
-    v.quiet=level>0?0:v.quiet+dt;
-    // Free the oscillators once a horn has been quiet for a while.
-    if(v.quiet>2){for(const o of v.oscs)o.stop();v.out.disconnect();voices.delete(id);}
-  }
+  const horns=hornVoices(()=>trial.game.motor?.ctx,()=>{const s=trial.settings;return s?.mute?0:(s?.volume??1)*.5;});
+  const sound=(id,level,dt)=>horns.sound(id,level,dt);
   let lastT=0;
   function horn(t){
     const dt=Math.min(.1,(t-lastT)/1000||0);lastT=t;
@@ -410,5 +391,5 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     if(done&&!watching){const html=podium();if($('podium').dataset.html!==html){$('podium').innerHTML=html;$('podium').dataset.html=html;}}
     if(!r)stop();
   }
-  return {watch,stop,racers,camera,key,pad,horn,frame,react,render,get watching(){return watching;}};
+  return {watch,stop,racers,camera,key,pad,horn,frame,react,render,silence:()=>{hornKey=hornTouch=false;horns.silence();},get watching(){return watching;}};
 }
