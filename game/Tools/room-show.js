@@ -141,7 +141,9 @@ html[data-touch] body:is([data-trial=countdown],[data-trial=running])[data-view=
 #peer-horn.held{background:#00000059;border-color:#fff;color:#fff}
 `;
 
-export function roomShow({panel,trial,T,tracks,room,cars,course}){
+// `swatch(player)` is the colour of that driver's car as every client resolves it
+// (Tools/rooms.js: their own BMW paint, or the room's fallback for a duplicate).
+export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS[p?.paint??0]}){
   const $=id=>panel.querySelector('#peer-'+id);
   const cap=k=>`<i class="cap" data-k="${k}"></i>`,padKey=k=>`<i class="key" data-button="${k}" data-k="${k}"></i>`;
   const pb=(pad,keys,word)=>`<span class="pb"><span class="gp">${pad}</span><span class="kb">${keys}</span>${word}</span>`;
@@ -260,12 +262,12 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     const player=room()?.players.find(p=>p.id===id);
     if(player){
       const el=bubble(id,'react');
-      el.style.setProperty('--paint',PAINTS[player.paint]);
+      el.style.setProperty('--paint',swatch(player));
       el.innerHTML=svg(REACTION_ICONS[r]);
     }
     if(id===room()?.id){
       // Your own reaction: a short confirmation at the lower right.
-      own.innerHTML=svg(REACTION_ICONS[r]);own.style.setProperty('--paint',PAINTS[player?.paint??0]);
+      own.innerHTML=svg(REACTION_ICONS[r]);own.style.setProperty('--paint',swatch(player));
       own.hidden=false;own.classList.remove('pop');void own.offsetWidth;own.classList.add('pop');
       clearTimeout(own.timer);own.timer=setTimeout(()=>{own.hidden=true;},1600);
     }
@@ -337,7 +339,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
       const d=on?Math.hypot(b.x-listener.x,b.y-listener.y):Infinity;
       sound(player.id,on?Math.max(0,1-d/HORN_RANGE)**2*.6:0,dt);
       const el=bubble(player.id,'honk');
-      if(el.dataset.on!==(on?'1':'0')){el.dataset.on=on?'1':'0';el.innerHTML=svg(HORN_ICON);el.style.setProperty('--paint',PAINTS[player.paint]);}
+      if(el.dataset.on!==(on?'1':'0')){el.dataset.on=on?'1':'0';el.innerHTML=svg(HORN_ICON);el.style.setProperty('--paint',swatch(player));}
     }
     if(watching)hud(p);
   }
@@ -352,17 +354,17 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     // The strap: position, who, and the car directly ahead (or "Leader").
     const strap=$('strap');
     strap.querySelector('.p').textContent=`P${i+1}`;
-    strap.querySelector('.chip').style.setProperty('--paint',PAINTS[x.p.paint]);
+    strap.querySelector('.chip').style.setProperty('--paint',swatch(x.p));
     const name=nickname(x.p.name);
     if(strap.querySelector('.nm').textContent!==name)strap.querySelector('.nm').textContent=name;
-    const front=ahead?(ahead.rank===0?`<i class="chip" style="--paint:${PAINTS[ahead.p.paint]}"></i>${svg(FLAG_ICON,'fin')}`:`<i class="chip" style="--paint:${PAINTS[ahead.p.paint]}"></i>${metres(ahead.s-x.s)}`):'';
+    const front=ahead?(ahead.rank===0?`<i class="chip" style="--paint:${swatch(ahead.p)}"></i>${svg(FLAG_ICON,'fin')}`:`<i class="chip" style="--paint:${swatch(ahead.p)}"></i>${metres(ahead.s-x.s)}`):'';
     const box=strap.querySelector('.ahead');
     if(box.dataset.html!==front){box.innerHTML=front;box.dataset.html=front;box.hidden=!front;}
     // The tower: everyone, one straight edge. Finished drivers show a flag, the rest their distance to the leader.
     const rows=list.map((y,k)=>{
       const v=y.rank===0?svg(FLAG_ICON,'fin'):y.rank===2?(y.p.retired?'Retired':'DNF'):y===lead?'':`+${metres(lead.s-y.s)}`;
       const cls=[y.p.id===watching&&'on',y.p.id===r.id&&'mine',y.rank===2&&'out',k>2&&y.p.id!==watching&&y.p.id!==r.id&&'far'].filter(Boolean).join(' ');
-      return `<div class="${cls}" style="--paint:${PAINTS[y.p.paint]}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}${y.p.id===r.id?' (you)':''}</span><span class="v">${v}</span><span class="x">${reactionMark(y.p.id)}</span></div>`;
+      return `<div class="${cls}" style="--paint:${swatch(y.p)}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}${y.p.id===r.id?' (you)':''}</span><span class="v">${v}</span><span class="x">${reactionMark(y.p.id)}</span></div>`;
     }).join('');
     const tower=$('tower');
     if(tower.dataset.html!==rows){tower.innerHTML=rows;tower.dataset.html=rows;}
@@ -379,7 +381,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
       const result=p.time?(k===0?clock(p.time):`+${(p.time-best).toFixed(3)}`):p.retired?'Retired':'DNF';
       const flag=p.flag?`<i class="flagged" title="Unverified result"></i>`:'';
       const tier=p.time&&k<3?` r${k+1}`:p.time?'':' out';
-      return `<div class="${mine?'mine':''}${tier}" style="--paint:${PAINTS[p.paint]}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}${mine?' (you)':''}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
+      return `<div class="${mine?'mine':''}${tier}" style="--paint:${swatch(p)}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}${mine?' (you)':''}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
     }).join('');
   }
   function render(){

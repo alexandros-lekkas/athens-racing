@@ -95,7 +95,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const cars=new Map(),tracks=remoteCars();
   const checks=course?roomChecks({start:course.start,finish:course.finish}):null;
   // Spectating, the podium, reactions and the horn (Tools/room-show.js).
-  const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render()});
+  const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render(),swatch:p=>p?lookOf(p).swatch:ROOM_PAINTS[0]});
   // Room clock at the last drawn frame, advanced per physics step for contact.
   let clock=0,carHits=0;
   const racing=()=>!!room?.round&&!room.spectator&&(trial.state==='running'||trial.state==='countdown'||trial.state==='paused');
