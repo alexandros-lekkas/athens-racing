@@ -1,7 +1,9 @@
 // Frame cost at fixed spots on a real GPU, per graphics preset and camera.
 //   node Tools/perf-bench.mjs [page=dist/index.html] [out=.scratch/perf/bench] [tiers=potato,low]
 //     [spots=start,hill,town] [throttle=4] [detail=1: GPU ms per draw, object / material]
-//     [profile=1: CDP sampling profile of the main thread over the hold, top self time by function] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
+//     [profile=1: CDP sampling profile of the main thread over the hold, top self time by function]
+//     [heap=1: read performance.memory around each frame for allocation and collections; it costs
+//      about 5% of the main thread and headless Chrome quantises it, so it is off by default] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
 // Each preset and spot is a fresh page (/play#quality=..&m=..), started, then measured standing
 // still in the chase and cockpit cameras. Frames are uncapped (no vsync, no frame-rate limit), so
 // the frame interval is what the frame costs. Per camera: frame interval median and p95, JS time
@@ -31,14 +33,14 @@ const origin='http://127.0.0.1:'+server.address().port;
 fs.mkdirSync(path.dirname(out),{recursive:true});
 
 // In the page before anything runs: time each rAF callback and the heap around it.
-function instrument(){
+function instrument(heap){
  const raf=window.requestAnimationFrame.bind(window);
  const B=window.__bench={on:false,t:[],js:[],heap:[],gc:0,alloc:0,last:0};
  window.requestAnimationFrame=f=>raf(t=>{
-  const a=performance.now(),h0=performance.memory?.usedJSHeapSize??0;
+  const a=performance.now(),h0=heap?performance.memory?.usedJSHeapSize??0:0;
   try{f(t);}finally{
    if(B.on){
-    const h1=performance.memory?.usedJSHeapSize??0;
+    const h1=heap?performance.memory?.usedJSHeapSize??0:0;
     if(B.last)B.t.push(t-B.last);
     B.last=t;B.js.push(performance.now()-a);
     if(B.prevHeap&&h0<B.prevHeap-1e5)B.gc++;
@@ -58,7 +60,7 @@ try{
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:scale});
   const p=await ctx.newPage();p.setDefaultTimeout(240000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.addInitScript(instrument);
+  await p.addInitScript(instrument,opt.heap==='1');
   const cdp=opt.throttle||opt.profile?await ctx.newCDPSession(p):null;
   if(opt.throttle)await cdp.send('Emulation.setCPUThrottlingRate',{rate:+opt.throttle});
   if(opt.profile){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:200});}
