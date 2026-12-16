@@ -9,9 +9,10 @@ const round=process.argv[2]||'r0',only=process.argv[3]?.split(',');
 const out='.scratch/race-shots/'+round;mkdirSync(out,{recursive:true});
 const page0='file://'+process.cwd()+'/dist/index.html';
 const SIZES=[{name:'desktop',width:1440,height:900},{name:'laptop',width:1280,height:720},{name:'phone',width:844,height:390,touch:true}];
-// GPU=1 with CHROMIUM naming an installed Chrome draws on the real GPU (Georgie's PC); otherwise SwiftShader.
-const gpu=process.env.GPU==='1';
-const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:gpu?['--ignore-gpu-blocklist','--enable-gpu']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+// On Windows (Georgie's PC) draw on the GPU through ANGLE's OpenGL backend: its default Direct3D 11
+// backend compiles shaders serially and stalls the countdown. Elsewhere SwiftShader.
+const gpu=process.platform==='win32'||process.env.GPU==='1';
+const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:gpu?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const errors=[];
 async function open(size,hash){
  const context=await b.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:1,hasTouch:!!size.touch,isMobile:!!size.touch,
