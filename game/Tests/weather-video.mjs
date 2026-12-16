@@ -26,7 +26,7 @@ const CLIPS = {
   'rain-night': {light: 'night', mode: 0, at: 3400, steps: [[0, 'rain'], [15, null]]},
   'rain-cockpit': {light: 'dusk', mode: 1, at: 3400, steps: [[0, 'rain'], [13, null]]},
   'storm-lightning': {light: 'dusk', mode: 0, at: 7000, steps: [[0, 'storm'], [1.5, 'strike'], [7.5, 'strike'], [14, null]]},
-  'sunrise': {light: 'sunrise', mode: 0, at: 900, steps: [[0, 'clear'], [12, null]]},
+  'sunrise': {light: 'sunrise', mode: 0, at: 3400, steps: [[0, 'clear'], [8, 'overcast'], [16, null]]},
 };
 const names = arg('clips', Object.keys(CLIPS).join(',')).split(',');
 try {
