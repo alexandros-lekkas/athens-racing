@@ -6,6 +6,9 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {WHEEL_OPTIONS} from '../Tools/car-look.js';
 const showcase=process.argv.includes('--showcase');
+// Point this option at a previously packed Garage for a like-for-like
+// comparison. The same colour-pass filter and camera apply to both.
+const before=process.argv.indexOf('--baseline');
 const out=process.argv[2]??'.scratch/wheels';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({args:process.platform==='win32'?
@@ -172,16 +175,9 @@ async function drive(i){
  await p.locator('#trial-quit').click();await p.locator('#trial-erase').click();
  await open();
 }
-try{
- await p.addInitScript(()=>{
-  if(!localStorage.getItem('athens.profile.v1'))localStorage.setItem('athens.profile.v1',JSON.stringify({
-   v:1,seeded:true,totals:{distance:258000,runs:28,clean:14},best:312.5,
-   medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
-   look:{paint:'san-francisco-red',calipers:'blue',design:'standard',wheels:'ferric-grey'}}));
-  localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'day',padReady:true}));
- });
- await p.goto(pathToFileURL('dist/index.html').href+'#debug&titlewait=60000&chase');
- await open();
+async function inspect(){
+ await p.locator('.gx-tab',{hasText:'Wheels'}).click();
+ await p.evaluate(()=>window.__debug.game.garage.spin(.32));
  for(const tier of ['high','potato']){
   await p.evaluate(t=>quality.set(t),tier);await p.waitForTimeout(2300);
   for(const [i,w] of WHEEL_OPTIONS.entries()){
@@ -205,5 +201,33 @@ try{
   await video();
   for(const i of [1,2,3,0])await drive(i);
  }
+}
+try{
+ await p.addInitScript(()=>{
+  if(!localStorage.getItem('athens.profile.v1'))localStorage.setItem('athens.profile.v1',JSON.stringify({
+   v:1,seeded:true,totals:{distance:258000,runs:28,clean:14},best:312.5,
+   medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
+   look:{paint:'san-francisco-red',calipers:'blue',design:'standard',wheels:'ferric-grey'}}));
+  localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'day',padReady:true}));
+ });
+ const page=before<0?'dist/index.html':process.argv[before+1];
+ await p.goto(pathToFileURL(page).href+'#debug&titlewait=60000&chase');
+ await p.waitForSelector('body[data-ready="1"]',{state:'attached'});
+ console.log('wide view',page,await p.evaluate(()=>quality.gpu));
+ await p.evaluate(()=>window.__debug.game.garage.open());
+ await p.evaluate(()=>window.__debug.game.garage.spin(.62));
+ for(const tier of ['high','low','potato']){
+  await p.evaluate(t=>quality.set(t),tier);
+  // The original Potato implementation reduces one wheel at a time.
+  if(before>=0&&tier==='potato')await p.waitForFunction(()=>{
+   const car=window.__debug.scene.children.find(o=>o.getObjectByName('Steering'));
+   return car.getObjectByName('Wheel_RR finishes').geometry.index.count/3<15510;
+  });
+  await p.waitForTimeout(2400);
+  const {byWheel}=await measure();
+  for(const row of Object.values(byWheel))assert.equal(row.calls,before>=0&&tier==='high'?12:1);
+  if(before>=0)await shot(tier);
+ }
+ if(before<0)await inspect();
  assert.deepEqual(errors,[]);
 }finally{await browser.close();}
