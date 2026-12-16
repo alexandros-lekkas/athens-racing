@@ -1016,7 +1016,7 @@ async function play(){
  scene.add(phantom);
  const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T,look:carStyle,profile:driverFile});
  // rivals lane: race. Off unless the hash says #race.
- if(params.has('race')){race=(await import('./race.js')).installRace({course,drive,scene,exterior,quality,T,hud:$('#trial-hud')});race?.reset();if(window.__debug)window.__race=race;}
+ if(params.has('race')){race=(await import('./race.js')).installRace({course,drive,scene,exterior,quality,T,hud:$('#trial-hud'),paint:driverFile.look.paint});race?.reset();if(window.__debug)window.__race=race;}
  // Garage lane: finished runs and distance feed the profile; the garage screen over the title.
  trial.onRun(r=>driverFile.record(r));
  const garage=trial.game.garage=garageScreen({trial,look:carStyle,profile:driverFile,touch});

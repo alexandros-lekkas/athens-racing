@@ -10,7 +10,7 @@ import {Drive} from './browser-drive.js';
 import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';
 import {STEP, WAIVE, contactStep, currentStep, contactPair, resetPair, solveField} from './car-contact.js';
 import {rivalCars} from './rival-cars.js';
-import {GRID, paintHex} from './z4-paints.js';
+import {GRID, Z4_PAINTS, paintHex} from './z4-paints.js';
 
 const LENGTH = 4.33, HALF = .93, ROW = 8, LANE = 3.25;
 
@@ -22,7 +22,8 @@ export function raceOptions(hash){
   return {level, field, catchup: params.has('catchup') && LEVELS[level].rubber};
 }
 
-export function installRace({course, drive, scene, exterior, quality, T, hud}){
+// `paint` is the player's BMW paint id (Tools/profile.js look): no AI car shares it.
+export function installRace({course, drive, scene, exterior, quality, T, hud, paint = 'black-sapphire'}){
   const options = raceOptions(location.hash);
   if (!options) return null;
   // Potato keeps the field to four. The field is fixed for the page: the
@@ -43,7 +44,11 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
   for (let i = 0; i < cars.length * cars.length; i++) pairs.push(contactPair());
   const fleet = rivalCars({scene, exterior, quality, T});
   // Real Z4 (G29) metallics (Tools/z4-paints.js); each car is named by its paint on the board.
-  const paints = GRID.slice(0, n).map(paintHex);
+  // The player's own paint leaves the grid; Alpine White (solid, unlike every
+  // grid metallic) takes its place.
+  const own = Z4_PAINTS.find(p => p.id === paint) ?? Z4_PAINTS[0];
+  const grid = GRID.some(p => p.id === own.id) ? [...GRID.filter(p => p.id !== own.id), Z4_PAINTS.find(p => p.id === 'alpine-white')] : GRID;
+  const paints = grid.slice(0, n).map(paintHex);
   const held = {throttle: 0, brake: 1, steer: 0, keySteer: 0, handbrake: false};
   const finish = new Float64Array(cars.length), lastS = new Float64Array(cars.length), lastClock = new Float64Array(cars.length);
   let acc = 0, live = false, done = false;
@@ -188,7 +193,7 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
     const html = o.map((i, k) => {
       const t = finish[i];
       const right = Number.isFinite(t) ? (k === 0 ? fmt(t) : '+' + (t - winner).toFixed(1)) : Math.round(course.finish - cars[i].s) + ' m';
-      return `<div class="${i === 0 ? 'me' : ''}" style="--paint:${i === 0 ? '#111' : GRID[i - 1].hex}"><span>${k + 1}</span><i></i>${i === 0 ? 'You' : GRID[i - 1].name}<em>${right}</em></div>`;
+      return `<div class="${i === 0 ? 'me' : ''}" style="--paint:${i === 0 ? own.hex : grid[i - 1].hex}"><span>${k + 1}</span><i></i>${i === 0 ? 'You' : grid[i - 1].name}<em>${right}</em></div>`;
     }).join('');
     if (board.innerHTML !== html) board.innerHTML = html;
   }
