@@ -13,7 +13,7 @@ const phone=args.includes('--phone'),drive=args.includes('--drive');
 const extra=args.includes('--hash')?'&'+args[args.indexOf('--hash')+1]:'';
 const tag=phone?'phone':String(W);
 const t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(1)+'s',...a);
-const b=await chromium.launch({headless:true,args:process.platform==='win32'?['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+const b=await chromium.launch({headless:true,args:process.platform==='win32'?['--use-angle=gl','--enable-gpu','--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const ctx=await b.newContext({viewport:{width:W,height:H},...(phone?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
 const p=await ctx.newPage();p.setDefaultTimeout(180000);
 const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log('pageerror',e.message);});
