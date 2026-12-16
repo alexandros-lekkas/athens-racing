@@ -53,7 +53,7 @@ const r1=x=>x==null?null:Math.round(x*100)/100;
 const results=[];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args});
 try{
- for(const tier of tiers)for(const spot of spotNames){
+ for(const tier of tiers)for(const spot of spotNames)try{
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:scale});
   const p=await ctx.newPage();p.setDefaultTimeout(240000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -92,7 +92,7 @@ try{
    Object.entries(c).map(([k,v])=>`  ${k} ${v.median}/${v.p95} ms js ${v.jsMedian} gpu ${v.gpu} calls ${v.calls} tris ${(v.triangles/1e3).toFixed(0)}k prog ${v.programs} tex ${v.textures} alloc ${v.allocKBPerFrame}KB gc ${v.gcPerSec}/s ${v.canvas.join('x')}`).join(''));
   if(errors.length)console.log('  errors: '+errors.slice(0,3).join(' | '));
   await ctx.close();
- }
+ }catch(e){console.log(tier+' '+spot+' failed: '+e.message.split('\n')[0]);results.push({tier,spot,failed:e.message.slice(0,300)});}
 }finally{await browser.close();server.close();}
 fs.writeFileSync(out+'.json',JSON.stringify({opt,platform:process.platform,width,height,scale,results},null,1));
 console.log('wrote '+out+'.json');
