@@ -7,7 +7,7 @@
 // Cost: DOM only. Choices go to the car through look.apply (material values
 // and uniforms, no new programs). With the garage closed, frame() compares
 // two strings and returns.
-import {PAINTS,FINISHES,WHEELS,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
+import {PAINTS,WHEEL_OPTIONS,CALIPERS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
 import {formatTime} from './trial.js';
 import {titlePose} from './title.js';
 import {padLabels} from './gamepad.js';
