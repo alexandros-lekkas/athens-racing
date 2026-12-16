@@ -54,7 +54,7 @@ export function racingLineView(scene,host){
 
   const uniforms={lineCarry:{value:new T.Color(CARRY)},lineBrake:{value:new T.Color(BRAKE)},lineGlow:{value:0}};
   const material=new T.MeshStandardMaterial({
-    name:'Racing line paint',color:0xffffff,roughness:.7,metalness:0,transparent:true,depthWrite:false,
+    name:'Racing line paint',color:0xffffff,roughness:.7,metalness:0,transparent:true,depthWrite:false,side:T.DoubleSide,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
   });
   material.visible=false;
