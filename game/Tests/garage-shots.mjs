@@ -56,6 +56,7 @@ const carCost=()=>{
  let draws=0,tris=0;const shown=o=>{for(let x=o;x;x=x.parent)if(!x.visible)return false;return true;};
  car.traverse(o=>{if(!(o.isMesh||o.isPoints)||!shown(o))return;const m=[o.material].flat();
   const g=o.geometry,count=g.index?g.index.count:g.attributes.position.count;
+  if(!g.drawRange.count)return;
   draws+=g.groups.length||1;if(o.isMesh)tris+=Math.min(count,g.drawRange.count)/3;});
  return {draws,tris:Math.round(tris),calls:window.__debug.renderer.info.render.calls,frameTris:window.__debug.renderer.info.render.triangles};
 };

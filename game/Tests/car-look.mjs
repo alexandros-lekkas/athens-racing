@@ -52,8 +52,8 @@ assert.ok(refreshed>=WHEELS.length,'batched wheels re-read');
 const caliper=blueMesh.geometry.attributes.color,at=mask.indexOf(1),off=mask.indexOf(0);
 for(const c of CALIPERS){style.apply({calipers:c.id});assert.ok(Math.abs(caliper.getX(at)-c.color.r)<1e-6);assert.ok(Math.abs(caliper.getZ(off)-.47)<1e-6,'badges stay blue');}
 for(const t of TINTS){style.apply({tint:t.id});assert.equal(style.exteriorOpacity,t.opacity);}
-style.apply({plate:'IKA 2026'});assert.ok(style.plate.visible);
-style.apply({plate:''});assert.ok(!style.plate.visible,'no plate draw without custom text');
+style.apply({plate:'IKA 2026'});assert.equal(style.plate.geometry.drawRange.count,12);
+style.plate.visible=true;style.apply({plate:''});assert.equal(style.plate.geometry.drawRange.count,0,'no plate draw without custom text, whatever visible says');
 // A rival copy gets its own calipers and rims, leaving the player's alone.
 style.apply({calipers:'yellow',wheels:'gold'});
 const copy=root.clone(true);

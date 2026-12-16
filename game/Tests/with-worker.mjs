@@ -14,7 +14,7 @@ server.stdout.on('data',()=>{});server.stderr.on('data',()=>{});
 const stop=()=>{try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/T','/F'],{stdio:'ignore'});else process.kill(-server.pid);}catch{}};
 let code=1;
 try{
- for(let i=0;;i++){try{const r=await fetch(url+'/play');if(r.ok)break;}catch{}if(i>120)throw new Error('worker did not start');await new Promise(r=>setTimeout(r,1000));}
+ for(let i=0;;i++){try{const r=await fetch(url+'/play');if(r.ok)break;}catch{}if(i>300)throw new Error('worker did not start');await new Promise(r=>setTimeout(r,1000));}
  const command=rest.join(' ').replaceAll('{url}',url);
  code=await new Promise(resolve=>spawn(command,{stdio:'inherit',shell:true,env:{...process.env,WORKER:url}}).on('exit',c=>resolve(c??1)));
 }catch(e){console.error(e.message);}

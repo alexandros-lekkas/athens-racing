@@ -223,11 +223,15 @@ function plateMesh(){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  g.setIndex(index);g.computeVertexNormals();
  const mesh=new T.Mesh(g,material);
- mesh.name='Garage plate';mesh.castShadow=false;mesh.receiveShadow=true;mesh.visible=false;
+ mesh.name='Garage plate';mesh.castShadow=false;mesh.receiveShadow=true;
  mesh.userData.mirror=false;
+ // Without custom text it draws nothing: an empty draw range, which three skips
+ // whatever `visible` says (the per-pass culling in Tools/quality.js sets the
+ // cabin's visibility every frame).
+ g.setDrawRange(0,0);
  let shown=null;
  mesh.userData.set=text=>{
-  mesh.visible=!!text;
+  g.setDrawRange(0,text?12:0);
   if(!text||text===shown)return;
   shown=text;drawPlate(canvas.getContext('2d'),text,canvas.width,canvas.height);texture.needsUpdate=true;
  };
