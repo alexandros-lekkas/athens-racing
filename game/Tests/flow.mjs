@@ -459,7 +459,7 @@ try{
  }
  await keys('Escape','ArrowUp','Enter','ArrowUp');
  assert.equal(await p.locator('#trial-history .item').count(),2);
- assert.deepEqual(await p.locator('#trial-history>span:nth-child(7n+6)').allTextContents(),
+ assert.deepEqual(await p.locator('#trial-history>span:nth-child(8n+7)').allTextContents(),
   ['Hits',String(full.walls),String(held.hits)],'physical hits survive reload');
  const official=await p.locator('#trial-history .item:focus').textContent();
  await keys('Enter');
