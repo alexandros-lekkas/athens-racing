@@ -53,27 +53,17 @@ export function racingLineView(scene,host){
   g.setDrawRange(0,0);
 
   const uniforms={lineCarry:{value:new T.Color(CARRY)},lineBrake:{value:new T.Color(BRAKE)},lineGlow:{value:0}};
-  const material=new T.MeshStandardMaterial({
-    name:'Racing line paint',color:0xffffff,roughness:.7,metalness:0,transparent:true,depthWrite:false,side:T.DoubleSide,
-    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
-  });
+  // Plain unlit vertex colour (feel lane wrap-up): the lit, custom-shader
+  // paint never showed on Georgie's PC. Colour carries the light level instead.
+  const material=new T.MeshBasicMaterial({name:'Racing line paint',vertexColors:true,transparent:true,depthWrite:false,
+    side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,toneMapped:false,fog:true});
   material.visible=false;
-  material.customProgramCacheKey=()=>'racing-line-a-1';
-  material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms);
-    shader.vertexShader='attribute vec3 band;\nvarying vec3 vBand;\n'+
-      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vBand=band;');
-    shader.fragmentShader='uniform vec3 lineCarry;\nuniform vec3 lineBrake;\nuniform float lineGlow;\nvarying vec3 vBand;\n'+
-      shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      // band: x across (-1..1), y opacity, z braking (0 carry .. 1 brake).
-      // Edges: a pixel of antialiasing, a soft painted feather, and a ribbon
-      // narrower than a pixel fades instead of breaking into dashes.
-      float across=abs(vBand.x),fw=max(fwidth(vBand.x),1e-4);
-      float edge=clamp((1.-across)/fw,0.,1.)*smoothstep(0.,.3,1.-across);
-      diffuseColor.rgb=mix(lineCarry,lineBrake,vBand.z);
-      diffuseColor.a=vBand.y*edge;`)
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*lineGlow;');
-  };
+  const rgba=new Float32Array(band.length/3*4);
+  const C=new T.BufferAttribute(rgba,4).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('color',C);
+  const carry=new T.Color(CARRY),brake=new T.Color(BRAKE);
+  const LEVEL={day:1,golden:.85,dusk:.5,night:.32};
+  let level=1;
   const mesh=new T.Mesh(g,material);
   mesh.name='Racing line';
   mesh.frustumCulled=false;
@@ -171,14 +161,16 @@ export function racingLineView(scene,host){
         band[o]=-1;band[o+3]=1;
         band[o+1]=band[o+4]=alpha;
         band[o+2]=band[o+5]=heat;
+        const q4=i*8,rr=(carry.r+(brake.r-carry.r)*heat)*level,gg=(carry.g+(brake.g-carry.g)*heat)*level,bb=(carry.b+(brake.b-carry.b)*heat)*level;
+        rgba[q4]=rgba[q4+4]=rr;rgba[q4+1]=rgba[q4+5]=gg;rgba[q4+2]=rgba[q4+6]=bb;rgba[q4+3]=rgba[q4+7]=alpha;
       }
-      P.needsUpdate=N.needsUpdate=B.needsUpdate=true;
+      P.needsUpdate=N.needsUpdate=B.needsUpdate=C.needsUpdate=true;
       P.clearUpdateRanges();N.clearUpdateRanges();B.clearUpdateRanges();
       P.addUpdateRange(0,n*6);N.addUpdateRange(0,n*6);B.addUpdateRange(0,n*6);
       g.setDrawRange(0,(n-1)*6);
 
       const now=scene.userData.daylight;
-      if(now!==light){light=now;uniforms.lineGlow.value=GLOW[now]??0;}
+      if(now!==light){light=now;level=LEVEL[now]??1;}
       material.visible=true;
       debug.on=true;debug.speed=v;debug.far=far;debug.brakeFrom=brakeFrom;debug.brakeTo=brakeTo;
     },
