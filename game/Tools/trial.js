@@ -2902,7 +2902,9 @@ export function trialMenu(course,onReset,hooks={}){
     // the reverse course keeps its own results under its run id. `course` marks a
     // run over the whole road, which adds to the run totals.
     const summary={mode:practising?'practice':run.id==='full'?'trial':run.id,course:!run.stage&&!stage,time:total,raw,counts,valid:!invalid,record,
-      clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,medal:run.id==='full'?won?.id??null:null,date};
+      clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,medal:run.id==='full'&&!runAids.has('autobrake')?won?.id??null:null,date,
+      // Feel lane: the run's assists; automatic braking earns no medal (Tools/profile.js).
+      assists:[...runAids].sort().join(',')};
     for(const f of runListeners)try{f(summary);}catch(e){console.warn(e);}
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',assists=[...runAids].sort().join(',');

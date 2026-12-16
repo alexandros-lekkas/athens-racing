@@ -53,6 +53,9 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'san-francisco-red'}})).loo
  assert.ok(!pr.unlocked('paint','frozen-grey'),'gold not yet');
  assert.deepEqual(pr.check(),[],'nothing new to announce');
  assert.ok(JSON.parse(store.getItem(PROFILE_KEY)).seeded);
+ // A gold time driven with automatic braking (feel lane) earns no medal and no best.
+ assert.deepEqual(pr.record({mode:'trial',time:330,counts:true,clean:false,assists:'autobrake,steer'}),[]);
+ assert.equal(pr.best,350.2);assert.ok(!pr.unlocked('paint','frozen-grey'));
  // A gold run: medals, unlocks and one announcement each.
  const heard=[];pr.onUnlock(g=>heard.push(...g.map(x=>x.id)));
  const done=pr.record({mode:'trial',time:330,counts:true,clean:true});

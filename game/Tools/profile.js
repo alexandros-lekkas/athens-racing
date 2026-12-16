@@ -140,7 +140,8 @@ export function driverProfile(store,{rude}={}){
     if(r.counts&&r.clean)p.totals.clean++;
    }
    if(mode==='trial'){
-    if(r.counts&&time){
+    // A run driven with automatic braking (feel lane) is never posted and earns no medal or best.
+    if(r.counts&&time&&!String(r.assists??'').split(',').includes('autobrake')){
      if(!p.best||time<p.best)p.best=time;
      award(time,Number.isFinite(r.date)?r.date:Date.now());
     }
