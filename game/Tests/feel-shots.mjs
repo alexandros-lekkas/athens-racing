@@ -341,7 +341,7 @@ const SCENES={
       const at=m=>g.until(m=>__debug.drive.s-241>=m,m,120000);
       await at(860);g.mark();
       await g.page.evaluate(()=>{window.bot.speed=31;});
-      await at(1000);const st=await g.state();console.log('line',light,JSON.stringify(st));
+      await at(1000);const st=await g.state();console.log('line',light,JSON.stringify(st),JSON.stringify(await g.page.evaluate(()=>window.__debug.racingLineA)));
       if(st.trial!=='running')errors.push('racing line: not running at 1000 m');
       await shoot(light==='day'?1:'night-1',0);
       await at(1110);await shoot(light==='day'?2:'night-2',0);

@@ -115,6 +115,9 @@ export function racingLineView(scene,host){
       const on=settings.line&&settings.line!=='off'&&(state==='countdown'||state==='running'||state==='paused');
       if(!on){if(material.visible)hide();return;}
       const line=host.aids.line;
+      // Drawn in the main pass even if cullWorld never registered the mesh
+      // (it toggles visible per pass for the ones it did).
+      if(!mesh.visible)mesh.visible=true;
       const v=Math.max(0,p.speed||0),s0=p.s;
       // The drawn length grows with speed: 150 m at 72 km/h, 250 m by 144 km/h.
       const far=Math.min(250,150+Math.max(0,v-20)*5);
