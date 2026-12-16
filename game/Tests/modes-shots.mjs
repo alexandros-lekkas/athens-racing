@@ -43,7 +43,10 @@ await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');await sh
 await pad(true);await shot('modes-records-pad');await pad(false);
 if(args.includes('--menus')){await b.close();log('done menus');process.exit(errors.length?1:0);}
 // Choose Varkiza: the title for a stage, then its countdown and HUD.
+// A run opens its race setup (Tools/race-setup.js); its Start starts it.
 await p.evaluate(()=>document.querySelector('[data-run="stage-varkiza"]').click());
+await p.waitForTimeout(500);await shot('setup-stage');
+await p.evaluate(()=>document.querySelector('#trial-setup-start')?.click());
 await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
 await p.waitForTimeout(1500);await shot('stage-hud');
 await p.evaluate(()=>{const d=__debug.drive;d.s=5375-30;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=30;});
