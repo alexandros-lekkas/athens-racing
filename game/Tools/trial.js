@@ -2125,7 +2125,7 @@ export function trialMenu(course,onReset,hooks={}){
     get('goal').hidden=setup||!!settingsPage;
     // On a phone the plate opens the touch setup (Tools/touch-setup.js), so it shows there too.
     get('controls').hidden=setup||settingsPage!=='controls';
-    get('lesson').hidden=setup||settingsPage!=='controls'||!!game.rooms?.active;
+    get('lesson').hidden=setup||settingsPage!=='controls'||!!game.rooms?.active||!!course.reversed;
     screen.style.setProperty('--rows',setup?2:n+(get('goal').hidden?0:1));
     // Extra action plates below the rows (Buttons, Lesson) extend the glass, not the gap.
     screen.style.setProperty('--extra',[get('controls'),get('lesson')].filter(el=>!el.hidden).length);
@@ -2188,7 +2188,8 @@ export function trialMenu(course,onReset,hooks={}){
   on('restart',()=>retry(true));
   on('psettings',()=>{setPage(null);enter('settings','trial-psettings');});
   on('skip-lesson',()=>{lessonEnd(true);retry(false);});
-  on('lesson',()=>{if(game.rooms?.active)return;lessonOn=true;while(leave());retry(false);});
+  // The lesson drives the opening stretch of the full course: a chosen stage or the daily is set aside for it.
+  on('lesson',()=>{if(game.rooms?.active||course.reversed)return;if(run.id!=='full'&&!game.useRun('full'))return;lessonOn=true;while(leave());retry(false);});
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
   on('retry',()=>retry(true));
   on('photo',photo);
