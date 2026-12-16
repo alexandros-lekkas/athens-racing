@@ -1381,15 +1381,23 @@ export function trialMenu(course,onReset,hooks={}){
   const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
-  // Screens other modules add (Tools/theatre.js: replay and photo mode). Each
-  // may take keys, left and right, the pad and Back before the menus do.
-  const external={};
-  function mount(name,el,{focus=null,keys,horizontal,pad,back}={}){
-    root.append(el);el.hidden=true;
-    screens[name]=el;defaults[name]=focus;external[name]={keys,horizontal,pad,back};
-  }
-  // Screens other modules add (addScreen below): name -> {pose, fov, horizontal, prompts, render}.
+  // Screens other modules add, all through addScreen(name, spec) below
+  // (Tools/replay-screen.js, Tools/garage.js): name -> spec.
   const added={},runListeners=new Set();
+  function addScreen(name,{element,focus=null,menu:entry,...spec}){
+    root.querySelector('#trial-prompts').before(element);element.hidden=true;
+    screens[name]=element;defaults[name]=focus;added[name]=spec;
+    if(entry){
+      const button=document.createElement('div');button.innerHTML=word(entry.id,entry.art,entry.label);
+      const el=button.firstElementChild,after=get(entry.after);
+      if(entry.icon)el.querySelector('.ico').innerHTML=entry.icon;
+      (after??screens.menu.querySelector('.tower').lastElementChild).after(el);
+      el.addEventListener('click',()=>enter(name,el.id));
+      labelButtons(el);
+    }
+    return {open:focusId=>enter(name,undefined,focusId),back:leave,focus:focusOn,
+      refresh(){if(visible()===name){actions=[...element.querySelectorAll('.item:not([hidden])')];prompts(name);}}};
+  }
 
   // ---- Stored runs -------------------------------------------------------------
   const ordered=v=>times(3)(v)&&v[0]<v[1]&&v[1]<v[2];
@@ -2149,7 +2157,7 @@ export function trialMenu(course,onReset,hooks={}){
     item.click();
   }
   function goBack(){
-    if(external[visible()]?.back?.())return;
+    if(added[visible()]?.back?.())return;
     if(leave())return;
     if(state==='finished')details(false);
     if(state==='paused')pause();
@@ -2210,7 +2218,7 @@ export function trialMenu(course,onReset,hooks={}){
     // R restarts from the title, pause and results (Tools/play.js calls retry). L still switches the light.
     if(!typing&&(e.code==='KeyR'&&!overlay||e.code==='KeyL'))return;
     e.stopImmediatePropagation();
-    if(external[ui]?.keys?.(e))return;
+    if(added[ui]?.keys?.(e))return;
     const stale=e.repeat&&(downAt.get(e.code)??-Infinity)<openedAt;
     if(e.code==='Tab'){e.preventDefault();if(!stale)moveFocus(e.shiftKey?-1:1);return;}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&!typing)e.preventDefault();
@@ -2277,7 +2285,7 @@ export function trialMenu(course,onReset,hooks={}){
     heldDir=dir;
     if(!root.dataset.input&&(dir||pad.buttons.some(k=>k?.pressed)))inputDevice(true);
     if(!ui)return pad;
-    if(external[ui]?.pad?.(pad,input,dt))return pad;
+    if(added[ui]?.pad?.(pad,input,dt))return pad;
     // A direction held since before this screen opened (steering over the
     // line) waits for release.
     if(padBlock&&dir)return pad;
@@ -2299,7 +2307,6 @@ export function trialMenu(course,onReset,hooks={}){
     return pad;
   }
   function horizontalInput(x,ui,repeating){
-    if(external[ui]?.horizontal){external[ui].horizontal(x,repeating);return;}
     if(added[ui]?.horizontal){added[ui].horizontal(current(),x,repeating);return;}
     if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
@@ -2958,27 +2965,19 @@ export function trialMenu(course,onReset,hooks={}){
       if(!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
     },
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,
-    // Tools/theatre.js: its own screens over the results and the pause menu.
-    mount,enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch,
-    // Another module's sub-screen over the title (Tools/garage.js). `element` is a
-    // .screen section; `menu` adds a word to the title's list after `after`.
-    // Optional: focus (default item id), pose(t,aspect) and fov(aspect) for the
-    // title camera, horizontal(item,x,repeating), prompts(item) naming a prompt
-    // set ('settings', 'actions', 'navigate'...), render() on every open.
-    addScreen(name,{element,focus,menu:entry,...spec}){
-      root.querySelector('#trial-prompts').before(element);
-      screens[name]=element;defaults[name]=focus;added[name]=spec;
-      if(entry){
-        const button=document.createElement('div');button.innerHTML=word(entry.id,entry.art,entry.label);
-        const el=button.firstElementChild,after=get(entry.after);
-        if(entry.icon)el.querySelector('.ico').innerHTML=entry.icon;
-        (after??screens.menu.querySelector('.tower').lastElementChild).after(el);
-        el.addEventListener('click',()=>enter(name,el.id));
-        labelButtons(el);
-      }
-      return {open:focusId=>enter(name,undefined,focusId),back:leave,focus:focusOn,
-        refresh(){if(visible()===name){actions=[...element.querySelectorAll('.item:not([hidden])')];prompts(name);}}};
-    },
+    enter:(name,focusId)=>enter(name,null,focusId),leave,refresh(){const v=visible();if(v==='menu')renderTitle();if(v)actions=listActions(v);},icon,labelButtons:el=>labelButtons(el),get input(){return root.dataset.input||'';},touch,
+    // Another module's screen (Tools/replay-screen.js over the results and the
+    // pause menu, Tools/garage.js over the title). One spec object:
+    //   element  a .screen section (required)
+    //   focus    the item id focused on open
+    //   menu     {id, art, label, after, icon}: a word on the title's list after `after`
+    //   pose(t,aspect), fov(aspect)   the title camera while it is open
+    //   horizontal(item,x,repeating)  left and right
+    //   prompts(item)                 a prompt set ('settings', 'actions', 'navigate'...)
+    //   keys(e), pad(pad,input,dt), back()   take input before the menus (return true)
+    //   render()                      on every open
+    // Returns {open(focusId), back, focus, refresh}.
+    addScreen,
     // Each finished run: {mode:'trial'|'practice'|'sector'|<run id>, time, counts, clean, medal, record, ...}.
     onRun(f){runListeners.add(f);return ()=>runListeners.delete(f);},
     sound:name=>sound(name)};

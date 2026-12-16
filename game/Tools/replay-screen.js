@@ -270,7 +270,7 @@ export function replayScreen({trial,theatre}){
     return true;
   }
 
-  trial.mount('replay',el,{focus:'rp-play',keys,pad:padInput,back(){close();return true;}});
+  trial.addScreen('replay',{element:el,focus:'rp-play',keys,pad:padInput,back(){close();return true;}});
   trial.labelButtons(el);
 
   // ---- Drawing --------------------------------------------------------------

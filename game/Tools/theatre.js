@@ -1,6 +1,6 @@
 // Replays and photo mode. Tools/play.js calls the hooks below once a frame;
 // Tools/trial.js shows this module's screens over the results and the pause
-// menu (trial.mount). While neither is open the only per-frame work is the
+// menu (trial.addScreen). While neither is open the only per-frame work is the
 // recorder (Tools/replay-tape.js), a few hundred nanoseconds.
 //
 //   record(p,brake,throttle)  every frame, after the car is placed
