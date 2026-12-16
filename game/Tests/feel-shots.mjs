@@ -332,7 +332,7 @@ const SCENES={
       try{await run(g,shoot);}catch(e){errors.push('showcase '+name+': '+e.message.split('\n')[0]);}
       const video=g.page.video();await g.context.close();
       const src=await video.path(),dst=`${dir}/${name}.webm`;
-      if(ffmpeg)try{execFileSync(ffmpeg,['-y','-ss',String(Math.max(0,begin)),'-i',src,'-t',String(length),'-c:v','libvpx','-b:v','2500k','-an',dst],{stdio:'ignore'});}catch(e){errors.push('trim '+name+': '+e.message.split('\n')[0]);renameSync(src,dst);}
+      if(ffmpeg)try{execFileSync(ffmpeg,['-y','-ss',String(Math.max(0,begin)),'-i',src,'-t',String(length),'-c:v','vp8','-b:v','2500k','-deadline','realtime','-speed','6','-an',dst],{stdio:'ignore'});}catch(e){errors.push('trim '+name+': '+e.message.split('\n')[0]);renameSync(src,dst);}
       else renameSync(src,dst);
     };
     // The racing line (owner's priority): chase view, actually driving, day and night:
