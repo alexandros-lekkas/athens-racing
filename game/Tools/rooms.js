@@ -97,6 +97,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   // Spectating, the podium, reactions and the horn (Tools/room-show.js).
   const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render(),swatch:p=>p?lookOf(p).swatch:ROOM_PAINTS[0]});
   // Room clock at the last drawn frame, advanced per physics step for contact.
+  // carHits (debug): car hits this car took, seen here or reported by the other browser.
   let clock=0,carHits=0;
   const racing=()=>!!room?.round&&!room.spectator&&(trial.state==='running'||trial.state==='countdown'||trial.state==='paused');
   const contact=attachCarContact(drive,{
@@ -130,6 +131,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   function struck(from,dvx,dvy){
     const sender=room?.players.find(p=>p.id===from),near=sender&&tracks.at(from,room.now());
     if(trial.state==='paused'||!sender||sender.time||sender.retired||!contact.struck(from,dvx,dvy,near))return;
+    // Under lag the rammed car usually learns of a hit this way, not from its own overlap: count both.
+    carHits++;
     const pose=drive.pose();
     drive.world?.impact(drive,'car',Math.hypot(dvx,dvy),pose.x,pose.y,pose.z+.45,'car');
   }
