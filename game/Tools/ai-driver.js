@@ -36,7 +36,7 @@ import {lockAt} from './rear-drive.js';
 // bends, the share of the brakes used, how fully the throttle comes back on
 // the way out, and the open-road speed that driver is happy with.
 // Calibrated so the fastest car of each level, alone from a standing start,
-// runs its medal ghost's time (Tests/ai-driver.mjs).
+// runs its reference run's time (Content/ghosts, Tests/ai-driver.mjs).
 
 const G = 9.81, STEP = 1 / 120, DS = 2;
 const LENGTH = 4.33, HALF = .93, WHEELBASE = 2.47;

@@ -1,12 +1,12 @@
 // Lane "modes" without a browser: landmark sectors and the board's thirds,
-// predictions, stage medals cut from the medal recordings, leaderboard
+// predictions, the player-only ghosts, leaderboard
 // category rules, the daily draw, drift scoring and the results interface.
 // Usage: node Tests/modes.mjs   (from game/)
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {timingPlan,sectorSpans,predict,sliceRecording,boardRules,daily,dailyRun,dayOf,RUNS,STAGES,DRIFT,runById} from '../Tools/modes.js';
+import {timingPlan,sectorSpans,predict,boardRules,daily,dailyRun,dayOf,STAGES,DRIFT,runById} from '../Tools/modes.js';
 import {DriftScore,formatPoints,LINK} from '../Tools/drift.js';
-import {recordResult,readResults,currentStreak,RESULTS_KEY} from '../Tools/results.js';
+import {recordResult,readResults,RESULTS_KEY} from '../Tools/results.js';
 import {Drive} from '../Tools/browser-drive.js';
 import {Ghosts} from '../Tools/ghosts.js';
 
@@ -30,24 +30,20 @@ assert.equal(predict(80,1,[80,null,70,95]),null,'a missing best sector predicts 
 assert.equal(predict(300,4,[80,85,70,95]),null);
 console.log('PASS landmark sectors, board thirds and predictions');
 
-// ---- Recording cuts and stage medals ----
-const line=[];for(let i=0;i<=100;i++)line.push(i,i,0,0,0,i*10);
-const cut=sliceRecording(Float32Array.from(line),55,205);
-assert.equal(cut.time,15);assert.equal(cut.samples[0],0);assert.equal(cut.samples[5],55);assert.equal(cut.samples.at(-1),205);
-assert.equal(sliceRecording(Float32Array.from(line),55,2000),null,'a cut past the recording is refused');
-const ghosts=new Ghosts(new Drive(course.points),null);
-const fullTiers=ghosts.tiersFor(RUNS[0]).map(t=>t.time);
-const stageTiers=STAGES.map((s,i)=>ghosts.tiersFor(RUNS[i+1]).map(t=>t.time));
-for(const t of stageTiers)assert.ok(t.every((x,i)=>!i||x>t[i-1]),'stage medals get slower from author to bronze: '+t);
-for(let m=0;m<4;m++){
- const sum=stageTiers.reduce((a,t)=>a+t[m],0);
- assert.ok(sum>=fullTiers[m]-1&&sum<fullTiers[m]+8,`stage ${['author','gold','silver','bronze'][m]} times add up to about the full medal: ${sum} vs ${fullTiers[m]}`);
+// ---- Ghosts: the player's own runs only ----
+{
+ const box=new Map([['vouliagmeni.lomvarda.ghost.v1.choice','next']]);
+ const mem={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,String(v)),removeItem:k=>box.delete(k),get length(){return box.size;},key:i=>[...box.keys()][i]};
+ const ghosts=new Ghosts(new Drive(course.points),mem);
+ assert.deepEqual(ghosts.row.options,['Best','Last','Off'],'no medal ghost to choose');
+ assert.equal(ghosts.kind,'best','a stored medal-ghost choice falls back to the best run');
+ assert.equal(ghosts.reference,null,'no best yet: no ghost');
+ assert.throws(()=>ghosts.choose('Next medal'),RangeError);
+ ghosts.use(runById('stage-varkiza'));ghosts.sync(null,[]);
+ assert.equal(ghosts.kind,'best');assert.equal(ghosts.reference,null,'a stage with no best has no ghost');
+ ghosts.use(DRIFT);assert.equal(ghosts.reference,null,'drift races no ghost');
 }
-ghosts.use(runById('stage-varkiza'));ghosts.sync(null,[]);
-assert.equal(ghosts.reference.samples[0],0,'a stage ghost starts at zero on its line');
-assert.equal(ghosts.reference.samples[5].toFixed(0),'2750');
-ghosts.use(DRIFT);assert.equal(ghosts.reference,null,'drift races no ghost');
-console.log('PASS stage medals',stageTiers.map(t=>t.join('/')).join('  '));
+console.log('PASS ghosts: best, last or off');
 
 // ---- Leaderboard categories and the daily draw ----
 const now=Date.parse('2026-12-15T12:00:00Z');
@@ -93,16 +89,18 @@ console.log('PASS drift angle, speed, proximity, chains and contact');
 // ---- Results interface ----
 const box=new Map(),store={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,String(v))};
 const heard=[];const target=new EventTarget();target.addEventListener('athens:result',e=>heard.push(e.detail));
-recordResult(store,{run:'full',category:'',date:1,time:341.2,counted:true,record:true,medal:'silver',sectors:[84,86,70,101.2],hits:2,light:'dusk'},{target});
-recordResult(store,{run:'full',category:'',date:2,time:350,counted:false,record:false,medal:null,sectors:null,hits:40,light:'dusk'},{target});
-recordResult(store,{run:'stage-ribas',category:'daily-2026-12-14',date:3,time:70,counted:true,record:true,medal:'gold'},{daily:'2026-12-14',target});
-recordResult(store,{run:'stage-ribas',category:'daily-2026-12-15',date:4,time:69,counted:true,record:true,medal:'gold'},{daily:'2026-12-15',target});
+// A summary stored by an older build (medals, the daily streak) reads and updates without error.
+box.set(RESULTS_KEY,JSON.stringify({v:1,runs:{full:{best:345,medal:'silver',count:1,last:0}},daily:{streak:3,longest:5,last:'2026-12-13'}}));
+recordResult(store,{run:'full',category:'',date:1,time:341.2,counted:true,record:true,sectors:[84,86,70,101.2],hits:2,light:'dusk'},{target});
+recordResult(store,{run:'full',category:'',date:2,time:350,counted:false,record:false,sectors:null,hits:40,light:'dusk'},{target});
+recordResult(store,{run:'stage-ribas',category:'daily-2026-12-14',date:3,time:70,counted:true,record:true},{daily:'2026-12-14',target});
+recordResult(store,{run:'stage-ribas',category:'daily-2026-12-15',date:4,time:69,counted:true,record:true},{daily:'2026-12-15',target});
 const sum=readResults(store);
-assert.deepEqual(sum.runs.full,{best:341.2,medal:'silver',count:2,last:2});
-assert.equal(sum.daily.streak,2);assert.equal(heard.at(-1).streak,2);assert.equal(heard.length,4);
-assert.equal(currentStreak(store,'2026-12-16'),2);assert.equal(currentStreak(store,'2026-12-17'),0,'a missed day ends the streak');
+assert.equal(sum.runs.full.best,341.2);assert.equal(sum.runs.full.count,3);assert.equal(sum.runs.full.last,2);
+assert.equal(sum.runs['daily-2026-12-15'].best,69);assert.equal(heard.length,4);
+assert.ok(heard.every(d=>!('medal' in d)&&!('streak' in d)),'no medal or streak in the event');
 assert.ok(JSON.parse(box.get(RESULTS_KEY)).v===1);
-console.log('PASS results summary, event and daily streak');
+console.log('PASS results summary and event');
 
 // ---- The reverse course meets the landmarks the other way round ----
 {

@@ -23,15 +23,13 @@ import {relayServers} from './relay.js';
 //  - the top list is cached at the edge for 45 s and in the browser for 30 s;
 //  - a rank is counted over at most 1,000 faster rows (beyond that, no rank).
 // Only the chosen name and the run are stored.
-import {TIERS} from '../settings.js';
 import {perfPost} from './perf.js';
 import {ghostApi,GHOST_ID} from './ghost-store.js';
-import {boardRules} from '../modes.js';
+import {boardRules,FULL_FLOOR_MS} from '../modes.js';
 
-const gold=TIERS.find(t=>t.id==='gold').time;
 export const LIMITS={
-  // Nothing faster than 85% of the gold time, nothing slower than 20 minutes.
-  floorMs:Math.round(gold*1000*.85),ceilingMs:20*60*1000,
+  // Nothing faster than 4:44.75, nothing slower than 20 minutes.
+  floorMs:FULL_FLOOR_MS,ceilingMs:20*60*1000,
   // A third of the course (3.4 km) under 50 s would average over 245 km/h.
   sectorMinMs:50000,
   perMinute:3,perDay:20,

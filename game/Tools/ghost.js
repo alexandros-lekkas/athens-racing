@@ -100,23 +100,3 @@ export class Ghost {
     return time - (a[p] + (end - a[p]) * t);
   }
 }
-
-// Medal recordings use the same pose stream in road-relative coordinates.
-// Five samples/s with a final sample at the line. Each six-byte frame holds
-// station and offset in cm and relative yaw in 1/250 rad. Rebuild the world
-// coordinates against the same Drive knots used to record the bot.
-export function medalGhost({time,samples},drive) {
-  const raw=atob(samples), data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
-  const a=new Float32Array(raw.length);
-  for(let i=0;i<a.length;i+=6){
-    const s=(data.getUint16(i,true)+65536*data.getUint8(i+2))/100;
-    const offset=data.getInt16(i+3,true)/100, p=drive.at(s);
-    a[i]=i+6===a.length?time:i/30;
-    a[i+1]=p.x-Math.sin(p.yaw)*offset;
-    a[i+2]=p.y+Math.cos(p.yaw)*offset;
-    a[i+3]=drive.axleChord(s).z;
-    a[i+4]=p.yaw+data.getInt8(i+5)/250;
-    a[i+5]=s;
-  }
-  return {time,samples:a};
-}

@@ -39,23 +39,12 @@ const motion=`
 // ---- Garage and wheels (Tools/garage.js on lane/garage and lane/wheels: same selectors). ----
 const garage=`
 ${S} #trial-garage{background:var(--t-scrim)}
-${T} #trial-gxgoals{background:var(--t-scrim2)}
-${D} #trial-gxgoals{background:linear-gradient(270deg,rgba(0,0,0,.82),rgba(0,0,0,.25) 45%,transparent)}
 ${S} #trial-garage .gx-card{${tile};color:#fff}
 ${D} #trial-garage .gx-card{right:4.8rem;top:4.32rem;padding:2rem 2.4rem}
-${S} #trial-garage .gx-card:focus{${on}}
 ${S} #trial-garage .gx-card::after{display:none}
-${S} :is(#trial-garage,#trial-gxgoals) .gx-who{${label};letter-spacing:var(--t-dls)}
-${S} :is(#trial-garage,#trial-gxgoals) .gx-best{${num}}
-${S} :is(#trial-garage,#trial-gxgoals) .gx-best .none{color:rgba(255,255,255,.45)}
-${S} :is(#trial-garage,#trial-gxgoals) .gx-stats{${quiet};color:rgba(255,255,255,.72)}
-${S} :is(#trial-garage,#trial-gxgoals) .gx-stats b{${num};color:#fff}
-${S} #trial-garage .gx-goals{${label};letter-spacing:var(--t-uls);color:rgba(255,255,255,.8)}
-${S} #trial-garage .gx-goals b{${num};color:#fff}
-${S} #trial-garage .gx-segs i{transform:none;border-radius:.2rem;background:rgba(255,255,255,.18)}
-${S} #trial-garage .gx-segs i.on{background:var(--t-red)}
-${S} #trial-garage .gx-card:focus .gx-segs i.on{background:#fff}
-${S} #trial-garage .gx-card:focus :is(.gx-stats,.gx-goals,.gx-best .none){color:rgba(255,255,255,.9)}
+${S} #trial-garage .gx-who{${label};letter-spacing:var(--t-dls)}
+${S} #trial-garage .gx-best{${num}}
+${S} #trial-garage .gx-best .none{color:rgba(255,255,255,.45)}
 /* The strip of choices: tiles; the chosen one rimmed white, red when the strip has focus. Nothing scales or slides. */
 ${S} #trial-garage .gx-track{transition:none}
 ${S} #trial-garage .gx-chip{transform:none;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);opacity:.85;${fade}}
@@ -64,10 +53,8 @@ ${S} #trial-garage .gx-strip:focus-within .gx-chip.cur{box-shadow:var(--t-onb),i
 ${S} #trial-garage .gx-chip::after{display:none}
 ${S} #trial-garage .sw.paint{transform:none;border-radius:.4rem}
 ${S} #trial-garage .sw.tint{clip-path:none;border-radius:.4rem}
-${S} #trial-garage .gx-chip .gx-lock{background:var(--t-kbg);fill:var(--t-red);box-shadow:var(--t-kb)}
 ${S} #trial-garage .gx-label{${label};text-shadow:0 .1rem .5rem rgba(0,0,0,.6)}
-${S} #trial-garage .gx-label .why,${S} #trial-garage .gx-label .why small{${quiet};color:rgba(255,255,255,.78)}
-${S} #trial-garage .gx-label .why .ic{color:var(--t-red)}
+${S} #trial-garage .gx-label .why{${quiet};color:rgba(255,255,255,.78)}
 ${S} #trial-garage .gx-strip.bad :is(.gx-label,.gx-label .why){color:var(--t-red-hi)}
 ${S} #trial-garage .gx-strip:focus .gx-plate,${S} #trial-garage .gx-plate:focus-within{box-shadow:inset 0 0 0 .3rem #202226,0 0 0 .3rem var(--t-red),var(--t-onsh)}
 ${S} #trial-garage .gx-plate input{caret-color:var(--t-red)}
@@ -83,35 +70,13 @@ ${S} #trial-garage .gx-tab.sub::before{transform:none;border-radius:.2rem}
 ${S} #trial-garage .gx-btn{${cap}}
 ${S} #trial-garage .gx-btn::before{font-family:var(--t-ui)}
 /* Back: a prompt on the desktop (bottom left, as #trial-prompts), a tile on the phone. */
-${D} :is(#trial-garage,#trial-gxgoals) .gx-back{left:4.8rem;bottom:3.12rem;height:auto;padding:0;font:600 1.62rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);
+${D} #trial-garage .gx-back{left:4.8rem;bottom:3.12rem;height:auto;padding:0;font:600 1.62rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);
  color:rgba(255,255,255,.86);text-shadow:0 .1rem .5rem rgba(0,0,0,.5)}
-${D} :is(#trial-garage,#trial-gxgoals) .gx-back:hover{color:#fff;text-decoration:none}
-${T} :is(#trial-garage,#trial-gxgoals) .gx-back{${tile};${label};padding:0 14px 0 8px}
-${T} :is(#trial-garage,#trial-gxgoals) .gx-back:active{${on}}
+${D} #trial-garage .gx-back:hover{color:#fff;text-decoration:none}
+${T} #trial-garage .gx-back{${tile};${label};padding:0 14px 0 8px}
+${T} #trial-garage .gx-back:active{${on}}
 ${T} .gx-back .gx-chev{fill:var(--t-red)}
 ${T} .gx-back:active .gx-chev{fill:#fff}
-/* Goals: one panel of rows. */
-${D} #trial-gxgoals .gx-panel{right:4.8rem;top:4.32rem;bottom:8.4rem;width:58rem;padding:2.4rem 2.4rem 2rem;${tile}}
-${T} #trial-gxgoals .gx-panel{clip-path:none}
-${S} #trial-gxgoals .gx-list{gap:0}
-${S} #trial-gxgoals .gx-goal{clip-path:none;border-radius:var(--t-sr);background:none;box-shadow:inset 0 -1px var(--t-line);color:rgba(255,255,255,.7);${fade}}
-${S} #trial-gxgoals .gx-goal.done{color:#fff}
-${S} #trial-gxgoals .gx-goal:focus{${rowOn}}
-${S} #trial-gxgoals .gx-goal:focus .n{color:var(--t-red-hi)}
-${S} #trial-gxgoals .gx-goal:focus::before{display:none}
-${S} #trial-gxgoals .gx-goal .n{${label}}
-${S} #trial-gxgoals .gx-goal .p{${num};color:rgba(255,255,255,.72)}
-${S} #trial-gxgoals .gx-goal .st{fill:var(--t-red)}
-${S} #trial-gxgoals .gx-goal:not(.done) .st{fill:rgba(255,255,255,.4)}
-${S} #trial-gxgoals .gx-goal::after{background:var(--t-red)}
-${S} .gx-mini{transform:none;border-radius:.3rem}
-${S} .gx-mini.round{border-radius:50%}
-/* Unlock toasts: a tile, the icon in red; they fade, never slide. */
-${S} #gx-toasts .gx-toast,${B} #gx-toasts#gx-toasts .gx-toast{${tile};color:#fff;padding:0 3rem 0 2.4rem;animation:tl-in var(--t-d) var(--t-ease) both,tl-out .3s ease-in 4.7s forwards}
-${D} #gx-toasts{right:4.8rem}
-${S} #gx-toasts .gx-toast .ic,${B} #gx-toasts#gx-toasts .gx-toast .ic{color:var(--t-red)}
-${S} #gx-toasts .gx-toast b,${B} #gx-toasts#gx-toasts .gx-toast b{${label}}
-${S} #gx-toasts .gx-toast .parts,${B} #gx-toasts#gx-toasts .gx-toast .parts{${quiet};color:rgba(255,255,255,.78)}
 `;
 
 // ---- Feel: the controller screen (Tools/controls-b.js, #trial-cb) and the lesson plates (Tools/lesson-a.js). ----

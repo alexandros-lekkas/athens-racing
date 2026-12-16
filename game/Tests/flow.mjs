@@ -463,7 +463,7 @@ try{
  assert.ok(await ghostRow.evaluate(el=>el.matches(':focus')));
  assert.equal(await ghostValue(),'Best');
  assert.ok(!((GHOST+'.choice') in await stored()));
- for(const label of ['Last','Next medal','Off']){
+ for(const label of ['Last','Off']){
   await keys('ArrowRight');assert.equal(await ghostValue(),label);
  }
  await keys('Escape','ArrowUp','Enter');

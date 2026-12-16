@@ -15,7 +15,7 @@ const b=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new',
  process.platform==='win32'?{args:['--ignore-gpu-blocklist','--use-angle=gl']}:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const SIZES={desktop:[1920,1080],laptop:[1366,768],phone:[390,844]};
 // Each state: size, tier, setup (run in the page after load), optional storage.
-// A returning driver: a gold-medal best, recent runs, 60 km driven.
+// A returning driver: a 5:31 best, recent runs, a profile saved by an older build (its medal and goal fields are ignored).
 const veteran={'vouliagmeni.lomvarda.v1.10307':JSON.stringify([105,215,331.4]),
  'vouliagmeni.history.v1.10307':JSON.stringify([{time:420.5,date:1,impacts:3,hits:6},{time:331.4,date:2,impacts:0,hits:0},{time:352,date:3,impacts:0,hits:0}]),
  'athens.profile.v1':JSON.stringify({v:1,seeded:true,totals:{distance:61200,runs:6,clean:3},best:331.4,medals:{bronze:1,silver:1,gold:1},seen:['first','bronze','clean3','km50','silver','gold'],look:{paint:'misano-blue',wheels:'jet-black',calipers:'red',tint:'light',plate:'IKA 2026'}}),
@@ -36,16 +36,12 @@ const STATES=(globalThis.GARAGE_STATES??[
  {name:'garage-potato',size:'laptop',quality:'potato',storage:veteran,setup:open},
  {name:'garage-keys',size:'laptop',storage:veteran,setup:open,keys:['ArrowRight','ArrowRight','ArrowDown','ArrowRight']},
  {name:'garage-pad-veteran',size:'laptop',storage:veteran,setup:pad},
- // The notice lasts five seconds: capture it soon after, even on a slow software renderer.
- {name:'toast',size:'desktop',after:400,setup:()=>window.__debug.game.garage.toast(['gold'])},
  {name:'veteran-car',size:'desktop',storage:veteran},
  {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
- // Builder C: goals, livery, plate error, a locked preview and the turntable round the car.
- {name:'garage-goals',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();document.querySelector('#trial-garage-card').click();}},
- {name:'garage-goals-phone',size:'phone',touch:true,storage:veteran,setup:()=>{window.__debug.game.garage.open();document.querySelector('#trial-garage-card').click();}},
+ // Builder C: livery, plate error, a first visit choosing any paint and the turntable round the car.
  {name:'garage-livery',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Livery').click();document.querySelector('#trial-garage .gx-chip[data-i="2"]').click();document.querySelector('#trial-garage-strip').focus();}},
  {name:'garage-plate-bad',size:'laptop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Plate').click();const i=document.querySelector('#trial-garage-plate');i.focus();i.value='ABC 12';i.dispatchEvent(new Event('input'));}},
- {name:'garage-locked',size:'desktop',setup:open,keys:['ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight']},
+ {name:'garage-first-visit',size:'desktop',setup:open,keys:['ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight']},
  {name:'garage-spin-side',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(1.6);}},
  {name:'garage-spin-rear',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(3.0);}},
  {name:'garage-spin-right',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(4.6);}},

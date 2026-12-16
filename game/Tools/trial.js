@@ -13,10 +13,10 @@ import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,REVERSE as REVERSE_RUN
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
 import {panelHtml as setupPanelHtml,optIcons} from './race-setup.js';
-import {recordResult,currentStreak} from './results.js';
+import {recordResult} from './results.js';
 import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
-import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
+import {SETTINGS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
 import {controlHtml,settingsCss,gridHtml,arrangeGrid,panelStep,settingHint} from './settings-groups.js';
 import {createLesson} from './lesson.js';
@@ -27,8 +27,6 @@ export const formatTime = seconds => {
   const ms=Math.round(seconds*1000);
   return Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0');
 };
-// A time without trailing zeros: 5:35, 7:00, 6:35.5.
-const shortTime=t=>formatTime(t).replace(/\.?0+$/,'');
 const signed=(seconds,digits=3)=>(Math.abs(seconds)<.5*10**-digits?'±':seconds<0?MINUS:'+')+Math.abs(seconds).toFixed(digits);
 // Whole milliseconds: a run level to the millisecond is never a record.
 const ms=t=>Math.round(t*1000);
@@ -39,7 +37,6 @@ const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th');
 // The count: three beats of a second (3, 2, 1) and GO; a retry is one beat.
 // The gantry's five lamps light 1, 3 and 5 on the beats and go green on GO.
 const FULL=3,QUICK=1,LAMPS={3:1,2:3,1:5};
-const byTime=list=>[...list].sort((a,b)=>a.time-b.time);
 const durationsOf=splits=>splits.map((t,i)=>t-(i?splits[i-1]:0));
 
 const css=`
@@ -68,7 +65,6 @@ html{font-size:min(1.4815vh,.8333vw)}
 #trial svg.md{width:1em;height:1em;flex:none}
 body[data-view=drive]:not([data-mouse=on]),body[data-view=drive]:not([data-mouse=on]) *{cursor:none!important}
 #trial .ahead{color:var(--ahead)}#trial .behind{color:var(--behind)}#trial .purple{color:var(--purple)}#trial .muted{color:var(--mute)}
-#trial .author{--m:#7fe3d4}#trial .gold{--m:#f2c94c}#trial .silver{--m:#cfd6de}#trial .bronze{--m:#f2b680}
 /* ---- Screens: the scene graded, a dark glass wedge off three edges, a red stripe on its cut ---- */
 #trial .screen{position:absolute;inset:0;pointer-events:auto;overflow:hidden;
  background:linear-gradient(180deg,rgba(7,10,15,.5) 0,rgba(7,10,15,0) 22%,rgba(7,10,15,0) 70%,rgba(7,10,15,.75) 100%)}
@@ -141,9 +137,6 @@ body[data-view=drive]:not([data-mouse=on]),body[data-view=drive]:not([data-mouse
 #trial-facts>div{display:flex;flex-direction:row-reverse;align-items:center;gap:.9rem;font:600 2rem/1 var(--display);letter-spacing:.03em;color:var(--soft);white-space:nowrap}
 #trial-facts b{font:italic 800 3.7rem/1 var(--display);color:#fff;letter-spacing:0}
 #trial-facts>div>.ic{font-size:3rem;color:var(--mute)}
-#trial .medal{display:inline-flex;align-items:center;gap:.6rem;color:var(--m)}
-#trial .medal i{display:block;font-size:3.2rem}
-#trial .mdi{display:block;font-size:3.2rem;font-style:normal}
 #trial .act .num{margin-left:.8rem;font:italic 800 2.3rem/1 var(--display);color:#fff}
 body:not([data-ready]) #trial-menu>*,body:not([data-ready]) #trial-prompts,body:not([data-ready]) #trial-help{display:none!important}
 body:not([data-ready]) #trial #trial-menu{background:none}
@@ -172,7 +165,6 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial .list .id{position:relative;display:flex;align-items:center;padding-left:4rem;gap:1.45rem;min-width:23rem;height:100%}
 #trial .list .ico{display:grid;place-items:center;font-size:2.55rem;color:#c5d3e2}
 #trial .list .n{font:italic 800 2.65rem/1 var(--display)}
-#trial .list .value{margin-left:auto;display:flex;align-items:center;gap:1rem}
 #trial .list b,#trial .field input{font:italic 800 3.05rem/1 var(--display);color:#fff;text-transform:uppercase}
 /* The same value and icon nodes stay in the same column on focus.
    Invisible arrows reserve their space even on the resting row. */
@@ -205,7 +197,6 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial .field input::placeholder{color:var(--mute);opacity:1}
 #trial .field:focus-within input{background:#101c2a;color:white;box-shadow:inset 0 -.25rem white;clip-path:polygon(.85rem 0,100% 0,calc(100% - .85rem) 100%,0 100%)}
 #trial .field:focus-within input::placeholder{color:#edf4fc}
-#trial .field.bad .value::before{content:"M:SS";color:var(--behind);font:italic 800 2.45rem/1 var(--display)}
 #trial .field.bad input{color:var(--behind);background:#341e1c}
 #trial .acts{position:absolute;left:6rem;top:calc(12.4rem + var(--rows)*var(--pitch));display:flex;gap:.4rem}
 #trial .acts.foot{top:auto;bottom:5.8rem}
@@ -229,7 +220,6 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-history>span:nth-child(8n){min-width:13rem;padding-right:calc(3.75rem*var(--k) + 1.6rem);justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4;clip-path:polygon(0 0,100% 0,calc(100% - 3.75rem*var(--k)) 100%,0 100%)}
 #trial-history>.head{height:3.3rem;font:700 var(--history-label,2.22rem)/1 var(--face)!important;letter-spacing:0;color:var(--soft)!important;background:var(--ink3)!important}
 #trial-history>span.best{color:var(--ahead);font-weight:900}
-#trial-history .mb{display:block;font-size:2.3rem;font-style:normal}
 #trial-history>.void{color:#8a95a2!important}
 #trial #trial-history>span:nth-child(8n){padding-left:1.55rem;border-left:.12rem solid #b2cfe137}
 #trial-history .invalid-mark{flex:none;width:2.1rem;height:2.1rem;color:var(--behind)}
@@ -237,7 +227,7 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-credit-list dt{padding:0 2.4rem 0 6rem;display:flex;align-items:center;background:var(--ink3);font:italic 800 2.5rem/1 var(--display);letter-spacing:.01em;white-space:nowrap}
 #trial-credit-list dd{margin:0;padding:.45rem 3.4rem .45rem 1.8rem;background:var(--slab);font:530 1.72rem/1.26 var(--face);text-transform:none;color:#e9eef3;clip-path:polygon(0 0,100% 0,calc(100% - 1.6rem) 100%,0 100%)}
 #trial-credit-list .link{font:italic 800 2rem/1.3 var(--display);color:#fff;letter-spacing:.02em}
-/* ---- Results: a broadcast finish. One classification bar across the screen, the medal struck onto it. ---- */
+/* ---- Results: a broadcast finish. One classification bar across the screen. ---- */
 #trial .bar{position:absolute;left:0;right:0;top:4.6rem;height:17.4rem;padding-left:6rem;display:flex;align-items:center;gap:3rem;
  background:repeating-linear-gradient(100deg,rgba(255,255,255,.028) 0 .12rem,transparent .12rem .5rem),rgba(10,13,18,.95);animation:trial-bar .35s var(--out) both}
 @keyframes trial-bar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-2rem 0 -8rem 0)}}
@@ -258,14 +248,8 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-verdict .vs{font-weight:800}#trial-verdict .vs.ahead{color:var(--ahead)}#trial-verdict .vs.behind{color:var(--behind)}
 #trial-verdict .vs span{display:flex;align-items:center;gap:.7rem;color:#fff}
 #trial-verdict .vs span::before{content:"PB";font:700 2.22rem/1 var(--face);color:var(--soft)}
-#trial-verdict .medal{font:italic 900 6.4rem/.9 var(--display);letter-spacing:.01em;color:var(--m)}
-#trial-verdict .medal i{position:absolute;right:3.6rem;top:.6rem;width:21rem;height:21rem;font-size:21rem;transform:rotate(-10deg);filter:drop-shadow(0 .9rem 1.2rem rgba(0,0,0,.6));animation:trial-stamp .32s cubic-bezier(.3,1.6,.5,1) .95s both}
-@keyframes trial-stamp{0%{transform:rotate(-18deg) scale(1.38)}60%{transform:rotate(-10deg) scale(.91)}100%{transform:rotate(-10deg) scale(1)}}
-#trial-verdict .medal i .rays{transform-origin:50% 50%;animation:trial-rays .5s var(--out) 1.12s both}
-@keyframes trial-rays{0%{opacity:0;transform:scale(.7)}30%{opacity:1}100%{opacity:.85;transform:scale(1)}}
 #trial-verdict .chips{display:flex;align-items:center;gap:2.6rem;font:600 2.2rem/1 var(--display);letter-spacing:.03em;color:var(--soft);white-space:nowrap}
 #trial-verdict .chips>span{display:flex;flex-direction:row-reverse;align-items:center;gap:.8rem;color:#fff;font:italic 800 2.8rem/1 var(--display);letter-spacing:0}
-#trial-verdict .chips>span>span{display:flex;align-items:center;gap:.6rem;font:600 2.2rem/1 var(--display);letter-spacing:.03em;color:var(--m,var(--soft))}
 #trial-verdict .chips .ic{font-size:2.6rem}
 #trial-verdict .chips>span{flex-direction:row}
 #trial-verdict .chips>.ahead{color:var(--ahead)}#trial-verdict .chips>.behind{color:var(--behind)}
@@ -334,7 +318,6 @@ html:not([data-touch]) #trial-hud{contain:layout paint style;overflow-clip-margi
 #trial #trial-banner em.ahead{color:var(--ahead)}#trial #trial-banner em.behind{color:var(--behind)}#trial #trial-banner em:not(.ahead,.behind){color:var(--soft)}
 #trial #trial-banner em.gh{display:flex;align-items:center;gap:.55rem;margin-left:2rem;font-size:3.1rem}
 #trial #trial-banner em.gh :is(.ic,.md){width:2.6rem;height:2.6rem;flex:none}#trial #trial-banner em.gh .ic{color:var(--soft)}
-#trial #trial-banner em.gh .mdi{display:contents}
 #trial #trial-banner em.gh{margin-left:1.64rem;font-size:3.5rem}
 /* A fixed plate: the chip lands in the same place at every line. */
 #trial #trial-banner{width:37rem}
@@ -460,19 +443,10 @@ body[data-trial=menu] #trial-help{display:none}
 #trial-verdict .tag.behind{background:none;color:var(--behind);display:grid;height:auto;gap:.4rem}
 #trial-results:not(.expanded) #trial-basis{display:none}
 #trial-verdict .tag.behind span{font-size:2.45rem;color:var(--soft)}
-#trial-verdict .medal{font-size:2.65rem}
-#trial-verdict .medal i{position:static;width:3.5rem;height:3.5rem;font-size:3.5rem;animation-delay:.6s;filter:none}
-#trial-verdict .medal i::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 36%,#ffffffa6,transparent 62%);animation:glint .58s .94s both}
-#trial-verdict .medal i{position:relative;inset:auto;overflow:hidden;clip-path:circle(49%)}
-#trial-verdict .medal i .rays{display:none}
-#trial-verdict .medal i::before{content:"";position:absolute;inset:.12rem;border:.13rem solid #fff9;border-bottom-color:#481b0c80;border-radius:50%}
 #trial-verdict .tag.ahead{gap:.95rem;font-weight:900}
 #trial-verdict .tag.ahead span{color:white;font-size:3.1rem}
-#trial-verdict .medal{filter:drop-shadow(0 0 .65rem color-mix(in srgb,var(--m) 35%,transparent))}
-#trial-verdict .medal i{background:var(--m)}
 #trial-verdict .chips{width:100%;font-size:1.9rem;gap:2rem}
 #trial-verdict .chips>span{font-size:2.9rem}
-#trial-verdict .chips>span>span{font-size:2.65rem;letter-spacing:0}
 #trial-table{top:calc(33rem + var(--result-shift));gap:2.35rem}
 #trial-table.single{top:calc(25.5rem + var(--result-shift))}
 #trial-table.single>div{width:auto;column-gap:1.3rem}
@@ -492,12 +466,9 @@ body[data-trial=menu] #trial-help{display:none}
 #trial-results .facts em{align-self:end;font:italic 800 2.5rem/1 var(--display)}
 #trial-possible{grid-area:2/1}
 #trial-results #trial-possible span{font-size:2.55rem;letter-spacing:-.01em}
-#trial-target-box{grid-area:2/2}
 #trial-rank-box{grid-area:2/3}
 #trial-results #trial-rank{font-size:2.6rem;letter-spacing:-.02em}
-#trial-results .target-diff.ahead{color:var(--ahead)}
-#trial-results .target-diff.behind{color:var(--behind)}
-/* Keep recoveries separate from hits, below Target and Rank when present. */
+/* Keep recoveries separate from hits, below Rank when present. */
 #trial-results #trial-recovery-box{grid-area:2/2/3/4;display:flex;align-items:baseline;gap:.7rem;align-self:start}
 #trial-results #trial-recoveries{font-size:2.5rem}
 #trial .actions,#trial .acts{background:linear-gradient(95deg,#080f19cf,#142030ad);clip-path:polygon(0 0,100% 0,calc(100% - .88rem) 100%,0 100%)}
@@ -512,9 +483,7 @@ body[data-trial=menu] #trial-help{display:none}
 #trial .actions .item:not(.big) .ico{display:none}
 #trial-settings .list .item:focus-within .id::after{content:none}
 #trial-pause .tower .item:focus::after{opacity:.32}
-#trial-facts .medal i,#trial-facts .mdi,#trial-facts>div>.ic{font-size:2.05rem}
-#trial-facts .medal{color:var(--soft)}
-#trial-facts .medal i{color:var(--m)}
+#trial-facts>div>.ic{font-size:2.05rem}
 
 #trial #trial-history>span.best{color:#7aeca7;text-shadow:0 .12rem .2rem #051018}
 #trial-history>span:nth-child(8n+2){user-select:text;-webkit-user-select:text;cursor:text}
@@ -542,7 +511,6 @@ body[data-trial=menu] #trial-help{display:none}
 body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidden}
 
 #trial .field input{text-align:right;width:14rem;padding-right:.15rem;font-size:3.05rem}
-#trial .field .value{gap:1rem}
 /* The last two choices continue the same vertical path as the settings.
    A sixth instrument row still leaves room for both and the prompt bar. */
 #trial-settings .acts{left:0;flex-direction:column;gap:0;clip-path:none;background:none}
@@ -606,7 +574,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-results .bar{mask-image:linear-gradient(black 34rem,transparent 39rem)}
 #trial-prompts[data-set=finished],#trial-results:not(.expanded) #trial-table,
 #trial-results.expanded :is(#trial-time,#trial-verdict),#trial-results.expanded .actions .item:not(#trial-details),
-#trial-results #trial-basis,#trial-results .next-medal,#trial-results .chips:has(.next-medal:only-child){display:none}
+#trial-results #trial-basis{display:none}
 #trial-results.expanded .actions{left:6rem;width:14rem}
 #trial-results #trial-table{top:11rem}
 #trial-results #trial-table em{display:none}
@@ -628,18 +596,9 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-results #trial-table em{grid-column:4;display:block;justify-self:end;font-size:2.5rem;color:var(--soft)}
 #trial-results #trial-table :is(.chip,em).purple{color:var(--purple)}#trial-results #trial-table :is(.chip,em).ahead{color:var(--ahead)}#trial-results #trial-table :is(.chip,em).behind{color:var(--behind)}
 #trial-results.expanded .facts{top:29rem}
-/* Start the award when the time settles, independent of CSS playback during the count. */
-#trial-results.rolling #trial-verdict :is(.tag.ahead,.medal i){animation:none}
+/* Start the best-time tag when the time settles, independent of CSS playback during the count. */
+#trial-results.rolling #trial-verdict .tag.ahead{animation:none}
 #trial-results:not(.rolling) #trial-verdict .tag.ahead{animation:trial-best-arrive .24s var(--out) both}
-#trial-results:not(.rolling) #trial-verdict .medal{animation:trial-award .16s ease-out .07s both}
-@keyframes trial-award{from{opacity:0}to{opacity:1}}
-#trial-results:not(.rolling) #trial-verdict .medal i{animation:trial-stamp .26s ease-out .07s both}
-@media(max-width:720px){
- #trial-verdict .medal i{width:4.9rem;height:4.9rem;font-size:4.9rem}
- #trial-verdict:has(.medal) .vs{height:4.9rem}
-}
-#trial-results.rolling #trial-verdict .medal i::after{animation:none}
-#trial-results:not(.rolling) #trial-verdict .medal i::after{animation:glint .28s .21s both}
 @keyframes trial-best-arrive{from{opacity:0;transform:translateX(-1.6rem)}to{opacity:1;transform:none}}
 
 #trial .list .item.silent .ico{font-size:3.4rem}
@@ -710,9 +669,6 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial,#trial *,#trial *::before,#trial *::after,aside b,#gear,#unit{font-variant-numeric:tabular-nums!important}
 #trial-clock{font-size:4.95rem;font-kerning:none}
 #trial .bumpers{font:800 2.38rem/1 var(--face);letter-spacing:0;color:white}
-#trial-target::selection{background:#304762;color:white}
-#trial[data-input=pad] #trial-target::selection{background:transparent;color:inherit}
-#trial[data-input=pad] #trial-target{caret-color:transparent}
 /* The benchmark's line (Tools/lap.js draws it with inline styles): the same plate, hung from the top edge. */
 #bench{top:0!important;padding:1.1rem 3.4rem 1.2rem!important;border-radius:0!important;box-shadow:none!important;background:rgba(10,13,18,.92)!important;color:#fff!important;
  font:600 max(12px,1.9rem)/1.2 "Barlow Condensed","Inter",sans-serif!important;letter-spacing:.03em;font-variant-numeric:tabular-nums;clip-path:polygon(0 0,100% 0,calc(100% - 1rem) 100%,1rem 100%);border-top:.45rem solid var(--accent)}
@@ -810,7 +766,6 @@ html[data-motion] aside.limit .rev,html[data-motion] aside.limit .rev{animation:
 #trial :is(#trial-pause,#trial-confirm) .tower .item:focus{color:white}
 #trial #trial-settings .row:not(:focus-within) :is(.gauge,.opt.art){visibility:hidden}
 #trial #trial-settings #trial-back:focus,#trial .back:focus{background:var(--selection);color:white}
-#trial-results:not(.expanded) .next-medal,#trial-results:not(.expanded) .chips:has(.next-medal:only-child){display:none}
 /* Keep the title, Start and secondary actions on the same side of the
    car. Only the text side needs a dark backing. */
 #trial{--menu-x:calc(50% + 5rem)}
@@ -941,7 +896,7 @@ body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
 #trial #trial-settings.setup .row .ar{visibility:visible}
 #trial #trial-settings.setup .row:not(:focus-within) .ar{opacity:.45}
 @media (prefers-reduced-motion:reduce){#trial *,#trial *::before,#trial *::after{animation:none!important;transition-property:opacity!important;transition-duration:.12s!important}
- #trial .item::after,#trial .id::after,#trial-verdict .medal i::after{display:none!important}
+ #trial .item::after,#trial .id::after{display:none!important}
  #trial #trial-lights,#trial #trial-pen,#trial #trial-banner{transition:none!important}
  #trial-banner.off,#trial-pen.off{transform:none}}
 `;
@@ -961,13 +916,11 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 .screen :where(div,nav,button,label,input,span,b,i,em,h1,h2,small,dl,dt,dd){all:unset;box-sizing:border-box}
 .screen::before,.screen::after,.screen *::before,.screen *::after{content:none}
 .screen>*{flex:none;width:min(100%,420px)}
-.screen :is(.stripe,.wedge,.blk,.ico,.go,.kb,.gp,.gauge,.opt,.next-medal,#trial-basis){display:none}
+.screen :is(.stripe,.wedge,.blk,.ico,.go,.kb,.gp,.gauge,.opt,#trial-basis){display:none}
 .screen :is(.ahead,.behind,.purple,.muted){color:var(--mute)}
 .screen .ahead{color:var(--ahead)}
 .screen .behind{color:var(--behind)}
 .screen .purple{color:var(--purple)}
-.screen .medal{color:var(--m)}
-.screen .medal i,.screen .mdi,.screen .mb{display:none}
 .screen .headbar{font-size:34px}
 .screen :is(.tower,.actions,.acts,.list){display:grid;gap:7px}
 .screen :is(.tower,.actions){max-width:340px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -993,11 +946,8 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 #trial-facts svg{display:none}
 #trial-settings .item:is(.row,.field){display:grid;grid-template-columns:36% 1fr;gap:0;padding:0 6px 0 15px;
  clip-path:none;font-size:clamp(17px,5vw,20px)}
-#trial-settings :is(.opts,.value){display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}
+#trial-settings .opts{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}
 #trial-settings .ar{display:grid;place-items:center;height:48px;color:var(--soft)}
-#trial-settings .field .body{display:none}
-#trial-target{width:100%;min-width:0;user-select:text;text-transform:none}
-#trial-goal.bad{color:var(--behind)}
 #trial-history{display:grid;grid-template-columns:1fr 1fr 48px 30px;align-items:center;font-size:17px}
 #trial-history>span{display:flex;align-items:center;justify-content:center;min-height:48px}
 #trial-history>span:is(:nth-child(8n+3),:nth-child(8n+4),:nth-child(8n+5),:nth-child(8n+6)){display:none}
@@ -1166,29 +1116,6 @@ const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{sunrise:'sunris
   weather:{clear:'clear',overcast:'cloud',rain:'rain',storm:'storm'}};
 const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[n]??ICONS[n]??''}</svg>`;
 const ico=n=>`<i class="ico">${icon(n)}</i>`;
-// The Athens Racing mark (favicon.svg at the repo root): a bold italic A with the brand's red crossbar.
-const A_PATH='<path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z"/>';
-// A medal: a notched disc struck with the mark. The small one is flat in the
-// medal's colour (--m); the big one on the results is machined, with the
-// event engraved round its rim and the rays of the strike behind it.
-const notch=(n,r0,r1)=>Array.from({length:n*2},(_,i)=>{const a=(i+.5)*Math.PI/n,r=i%2?r0:r1;return (50+r*Math.sin(a)).toFixed(1)+','+(50-r*Math.cos(a)).toFixed(1);}).join(' ');
-const DISC=`<svg class="md" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${notch(16,44,49)}" fill="var(--m,#aeb8c4)"/><circle cx="50" cy="50" r="35" fill="none" stroke="rgba(12,16,21,.42)" stroke-width="4"/><g transform="translate(26.5 25) scale(.76)" fill="rgba(12,16,21,.78)">${A_PATH}</g></svg>`;
-const METAL={author:['#d8fff7','#7fe3d4','#2f9c8c','#0f4a42'],gold:['#fff3bd','#f2c94c','#a8821a','#5a4306'],silver:['#ffffff','#cfd6de','#8793a0','#3b444e'],bronze:['#f3c79f','#d0905a','#8a5527','#4f2d10']};
-function struck(id){
-  const [hi,mid,lo,deep]=METAL[id];
-  const ticks=Array.from({length:48},(_,i)=>`<rect x="-.7" y="-38.2" width="1.4" height="${i%4?2.2:4}" transform="rotate(${i*7.5})"/>`).join('');
-  const burst=Array.from({length:28},(_,i)=>{const l=i%2?16:30,a=(i*360/28+4)%180;return a>52&&a<128?'':`<rect x="-1.6" y="${-66-l/2.2}" width="3.2" height="${l/2.2}" opacity="${i%2?.45:.8}" transform="rotate(${i*360/28+4})"/>`;}).join('');
-  return `<svg class="md" viewBox="0 0 100 100" aria-hidden="true"><defs>
-<linearGradient id="trial-m1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
-<linearGradient id="trial-m2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${lo}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${hi}"/></linearGradient>
-<linearGradient id="trial-m3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
-<clipPath id="trial-mc"><circle cx="50" cy="50" r="33"/></clipPath></defs>
-<g class="rays" transform="translate(50 50)" fill="${mid}">${burst}</g>
-<polygon points="${notch(20,45.2,49.4)}" fill="url(#trial-m1)"/><circle cx="50" cy="50" r="41.2" fill="url(#trial-m2)"/><circle cx="50" cy="50" r="38.6" fill="${deep}"/>
-<g transform="translate(50 50)" fill="${mid}">${ticks}</g><circle cx="50" cy="50" r="33" fill="url(#trial-m3)"/>
-<g clip-path="url(#trial-mc)"><path d="M10 78 62 10h14L24 78z" fill="#fff" opacity=".2"/><path d="M34 86 86 18h5L39 86z" fill="#fff" opacity=".14"/></g>
-<g transform="translate(26.6 24.6) scale(.76)"><g fill="${hi}" transform="translate(-.9 -.9)">${A_PATH}</g><g fill="${deep}">${A_PATH}</g></g></svg>`;
-}
 // The pad's buttons and the keyboard's keys in the prompt bar. The letters are
 // drawn by CSS from data-k, so they never join a control's text.
 // The active axis is solid white. Cut the chevrons in ink, even at 360p.
@@ -1218,7 +1145,6 @@ const PROMPTS={
   rooms:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
   volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>'+back,
   muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>'+back,
-  goal:pb(dpad('h'),cap('← →'),'Seconds')+pb(btn('A'),cap('Enter'),'Set')+back,
   race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical+back,
   setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
   modeList:pb(btn('A'),cap('Enter'),'Setup')+vertical+back, // lane modes: a run in the list opens its setup
@@ -1277,9 +1203,9 @@ export function trialMenu(course,onReset,hooks={}){
   addEventListener('settingsundo',e=>{Object.assign(settings,e.detail);if(visible()==='settings')renderSettings();});
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
-  const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';
+  const introKey='vouliagmeni.intro.v1',penaltyKey='vouliagmeni.penalty.v1';
   // The run's records (Tools/modes.js RUNS): the full course keeps its keys.
-  let run=COURSE_RUN,tiers=byTime(TIERS),key,sectorKey,splitKey,wallKey,historyKey;
+  let run=COURSE_RUN,key,sectorKey,splitKey,wallKey,historyKey;
   const span=course.finish-course.start,first=course.start;
   // Sectors end at landmarks (Tools/modes.js). The run also stamps the two
   // thirds the leaderboard stores, unseen.
@@ -1299,14 +1225,14 @@ export function trialMenu(course,onReset,hooks={}){
   const rows=SETTINGS.filter(r=>!r.hidden||r.id==='mute')
     .map(r=>r.id==='mute'?{...r,label:'Mute',format:v=>v?'On':'Off'}:r);
   rows.push(ghostRow);
+  // Best is always offered (the ghost appears once there is a best); Last once there is a run.
   function ghostChoices(){
-    return ghosts.row.options.filter(label=>
-      (label!=='Best'||ghosts.best)&&(label!=='Last'||ghosts.recent[0]));
+    return ghosts.row.options.filter(label=>label!=='Last'||ghosts.recent[0]);
   }
   function ghostLabel(){
     // The recording uses the drive clock. Runs includes the wall penalty.
     if(ghosts.pinned)return formatTime(history.find(r=>r.date===ghosts.pinned.date)?.time??ghosts.pinned.time);
-    return ghosts.row.options[['best','last','next','off'].indexOf(ghosts.kind)];
+    return ghosts.row.options[['best','last','off'].indexOf(ghosts.kind)];
   }
   const timing=game.timing={predicted:null};
   game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();game.useRun(sector?'stage-'+spans[sector-1].id:'full');retry(true);};
@@ -1321,7 +1247,7 @@ export function trialMenu(course,onReset,hooks={}){
   // typefaces still come from the base layer on touch devices.
   const touch=document.documentElement.hasAttribute('data-touch');
   // Lane modes: the mode-select screen's design (Tools/mode-select.js).
-  const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,shortTime,medalDisc:m=>disc(m),touch});
+  const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,touch});
   root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}${interfaceCss}${tilesTitleCss}${tilesPauseCss}${settingsCss}${tilesScreensCss}${tilesHudCss}${tilesLanesCss}</style>
 <div id="trial-hud">
  <div id="trial-top">${topSvg(fractions)}<svg class="watch" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${UI_ICONS.runs}</svg><div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
@@ -1355,7 +1281,6 @@ export function trialMenu(course,onReset,hooks={}){
   <div id="trial-recovery-box" hidden><span>Recoveries</span><b id="trial-recoveries"></b><em id="trial-recovery-pen" class="behind"></em></div>
   <div id="trial-possible" hidden><span>Best sectors</span><b></b></div>
   <div><span>Top</span><b id="trial-top-speed"></b></div><div><span>Average</span><b id="trial-average"></b></div>
-  <div id="trial-target-box" hidden><span>Target</span><b id="trial-target-diff"></b></div>
   <div id="trial-rank-box"><span>Rank</span><b id="trial-rank"></b></div></div>
  <ol class="board" id="trial-board" hidden></ol>
  <div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send">${icon('send')}<span>Post</span></button></div>
@@ -1416,7 +1341,6 @@ export function trialMenu(course,onReset,hooks={}){
   // Rooms race the forward course.
   if(course.reversed)for(const k of ['online','online-pause'])get(k).hidden=true;
   get('skip-lesson').hidden=true;
-  const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
   // All panels stay visible. Focus and the one-line hint follow the actual row.
@@ -1474,7 +1398,6 @@ export function trialMenu(course,onReset,hooks={}){
     splitKey=main?'vouliagmeni.splits.v1.'+id:full?k('splits'):null;
     wallKey=main?'vouliagmeni.walls.v1.'+id:k('walls');
     historyKey=main?'vouliagmeni.history.v1.'+id:k('history');
-    tiers=run.drift?[]:byTime(full?TIERS:ghosts?.tiers??TIERS);
     best=read(key,full?ordered:times(1));
     bestSectors=sectorKey&&read(sectorKey,v=>Array.isArray(v)&&v.length===SN&&v.every(t=>t===null||Number.isFinite(t)&&t>0));
     // Cumulative sector stamps of the best run, for the splits against it.
@@ -1529,15 +1452,6 @@ export function trialMenu(course,onReset,hooks={}){
   {const want=params.get('run')??read(RUN_KEY,v=>typeof v==='string');
    if(params.has('run')){params.delete('run');globalThis.history.replaceState?.(null,'',location.pathname+location.search+(params.size?'#'+params.toString().replace(/=(?=&|$)/g,''):''));}
    if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
-  // A stored target that does not parse is dropped (it would block nothing,
-  // but it would show as an error the player never typed).
-  let goal=null;
-  {
-    let saved=null;try{saved=store?.getItem(targetKey);}catch{}
-    const t=parseTime(saved??'');
-    if(t.ok&&t.seconds){goal=t.seconds;target.value=shortTime(goal);}
-    else if(saved){try{store.removeItem(targetKey);}catch{}}
-  }
 
   let state,prior,remaining=FULL,marks,lastS,lastTime,splitUntil,top=0,from=null,lit=0,tenth=-1,green=0,penUntil=0,penShown=0;
   let unfocused=0,overlay=null,stack=[],introDone=false,applied=false,lastMode=null,orbitClock=0,blend=null,applyTimer=0;
@@ -1609,7 +1523,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
-  const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input,#trial .screen input'));
+  const typingIn=el=>!!el&&(el===nameInput||el.matches?.('#trial-rooms input,#trial .screen input'));
   const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden]):not([data-off])')];
   const board=scoreboard({root,store,touch,icon,formatTime,sound,race:hooks.race&&(id=>hooks.race(id)),ghost:ms=>hooks.ghost?.(ms),
     // The name plate appears after the screen opened: re-read its items, and
@@ -1731,7 +1645,6 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='settings'){
       if(setup)set='controller';
       if(item?.matches('.act,.link'))set='actions';
-      if(item?.matches('.field'))set='goal';
       if(item?.dataset.id==='volume')set=settings.mute?'muted':'volume';
     }
     if(item?.matches('#trial-back,#trial-modes-back'))set='navigate';
@@ -1788,12 +1701,6 @@ export function trialMenu(course,onReset,hooks={}){
     if(!overlay)return false;
     if(overlay==='confirm'&&offer)resolveOffer('kept');
     sound('back');
-    // An unreadable target is put back as it was rather than kept.
-    if(overlay==='settings'&&!setup&&game.raceSetup===undefined&&!commitTarget()){
-      target.value=goal?shortTime(goal):'';
-      get('goal').classList.remove('bad');
-      target.removeAttribute('aria-invalid');
-    }
     if(setup&&overlay==='settings')setupScreen(false);
     const {overlay:previous,focus}=stack.pop()??{};
     overlay=previous??null;
@@ -1881,11 +1788,6 @@ export function trialMenu(course,onReset,hooks={}){
   }
 
   // ---- Title -------------------------------------------------------------------
-  // The next medal not yet reached, or the best one when all are.
-  const medalFor=t=>Number.isFinite(t)?tiers.find(m=>ms(t)<=ms(m.time))??null:null;
-  const nextTier=t=>{const won=medalFor(t);const i=won?tiers.indexOf(won):tiers.length;return i>0?tiers[i-1]:null;};
-  const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
-  const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
   const LIGHT_NAMES={day:'Day',golden:'Golden hour',dusk:'Dusk',night:'Night'};
   // What the mode screen lists (Tools/mode-select.js contract): the full
   // course, its stages, the day's challenge, the reverse course and drift.
@@ -1897,15 +1799,11 @@ export function trialMenu(course,onReset,hooks={}){
     return list.map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
       const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+(course.forwardCourse?.id??id):`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
-      const t=saved?.at(-1)??null,list=r.drift?[]:mine?tiers:byTime(ghosts?.tiersFor?.(r)??TIERS);
-      const won=Number.isFinite(t)?list.find(m=>ms(t)<=ms(m.time))??null:null;
-      const i=won?list.indexOf(won):list.length;
+      const t=saved?.at(-1)??null;
       const today=r.id==='daily'?[r.stage?STAGES[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
-      const streak=r.id==='daily'?currentStreak(store,r.day):0;
-      if(streak>1)today.push(streak+' days');
       if(r.drift)today.push(STAGES[r.stage-1].name);
       return {id:r.id,kind:r.drift?'drift':r.reversed?'reverse':r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
-        best:r.drift?null:t,points:r.drift?t:null,medal:won&&{id:won.id,name:won.name},next:i>0?list[i-1]:null,note:today.join(' · '),streak,soon:false};
+        best:r.drift?null:t,points:r.drift?t:null,note:today.join(' · '),soon:false};
     });
   }
   function renderHead(){
@@ -1949,14 +1847,14 @@ export function trialMenu(course,onReset,hooks={}){
     const day=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'}),clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const lights={sunrise:'Sunrise',golden:'Golden',dusk:'Dusk',day:'Day',night:'Night'};
     const head=['','Time',...spans.map((_,i)=>'S'+(i+1)),'Hits',''].map((h,i)=>`<span class="head${i===0||i===SN+3?' left':''}">${h}</span>`).join('');
-    // The best counted run is marked in the accent, each counted run carries
-    // its medal's bar, and the light is named only where it changes.
+    // The best counted run is marked in the accent and the light is named
+    // only where it changes.
     // Equal times leave the first counted winner highlighted.
     const top=history.reduce((best,r)=>r.valid!==false&&(!best||r.time<best.time)?r:best,null);
     let lastLight=null;
     const columnBest=spans.map((_,i)=>Math.min(...history.filter(r=>r.valid!==false&&r.splits).map(r=>ms(r.splits[i]))));
     const rows=[...history].reverse().map(r=>{
-      const d=new Date(r.date),won=r.valid!==false?medalFor(r.time):null;
+      const d=new Date(r.date);
       const cls=r.valid===false?' class="void"':r===top?' class="best"':'';
       const s=r.splits?r.splits.map((t,i)=>`<span${r.valid!==false&&ms(t)===columnBest[i]?' class="purple"':''}>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
       const light=r.light!==lastLight&&Object.hasOwn(lights,r.light)
@@ -1966,40 +1864,17 @@ export function trialMenu(course,onReset,hooks={}){
       const cell=ghosts.recent.some(run=>run.date===r.date)
         ?`<button class="item" data-date="${r.date}" aria-label="Race ghost ${time}">${icon('ghost')}${time}</button>`
         :time;
-      return `<span class="left muted">${day.format(d)} ${clock.format(d)}</span><span${cls}>${won?`<i class="mb ${won.id}">${DISC}</i>`:r.valid===false?'<svg class="invalid-mark" role="img" aria-label="Not counted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9.5"/><path d="M5 19 19 5"/></svg>':''}${cell}</span>${s}<span>${r.impacts??'—'}</span><span class="left muted">${light}${r.assists?`<i class="aid" role="img" aria-label="Assisted">${icon('assist')}</i>`:''}</span>`;
+      return `<span class="left muted">${day.format(d)} ${clock.format(d)}</span><span${cls}>${r.valid===false?'<svg class="invalid-mark" role="img" aria-label="Not counted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9.5"/><path d="M5 19 19 5"/></svg>':''}${cell}</span>${s}<span>${r.impacts??'—'}</span><span class="left muted">${light}${r.assists?`<i class="aid" role="img" aria-label="Assisted">${icon('assist')}</i>`:''}</span>`;
     });
     get('runs').style.setProperty('--records',rows.length);
     get('history').innerHTML=rows.length?head+rows.join(''):'<span>No recent runs</span>';
   }
 
   // ---- Run control ---------------------------------------------------------
-  // "6:30", "6:30.5", "390.5" (seconds), "630" (6:30) or "6" (6:00). Empty is no target.
-  function parseTime(text){
-    const value=String(text).trim();
-    if(!value)return {ok:true,seconds:null};
-    let m,seconds=NaN;
-    if((m=/^(\d{1,2}):([0-5]\d(?:\.\d{1,3})?)$/.exec(value)))seconds=+m[1]*60+ +m[2];
-    else if((m=/^(\d{1,2})([0-5]\d)$/.exec(value)))seconds=+m[1]*60+ +m[2];
-    else if(/^\d{1,2}$/.test(value))seconds=+value*60;
-    else if(/^\d{1,4}(\.\d{1,3})?$/.test(value))seconds=+value;
-    const ok=seconds>=30&&seconds<6000;
-    return {ok,seconds:ok?seconds:null};
-  }
   function updateHint(item){
     const hint=get('desc'),head=item?.closest('.panel')?.querySelector('.group-head');
     if(head&&head!==hint.parentElement)head.append(hint);
-    hint.textContent=item?.matches('.field.bad')?'Use 0:30 to 99:59. Seconds must be under 60.':item?.dataset.about??'';
-  }
-  function commitTarget(){
-    const t=parseTime(target.value);
-    get('goal').classList.toggle('bad',!t.ok);
-    target.setAttribute('aria-invalid',String(!t.ok));
-    if(target===document.activeElement)updateHint(get('goal'));
-    if(!t.ok)return false;
-    goal=t.seconds;
-    target.value=goal?shortTime(goal):'';
-    try{goal?store?.setItem(targetKey,target.value):store?.removeItem(targetKey);}catch{}
-    return true;
+    hint.textContent=item?.dataset.about??'';
   }
   function start(){
     sound('select');
@@ -2117,7 +1992,6 @@ export function trialMenu(course,onReset,hooks={}){
     }
   }
   function change(id,direction){
-    if(id==='goal'){stepGoal(direction);return;} // lane modes: the race setup's Target row
     if(id==='ghost'){
       const choices=ghostChoices(),i=choices.indexOf(ghostLabel());
       // A pinned recording is outside the list and lasts only for this race.
@@ -2144,8 +2018,6 @@ export function trialMenu(course,onReset,hooks={}){
     if(ghost){ghost.best=null;try{ghost.storage?.removeItem(ghost.key);}catch{}}
   }
   screens.settings.addEventListener('click',e=>{
-    const arrow=e.target.closest('[data-adjust]');
-    if(arrow){if(touch)e.preventDefault();nudgeTarget(Number(arrow.dataset.adjust));return;}
     const row=e.target.closest('.row');
     if(!row)return;
     if(touch&&row.dataset.id==='volume'&&settings.mute){
@@ -2177,7 +2049,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function layoutRows(){
     for(const el of screens.settings.querySelectorAll('.row'))el.hidden=!rowShown(el);
-    get('goal').hidden=get('controls').hidden=setup;
+    get('controls').hidden=setup;
     get('lesson').hidden=setup||!!game.rooms?.active||!!course.reversed;
   }
   function previewPad(){
@@ -2197,24 +2069,17 @@ export function trialMenu(course,onReset,hooks={}){
   // Choosing a way to drive opens its setup beside the list: the Race rows of
   // Settings (the same ids and storage, the same controls), then Start. Esc / B
   // (or the Back tile on touch) goes back to the list.
-  const SETUP_LABELS={light:'Time of day',weather:'Weather',ghost:'Ghost',goal:'Target'};
+  const SETUP_LABELS={light:'Time of day',weather:'Weather',ghost:'Ghost'};
   const setupPanel=()=>screens.modes.querySelector('#trial-setup');
-  // The day's challenge brings its own light; the target counts on the full course only.
-  const setupIds=r=>Object.keys(SETUP_LABELS).filter(id=>!(id==='light'&&r.light)&&!(id==='goal'&&r.id!=='full'));
+  // The day's challenge brings its own light.
+  const setupIds=r=>Object.keys(SETUP_LABELS).filter(id=>!(id==='light'&&r.light));
   function setupControl(id){
-    if(id==='goal')return controlHtml({id,values:[]},null,goal?shortTime(goal):'None',{dynamic:true});
     const row=rows.find(r=>r.id===id),value=row===ghostRow?ghostLabel():settings[id];
     return optIcons(id,controlHtml(row,value,formatSetting(row,value),{dynamic:row===ghostRow,name:v=>id==='light'&&v==='golden'?'Golden':formatSetting(row,v)}),row.values);
   }
   function renderSetup(id){
     const el=setupPanel()?.querySelector(`.row[data-id="${id}"] .opts`);
     if(el)el.innerHTML=setupControl(id);
-  }
-  function stepGoal(x){
-    const keep=document.activeElement;
-    nudgeTarget(x);
-    if(keep&&document.activeElement!==keep)keep.focus({preventScroll:true});
-    renderSetup('goal');
   }
   function openSetup(item){
     const screen=screens.modes,panel=setupPanel();
@@ -2327,13 +2192,6 @@ export function trialMenu(course,onReset,hooks={}){
     else action?.();
   });
   on('pausebtn',()=>{if(!visible())pause();});
-  target.addEventListener('focus',()=>target.select());
-  target.addEventListener('input',()=>{
-    get('goal').classList.remove('bad');
-    target.removeAttribute('aria-invalid');
-    updateHint(get('goal'));
-  });
-  target.addEventListener('change',commitTarget);
   // Pointer focus follows hover so there is only ever one highlight.
   pausePress(screens.paused);pausePress(screens.confirm);
   glide(root); // interface.js: one gliding glass highlight per list
@@ -2354,7 +2212,7 @@ export function trialMenu(course,onReset,hooks={}){
       return;
     }
     if(item.matches('#trial-name-box,#trial-send')){board.submit();return;}
-    if(item.matches('.field')){if(visible()==='rooms')moveFocus(1);else commitTarget();return;}
+    if(item.matches('.field')){if(visible()==='rooms')moveFocus(1);return;}
     // Title actions provide their own cue, just as on pointer clicks.
     if(visible()!=='menu'&&!item.matches('.row'))sound('select');
     item.click();
@@ -2520,25 +2378,8 @@ export function trialMenu(course,onReset,hooks={}){
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
     if(row?.matches('.row'))change(row.dataset.id,x);
-    else if(row?.matches('.field'))nudgeTarget(x,repeating);
     else if(ui==='menu'||ui==='modes'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);
   }
-  // Typed times and the directional controls share the same target.
-  function nudgeTarget(seconds,repeating=false){
-    commitTarget();
-    // Require a fresh press to clear, and another to seed a new time.
-    if(seconds<0&&goal===30){
-      if(!repeating){target.value='';commitTarget();}
-      return;
-    }
-    if(repeating&&goal==null)return;
-    const full=run.id==='full';
-    const base=goal??(full&&best?Math.ceil(best.at(-1)):full?nextTier(best?.at(-1))?.time??420:420);
-    const next=Math.max(30,Math.round(base)+(goal==null?0:seconds));
-    target.value=shortTime(next);
-    commitTarget();if(!touch)target.select();sound('toggle');
-  }
-
   // ---- Help ------------------------------------------------------------------------
   function updateHelp(){
     const on=guide&&(state==='countdown'||state==='running')&&!overlay;
@@ -2600,7 +2441,6 @@ export function trialMenu(course,onReset,hooks={}){
   function ghostMark(){
     if(practice||!ghosts||ghosts.disabled||!ghosts.reference)return null;
     if(!ghosts.pinned&&ghosts.kind==='best')return null;
-    if(!ghosts.pinned&&ghosts.kind==='next')return {art:disc(ghosts.tier),name:ghosts.tier.name};
     return {art:icon('ghost'),name:'ghost'};
   }
   function banner(n,sector,stamp,ghostGap){
@@ -2860,7 +2700,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(!practising){
       history.push({date,time:total,points,hits:pens.length,impacts:pens.length-recoveryUnits,contacts:drive.contacts??0,light:game.lightName?.()??settings.light,valid:!invalid});
       history=history.slice(-10);write(historyKey,history);
-      recordResult(store,{run:'drift',category:run.category,date,time:+total.toFixed(3),points,counted:counts,record,medal:null,sectors:null,hits:pens.length-recoveryUnits,light:game.lightName?.()??settings.light});
+      recordResult(store,{run:'drift',category:run.category,date,time:+total.toFixed(3),points,counted:counts,record,sectors:null,hits:pens.length-recoveryUnits,light:game.lightName?.()??settings.light});
     }
     sound(record?'best':'finish');
     const time=get('time');
@@ -2879,7 +2719,7 @@ export function trialMenu(course,onReset,hooks={}){
       .map(([k,v])=>`<div><i class="chip"></i><span>${k}</span><b>${v}</b><em></em></div>`).join('');
     get('details').hidden=false;
     get('walls').textContent=String(pens.length-recoveryUnits);get('walls-pen').textContent='';
-    get('recovery-box').hidden=true;get('possible').hidden=true;get('target-box').hidden=true;get('rank-box').hidden=true;
+    get('recovery-box').hidden=true;get('possible').hidden=true;get('rank-box').hidden=true;
     get('top-speed').innerHTML=Math.round(top*KPH)+'<small> km/h</small>';
     get('average').innerHTML=Math.round((session.exit-session.entry)/Math.max(1e-3,total)*KPH)+'<small> km/h</small>';
     // A drift board carries no assist tag: an assisted run stays off it (feel lane).
@@ -2947,12 +2787,11 @@ export function trialMenu(course,onReset,hooks={}){
     screens.finished.classList.toggle('rolling',!!counting);
     time.dataset.show=counting?formatTime(0):time.textContent;
     time.classList.toggle('record',record);
-    // The summary pairs a single comparison with the earned medal.
+    // The summary: one comparison with the best.
     const strap=[],chips=[];
-    const won=counts?medalFor(total):null,next=counts?nextTier(total):null;
     // Lane 4 and anything else reads finished runs here (Tools/results.js).
     if(!practising&&complete)recordResult(store,{run:run.base??run.id,category:run.category??'',date,time:+total.toFixed(3),counted:counts,record,
-      medal:won?.id??null,sectors:stage?null:sectors.map(t=>+t.toFixed(3)),hits:impacts,light:game.lightName?.()??settings.light},{daily:run.day??null});
+      sectors:stage?null:sectors.map(t=>+t.toFixed(3)),hits:impacts,light:game.lightName?.()??settings.light},{daily:run.day??null});
     if(practising&&!invalid)strap.push('<span class="tag muted">Practice</span>');
     else if(invalid){
       const limit=Math.floor(budget)*RULES.penalty;
@@ -2962,13 +2801,6 @@ export function trialMenu(course,onReset,hooks={}){
     }
     else if(record)strap.push('<span class="tag ahead">New best'+(previous?`<span>${signed(total-previous.at(-1))}</span>`:'')+'</span>');
     else if(previous)strap.push(`<span class="vs ${tone(total-previous.at(-1))}">${signed(total-previous.at(-1))}<span>${formatTime(previous.at(-1))}</span></span>`);
-    if(next)chips.push(`<span class="next-medal ${next.id}">${(total-next.time).toFixed(1)} s<span>to ${next.name}</span></span>`);
-    const goalBox=get('target-box');
-    goalBox.hidden=!(goal&&counts&&run.id==='full'&&goal!==next?.time);
-    if(!goalBox.hidden){
-      get('target-diff').className='target-diff '+tone(total-goal);
-      get('target-diff').textContent=signed(total-goal);
-    }
     if(!saved)chips.push('<span class="muted">Not saved</span>');
     if(runAids.has('autobrake'))chips.push('<span class="muted">Auto brake · not posted</span>');
     else if(runAids.size&&run.id!=='full'&&run.category&&counts)chips.push('<span class="muted">Assisted · not posted</span>');
@@ -2976,7 +2808,7 @@ export function trialMenu(course,onReset,hooks={}){
       if(invalid)node.setAttribute('aria-describedby','trial-events trial-charge trial-basis');
       else node.removeAttribute('aria-describedby');
     }
-    get('verdict').innerHTML=strap.join('')+(won?bigMedal(won):'')+(chips.length?`<span class="chips">${chips.join('')}</span>`:'');
+    get('verdict').innerHTML=strap.join('')+(chips.length?`<span class="chips">${chips.join('')}</span>`:'');
     // Sectors as three columns, each under a bar in its colour, with the
     // difference to that colour's reference (sectorCompare). Untimed sectors
     // (a practice start part-way) are left out.
@@ -3003,12 +2835,12 @@ export function trialMenu(course,onReset,hooks={}){
     get('average').innerHTML=Math.round((index>=0?spans[index].to-spans[index].from:course.finish-from)/raw*unit)+`<small>${label}</small>`;
     renderRank(counts?history[history.length-1]:null);
     // Every finished run, for the driver's profile (Tools/garage.js) and other listeners.
-    // Modes lane: the full course is 'trial' (medals, best); a stage, the daily or
+    // Modes lane: the full course is 'trial' (the best); a stage, the daily or
     // the reverse course keeps its own results under its run id. `course` marks a
     // run over the whole road, which adds to the run totals.
     const summary={mode:practising?'practice':run.id==='full'?'trial':run.id,course:!run.stage&&!stage,time:total,raw,counts,valid:!invalid,record,
-      clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,medal:run.id==='full'&&!runAids.has('autobrake')?won?.id??null:null,date,
-      // Feel lane: the run's assists; automatic braking earns no medal (Tools/profile.js).
+      clean:counts&&impacts===0&&recoveries===0,impacts,recoveries,sector:stage?index+1:null,date,
+      // Feel lane: the run's assists; automatic braking sets no best (Tools/profile.js).
       assists:[...runAids].sort().join(',')};
     for(const f of runListeners)try{f(summary);}catch(e){console.warn(e);}
     if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
@@ -3213,7 +3045,7 @@ export function trialMenu(course,onReset,hooks={}){
     refocus(){const v=visible();if(!v)return;actions=listActions(v);if(!actions.includes(current()))focusOn(actions[0]);prompts(v);},
     // A screen listening for a key or button to bind takes it before the menus.
     setCapture(fn){keyCapture=fn||null;},
-    // Each finished run: {mode:'trial'|'practice'|'sector'|<run id>, time, counts, clean, medal, record, ...}.
+    // Each finished run: {mode:'trial'|'practice'|'sector'|<run id>, time, counts, clean, record, ...}.
     onRun(f){runListeners.add(f);return ()=>runListeners.delete(f);},
     sound:name=>sound(name)};
 }

@@ -1,6 +1,6 @@
 // Race setup (lane "modes"): the pre-race step on the mode screen. Choosing a
-// run opens this panel beside the list: time of day, weather, ghost and (on the
-// full course) the target, then Start. Rows are the Settings rows: the same
+// run opens this panel beside the list: time of day, weather and ghost, then
+// Start. Rows are the Settings rows: the same
 // setting ids and storage, the controls from Tools/settings-groups.js
 // controlHtml (a row of options up to five, a stepper beyond), and the same
 // anatomy and focus (label left, control right, the focused row's label red).
@@ -13,8 +13,8 @@
 import * as UI from './ui-icons.js';
 
 const named=(n,cls)=>n&&UI.UI_ICONS?.[n]?UI.uiIcon(n,cls):'';
-// Ghost and Target have no set- icon yet: the shared ghost and target glyphs stand in.
-const ROW_STAND_IN={ghost:'ghost',goal:'target'};
+// Ghost has no set- icon yet: the shared ghost glyph stands in.
+const ROW_STAND_IN={ghost:'ghost'};
 export const rowIcon=id=>named(UI.ROW_ICON?.(id)??ROW_STAND_IN[id],'ic ri');
 // A row of options (controlHtml's segments, in `values` order) with each option's symbol before its name.
 export function optIcons(id,html,values){

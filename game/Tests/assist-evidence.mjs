@@ -10,7 +10,7 @@ import {ContactWorld} from '../Tools/contact.js';
 import {lockAt,rearTravel} from '../Tools/rear-drive.js';
 import {rpmAt} from '../Tools/z4.js';
 import {racingLine,createAssists,courseInside,CAR,ASSIST} from '../Tools/assists.js';
-import {RULES,TIERS} from '../Tools/settings.js';
+import {RULES} from '../Tools/settings.js';
 
 const args=process.argv.slice(2),arg=k=>{const i=args.indexOf(k);return i<0?null:args[i+1];};
 // --set steer.over=1.2 (repeatable): try an assist tuning without editing it.
@@ -204,7 +204,6 @@ function modelCheck(){
 
 const trialsFor=name=>name==='keys-novice'?3*TRIALS:TRIALS,SHIFT=+(arg('--shift')??0),trace=+arg('--trace')||0,TRIALS=+(arg('--trials')??11);
 const fmt=t=>t==null||!Number.isFinite(t)?'DNF':`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
-const medal=t=>t==null?'-':(TIERS.find(m=>t<=m.time)?.name??'none');
 const median=a=>{const b=a.filter(Number.isFinite).sort((x,y)=>x-y);return b.length?b[(b.length-1)>>1]:null;};
 const mean=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
 // The model is chaotic near the limit: one cell is TRIALS runs from the
@@ -230,9 +229,9 @@ if(!only&&!just){
   for(const [n,a] of [['ace','none'],['ace','both'],['keys-good','autoBrake'],['flat-out','autoBrake']])rows.push(cell(n,a,{fps:144}));
   rows.push(cell('ace','none',{gearbox:'manual'}));
 }
-const head='| driver | assists | fps | box | finished | raw (median) | penalised median | best–worst | medal (median) | penalty units | counted | kerbs | max dev m | ABS s | assist active |';
+const head='| driver | assists | fps | box | finished | raw (median) | penalised median | best–worst | penalty units | counted | kerbs | max dev m | ABS s | assist active |';
 const lines=[head,head.replace(/[^|]+/g,'---')];
-for(const r of rows)lines.push(`| ${r.name} | ${r.assist} | ${r.fps} | ${r.gearbox} | ${r.finished}/${r.runs.length} | ${fmt(r.raw)} | ${fmt(r.pen)} | ${fmt(r.best)}–${fmt(r.worst)} | ${medal(Number.isFinite(r.pen)?r.pen:null)} | ${r.hits.toFixed(1)} | ${r.counted}/${r.runs.length} | ${r.kerbs.toFixed(0)} | ${r.dev?.toFixed(1)} | ${r.abs.toFixed(1)} | ${(100*r.active).toFixed(0)}% |`);
+for(const r of rows)lines.push(`| ${r.name} | ${r.assist} | ${r.fps} | ${r.gearbox} | ${r.finished}/${r.runs.length} | ${fmt(r.raw)} | ${fmt(r.pen)} | ${fmt(r.best)}–${fmt(r.worst)} | ${r.hits.toFixed(1)} | ${r.counted}/${r.runs.length} | ${r.kerbs.toFixed(0)} | ${r.dev?.toFixed(1)} | ${r.abs.toFixed(1)} | ${(100*r.active).toFixed(0)}% |`);
 const md=lines.join('\n');
 console.log(`racing line: ${line.n} points, built in ${buildMs.toFixed(0)} ms; ${TRIALS} trials a cell`);
 console.log(md);

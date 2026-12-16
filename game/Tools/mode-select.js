@@ -7,7 +7,7 @@
 //   modeSelect(kit) -> {html, css, touchCss, render(entries, current, root)}
 //   kit: {icon(name), ico(name), head(art, titleHtml), back (the Back prompt
 //         markup), GO (the A-button chip), word(id, art, label), formatTime(seconds),
-//         shortTime(seconds), medalDisc(tier) (an inline medal disc), touch (phone layout)}
+//         touch (phone layout)}
 //   html: the inside of <div class="screen" id="trial-modes">. Every
 //         selectable entry is a <button class="item" data-run="<run id>">; the
 //         Back tile (touch) is <button class="item" id="trial-modes-back">. Up/Down
@@ -17,8 +17,7 @@
 //   render(entries, current) fills the entries in, every time the screen opens.
 //   entries: [{id, kind:'full'|'stage'|'daily'|'reverse'|'drift', name,
 //              stage (1-4 for stages), km, best (seconds or null), points (drift),
-//              medal ({id,name} won by the best, or null), next, note (the
-//              daily's stage and light), soon (true: shown but not selectable yet)}]
+//              note (the daily's stage and light), soon (true: shown but not selectable yet)}]
 //   current: the id of the run the title will start.
 // Desktop sizes are rem (one rem is 1/120 of the window width); `touchCss`
 // is the phone layer (px, unlayered, Tools/trial.js touchCss conventions).
@@ -34,7 +33,7 @@ const sectorMark=n=>`<i class="ico sec"><svg class="ic" viewBox="0 0 24 24" aria
 const ART={full:'flag',daily:'time',reverse:'restart',drift:'driving'};
 
 export function modeSelect(kit){
-  const {head,ico,formatTime,medalDisc}=kit;
+  const {head,ico,formatTime}=kit;
   const html=`${head('race','<h2>Modes</h2>')}
  <nav class="tower" id="trial-mode-list"></nav>
  ${setupHtml(kit)}`;
@@ -42,7 +41,7 @@ export function modeSelect(kit){
   const entry=(e,lead)=>{
     const mark=e.kind==='stage'?sectorMark(e.stage):ico(ART[e.kind]??'race');
     const sub=e.kind==='daily'?e.note:e.kind==='drift'?e.note:`${e.km.toFixed(1)} km`;
-    const rec=e.best!=null?`<b class="rec">${formatTime(e.best)}${e.medal?medalDisc(e.medal):''}</b>`
+    const rec=e.best!=null?`<b class="rec">${formatTime(e.best)}</b>`
       :e.points!=null?`<b class="rec">${Math.round(e.points).toLocaleString('en')}</b>`:'';
     return `<button class="item${e.kind==='full'?' big':''}${lead?' lead':''}" id="trial-run-${e.id}" data-run="${e.id}" data-kind="${e.kind}"${e.soon?' disabled':''}>`+
       `${mark}<span class="lab">${e.name}</span><small class="sub">${sub}</small>${rec}</button>`;
@@ -67,15 +66,13 @@ ${D} .tower .item .rec{grid-column:3;grid-row:1/3;display:flex;align-items:cente
 /* The full course: its name takes the whole first line, the record sits on the distance line. */
 ${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{grid-column:2/4}
 ${D} .tower .item.big .rec{grid-row:2;align-self:start;font-size:2rem}
-${D} .tower .item .rec .mdi{font-size:2.1rem}
 ${D} #trial-modes-back{display:none}
 /* Setup open: the chosen run keeps a red outline and red text; the others step back (their tiles stay solid, only the ink dims). */
 ${D}[data-stage=setup] .tower .item:not(:focus):not(.chosen){color:rgba(255,255,255,.38)}
-${D}[data-stage=setup] .tower .item:not(:focus):not(.chosen) :is(.ico,.mdi){opacity:.4}
+${D}[data-stage=setup] .tower .item:not(:focus):not(.chosen) .ico{opacity:.4}
 ${D}[data-stage=setup] .tower .item.chosen:not(:focus){box-shadow:inset 0 0 0 .14rem var(--t-red);color:var(--t-tfg)}
 /* The title's Modes tile (moved from Tools/tiles-lanes.js). */
 html:not([data-touch]) #trial#trial#trial #trial-menu .tower #trial-modes-open{flex-grow:.62}
-${S} .mdi.author{--m:var(--t-author)}${S} .mdi.gold{--m:var(--t-gold)}${S} .mdi.silver{--m:var(--t-silver)}${S} .mdi.bronze{--m:var(--t-bronze)}
 ${setupCss(D)}`;
   const touchCss=`
 ${T}{background:var(--t-scrim2);gap:10px}
@@ -90,7 +87,6 @@ ${T} .tower .item .lab{font-size:14px;overflow:hidden;text-overflow:ellipsis}
 ${T} .tower .item.big .lab{font-size:17px}
 ${T} .tower .item .sub{display:none}
 ${T} .tower .item .rec{display:flex;align-items:center;gap:6px;font:600 15px/1 var(--t-num);letter-spacing:.02em}
-${T} .tower .item .rec .mdi{display:block;font-size:16px}
 ${T} .tower .item:active{background:#24262c;box-shadow:inset 0 0 0 2px var(--t-red);color:#fff}
 ${T} #trial-modes-back{grid-column:1/-1;justify-content:center;grid-template-columns:auto auto}
 ${T}[data-stage=setup] :is(.headbar,.tower){display:none}

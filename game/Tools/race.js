@@ -4,7 +4,7 @@
 // lockstep at the contact module's fixed step, with the car-to-car solve
 // after each step (car-contact.js recipe). The AI cars are drawn by the
 // instanced fleet (rival-cars.js). A race never reaches the leaderboard,
-// best time, ghost, run history or medals: play.js passes it to the trial
+// best time, ghost or run history: play.js passes it to the trial
 // as practice, and this module relabels the results.
 import {Drive} from './browser-drive.js';
 import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';

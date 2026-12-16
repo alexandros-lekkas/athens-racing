@@ -116,8 +116,6 @@ async function desktop(width,height,light,options={}){
    await p.mouse.down();await shot(p,tag+'-pressed');await p.mouse.up();
    await p.locator('[data-id=vibration] .hits i').nth(2).click();await shot(p,tag+'-slider');
    if(await p.locator('[data-id=vibration] .val').textContent()!=='50%')errors.push('Vibration step');
-   await p.locator('#trial-target').fill('7:72');await p.keyboard.press('Enter');await shot(p,tag+'-invalid');
-   await p.locator('#trial-target').fill('');await p.keyboard.press('Enter');
    await p.locator('[data-id=mute] .n').click();await shot(p,tag+'-muted');
    await p.keyboard.press('Escape');
    await p.evaluate(()=>{window.__debug.game.raceSetup={};document.querySelector('#trial-open').click();});

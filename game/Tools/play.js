@@ -995,7 +995,7 @@ async function play(){
   replay.reset();
   if(why==='run')panel.clear();
  },{
-  // rivals lane: a race (#race) counts as practice: never the leaderboard, best, ghost, history or medals.
+  // rivals lane: a race (#race) counts as practice: never the leaderboard, best, ghost or history.
   practice:()=>location.hash.includes('m=')||params.has('race'),
   // A stage, the daily, drift or the reverse course (lane modes) is not a whole forward run: its
   // tape can be replayed but is neither the best replay nor a ghost to share (Tools/theatre.js).

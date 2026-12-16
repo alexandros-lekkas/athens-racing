@@ -22,15 +22,15 @@ The full run is split at landmarks you can see from the car:
 - 5375 m: Varkiza's signalised crossroads, where the dual carriageway starts.
 - 7600 m: the end of the Ribas median, after the Ribas junction.
 
-At each gate the split shows the sector in its colour. Purple is a best sector, green is quicker than your last run and amber is slower. Next comes the gap to your best run at that point; on a first run, the gap to the ghost you race (with its medal), or else the sector's time. The plate under the clock keeps the live gap to the ghost. The results' Details list each sector with its gap. The leaderboard still receives the three equal thirds it has always stored.
+At each gate the split shows the sector in its colour. Purple is a best sector, green is quicker than your last run and amber is slower. Next comes the gap to your best run at that point; on a first run, the gap to the ghost you race, or else the sector's time. The plate under the clock keeps the live gap to the ghost. The results' Details list each sector with its gap. The leaderboard still receives the three equal thirds it has always stored.
 
 ## Stages
 
-The four sectors can be driven on their own. Limanakia starts from the grid. The other stages roll up on the autopilot at 25 m/s and time from their first metre. Each stage keeps its own best, ghosts and board. Its medal ghosts are the full-course medal recordings cut to the stage. The medal times allow for what a rolling start gives away against the medal driver's speed, rounded up to half a second (`Tools/ghosts.js` `stageMedal`).
+The four sectors can be driven on their own. Limanakia starts from the grid. The other stages roll up on the autopilot at 25 m/s and time from their first metre. Each stage keeps its own best, ghosts and board.
 
 ## Daily
 
-Each UTC day draws one run (the full course or a stage) and a time of day from the date (`Tools/modes.js` `daily`). Everyone gets the same draw. The light applies only while the Daily is chosen, and your own time-of-day setting is restored afterwards. A counted daily run on consecutive days builds the streak.
+Each UTC day draws one run (the full course or a stage) and a time of day from the date (`Tools/modes.js` `daily`). Everyone gets the same draw. The light applies only while the Daily is chosen, and your own time-of-day setting is restored afterwards.
 
 ## Drift
 
@@ -54,9 +54,9 @@ Other runs use their store id, which is the run id or the daily's category:
 - `vouliagmeni.walls.<store>.v1`
 - `vouliagmeni.ghost.<store>.v1`. Only today's daily keeps a ghost.
 
-## Results interface (for the profile, medals and unlocks)
+## Results interface (for the profile)
 
-`Tools/results.js` announces every finished run as `athens:result` on `window` and keeps a summary in `localStorage['athens.results.v1']`. The file's header documents both. `detail.run` is the road driven (`full`, `stage-…`, `drift`, later `reverse`), and `detail.category` is its board (`''` for the full course). Medals are `author`, `gold`, `silver` and `bronze`, the same as the full course's. Drift results carry `points`. Daily results carry `streak`.
+`Tools/results.js` announces every finished run as `athens:result` on `window` and keeps a summary in `localStorage['athens.results.v1']`. The file's header documents both. `detail.run` is the road driven (`full`, `stage-…`, `drift`, later `reverse`), and `detail.category` is its board (`''` for the full course). Drift results carry `points`. Fields stored by older builds (a run's medal, the daily streak) are ignored.
 
 ## Leaderboard
 

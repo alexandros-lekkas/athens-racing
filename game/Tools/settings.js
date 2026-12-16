@@ -10,21 +10,6 @@ export function safeStorage(scope = globalThis) {
 }
 
 // ---- Time-trial rules, in one place ---------------------------------------------
-// Medal times in seconds for the full course, wall penalties included. They come
-// from the handling lane's scripted keyboard and pad drivers in
-// docs/reviews/driving-2.md, re-run on 13 December at 60 fps with the penalty
-// below (lap + 0.5 s × hard hits): good 5:06.3 + 23 = 5:17.8, good with
-// handbrake 5:19.3 + 33 = 5:35.8, trail-braker 5:20.2 + 37 = 5:38.7, stick
-// 5:40.9 + 36 = 5:58.9, average 5:38.8 + 43 = 6:00.3, tapper 5:43.4 + 38 =
-// 6:02.4, drifter 5:52.7 + 35 = 6:10.2, never-brake 5:59.6 + 50 = 6:24.6,
-// nervous 9:22 + 114 = 10:19. Author beats every scripted driver; gold needs
-// the good driver's line; silver is a tidy average run.
-export const TIERS = [
-  {id:'author', name:'Author', time:315},
-  {id:'gold', name:'Gold', time:335},
-  {id:'silver', name:'Silver', time:365},
-  {id:'bronze', name:'Bronze', time:420},
-];
 // A hard wall hit (one that trips the handling lane's engine cut, drive.wallTime)
 // costs `penalty` seconds. A light graze costs nothing. A run with more than
 // `perMinute` hard hits per minute of driving is not counted: honest scripted

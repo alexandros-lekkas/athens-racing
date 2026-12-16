@@ -59,7 +59,7 @@ if(drive){
  // Plausible clocks: 31 m/s since the start, minus or plus a few seconds.
  const jump=(s,lose)=>p.evaluate(([s,lose])=>{const d=__debug.drive;d.clock=(s-course.start)/31+lose;d.s=s;d.offset=d.laneAt(s);d.relativeYaw=0;d.speed=d.wheelSpeed=24;},[s,lose]);
  const gates=await p.evaluate(()=>__debug.game.gates);
- await p.evaluate(()=>__debug.game.ghosts.choose('Next medal'));
+ await p.evaluate(()=>__debug.game.ghosts.choose('Best'));
  const lose=[-1.4,0.9,2.2,1.6];
  for(let i=0;i<gates.length;i++){
   await jump(gates[i]-20,lose[i]);

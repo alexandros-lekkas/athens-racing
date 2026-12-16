@@ -1,27 +1,19 @@
-import {Ghost,encode,decode,medalGhost} from './ghost.js';
-import {TIERS} from './settings.js';
-import {sliceRecording,STAGES} from './modes.js';
-import author from '../Content/ghosts/author.json' with {type:'json'};
-import gold from '../Content/ghosts/gold.json' with {type:'json'};
-import silver from '../Content/ghosts/silver.json' with {type:'json'};
-import bronze from '../Content/ghosts/bronze.json' with {type:'json'};
+import {Ghost,encode,decode} from './ghost.js';
 
-const recordings={author,gold,silver,bronze};
-export const ghostRow={id:'ghost',options:['Best','Last','Next medal','Off']};
-const kinds=['best','last','next','off'];
+// The player's own runs only. A stored choice this build no longer offers
+// (the retired 'next') reads as the default, the best run.
+export const ghostRow={id:'ghost',options:['Best','Last','Off']};
+const kinds=['best','last','off'];
 
 export class Ghosts extends Ghost {
   constructor(drive,storage){
     super('vouliagmeni.lomvarda.ghost.v1',storage);
     this.drive=drive;
     this.offset=0;
-    this.tiers=TIERS;
     this.loadRecent();
   }
   // Lane modes: the records of another run (Tools/modes.js RUNS). A stage's
-  // recordings start at zero on its first timed metre; its medal ghosts are
-  // the medal recordings cut to the stage (with the time a rolling start
-  // gives away), so they lead from the line.
+  // recordings start at zero on its first timed metre.
   use(run){
     if(this.course===run)return;
     this.course=run;
@@ -35,18 +27,10 @@ export class Ghosts extends Ghost {
       const saved=JSON.parse(this.storage?.getItem(this.key));
       if(saved&&Number.isFinite(saved.time))this.best={time:saved.time,samples:decode(saved.samples),motionEnd:saved.motionEnd};
     }catch{}
-    this.tiers=this.tiersFor(run);
     this.loadRecent();
     this.begin();
   }
-  // Medal times of any run, for the menus.
-  tiersFor(run){return !run?.stage?TIERS:TIERS.map(t=>({...t,time:this.medalFor(t.id,run).time}));}
-  medalFor(id,run=this.course){
-    const full=!run?.stage;
-    return this.medals[(full?'':'stage'+run.stage+'.')+id]??=full?medalGhost(recordings[id],this.drive):stageMedal(medalGhost(recordings[id],this.drive),run);
-  }
   loadRecent(){
-    this.medals??={};
     this.recent=[];
     this.row=ghostRow;
     try{
@@ -90,13 +74,10 @@ export class Ghosts extends Ghost {
     this.camera.finish(stamp(this.lastPhysical,this.physicalTime(clock)),this.drive.pose(),false);
   }
   sync(total,walls){
-    // Use the official (penalised) time, including ties at display precision.
-    const tiers=this.tiers??TIERS;
-    this.tier=tiers.findLast(t=>total==null||Math.round(total*1000)>t.time*1000)??tiers[0];
     this.bestWalls=walls;
     this.cursor=0;
   }
-  get kind(){return this.preference??(this.best?'best':'next');}
+  get kind(){return this.preference??'best';}
   choose(kind){
     const index=ghostRow.options.indexOf(kind);
     if(index>=0)kind=kinds[index];
@@ -115,14 +96,11 @@ export class Ghosts extends Ghost {
     return true;
   }
   get reference(){
-    // Drift races no ghost; the medal recordings only run forwards.
-    if(this.disabled||this.course?.drift||this.course?.reversed&&this.kind==='next'&&!this.pinned)return null;
+    // Drift races no ghost.
+    if(this.disabled||this.course?.drift)return null;
     if(this.pinned)return this.pinned;
     if(this.kind==='best')return this.best;
     if(this.kind==='last')return this.recent[0];
-    if(this.kind==='next'){
-      return this.medalFor(this.tier.id);
-    }
     return null;
   }
   get walls(){return this.reference?.walls??(this.kind==='best'?this.bestWalls:[]);}
@@ -139,20 +117,6 @@ export class Ghosts extends Ghost {
   }
 }
 
-// A stage's medal: the recording cut to the stage, plus what a rolling start
-// at `ROLL` m/s gives away against the medal driver's own speed there
-// (accelerating at about 3.5 m/s²), rounded up to half a second.
+// A stage's rolling start: the autopilot brings the car to its first timed
+// metre at `ROLL` m/s (Tools/practice.js).
 export const ROLL=25;
-function stageMedal(ghost,run){
-  const standing=run.from<=STAGES[0].from;
-  // From the grid the clock starts on GO, like the recordings: cut from their first sample.
-  const cut=sliceRecording(ghost.samples,standing?ghost.samples[5]:run.from,run.to);
-  if(!cut)return ghost;
-  const a=cut.samples,v=(a[11]-a[5])/Math.max(1e-3,a[6]-a[0]);
-  const lost=standing||v<=ROLL?0:(v-ROLL)**2/(2*3.5*v);
-  const time=Math.ceil((cut.time+lost)*2)/2;
-  // Slow the whole recording evenly so it crosses the line at `time`.
-  const k=time/cut.time;
-  for(let i=0;i<a.length;i+=6)a[i]*=k;
-  return {time,samples:a};
-}

@@ -48,8 +48,9 @@ try{
  console.log('groups',order);
  assert.deepEqual(order,['display','access','driving','sound','controls','race']);
  const originalRows=await visibleRows();
- assert.equal(originalRows.length,26);
- assert.ok(originalRows.includes('ghost')&&originalRows.includes('trial-goal')&&originalRows.includes('line'));
+ assert.equal(originalRows.length,25);
+ assert.ok(originalRows.includes('ghost')&&originalRows.includes('line'));
+ assert.equal(await p.locator('#trial-goal,#trial-target').count(),0,'no Target setting');
  assert.equal(await p.locator('[data-panel=controls] #trial-lesson:visible').count(),1);
  assert.equal(await p.locator('[data-id=damage] .seg svg:visible').count(),0);
  for(const id of ['mute','line','abs','autobrake','steerhelp','contrast']){
@@ -119,12 +120,6 @@ try{
  const light=p.locator('#trial-settings [data-id=light]');
  for(let i=0;i<5&&(await stored()).light!=='night';i++)await light.locator('.next').click();
  assert.equal((await stored()).light,'night');
- await p.locator('#trial-target').fill('bad');await key('Enter');
- assert.ok(await p.locator('#trial-goal.bad').count());
- assert.equal(await p.locator('#trial-target').getAttribute('aria-invalid'),'true');
- assert.match(await p.locator('#trial-desc').textContent(),/Seconds must be under 60/);
- await p.locator('#trial-target').fill('530');await key('Enter');
- assert.equal(await p.locator('#trial-goal.bad').count(),0);
  // Hover moves focus.
  const box=await p.locator('#trial-settings [data-id=ghost]').boundingBox();
  await p.mouse.move(box.x+20,box.y+box.height/2,{steps:4});await p.waitForTimeout(200);

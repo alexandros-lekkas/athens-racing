@@ -13,10 +13,6 @@ const LISTS=':is(#trial-rooms,#trial-keys-screen,#trial-runs,#trial-board-screen
 const PANELS=':is(#trial-keys,#trial-history,#trial-credit-list,#trial-board-list,#trial-board)';
 const panel='background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);border-radius:var(--t-r)';
 const NUM='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;letter-spacing:0';
-// The disc alone takes the metal colour. Cut the A out with a mask.
-const notch=(n,r0,r1)=>Array.from({length:n*2},(_,i)=>{const a=(i+.5)*Math.PI/n,r=i%2?r0:r1;return (50+r*Math.sin(a)).toFixed(1)+','+(50-r*Math.cos(a)).toFixed(1);}).join(' ');
-const MEDAL=`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><mask id='m'><rect width='100' height='100' fill='#fff'/><g transform='translate(26.5 25) scale(.76)'><path d='M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z'/><path d='M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z'/></g></mask><polygon points='${notch(16,44,49)}' mask='url(#m)'/></svg>`)}")`;
-const glyph=`-webkit-mask:${MEDAL} center/contain no-repeat;mask:${MEDAL} center/contain no-repeat;clip-path:none;filter:none;animation:none;overflow:visible`;
 // The left column every list screen shares: x, the panel's top, and its width.
 const X='4.8rem',TOP='11.4rem';
 
@@ -32,17 +28,8 @@ ${D} ${LISTS} .headbar{left:${X};top:4.32rem}
 ${D} ${LISTS} ${PANELS}{position:absolute;left:${X};top:${TOP}}
 
 /* Red is the accent; better and worse take the muted semantic pair (no purple:
-   a best sector is good); a medal's metal colours its disc only, its name stays white. */
+   a best sector is good). */
 ${S} :is(#trial-results,#trial-runs,#trial-keys-screen,#trial-board-screen){--purple:var(--t-good);--ahead:var(--t-good);--behind:var(--t-bad)}
-${S} :is(#trial-verdict,#trial-history,#trial-results .facts) .author{--m:var(--t-author)}
-${S} :is(#trial-verdict,#trial-history,#trial-results .facts) .gold{--m:var(--t-gold)}
-${S} :is(#trial-verdict,#trial-history,#trial-results .facts) .silver{--m:var(--t-silver)}
-${S} :is(#trial-verdict,#trial-history,#trial-results .facts) .bronze{--m:var(--t-bronze)}
-${S} :is(#trial-verdict,#trial-results .facts) .medal{color:var(--t-tfg)}
-${S} :is(#trial-verdict .medal i,#trial-results .facts .medal i,#trial-history .mb){${glyph};background:var(--m,var(--t-tfg))}
-${S} #trial-history .mb{display:inline-block;flex:none;width:1em;height:1em;font-size:2rem}
-${S} :is(#trial-verdict .medal i,#trial-results .facts .medal i,#trial-history .mb)>*{display:none}
-${S} :is(#trial-verdict .medal i,#trial-results .facts .medal i,#trial-history .mb)::before,${S} :is(#trial-verdict .medal i,#trial-results .facts .medal i,#trial-history .mb)::after{content:none;display:none}
 
 /* Back and the other plates: tiles; focus takes the colour, nothing moves. */
 ${S} :is(.back,#trial-runs .act,#trial-device){clip-path:none;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);
@@ -145,7 +132,7 @@ ${S} #trial-results .bar{${panel};clip-path:none;-webkit-mask-image:none;mask-im
 ${S} #trial-results .bar::before,${S} #trial-results .bar::after{content:none;display:none}
 ${D} #trial-results .bar{inset:auto;left:${X};top:4.32rem;width:max-content;max-width:70rem;height:auto;padding:1.6rem 2.4rem 2rem;gap:1rem}
 ${S} #trial-results.expanded .bar,${S} #trial-verdict:empty{display:none}
-${S} #trial-verdict :is(.tag,.medal,.medal i){animation:none}
+${S} #trial-verdict .tag{animation:none}
 ${S} #trial-time{font:var(--t-numw) 9.6rem/1 var(--t-num);font-style:normal;letter-spacing:-.02em}
 ${S} #trial-time.record::before{text-shadow:none;color:var(--t-tfg)}
 ${S} #trial-verdict{width:auto;gap:1rem 2.4rem}
@@ -159,8 +146,6 @@ ${S} #trial-verdict .vs.ahead{color:var(--ahead)}
 ${S} #trial-verdict .vs.behind{color:var(--behind)}
 ${S} #trial-verdict .vs{${NUM};font-size:2.4rem}
 ${S} #trial-verdict .vs span::before{font:600 1.6rem/1 var(--t-ui);color:rgba(255,255,255,.55)}
-${S} #trial-verdict .medal{font:700 2.4rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);font-style:normal;filter:none}
-${S} #trial-verdict .medal i{width:3.2rem;height:3.2rem;font-size:3.2rem}
 ${S} #trial-verdict .chips,${S} #trial-verdict .chips>span,${S} #trial-verdict .chips>span>span,${S} #trial-verdict .chips>.muted{font:500 1.7rem/1 var(--t-ui);font-style:normal;letter-spacing:0;text-transform:none}
 ${S} #trial-verdict .chips>span{${NUM};font-size:2rem}
 ${S} #trial-verdict .chips>.muted{color:rgba(255,255,255,.55)}

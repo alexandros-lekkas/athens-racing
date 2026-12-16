@@ -68,7 +68,6 @@ const ABOUT = {
   contrast:'Darken the HUD background.',
   throttle:'Toggle holds the accelerator.',
   hands:'Remap driving keys for one hand.',
-  goal:'Leave blank for no target.',
   volume:'Set the overall sound level.',
   mute:'Silence all game audio.',
   light:'Choose the light for this run.',
@@ -84,15 +83,15 @@ export function settingHint(row,value) {
   return (row.id === 'damage' && DAMAGE[value]) || ABOUT[row.id] || row.about || '';
 }
 const labelHtml = (id,label) =>
-  `<span class="id">${art(ROW_ICON(id) || ({goal:'target',ghost:'ghost',lesson:'start'})[id])}<span class="n">${esc(label)}</span></span>`;
+  `<span class="id">${art(ROW_ICON(id) || ({ghost:'ghost',lesson:'start'})[id])}<span class="n">${esc(label)}</span></span>`;
 
 // With Race there are nine row heights in each column, including two for Graphics.
 function columnsFor(race) {
   return [['display','access'],race ? ['driving','sound'] : ['driving'],['controls',race?'race':'sound']];
 }
 
-// Modes can install raceSetup after trialMenu has created the target input.
-// Move existing panels so input values, handlers and cached readings survive.
+// Modes can install raceSetup after trialMenu has built the grid.
+// Move existing panels so handlers and cached readings survive.
 export function arrangeGrid(screen, race) {
   const panel = id => screen.querySelector(`[data-panel="${id}"]`);
   const group = panel('race');
@@ -113,10 +112,6 @@ export function gridHtml(rows, touch) {
   const priority = {stability:2,damage:1};
   by.driving.sort((a,b) => (priority[b.id] || 0) - (priority[a.id] || 0));
   const columns = columnsFor(true);
-  const goal = `<label class="item field" id="trial-goal" data-group="race" data-about="${ABOUT.goal}">
-    ${labelHtml('goal','Target')}<span class="value"><i class="ar" data-adjust="-1">${CHEV(-1)}</i>
-    <input aria-label="Target time" id="trial-target" placeholder="None" autocomplete="off" spellcheck="false" maxlength="10" inputmode="decimal">
-    <i class="ar" data-adjust="1">${CHEV(1)}</i></span></label>`;
   const controls = `<button class="item act" id="trial-controls" data-group="controls" data-about="${touch?'Adjust the touch layout.':ABOUT.controls}">
     ${labelHtml('controls',touch?'Touch controls':'Controller and keys')}<i class="ar">${CHEV(1)}</i></button>`;
   const lesson = `<button class="item act" id="trial-lesson" data-group="controls" data-about="${ABOUT.lesson}" hidden>
@@ -126,7 +121,7 @@ export function gridHtml(rows, touch) {
       `<button class="item row" data-id="${row.id}" data-group="${id}">
         ${labelHtml(row.id,row.label)}<span class="body"><span class="opts"></span></span></button>`
     ).join('');
-    return `<section class="list panel t-panel" data-panel="${id}"><div class="group-head" data-page="${id}"><h3>${groups[id]}</h3></div>${items}${id==='race'?goal:id==='controls'?controls+lesson:''}</section>`;
+    return `<section class="list panel t-panel" data-panel="${id}"><div class="group-head" data-page="${id}"><h3>${groups[id]}</h3></div>${items}${id==='controls'?controls+lesson:''}</section>`;
   }
   return `<div class="cols sheet">${columns.map(col => `<div class="col">${col.map(panel).join('')}</div>`).join('')}</div>
     <span class="desc" id="trial-desc" aria-live="polite"></span>`;
@@ -180,7 +175,7 @@ ${S} .item:focus-within .id .ic{color:var(--t-onicon)}
 ${S} .panel .n{font:inherit;white-space:nowrap}
 ${S} .panel .body{display:block;min-width:0;margin:0;width:100%}
 ${S} .opts{display:flex;align-items:center;justify-content:flex-end;gap:.65em;width:100%}
-${S} .ctl,${S} .value{display:flex;align-items:center;width:100%;height:var(--hit);background:#101115de;
+${S} .ctl{display:flex;align-items:center;width:100%;height:var(--hit);background:#101115de;
  border-radius:var(--t-sr);box-shadow:inset 0 0 0 1px #ffffff2b;font:600 var(--option)/1 var(--t-ui);letter-spacing:.025em}
 ${S} .ctl i,${S} .ctl b,${S} .ctl em{font:inherit;letter-spacing:inherit}
 ${S} .ctl .ic{font-size:1.38em}
@@ -211,15 +206,9 @@ ${S} .knob{position:absolute;top:50%;left:calc(100% * var(--v));width:.28em;heig
 ${S} .hits{position:absolute;inset:0;display:flex}
 ${S} .hits i{flex:1}
 ${S} .hits i:first-child,${S} .hits i:last-child{flex:.5}
-${S} .val,${S} .value input{font:var(--t-numw) calc(var(--label)*1.15)/1 var(--t-num);text-align:right;letter-spacing:0}
+${S} .val{font:var(--t-numw) calc(var(--label)*1.15)/1 var(--t-num);text-align:right;letter-spacing:0}
 ${S} .val{min-width:3.3em}
 ${S} .silent .val{font:600 var(--option)/1 var(--t-ui);color:#eee}
-${S} .value{margin:0;gap:0}
-${S} .value input{width:100%;min-width:0;margin:0;padding:0;outline:none;border:none;box-shadow:none;clip-path:none;background:none;color:white;text-align:center;caret-color:white}
-${S} .value input::placeholder{text-transform:uppercase;font:600 var(--option)/1 var(--t-ui);color:#eee}
-${S} .field.bad .value::before{content:none}
-${S} .field.bad .value{box-shadow:inset 0 0 0 2px var(--t-red-hi)}
-${S} .field.bad .n::after{content:"Invalid";margin-left:.4em;font-size:.86em}
 html:not([data-touch]) body[data-view=settings] #trial#trial#trial #trial-prompts{bottom:1.9rem;left:max(3.6rem,50% - 56.5rem);min-height:4.4rem;margin-left:0;padding:.7rem 1.1rem;gap:1.9rem;font-size:1.45rem}
 body[data-view=settings] #trial-prompts .shoulders{display:flex;gap:.28em}
 body[data-view=settings] #trial#trial#trial #trial-prompts .shoulders .cap{border-radius:.75rem .75rem var(--t-kr) var(--t-kr);padding:0 .52rem}
@@ -250,6 +239,6 @@ ${T} #trial-back:focus .ic{color:white}
  ${T} .group-head{height:56px}
  ${T} .desc{font-size:13px}
  ${T} [data-id=quality] .seg{font-size:12px}
- ${T} .panel>.row,${T} .panel>.field{grid-template-columns:1fr;gap:5px;height:auto;padding-block:8px}
+ ${T} .panel>.row{grid-template-columns:1fr;gap:5px;height:auto;padding-block:8px}
 }
 `;

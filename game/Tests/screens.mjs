@@ -1,5 +1,5 @@
 // Every screen the lanes add opens through the one trial menu, in a real
-// browser without drawing: the garage and its goals (Tools/garage.js), the
+// browser without drawing: the garage, every choice open (Tools/garage.js), the
 // Controls screen (Tools/controls-b.js, trial.addScreen), the lesson replayed
 // from Settings › Controls, the mode select and the room (Tools/trial.js's
 // own). Back returns to where each was opened from. No page errors.
@@ -25,13 +25,13 @@ try{
  await p.goto('file://'+process.cwd()+'/'+page+'#norender&debug');
  await p.waitForFunction(()=>window.ok(),null,{polling:100});await step();
  assert.equal(await view(),'trial-menu');
- // Garage: a word on the title (addScreen's menu entry), then its goals on G.
+ // Garage: a word on the title (addScreen's menu entry). Nothing in it is locked and there are no goals.
  assert.ok(await shown('#trial-garage-open'),'Garage is on the title');
  await click('#trial-garage-open');
  assert.equal(await view(),'trial-garage','garage opens');
+ assert.equal(await p.evaluate(()=>document.querySelectorAll('#trial-garage .gx-chip').length>0&&document.querySelectorAll('#trial-garage .lock,#trial-garage .gx-lock,#trial-gxgoals,#gx-toasts').length),0,'no locks, goals or unlock notices');
  await key('KeyG');
- assert.equal(await view(),'trial-gxgoals','garage goals open');
- await key('Escape');assert.equal(await view(),'trial-garage','back to the garage');
+ assert.equal(await view(),'trial-garage','G opens nothing');
  await key('Escape');assert.equal(await view(),'trial-menu','back to the title');
  // Modes and the room: the trial menu's own screens.
  await click('#trial-modes-open');
@@ -57,5 +57,5 @@ try{
  assert.ok(await p.evaluate(()=>document.querySelector('#trial').hasAttribute('data-lesson')),'the lesson runs');
  assert.ok(['countdown','running'].includes(await p.evaluate(()=>document.body.dataset.trial)));
  assert.deepEqual(errors,[]);
- console.log('screens: garage, goals, modes, room, controls and lesson open; ok');
+ console.log('screens: garage (all open), modes, room, controls and lesson open; ok');
 }finally{await b.close();}

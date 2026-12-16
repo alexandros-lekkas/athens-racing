@@ -7,8 +7,7 @@
 //   2750  the end of Limanakia, where the open coast road and its rock cuts begin
 //   5375  Varkiza's signalised crossroads, where the dual carriageway starts
 //   7600  the end of the Ribas median, past the Ribas junction and beach club
-// Four sectors of 2.1 to 3.0 km, about 70 to 100 s each at medal pace.
-import {TIERS} from './settings.js';
+// Four sectors of 2.1 to 3.0 km, about 70 to 100 s each at a quick pace.
 
 export const SECTORS=[
   {id:'limanakia',name:'Limanakia',to:2750},
@@ -65,9 +64,10 @@ export const LIGHTS=['day','golden','dusk','night'];
 
 // Best and worst plausible times by distance, for the Worker's checks:
 // faster than 55 m/s (198 km/h) average or slower than 20 minutes is refused.
-// A run over the whole course keeps the original board's floor (85% of the
-// gold time, Tools/leaderboard/worker.js LIMITS.floorMs).
-const fullFloor=Math.round(TIERS.find(t=>t.id==='gold').time*1000*.85);
+// A run over the whole course keeps the original board's floor
+// (Tools/leaderboard/worker.js LIMITS.floorMs): 4:44.75, 85% of a 5:35 run.
+export const FULL_FLOOR_MS=284750;
+const fullFloor=FULL_FLOOR_MS;
 const timeRule=length=>({kind:'time',min:Math.max(Math.round(length/55*1000),length>=COURSE.finish-COURSE.start?fullFloor:0),max:20*60*1000});
 const pointsRule={kind:'points',min:1,max:5_000_000};
 
@@ -127,31 +127,9 @@ RUNS.push(DRIFT);
 // over the same 10.3 km between the two gantries.
 export const REVERSE={id:'reverse',name:'Reverse',store:'reverse',category:'reverse',reversed:true};
 export const runById=(id,now=Date.now())=>id==='daily'?dailyRun(now):RUNS.find(r=>r.id===id)??null;
-// The day's challenge as a run: the drawn run's road and medals, its own
+// The day's challenge as a run: the drawn run's road, its own
 // records and board for the day (`store`, `category`) and the drawn light.
 export function dailyRun(now=Date.now()){
   const d=daily(dayOf(now)),base=RUNS.find(r=>r.id===d.run);
   return {...base,id:'daily',name:'Daily',base:base.id,store:d.category,category:d.category,light:d.light,day:d.day};
-}
-
-// A recording ([time, x, y, z, yaw, station] × n, Tools/ghost.js) cut to the
-// stretch from `from` to `to` and re-timed to zero at `from`: the medal
-// ghosts of a stage. Returns {time, samples} or null when it does not cover it.
-export function sliceRecording(samples,from,to,width=6){
-  const n=samples.length/width,station=i=>samples[i*width+5],time=i=>samples[i*width];
-  const at=s=>{
-    let i=0;while(i<n-1&&station(i+1)<s)i++;
-    if(i>=n-1||station(i)>s)return null;
-    const t=(s-station(i))/Math.max(1e-6,station(i+1)-station(i));
-    return {i,t,time:time(i)+(time(i+1)-time(i))*t};
-  };
-  const a=at(from),b=at(to);
-  if(!a||!b)return null;
-  const rows=[];
-  const lerp=(p,k,t)=>samples[p*width+k]+(samples[(p+1)*width+k]-samples[p*width+k])*t;
-  const point=(p,t,clock)=>{rows.push(clock);for(let k=1;k<width;k++)rows.push(lerp(p,k,t));};
-  point(a.i,a.t,0);
-  for(let i=a.i+1;i<=b.i;i++)rows.push(time(i)-a.time,...samples.subarray(i*width+1,i*width+width));
-  point(b.i,b.t,b.time-a.time);
-  return {time:b.time-a.time,samples:Float32Array.from(rows)};
 }

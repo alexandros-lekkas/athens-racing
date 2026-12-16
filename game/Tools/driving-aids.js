@@ -4,7 +4,7 @@
 import {racingLine,createAssists,courseInside} from './assists.js';
 
 // What each assist means for the leaderboard (Tests/assist-evidence.mjs):
-// automatic braking turns a held throttle into a Gold lap, so a run that used
+// automatic braking turns a held throttle into a fast clean lap, so a run that used
 // it never posts; the drawn line, keyboard steering help and the manual
 // gearbox post with a tag.
 export const POSTS_TAGGED=['line','steer','manual'];

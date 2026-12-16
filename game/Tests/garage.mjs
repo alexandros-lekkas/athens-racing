@@ -1,10 +1,10 @@
 // Garage lane units: the profile store (versioned, corrupt-tolerant, seeded
-// from existing runs), goals and unlocks, and the number plate filter.
+// from existing runs), every part open from the start, and the number plate filter.
 // Usage: node Tests/garage.mjs
 import assert from 'node:assert/strict';
-import {driverProfile,readProfile,PROFILE_KEY,GOALS,medalFor} from '../Tools/profile.js';
-import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PARTS as CORE,LIVERIES} from '../Tools/car-look.js';
-const PARTS={...CORE,livery:LIVERIES};
+import {driverProfile,readProfile,PROFILE_KEY} from '../Tools/profile.js';
+import * as PROFILE from '../Tools/profile.js';
+import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PAINTS,WHEEL_OPTIONS,CALIPERS,TINTS as TINT_LIST,LIVERIES} from '../Tools/car-look.js';
 import {rude} from '../Tools/leaderboard/worker.js';
 import {wireLook,readWire,roomLooks} from '../Tools/car-look.js';
 import {lookOK} from '../Tools/peer-room.js';
@@ -31,41 +31,47 @@ assert.equal(plateGreek('PEH 2026'),'ΡΕΗ 2026');
 assert.deepEqual(cleanLook({paint:'nope',finish:'matte',plate:'<b>'}),DEFAULT_LOOK,'a paint keeps its own finish');
 assert.equal(cleanLook({paint:'frozen-grey'}).finish,'matte');assert.equal(cleanLook({paint:'alpine-white'}).finish,'solid');
 assert.deepEqual(cleanLook(null),DEFAULT_LOOK);
-// Every goal gives parts that exist; every part's first entry is free.
-for(const g of GOALS)for(const [part,id] of g.gives)assert.ok(PARTS[part].some(x=>x.id===id),g.id+' '+part+':'+id);
-for(const [part,list] of Object.entries(PARTS))assert.ok(!GOALS.some(g=>g.gives.some(([p,id])=>p===part&&id===list[0].id)),part+' default is free');
+// No progression: the profile has no goals, medals or unlocks to offer.
+for(const name of ['GOALS','goalFor','medalFor'])assert.equal(PROFILE[name],undefined,name+' is gone');
+// Every real option sticks on a brand-new profile, from the first visit.
+{
+ const pr=driverProfile(memory());
+ assert.equal(pr.unlocked,undefined);assert.equal(pr.goals,undefined);assert.equal(pr.medals,undefined);assert.equal(pr.onUnlock,undefined);
+ for(const x of PAINTS){assert.equal(pr.setLook({...pr.look,paint:x.id}).paint,x.id,'paint '+x.id);}
+ for(const x of WHEEL_OPTIONS){const l=pr.setLook({...pr.look,design:x.design,wheels:x.id});assert.equal(l.design+'/'+l.wheels,x.design+'/'+x.id,'wheels');}
+ for(const x of CALIPERS)assert.equal(pr.setLook({...pr.look,calipers:x.id}).calipers,x.id,'calipers '+x.id);
+ for(const x of TINT_LIST)assert.equal(pr.setLook({...pr.look,tint:x.id}).tint,x.id,'tint '+x.id);
+ for(const x of LIVERIES)assert.equal(pr.setLook({...pr.look,livery:x.id}).livery,x.id,'livery '+x.id);
+ for(const x of PAINTS){const l=pr.setLook({...pr.look,stripe:x.id,pin:x.id});assert.equal(l.stripe+l.pin,x.id+x.id,'stripe '+x.id);}
+ assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:2,seeded:true,look:{paint:'frozen-deep-green',calipers:'red',livery:'centre'}})})).look.paint,'frozen-deep-green','a stored paint once earned by a medal loads as chosen');
+}
 
 // Corrupt or foreign data reads as a fresh profile, field by field.
 for(const raw of [null,'{',JSON.stringify([1,2]),'"text"',JSON.stringify({totals:{runs:-3,distance:'far',clean:9},medals:{gold:'x'},seen:[5,'nope'],look:{paint:'san-francisco-red',plate:'ΑΘ'}})]){
  const p=readProfile(raw);
  assert.ok(p.totals.runs>=0&&Number.isFinite(p.totals.distance)&&p.totals.clean<=p.totals.runs,String(raw));
- assert.deepEqual(p.seen,[]);
+ assert.ok(!('medals' in p)&&!('seen' in p),'stored medals and goals are ignored');
 }
 assert.equal(readProfile(JSON.stringify({look:{paint:'san-francisco-red'}})).look.paint,'san-francisco-red');
 
-// Seeding: a returning player keeps their best, medals and runs; nothing old is announced.
+// Seeding: a returning player keeps their best and runs.
 {
  const store=memory({'vouliagmeni.lomvarda.v1.10307':JSON.stringify([110,230,350.2]),
   'vouliagmeni.history.v1.10307':JSON.stringify([{time:400,date:1,impacts:2,hits:4},{time:350.2,date:2,impacts:0,hits:0},{time:500,date:3,valid:false,impacts:0,hits:0}])});
  const pr=driverProfile(store);
  assert.equal(pr.best,350.2);
- assert.deepEqual(Object.keys(pr.medals).sort(),['bronze','silver']);
  assert.equal(pr.totals.runs,3);assert.equal(pr.totals.clean,1);assert.equal(pr.totals.distance,30900);
- assert.ok(pr.unlocked('paint','glacier-silver'),'bronze gives Glacier Silver');
- assert.ok(!pr.unlocked('paint','frozen-grey'),'gold not yet');
- assert.deepEqual(pr.check(),[],'nothing new to announce');
- assert.ok(JSON.parse(store.getItem(PROFILE_KEY)).seeded);
- // A gold time driven with automatic braking (feel lane) earns no medal and no best.
- assert.deepEqual(pr.record({mode:'trial',time:330,counts:true,clean:false,assists:'autobrake,steer'}),[]);
- assert.equal(pr.best,350.2);assert.ok(!pr.unlocked('paint','frozen-grey'));
- // A gold run: medals, unlocks and one announcement each.
- const heard=[];pr.onUnlock(g=>heard.push(...g.map(x=>x.id)));
- const done=pr.record({mode:'trial',time:330,counts:true,clean:true});
- assert.deepEqual(done.map(g=>g.id),['gold']);assert.deepEqual(heard,['gold']);
- assert.equal(pr.best,330);assert.ok(pr.unlocked('paint','frozen-grey'));
- assert.deepEqual(pr.record({mode:'trial',time:330,counts:true,clean:false}),[],'announced once');
- // Locked parts never stick; free ones do.
- assert.deepEqual(pr.setLook({paint:'frozen-deep-green',wheels:'reflex-silver',plate:'ika 1',livery:'twin',stripe:'frozen-deep-green'}),{...DEFAULT_LOOK,plate:'IKA 1'});
+ const seeded=JSON.parse(store.getItem(PROFILE_KEY));
+ assert.ok(seeded.seeded);assert.ok(!('medals' in seeded)&&!('seen' in seeded));
+ // A fast time driven with automatic braking (feel lane) sets no best.
+ pr.record({mode:'trial',time:330,counts:true,clean:false,assists:'autobrake,steer'});
+ assert.equal(pr.best,350.2);
+ // A faster counted run is the new best.
+ pr.record({mode:'trial',time:330,counts:true,clean:true});
+ assert.equal(pr.best,330);
+ // Any real option sticks; an unknown one takes the default.
+ assert.deepEqual(pr.setLook({paint:'frozen-deep-green',wheels:'reflex-silver',plate:'ika 1',livery:'twin',stripe:'frozen-deep-green'}),
+  {...DEFAULT_LOOK,paint:'frozen-deep-green',finish:'matte',plate:'IKA 1',livery:'twin',stripe:'frozen-deep-green'});
  pr.setLook({paint:'frozen-grey'});
  // A practice or sector run is not a run of the course; another mode keeps its own best and counts when it covers the course.
  const runs=pr.totals.runs,clean=pr.totals.clean;
@@ -75,18 +81,16 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'san-francisco-red'}})).loo
  pr.record({mode:'daily',time:300,counts:true,clean:true,course:true,extra:{seed:7}});
  assert.equal(pr.totals.runs,runs+1);assert.equal(pr.totals.clean,clean+1);
  assert.equal(pr.best,330);assert.equal(pr.results('daily').best,300);assert.deepEqual(pr.results('daily').extra,{seed:7});
- // Distance: 50 km unlocks Ionian once checked.
  pr.drive(20000);
- assert.ok(pr.check().some(g=>g.id==='km50'));
  pr.flush();
  const again=driverProfile(store);
  assert.equal(again.totals.runs,pr.totals.runs);assert.equal(again.look.paint,'frozen-grey');assert.equal(again.look.finish,'matte');assert.ok(again.totals.distance>=50000);
 }
-// A stored look with a locked part loads with the default part.
-assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true,look:{paint:'frozen-deep-green',calipers:'blue'}})})).look.paint,'black-sapphire');
+// A stored look keeps every real part, on a version 1 file too.
+assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true,look:{paint:'frozen-deep-green',calipers:'blue'}})})).look.paint,'frozen-deep-green');
 assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true,look:{paint:'frozen-deep-green',calipers:'blue'}})})).look.calipers,'blue');
 // No storage at all still works.
-{const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);assert.equal(medalFor(300),'author');}
+{const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);}
 // Rooms: the wire keeps part ids only; the host relays known short strings.
 assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1',livery:'side'}),{p:'san-francisco-red',f:'metallic',w:'cerium-grey',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'alpine-white',b:'san-francisco-red',d:'standard'});
 assert.equal(readWire({l:'twin',a:'thundernight'}).livery,'twin');
@@ -131,9 +135,6 @@ assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
 // Real specs only: every option is one BMW listed for the G29, and a look
 // from an older save or client takes the nearest real option.
 {
- const lists={paint:Z4_PAINTS,wheels:Z4_WHEELS,calipers:Z4_CALIPERS};
- for(const g of GOALS)for(const [part,id] of g.gives)if(lists[part])assert.ok(lists[part].some(x=>x.id===id),g.id+' gives '+id);
- assert.equal(GOALS.length,8);assert.ok(!GOALS.some(g=>g.id==='clean10'));
  assert.deepEqual(Z4_CALIPERS.map(c=>c.id),['blue','red']);
  assert.ok(!Z4_WHEELS.some(w=>['reflex-silver','gold-bronze'].includes(w.id)));
  assert.deepEqual(TINTS.map(t=>t.id),['clear']);
@@ -146,7 +147,8 @@ assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
  assert.equal(cleanLook({design:'798m',wheels:'orbit-grey'}).wheels,'orbit-grey','a real pairing stays');
  assert.equal(cleanLook({design:'799m',wheels:'reflex-silver'}).wheels,'bicolour');
  assert.equal(readWire({p:'misano-blue',c:'gold',w:'gold-bronze',t:'dark'}).calipers,'red','an older client\'s look in a room');
- // A version 1 save: the look moves to real options and the file is rewritten as version 2.
+ // A version 1 save with medals and goals: the look moves to real options, the file
+ // is rewritten as version 2 and the old medal and goal fields are dropped, never an error.
  const v1={v:1,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,medals:{bronze:1,silver:1,gold:1,author:1},
   seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],look:{...old,wheels:'reflex-silver'}};
  const store=memory({[PROFILE_KEY]:JSON.stringify(v1)});
@@ -154,8 +156,7 @@ assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
  assert.deepEqual(pr.look,{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',tint:'clear',livery:'twin'});
  const saved=JSON.parse(store.getItem(PROFILE_KEY));
  assert.equal(saved.v,2);assert.equal(saved.look.calipers,'red');assert.equal(saved.look.wheels,'cerium-grey');
- assert.ok(!saved.seen.includes('clean10'));assert.equal(pr.goals().length,8);
- assert.equal(pr.goals().filter(g=>g.done).length,8,'every remaining goal still done');
- for(const key of ['paint','wheels','calipers'])for(const x of lists[key])assert.ok(pr.unlocked(key,x.id),key+' '+x.id);
+ assert.ok(!('medals' in saved)&&!('seen' in saved));
+ assert.equal(pr.best,312.8);assert.equal(pr.totals.runs,31);
 }
-console.log('garage: profile, goals, plates, palette, room looks and real specs ok');
+console.log('garage: profile, every part open, plates, palette, room looks and real specs ok');

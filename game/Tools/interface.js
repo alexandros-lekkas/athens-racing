@@ -34,8 +34,8 @@ html{
  --t-panel:rgba(13,14,17,.6);--t-panel-filter:blur(1.8rem) saturate(1.15) brightness(.9);--t-panel-flat:rgba(15,16,19,.93);--t-line:rgba(255,255,255,.09);--t-accent:var(--t-red);--t-accfg:#fff;
  --t-segbg:rgba(255,255,255,.08);--t-segfg:rgba(255,255,255,.7);--t-sr:.3rem;--t-swr:.36rem;--t-knob:.24rem;
  --t-hud:rgba(10,10,12,.9);--t-hr:.6rem;--t-lift:0;
- /* The only colours besides red and neutrals, muted, each with one meaning: faster or better (good), slower or worse (bad), and the medal metals, used on the medal disc only, never on text. */
- --t-good:#5fbf8a;--t-bad:#d9a54a;--t-author:#7fd3c6;--t-gold:#d8b75a;--t-silver:#c3c9d1;--t-bronze:#c9926a;
+ /* The only colours besides red and neutrals, muted, each with one meaning: faster or better (good), slower or worse (bad). */
+ --t-good:#5fbf8a;--t-bad:#d9a54a;
  /* The spacing scale: every padding, gap and margin in the interface comes from these (owner: cleaner, one grid). */
  --t-s1:.4rem;--t-s2:.8rem;--t-s3:1.2rem;--t-s4:1.6rem;--t-s5:2.4rem;--t-s6:4.8rem;
  --t-ease:cubic-bezier(.22,.8,.24,1);--t-d:.14s;--t-d2:.14s;--t-spring:var(--t-ease)}

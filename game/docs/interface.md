@@ -36,7 +36,6 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
 | `--t-s1` … `--t-s6` | the spacing scale (.4, .8, 1.2, 1.6, 2.4, 4.8 rem): every padding, gap and margin uses one of these; 4.8 rem is the screen margin |
 | `--t-d`, `--t-ease` | the fade (0 under reduced motion) |
 | `--t-good`, `--t-bad` | the only semantic colours: faster or better, slower or worse (sector splits, gaps), muted |
-| `--t-author`, `--t-gold`, `--t-silver`, `--t-bronze` | medal metals, on the medal disc only; the medal's name stays white |
 
 ## Components
 

@@ -1,15 +1,14 @@
 // Showcase stills and short videos of the garage lane's features, driven
 // with real input: the garage turntable, paint and finish, liveries, parts
-// and plate, goals and the unlock notice, the customised car on the road.
+// and plate, the customised car on the road. Every part is open from the start.
 // Usage (after npm run build): node Tests/garage-showcase.mjs <out dir>
 //   Windows uses ANGLE GL (fast warm-up); elsewhere SwiftShader. 1280x720.
 import {chromium} from 'playwright';
 import {mkdirSync} from 'node:fs';
 const out=process.argv[2]||'.scratch/showcase';mkdirSync(out,{recursive:true});
 const b=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
-// A driver who has earned everything, so every part can be shown.
-const profile=JSON.stringify({v:1,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,
- medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
+// A returning driver with a chosen look (every part is open to everyone).
+const profile=JSON.stringify({v:2,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,
  look:{paint:'san-francisco-red',wheels:'jet-black',calipers:'blue',tint:'light',plate:'IKA 2026',livery:'none',stripe:'alpine-white',pin:'black-sapphire'}});
 const results=[];
 async function scene(name,hash,fn){
@@ -89,16 +88,6 @@ await scene('parts','',async(p,shot,video)=>{
  await p.keyboard.press('Control+A');await p.keyboard.type('ΑΘΕ 7',{delay:150});await p.waitForTimeout(600);
  await p.keyboard.press('Control+A');await p.keyboard.type('AKE 1960',{delay:150});await p.keyboard.press('Enter');
  await p.evaluate(()=>window.__debug.game.garage.spin(.2,-.2));await p.waitForTimeout(2200);await shot(2);
-});
-await scene('goals','',async(p,shot,video)=>{
- await open(p);await p.waitForTimeout(2500);
- await video(14,async()=>{
-  await p.waitForTimeout(1000);await p.keyboard.down('g');await p.keyboard.up('g');await p.waitForTimeout(3500);
-  await key(p,'ArrowDown',4,500);await p.keyboard.press('Escape');await p.waitForTimeout(800);await p.keyboard.press('Escape');
-  await p.waitForTimeout(1200);await p.evaluate(()=>window.__debug.game.garage.toast(['author']));
- });
- await p.waitForTimeout(300);await shot(2);
- await open(p);await p.waitForTimeout(1500);await p.keyboard.down('g');await p.keyboard.up('g');await p.waitForTimeout(2500);await shot(1);
 });
 await scene('on-road','&chase',async(p,shot,video)=>{
  await p.keyboard.press('Enter');

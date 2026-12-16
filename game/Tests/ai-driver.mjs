@@ -5,8 +5,8 @@
 //  2. The racing line: built once, in time, inside the carriageway; passes
 //     may borrow 1 m over the centre line only where there is no median.
 //  3. Solo: each level, seeds 1..5, alone from the standing start (held on
-//     the brake 1 s, then timed) to the finish, against the level's medal
-//     ghost: total, kilometre splits, barrier contacts, stuck time,
+//     the brake 1 s, then timed) to the finish, against the level's reference
+//     run (Content/ghosts, scripted drivers kept only to calibrate the AI): total, kilometre splits, barrier contacts, stuck time,
 //     steering smoothness, mistakes.
 //  4. Fields: 7 AI (skills .965..1) and a scripted player (the benchmark
 //     autopilot weaving ±1.5 m at 20 m/s) at the back of the grid; the
@@ -63,8 +63,8 @@ const line = racingLine(course, courseDrive(Drive, course));
 // ---------------------------------------------------------------- the runs
 // (Each a plain function of plain arguments, so a worker can run it.)
 
-// Medal ghosts: 6-byte frames at 5 Hz, station cm (uint24) and offset cm
-// (int16), as ghost.js medalGhost reads them; the last frame is at the line.
+// Reference runs: 6-byte frames at 5 Hz, station cm (uint24) and offset cm
+// (int16) and relative yaw; the last frame is at the line.
 function ghost(name) {
   const {time, samples} = JSON.parse(readFileSync(new URL(`Content/ghosts/${name}.json`, root)));
   const raw = Buffer.from(samples, 'base64'), n = raw.length / 6, s = [], o = [], t = [];

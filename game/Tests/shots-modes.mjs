@@ -4,7 +4,7 @@
 // Writes .scratch/interface-shots/modes-<round>/:
 //  - <size>-<day|night>-modes (as opened), -modes-keys (focus moved by the arrows), -modes-hover,
 //    -modes-pad (pad prompts), -modes-daily (the day's challenge focused), at 1366x768 and
-//    1920x1080 by day and 1366x768 at night, with records (a full-course best, two stage medals);
+//    1920x1080 by day and 1366x768 at night, with records (a full-course best, two stage bests);
 //  - 1366x768-day-modes-empty (no records), -modes-extra (#extra-modes: reverse and drift listed),
 //    -modes-pressed (a held press), -modes-glide-0..7 (the highlight moving, a tenth of the speed);
 //  - race setup (#trial-setup, when the build has one): -setup (as opened), -setup-row (a row
@@ -111,7 +111,7 @@ async function setupTour(page,tag,full){
  await glide(page,tag+'-setup','ArrowDown');
  await press(page,'Escape');await shot(page,tag+'-setup-back');measure[tag+'-setup-back']=await boxes(page);
  if(await focusRun(page,'daily')){await press(page,'Enter');await page.waitForTimeout(500);if(await inSetup(page)){await shot(page,tag+'-setup-daily');await press(page,'Escape');}}
- // A stage's setup (no Target row), and Esc back onto it.
+ // A stage's setup, and Esc back onto it.
  if(await focusRun(page,'stage-ribas')){await press(page,'Enter');await page.waitForTimeout(500);
   if(await inSetup(page)){await shot(page,tag+'-setup-stage');await press(page,'Escape');await page.waitForTimeout(300);measure[tag+'-setup-stage-back']=await boxes(page);await shot(page,tag+'-setup-stage-back');}}
 }

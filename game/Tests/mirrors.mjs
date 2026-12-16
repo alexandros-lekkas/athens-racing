@@ -142,7 +142,7 @@ console.log('PASS both lenses on entry, glow excluded from mirrors and probe, of
 }
 console.log('PASS door frustum trimming, crossed lens, damage invalidation and main-pass restoration');
 
-// The rigid medal ghost is assembled after sideMirrors, before priming.
+// The rigid ghost is assembled after sideMirrors, before priming.
 {
   const scene=new T.Scene(),shell=new T.Group();
   scene.add(shell);
