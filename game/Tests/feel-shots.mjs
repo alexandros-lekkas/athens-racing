@@ -52,10 +52,11 @@ const init=()=>{
     else{hold('KeyW',gas);hold('KeyS',brk);hold('KeyD',steer>.25);hold('KeyA',steer<-.25);}
   }
 };
-async function open(name,{width=1920,height=1080,touch=false,hash='',store={},pad=null}={}){
+async function open(name,{width=1920,height=1080,touch=false,hash='',store={},pad=null,video=null}={}){
   // SMALL=1 (software rendering on the shared server): 1280x720 and the low tier, so runs keep pace.
   if(process.env.SMALL&&width===1920){width=1280;height=720;hash+='&quality=low';}
-  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,
+  const opened=Date.now();
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,...(video?{recordVideo:{dir:video,size:{width,height}}}:{}),
     userAgent:touch?'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36':undefined});
   const page=await context.newPage();page.setDefaultTimeout(120000);
   page.on('pageerror',e=>errors.push(name+': '+e.message));
@@ -73,7 +74,7 @@ async function open(name,{width=1920,height=1080,touch=false,hash='',store={},pa
   const btn=async(i,ms=120)=>{await page.evaluate(i=>{window.padOn=true;window.press(i,1);},i);await page.waitForTimeout(ms);await page.evaluate(i=>window.press(i,0),i);await page.waitForTimeout(200);};
   const state=()=>page.evaluate(()=>({trial:document.body.dataset.trial,view:document.body.dataset.view,s:Math.round(__debug.drive.s),speed:+__debug.drive.speed.toFixed(1)}));
   const until=(fn,arg,t=60000)=>page.waitForFunction(fn,arg,{timeout:t,polling:100});
-  return {page,context,shot,key,btn,state,until};
+  return {page,context,shot,key,btn,state,until,opened};
 }
 const done=()=>{};
 // Each scenario opens its own context so saved choices never leak between them.
@@ -310,6 +311,70 @@ const SCENES={
       await g.page.evaluate(()=>window.bot.stop());
       await g.context.close();
     }
+  },
+  // Showcase for the owner: per feature 1-3 JPEGs and a 15-18 s video at
+  // 1280x720 on High, trimmed with Playwright's own ffmpeg (SHOWCASE dir).
+  async showcase(){
+    const dir='.scratch/feel/showcase',raw=dir+'/raw';mkdirSync(raw,{recursive:true});
+    const {readdirSync,existsSync:has,renameSync}=await import('node:fs');
+    const {execFileSync}=await import('node:child_process');
+    const roots=[process.env.PLAYWRIGHT_BROWSERS_PATH,process.env.LOCALAPPDATA&&process.env.LOCALAPPDATA+'/ms-playwright'].filter(Boolean);
+    let ffmpeg=null;
+    for(const r of roots)if(has(r))for(const d of readdirSync(r))if(d.startsWith('ffmpeg')){const f=`${r}/${d}/ffmpeg-win64.exe`;if(has(f))ffmpeg=f;}
+    console.log('ffmpeg',ffmpeg);
+    const feature=async(name,options,run,length=17)=>{
+      const g=await open('sc-'+name,{width:1280,height:720,hash:'&quality=high',video:raw,...options,store:{'vouliagmeni.lesson.v1':'1',...options.store}});
+      const begin=(Date.now()-g.opened)/1000;
+      const shoot=async(n,d=300)=>{await g.page.waitForTimeout(d);await g.page.screenshot({path:`${dir}/${name}-${n}.jpg`,quality:86});console.log('showcase',name,n);};
+      try{await run(g,shoot);}catch(e){errors.push('showcase '+name+': '+e.message.split('\n')[0]);}
+      const video=g.page.video();await g.context.close();
+      const src=await video.path(),dst=`${dir}/${name}.webm`;
+      if(ffmpeg)try{execFileSync(ffmpeg,['-y','-ss',String(Math.max(0,begin)),'-i',src,'-t',String(length),'-c:v','libvpx','-b:v','2500k','-an',dst],{stdio:'ignore'});}catch(e){errors.push('trim '+name+': '+e.message.split('\n')[0]);renameSync(src,dst);}
+      else renameSync(src,dst);
+    };
+    // The first-run lesson, from the grid: gas, steer.
+    await feature('lesson',{hash:'&quality=high&lesson',store:{'vouliagmeni.lesson.v1':''}},async(g,shoot)=>{
+      await g.page.evaluate(()=>localStorage.removeItem('vouliagmeni.lesson.v1'));
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await shoot(1,600);
+      await g.page.keyboard.down('KeyW');await g.page.waitForTimeout(2500);await shoot(2,0);await g.page.keyboard.up('KeyW');
+      await g.page.evaluate(()=>window.bot.start('keys',16));await g.page.waitForTimeout(6000);await shoot(3,0);
+      await g.page.waitForTimeout(5000);await g.page.evaluate(()=>window.bot.stop());
+    });
+    // Settings pages: main, Driving, Controls, Accessibility.
+    await feature('settings',{},async(g,shoot)=>{
+      await g.page.click('#trial-open');await g.page.mouse.move(2,2);await shoot(1,800);
+      for(const [i,pg] of ['driving','controls','access'].entries()){await g.page.click(`[data-page=${pg}]`);await g.page.mouse.move(2,2);await g.page.waitForTimeout(1500);if(i<2)await shoot(i+2,0);for(let k=0;k<3;k++)await g.key('ArrowDown');await g.page.waitForTimeout(1200);await g.key('Escape');await g.page.waitForTimeout(600);}
+    });
+    // Rebinding on the keyboard and the controller.
+    await feature('rebind',{store:{'vouliagmeni.settings.v1':{padReady:true}}},async(g,shoot)=>{
+      await g.page.click('#trial-open');await g.page.click('[data-page=controls]');await g.page.click('#trial-controls');await g.page.mouse.move(2,2);
+      await shoot(1,900);await g.key('Enter');await shoot(2,400);await g.key('KeyS');await shoot(3,600);
+      await g.page.waitForTimeout(1500);await g.page.evaluate(()=>{window.padOn=true;});await g.btn(5);await g.page.waitForTimeout(1200);await g.btn(0);await g.page.waitForTimeout(900);await g.btn(3);await g.page.waitForTimeout(2500);
+    });
+    // Manual gearbox: the shift light filling and flashing on the limiter, cockpit then chase.
+    await feature('gearbox',{store:{'vouliagmeni.settings.v1':{gearbox:'manual'}}},async(g,shoot)=>{
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.keyboard.down('KeyW');
+      await g.until(()=>__debug.drive.pose().rpm>6200,null,20000);await shoot(1,0);
+      await g.until(()=>__debug.drive.pose().limiter,null,20000);await g.page.waitForTimeout(800);await shoot(2,0);
+      await g.key('KeyE');await g.page.waitForTimeout(2500);await g.key('KeyC');await g.until(()=>__debug.drive.pose().rpm>6300,null,20000).catch(()=>{});await shoot(3,0);
+      await g.key('KeyE');await g.page.waitForTimeout(4000);await g.page.keyboard.up('KeyW');
+    });
+    // Accessibility: colour-blind HUD, 130 % HUD, high contrast, while driving.
+    await feature('accessibility',{store:{'vouliagmeni.settings.v1':{palette:'cb',hud:1.3,contrast:true}},hash:'&quality=high&chase'},async(g,shoot)=>{
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.evaluate(()=>window.bot.start('pad',20));await g.page.waitForTimeout(6000);await shoot(1,0);
+      await g.page.waitForTimeout(6000);await shoot(2,0);await g.page.evaluate(()=>window.bot.stop());
+    });
+    // Auto brake: throttle held into the first tight bend, the car brakes itself (chase view).
+    await feature('autobrake',{store:{'vouliagmeni.settings.v1':{autobrake:true}},hash:'&quality=high&chase'},async(g,shoot)=>{
+      await g.page.evaluate(()=>{__debug.drive.startS=1150;});
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.evaluate(()=>window.bot.start('pad',99));
+      await g.until(()=>(__debug.game.aids?.braking??0)>0,null,40000).catch(()=>{});await shoot(1,0);
+      await g.page.waitForTimeout(2500);await shoot(2,0);await g.page.waitForTimeout(6000);await g.page.evaluate(()=>window.bot.stop());
+    });
   },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
