@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as T from 'three';
+import {gunzipSync} from 'node:zlib';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {wheelBatches} from '../Tools/wheel-batch.js';
 import {WHEEL_OPTIONS,cleanLook,wireLook,readWire} from '../Tools/car-look.js';
@@ -24,8 +25,36 @@ for(const h of wheels){
  phantom.add(pale);rival.add(h.clone());
 }
 const quality={tier:'high'},camera=new T.PerspectiveCamera();
-const batch=wheelBatches(wheels,quality,library,phantom);
-const counts=new Map();
+const data=gunzipSync(await readFile('Generated/tyre.rgba.gz'));
+const batch=wheelBatches(wheels,quality,library,phantom,data);
+// Stock and optional castings must use the same graded rubber. Check the
+// actual GLB section, independent of the exported node transform.
+for(const [name,diameter,width,aspect] of [
+ ['19F',19,255,35],['19R',19,275,35],['18F',18,255,40],['18R',18,275,40],
+ ['18NF',18,225,45],['18NR',18,255,40]]){
+ const rubber=low=>library.getObjectByName('Tyre'+name+low).children.find(o=>o.material.name==='Z4_Tire').geometry;
+ const g=rubber(''),{uv,position}=g.attributes;
+ const radius=diameter*12.7+width*aspect/100;
+ g.computeBoundingBox();
+ assert.ok(Math.abs(g.boundingBox.max.y*1000-radius)<.1,name+' crown');
+ assert.ok(Math.abs((g.boundingBox.max.z-g.boundingBox.min.z)*1000-width)<.1,name+' section');
+ assert.ok(radius<365,'inside the 368 mm wheel opening and 3 mm return');
+ assert.equal(uv.count,position.count);
+ assert.equal(rubber('Low').index.count/3,504,name+' unchanged low casing');
+ assert.ok(g.index.count/3<=5836+1500,name+' triangle budget');
+ const grooves=new Set();
+ for(let i=0;i<position.count;i++){
+  const d=(uv.getY(i)-.5)*400;
+  if(Math.abs(d)<85&&Math.hypot(position.getX(i),position.getY(i))*1000<radius-6)
+   grooves.add(Math.round(d*10));
+ }
+ assert.equal(grooves.size,8,name+' two floor edges in each of four channels');
+ for(let i=0;i<g.index.count;i+=3){
+  const u=[0,1,2].map(j=>uv.getX(g.index.getX(i+j)));
+  assert.ok(Math.max(...u)-Math.min(...u)<.04,'no UV jump across the closing triangle');
+ }
+}
+const counts=new Map(),textures=new Set();
 const rivalOption=WHEEL_OPTIONS.find(w=>w.design==='772');
 const entry=batch.dress(rival,rivalOption);
 const peer=rival.getObjectByName('Wheel_FL').children[0];
@@ -48,6 +77,21 @@ for(const w of WHEEL_OPTIONS){
    const mesh=h.children[0],g=mesh.geometry;
    assert.ok(mesh.material.vertexColors&&mesh.castShadow);
    assert.equal(g.groups.length,0);
+   assert.equal(!!g.attributes.uv,!low);
+   const shader={...T.ShaderLib.physical,uniforms:{}};
+   mesh.material.onBeforeCompile(shader);
+   if(low)assert.ok(!shader.uniforms.tyreMap);
+   else{
+    textures.add(shader.uniforms.tyreMap.value);
+    const blur=shader.uniforms.tyreBlur.value;
+    batch.frame(camera,.016,0,-24);
+    assert.deepEqual(blur.toArray(),[0,1],'rear wheelspin');
+    batch.frame(camera,.016,4,20);
+    assert.ok(blur.x>0&&blur.x<1&&blur.y===1);
+    batch.frame(camera,.016,0,0);
+    assert.deepEqual(blur.toArray(),[0,0]);
+    assert.ok(g.attributes.finish.array.includes(i<2?-1:-2),'axle tag');
+   }
    assert.equal(g.attributes.finish.count,g.attributes.position.count);
    assert.equal(g.attributes.color.count,g.attributes.position.count);
    const count=g.index.count/3;
@@ -70,6 +114,12 @@ for(const w of WHEEL_OPTIONS){
  assert.match(wheels[0].children[0].geometry.name,/false$/);
  rival.position.z=0;
 }
+assert.equal(textures.size,1,'one tyre atlas across axles and designs');
+const [texture]=textures;
+assert.ok(texture.generateMipmaps);
+let bytes=0;
+for(let x=texture.image.width,y=texture.image.height;x||y;x>>=1,y>>=1)bytes+=4*Math.max(1,x)*Math.max(1,y);
+console.log('Tyre atlas RGBA8 incl. mipmaps',bytes,'bytes');
 entry.dispose();
 assert.equal(cleanLook({design:'798m',wheels:'nonsense'}).wheels,'ferric-grey');
 assert.equal(cleanLook({design:'799m',wheels:'gold-bronze'}).wheels,'bicolour');

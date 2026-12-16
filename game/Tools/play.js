@@ -182,6 +182,7 @@ async function load(models,show,profile,terrain){
  const unpack=unpacker();
  // The world plans baked at pack time (Tools/bake.js) inflate alongside.
  const plans=window.bakes?unpack.get(window.bakes,count):null;
+ const tyre=unpack.get({id:'tyre'});
  const buffers=await Promise.all(models.map(m=>unpack.get(m,count)));
  profile.step('unpack models (worker)');
  // The terrain (Content/Terrain.json) comes from the world worker, which
@@ -207,7 +208,7 @@ async function load(models,show,profile,terrain){
  }
  buffers.length=0;
  profile.step('parse models');
- return scenes;
+ return {scenes,tyre:new Uint8Array(await tyre)};
 }
 // Loading work that runs in a worker meanwhile (Tools/world-worker.js): it
 // decodes and parses the terrain (sent back at once, transferred) and then
@@ -434,7 +435,7 @@ async function play(){
  resize();
  // Keep the deadline current even while animation frames are suspended.
  setInterval(checkScale,500);
- const [road,car,...extras]=await load(window.models,show,profile,offThread.terrain);
+ const {scenes:[road,car,...extras],tyre}=await load(window.models,show,profile,offThread.terrain);
  // The wheel library follows the optional hands and the boats.
  const wheelLibrary=extras.pop();
  const hands=extras.find(m=>!m.getObjectByName('sloopNear'));
@@ -1021,7 +1022,7 @@ async function play(){
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
- const rims=wheelBatches(wheels,quality,wheelLibrary,phantom);
+ const rims=wheelBatches(wheels,quality,wheelLibrary,phantom,tyre);
  carStyle.wheels=rims;
  await carDetail(car,quality);
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
@@ -1376,7 +1377,7 @@ async function play(){
   // Multiplayer lane: watching another driver after the finish moves the camera to their car.
   if(!inspecting)rooms.camera(camera,dt);
   // Wheels lane: near or distance wheel models from the final camera.
-  rims.frame(camera);
+  rims.frame(camera,dt,p.speed,replay.active?p.speed:drive.wheelSpeed);
   if(mode===1&&!inspecting&&intro.active)person.fade(intro.figure);
   // Use the final camera owner and post-tick state, including the finish cut.
   fx.protectChase(trial.state==='running'&&mode===0&&!inspecting&&!bench&&

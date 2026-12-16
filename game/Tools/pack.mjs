@@ -70,6 +70,13 @@ async function compress(file,kind){
   terrain.buried=buriedTerrain(doc,terrain);
   console.log('Buried ground triangles skipped:',terrain.buried.flat().length);
  }
+ // All four stock hubs now use the wheel library's 19-inch casing.
+ // Keep the original source GLB usable for standalone Blender previews.
+ if(kind==='car')for(const mesh of doc.getRoot().listMeshes()){
+  if(!mesh.getName().startsWith('Wheel_'))continue;
+  for(const part of mesh.listPrimitives())
+   if(part.getMaterial()?.getName()==='Z4_Tire')mesh.removePrimitive(part);
+ }
  const names=doc.getRoot().listNodes().map(n=>n.getName()).filter(Boolean).sort().join('\n');
  await doc.transform(prune({keepAttributes:true}),dedup({keepUniqueNames:true}),weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
  const triangles=doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((n,p)=>n+(p.getIndices()?.getCount()??0)/3,0);
@@ -220,6 +227,10 @@ if(fs.existsSync('Generated/hands.glb'))inputs.push('Generated/hands.glb');
 // Moored fleet and ferry (Art/boats.py, Tools/boats.js): play.js finds it by the sloopNear node.
 inputs.push('Generated/boats.glb','Generated/wheels.glb');
 const blocks=[],models=[];
+// Linear RGBA8 tread data, already gzipped by Art/tyres.py.
+const tyre=fs.readFileSync('Generated/tyre.rgba.gz');
+blocks.push(`<script type="application/octet-stream" id="tyre">${tyre.toString('base64')}</script>`);
+console.log('Tyre atlas:',tyre.length,'bytes gzipped');
 for(const [i,file] of inputs.entries()){
  const raw=fs.statSync(file).size;
  const {bytes,note}=await compress(file,i===0?'road':'car');
