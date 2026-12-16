@@ -73,7 +73,8 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
   function sync(){
     for (let i = 0; i < cars.length; i++) {
       const d = cars[i], e = entries[i];
-      e.s = d.s; e.offset = d.offset; e.speed = d.speed;
+      // A player past the line brakes to rest in the road: the AI no longer see it.
+      e.s = i === 0 && Number.isFinite(finish[0]) ? NaN : d.s; e.offset = d.offset; e.speed = d.speed;
     }
   }
   // Catch-up: a car far ahead of the player eases off, one far behind
@@ -100,7 +101,7 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
     acc = Math.min(acc + Math.min(.25, dt), .1);
     sync();
     const fn = typeof controls === 'function';
-    while (acc >= STEP) {
+    while (acc + 1e-12 >= STEP) {
       acc -= STEP;
       contactStep();
       drive.tick(STEP, fn ? controls(acc, STEP) : controls);
@@ -108,7 +109,11 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
         if (running) { catchup(i); rivals[i].tick(STEP, ai[i].control(STEP, fields[i])); }
         else rivals[i].tick(STEP, held);
       }
+      // The player past the line leaves the contact solve (finished cars are skipped).
+      const over = Number.isFinite(finish[0]), was = drive.finished;
+      if (over) drive.finished = true;
       solveField(cars, pairs);
+      drive.finished = was;
       sync();
       for (let i = 0; i < cars.length; i++) stamp(i);
     }
@@ -185,6 +190,8 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
   const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(3).padStart(6, '0');
 
   reset();
-  return {active: true, options, tick, frame, reset, results, fleet, cars, ai, get finished(){ return done; },
+  // While the finish replay plays the field keeps racing; the player's car is held.
+  const idle = dt => { if (live) tick(dt, 'finished', held); };
+  return {active: true, options, tick, idle, frame, reset, results, fleet, cars, ai, get finished(){ return done; },
     hide(){ fleet.hide(); plate.textContent = ''; }};
 }

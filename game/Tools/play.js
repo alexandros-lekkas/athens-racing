@@ -1113,7 +1113,7 @@ async function play(){
    const held=state==='countdown'&&!grid.open;
    if(practice.sector&&state==='countdown'){
     if(!held)raw=practice.roll(drive,dt);
-   }else if(race&&!bench)race.tick(dt,state,state==='running'?(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step):raw); // rivals lane: race
+   }else if(race&&!bench&&!practice.sector)race.tick(dt,state,state==='running'?(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step):raw); // rivals lane: race
    else if(bench||state!=='running')drive.tick(dt,raw);
    else drive.tick(dt,(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step));
    const current=bench||state!=='running'?raw:driver.merge(raw);
@@ -1127,7 +1127,7 @@ async function play(){
    trial.tick(held?0:state==='countdown'?Math.min(dt,.05):dt,drive);
    if(state==='countdown'&&trial.state==='running')warm.report.release=performance.now();
    bar.hold(held||benchHeld);
-  }else throttle=brake=0;
+  }else{throttle=brake=0;if(race&&replay.active&&state!=='paused')race.idle(dt);} // rivals lane: the field races on through the finish replay
   // While the start gate waits for the warm-up, the picture is the chase view at the grid (which the title drew), whatever the player's camera.
   const waiting=state==='countdown'&&!grid.open&&grid.phase==='warm',own=mode;
   {const mode=waiting&&pin<0?0:own;

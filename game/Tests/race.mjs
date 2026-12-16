@@ -33,11 +33,12 @@ try {
   assert.equal(counting.state, 'countdown');
   assert.ok(counting.s.slice(1).every((s, i) => Math.abs(s - grid[i + 1]) < .05), 'the AI wait on the grid through the count');
   await p.evaluate(() => { for (let i = 0; i < 300 && document.body.dataset.trial !== 'running'; i++) advance(.1); });
-  await p.keyboard.down('w');
+  // The player holds the brake at the back of the grid while the field races away.
+  await p.keyboard.down('s');
   await p.evaluate(() => advance(12));
   const racing = await p.evaluate(() => ({state: document.body.dataset.trial, s: window.__race.cars.map(d => d.s), v: window.__race.cars.map(d => d.speed),
     place: document.querySelector('#race-place')?.textContent}));
-  await p.keyboard.up('w');
+  await p.keyboard.up('s');
   assert.equal(racing.state, 'running');
   assert.ok(racing.s.slice(1).every((s, i) => s > grid[i + 1] + 150), 'every AI car is racing: ' + racing.s.map(Math.round));
   assert.ok(racing.v.slice(1).every(v => v > 15), 'at speed: ' + racing.v.map(Math.round));
@@ -63,7 +64,7 @@ try {
   await p.evaluate(() => advance(.5));
   const again = await p.evaluate(() => window.__race.cars.map(d => +d.s.toFixed(1)));
   assert.deepEqual(again, grid, 'retry restores the grid');
-  const cost = await p.evaluate(() => { const r = window.__race, t0 = performance.now(); for (let i = 0; i < 120; i++) r.tick(1 / 60, 'menu', {brake: 1}); return (performance.now() - t0) / 120; });
+  const cost = await p.evaluate(() => { const r = window.__race, t0 = performance.now(); for (let i = 0; i < 120; i++) r.tick(1 / 60, 'menu', {throttle: 0, brake: 1, steer: 0, keySteer: 0, handbrake: false}); return (performance.now() - t0) / 120; });
   console.log('race frame cost (held field, 6 cars, SwiftShader page):', cost.toFixed(3), 'ms');
   assert.deepEqual(errors, []);
   console.log('race ok', JSON.stringify({grid, place: racing.place, board: end.board}));
