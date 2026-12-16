@@ -162,7 +162,7 @@ async function measure(browser,id){
 // The packaged pages behind the local Worker, torn down at the end.
 const worker=serve?await startWorker(9658):null;
 const stopServer=()=>worker?.stop();
-const browser=await chromium.launch(gpu?{args:['--ignore-gpu-blocklist','--enable-precise-memory-info']}:
+const browser=await chromium.launch(gpu?{args:['--ignore-gpu-blocklist','--enable-precise-memory-info',...(process.platform==='win32'?['--use-angle=gl']:[])]}:
  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-precise-memory-info']});
 const results={label,base,hash,at:new Date().toISOString()};
 try{
