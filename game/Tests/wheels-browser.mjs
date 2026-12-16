@@ -41,8 +41,9 @@ async function measure(){
    draw.call(this,c,s,g,m,o,group);
    if(row&&c===camera){row.calls+=before.calls-calls;row.tris+=before.triangles-triangles;}
   };
-  await new Promise(requestAnimationFrame);
-  renderer.renderBufferDirect=draw;
+  try{
+   for(let i=0;i<20&&!byWheel.FL.calls;i++)await new Promise(requestAnimationFrame);
+  }finally{renderer.renderBufferDirect=draw;}
   return {tier:quality.tier,byWheel};
  });
  console.log(JSON.stringify(result));
@@ -81,6 +82,41 @@ async function video(){
   }
   await until(15000);
  }finally{await p.screencast.stop();}
+ const last=await selected();
+ assert.deepEqual([last.design,last.wheels],[WHEEL_OPTIONS[6].design,WHEEL_OPTIONS[6].id]);
+}
+// Drive the real finish replay from the samples just recorded. Step its
+// clock explicitly because the run has not reached the finish gate.
+async function replayAndDamage(){
+ const result=await p.evaluate(async()=>{
+  const {scene,drive,game:{replay,ghost}}=window.__debug;
+  const hub=scene.children.find(o=>o.getObjectByName('Steering')).getObjectByName('Wheel_FL');
+  const name=()=>hub.children[0].geometry.name.split('/').slice(0,2).join('/');
+  const frame=()=>new Promise(requestAnimationFrame);
+  const before=name();
+  replay.start(ghost.camera.run);
+  await frame();
+  const start=hub.rotation.z;
+  replay.elapsed=replay.duration*.8;
+  await frame();
+  const replayed=replay.active&&name()===before&&start!==hub.rotation.z;
+  replay.reset();
+  await frame();
+  // Exercise both wheel damage paths after the clean in-motion photo.
+  const d=drive.damage;
+  d.wobble[0]=1;
+  await frame();
+  const wobble=Math.abs(hub.rotation.x)>1e-6||Math.abs(hub.rotation.y+drive.wheels[0].steer)>1e-6;
+  d.loose|=1;
+  await frame();
+  const loose=scene.getObjectByName('Loose Wheel_FL');
+  const detached=!hub.visible&&loose?.children[0].geometry===hub.children[0].geometry;
+  d.wobble[0]=0;d.loose=0;d.reset++;
+  await frame();
+  return {replayed,wobble,detached,repaired:hub.visible&&!scene.getObjectByName('Loose Wheel_FL')};
+ });
+ console.log('replay and damage',result);
+ assert.deepEqual(result,{replayed:true,wobble:true,detached:true,repaired:true});
 }
 // The same moving game car, with a camera tracking the front wheel for
 // the still. Leave the scene, physics and HUD alone.
@@ -127,6 +163,7 @@ async function drive(i){
  assert.ok(a[0]>0&&a[1]!==b[0]&&b[1]!==0,'roll and steer');
  assert.ok(b[2]>1,'brake glow');
  assert.equal(await mounted(),[w.design,w.id,'F',false].join('/'));
+ await replayAndDamage();
  await p.keyboard.press('Escape');
  await p.locator('#trial-quit').click();await p.locator('#trial-erase').click();
  await open();
@@ -136,7 +173,7 @@ try{
   if(!localStorage.getItem('athens.profile.v1'))localStorage.setItem('athens.profile.v1',JSON.stringify({
    v:1,seeded:true,totals:{distance:258000,runs:28,clean:14},best:312.5,
    medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
-   look:{paint:'san-francisco-red',calipers:'blue'}}));
+   look:{paint:'san-francisco-red',calipers:'blue',design:'standard',wheels:'ferric-grey'}}));
   localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'golden',padReady:true}));
  });
  await p.goto(pathToFileURL('dist/index.html').href+'#debug&titlewait=60000&chase');

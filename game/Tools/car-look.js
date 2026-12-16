@@ -30,7 +30,8 @@ export const WHEEL_OPTIONS=Z4_WHEEL_DESIGNS.flatMap(({id:design,name,finishes})=
  finishes.map((id,index)=>{
   const finish=WHEELS.find(w=>w.id===id);
   const custom=design==='standard'&&id!=='cerium-grey';
-  const detail=id==='bicolour'?'Jet Black Bicolour':finish.name;
+  const detail=id==='bicolour'?'Jet Black Bicolour':custom||id==='jet-black'?finish.name:
+   (id==='cerium-grey'?'Matt ':'')+finish.name+' Bicolour';
   const label=custom?'19″ 800 M · '+(index?'Custom '+detail:'Original'):name+' · '+detail;
   return {...finish,design,name:label,order:index};
  })).sort((a,b)=>a.order-b.order);

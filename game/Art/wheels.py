@@ -137,63 +137,36 @@ def hub(low):
     return p
 
 
-# Spoke stations (axial run from centre, inner and outer edges of the
-# turned land, depth, cast shoulder on each side). Each pair is reflected
-# in its own centreline. 772 and 799 straddle a bolt, 798 sits between.
-# Distant silhouette only. Full-detail 800 M is already in car.glb.
-STOCK = [(41, 3, 14, -15, 2, 6), (90, 10, 25, -9, 5, 17),
-            (155, 19, 39, 4, 6, 26), (179, 32, 60, 7, 9, 20),
-            (200, 46, 66, 7, 9, 13), (255, 61, 77, 4, 10, 10)]
-
-
-def loft(style, low, stations):
+def stock_low():
+    """Keep the offset shoulder of roadster.py's 800 M at a distance."""
     p = Part()
-    lip = 245 if style == '798' else 258
-    n = 40 if low else 100
-    lathe(p, paint, [(lip-7, -22), (lip+1, -3), (lip, 2)], n)
-    lathe(p, cut, [(lip, 2), (lip-2, 4), (lip-7, 4)], n)
-    step = [(lip-7, 4), (lip-16, -5), (lip-25, -28), (lip-38, -49)]
-    if not low:
-        step = [(lip-7, 4), (lip-9, 3), (lip-14, -4), (lip-18, -7),
-                (lip-24, -12), (lip-26, -16), (lip-26, -34),
-                (lip-29, -37), (lip-37, -43), (lip-38, -49)]
-        a = phase + (pi/5 if style == '798' else 0)
-        p.tube(satin, [point(a, lip-r, d) for r, d in [(25, -24), (36, -18), (41, -13)]],
-               [.006, .005, .004], 10)
-    lathe(p, paint, step, n)
+    lip = 258
+    lathe(p, paint, [(251, -22), (259, -3), (lip, 2)], 40)
+    lathe(p, cut, [(lip, 2), (256, 4), (251, 4)], 40)
+    lathe(p, paint, [(251, 4), (242, -5), (233, -28), (220, -49)], 40)
+    # Axial run, inside edge, turned edge, shoulder width and height (mm).
+    profile = [(39, 3, 8, 17, -18), (95, 12, 25, 42, -9),
+               (161, 19, 39, 67, 5), (169, 20, 41, 69, 6),
+               (172, 20, 53, 80, 7), (192, 24, 67, 86, 7),
+               (253, 39, 78, 94, 4)]
     for i in range(5):
-        a = phase + i*TAU/5 + (pi/5 if style in ('772', '799') else 0)
+        a = phase + i*TAU/5
         for sign in [-1, 1]:
-            def section(row):
-                r, lo, hi, d, left, right = row
+            rows = []
+            for r, inner, edge, outer, d in profile:
                 def vertex(u, h):
-                    # Intersect the long corners with the circular flange.
                     return point(a, min(r, sqrt(lip**2-u**2)), h, sign*u)
-                floor = max(-29, min(-22, d-15))
-                if low:
-                    return [vertex(lo-left, floor), vertex(lo, d),
-                            vertex(hi, d), vertex(hi+right, floor)]
-                return [vertex(lo-left, floor), vertex(lo-left*.85, d-7),
-                        vertex(lo-1.2, d-1.7), vertex(lo, d),
-                        vertex((lo+hi)/2, d+.45), vertex(hi, d),
-                        vertex(hi+1.2, d-1.5), vertex(hi+right*.85, d-8),
-                        vertex(hi+right, floor)]
-            profile = stations
-            if low:
-                profile = profile[::2] + [profile[-1]] if len(profile)%2 == 0 else profile[::2]
-            rows = [section(station) for station in profile]
-            bands = [(0, 1, paint), (1, 2, cut), (2, 3, paint)] if low else [
-                (0, 1, paint), (1, 3, paint), (3, 5, cut), (5, 7, paint), (7, 8, paint)]
-            for first, last, material in bands:
-                p.grid(material, [row[first:last+1] for row in rows], rev=sign > 0)
-            if not low:
-                p.grid(paint, [[row[-1], row[0]] for row in rows], rev=sign > 0)
+                floor = min(d-12, -22)
+                rows.append([vertex(inner-2, floor), vertex(inner, d),
+                             vertex(edge, d), vertex(outer, floor)])
+            for j, material in enumerate((paint, cut, paint)):
+                p.grid(material, [row[j:j+2] for row in rows], rev=sign > 0)
     return p
 
 
 def face(style, low):
     if style == '800':
-        return loft(style, low, STOCK)
+        return stock_low()
     module = __import__('rim_' + style)
     return module.build(sys.modules[__name__], low)
 
@@ -214,7 +187,6 @@ def export():
 
     bpy.ops.export_scene.gltf(filepath=str(here.parent/'Generated'/'wheels.glb'), export_format='GLB',
                               export_animations=False, export_normals=True, export_yup=True)
-
 
 
 if __name__ == '__main__':
