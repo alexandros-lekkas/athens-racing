@@ -1377,7 +1377,8 @@ async function play(){
   // Multiplayer lane: watching another driver after the finish moves the camera to their car.
   if(!inspecting)rooms.camera(camera,dt);
   // Wheels lane: near or distance wheel models from the final camera.
-  rims.frame(camera,dt,p.speed,replay.active?p.speed:drive.wheelSpeed);
+  // Tread motion: the drive's own wheel speed, or the car's speed while a finish or full replay owns the pose.
+  rims.frame(camera,dt,p.speed,replay.active||staged?p.speed:drive.wheelSpeed);
   if(mode===1&&!inspecting&&intro.active)person.fade(intro.figure);
   // Use the final camera owner and post-tick state, including the finish cut.
   fx.protectChase(trial.state==='running'&&mode===0&&!inspecting&&!bench&&
