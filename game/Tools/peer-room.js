@@ -1,8 +1,11 @@
 // A star of direct browser links. The directory never receives driving data.
-// Only palette indices travel over the wire. The host draws without replacement.
-export const PAINTS=['#fa3832','#2386ff','#ffd034','#00d8ac','#bf77ff','#ff821e','#f0f5ff','#ff62ae'];
+// Only paint slots travel over the wire: an integer that indexes ROOM_PAINTS
+// (Tools/z4-paints.js), the BMW paint a driver's car falls back to. The host
+// draws slots without replacement.
+import {ROOM_PAINTS} from './z4-paints.js';
+export const SLOTS=ROOM_PAINTS.length;
 export function choosePaint(players,preferred){
-  const free=PAINTS.map((_,i)=>i).filter(i=>!players.some(p=>p.paint===i));
+  const free=ROOM_PAINTS.map((_,i)=>i).filter(i=>!players.some(p=>p.paint===i));
   if(free.includes(preferred))return preferred;
   return free[Math.floor(Math.random()*free.length)];
 }
@@ -167,7 +170,7 @@ const AWAY_MS=30000;
 const RECOVER_MS=100000;
 export const REACTIONS=4;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&PAINTS[p.paint]&&(p.grid==null||Number.isInteger(p.grid)&&p.grid>=0&&p.grid<8)&&(p.lock==null||typeof p.lock==='string'&&p.lock.length<=64);
+const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&p.paint>=0&&p.paint<SLOTS&&(p.grid==null||Number.isInteger(p.grid)&&p.grid>=0&&p.grid<8)&&(p.lock==null||typeof p.lock==='string'&&p.lock.length<=64);
 
 export class PeerRoom {
   constructor(name,hooks,seat=null){

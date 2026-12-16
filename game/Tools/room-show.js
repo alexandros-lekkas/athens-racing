@@ -1,7 +1,8 @@
 // What a room shows beyond your own car: watching the drivers still racing after
 // you finish or retire, the final order, quick reactions over the cars, and the horn.
 // Lives in the room panel (Tools/rooms.js); styled in the tile language (docs/interface.md).
-import {PAINTS,nickname,REACTIONS,FLAG} from './peer-room.js';
+import {nickname,REACTIONS,FLAG} from './peer-room.js';
+import {ROOM_PAINTS} from './z4-paints.js';
 import {hornVoices} from './horn.js';
 
 // Four reactions, drawn (no emoji font is guaranteed). Order matches keys 1-4 and the d-pad ↑ → ↓ ←.
@@ -156,7 +157,7 @@ html body #peer-horn.held{background:var(--t-on);box-shadow:var(--t-onb);color:#
 
 // `swatch(player)` is the colour of that driver's car as every client resolves it
 // (Tools/rooms.js: their own BMW paint, or the room's fallback for a duplicate).
-export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS[p?.paint??0]}){
+export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>(ROOM_PAINTS[p?.paint]??ROOM_PAINTS[0]).hex}){
   const $=id=>panel.querySelector('#peer-'+id);
   const cap=k=>`<i class="cap" data-k="${k}"></i>`,padKey=k=>`<i class="key" data-button="${k}" data-k="${k}"></i>`;
   const pb=(pad,keys,word)=>`<span class="pb"><span class="gp">${pad}</span><span class="kb">${keys}</span>${word}</span>`;

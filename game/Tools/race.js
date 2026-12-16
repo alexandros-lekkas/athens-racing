@@ -10,7 +10,7 @@ import {Drive} from './browser-drive.js';
 import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';
 import {STEP, WAIVE, contactStep, currentStep, contactPair, resetPair, solveField} from './car-contact.js';
 import {rivalCars} from './rival-cars.js';
-import {GRID, Z4_PAINTS, paintHex} from './z4-paints.js';
+import {GRID, Z4_PAINTS} from './z4-paints.js';
 
 const LENGTH = 4.33, HALF = .93, ROW = 8, LANE = 3.25;
 
@@ -48,7 +48,7 @@ export function installRace({course, drive, scene, exterior, quality, T, hud, pa
   // grid metallic) takes its place.
   const own = Z4_PAINTS.find(p => p.id === paint) ?? Z4_PAINTS[0];
   const grid = GRID.some(p => p.id === own.id) ? [...GRID.filter(p => p.id !== own.id), Z4_PAINTS.find(p => p.id === 'alpine-white')] : GRID;
-  const paints = grid.slice(0, n).map(paintHex);
+  const paints = grid.slice(0, n).map(p => p.id);
   const held = {throttle: 0, brake: 1, steer: 0, keySteer: 0, handbrake: false};
   const finish = new Float64Array(cars.length), lastS = new Float64Array(cars.length), lastClock = new Float64Array(cars.length);
   let acc = 0, live = false, done = false;
@@ -177,7 +177,7 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
       c.pitch = chord.pitch + d.roadPitch; c.roll = 0;
       c.steer = d.wheels[0].steer; c.spin = d.wheels[2].roll;
       c.brake = !live || (d.speed > 1 && d.accel < -2);
-      c.color = paints[i]; c.lights = true;
+      c.paint = paints[i]; c.lights = true;
     }
     if (t - hudAt < 250) return;
     hudAt = t;

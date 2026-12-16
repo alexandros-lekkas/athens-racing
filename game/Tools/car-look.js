@@ -151,32 +151,39 @@ function setLivery(uniforms,look){
 const liveryUniforms=()=>({liveryLayout:{value:new T.Vector3()},liveryStripe:{value:new T.Color()},liveryPin:{value:new T.Color()}});
 export const paintOf=look=>find('paint',look?.paint);
 
-// The body's finish for a paint: colour, metalness, roughness, clearcoat,
-// clearcoat roughness, specular intensity, probe reflection.
-function paintValues(look){
- const p=paintOf(look),finish=FINISH_OF[p.finish],black=p.id==='black-sapphire';
- const c=p.base.clone();
+// The body's material for a paint: colour (linear), metalness, roughness,
+// clearcoat, clearcoat roughness, specular intensity and probe reflection.
+// The one place a paint becomes a material: the player's car, a room's cars
+// (Tools/rooms.js) and the instanced AI grid (Tools/rival-cars.js, which
+// draws the same values per car) all read it, so a paint id looks the same
+// on every car and at every distance.
+export function paintFinish(id){
+ const p=find('paint',id),finish=FINISH_OF[p.finish],black=p.id==='black-sapphire';
+ const c=p.base.clone(),out=v=>({id:p.id,finish:p.finish,color:c,...v});
  if(finish==='metallic'){
   // A metal base takes its colour from the reflection; keep it a little darker.
   // Black Sapphire keeps the shipped car's tuning (play.js, Z4 review 1):
   // its sparkle reads through the clearcoat, a metal base turns it grey.
-  if(black)return {color:c,metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05};
-  return {color:c.multiplyScalar(.78),metal:.62,rough:.34,coat:1,coatRough:.04,spec:.5,env:1.1};
+  if(black)return out({metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05});
+  c.multiplyScalar(.78);
+  return out({metal:.62,rough:.34,coat:1,coatRough:.04,spec:.5,env:1.1});
  }
  if(finish==='matte'){
-  // No gloss: a rough base and a token coat that keeps the same programs.
   // Frozen: BMW Individual's matt metallic, a satin sheen with no gloss coat.
-  return {color:c.multiplyScalar(.95),metal:.35,rough:.58,coat:.001,coatRough:1,spec:.35,env:.6};
+  // A rough base and a token coat that keeps the same programs.
+  c.multiplyScalar(.95);
+  return out({metal:.35,rough:.58,coat:.001,coatRough:1,spec:.35,env:.6});
  }
- // Solid. Black matches the shipped car exactly (play.js, Z4 review 1).
- return black?{color:c,metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05}:
-  {color:c,metal:0,rough:.42,coat:1,coatRough:.05,spec:.45,env:1.05};
+ // Solid (non-metallic) under a gloss clearcoat.
+ return out({metal:0,rough:.42,coat:1,coatRough:.05,spec:.45,env:1.05});
 }
+// Paint a body material (MeshPhysicalMaterial) for a look. `userData.paint`
+// names the paint it shows (tests and captures read it).
 function setPaint(material,look){
- const v=paintValues(look);
+ const v=paintFinish(look?.paint);
  material.color.copy(v.color);material.metalness=v.metal;material.roughness=v.rough;
  material.clearcoat=v.coat;material.clearcoatRoughness=v.coatRough;material.specularIntensity=v.spec;
- material.envMapIntensity=v.env;
+ material.envMapIntensity=v.env;material.userData.paint=v.id;
 }
 
 // Front and rear plate faces in car space (Art/roadster.py's plate blocks),
@@ -354,34 +361,39 @@ export function readWire(w,rude){
 // Each driver's car in a room, by id. Roster order (the host, then drivers
 // in the order they joined) decides: a driver who sent no look, or whose
 // paint an earlier driver already has, drives an unused room paint
-// with their own wheels, calipers and plate.
+// (`palette`: Tools/z4-paints.js ROOM_PAINTS, indexed by the room's paint
+// slot) with their own wheels, calipers and plate.
 // Every client computes the same answer from the same roster.
+// Each entry: {look, paint (id), swatch (the paint's own hex), own}; `look`
+// is what the car drives, its paint already the one shown.
 export function roomLooks(players,palette,rude){
  const taken=new Set(),out=new Map();
  for(const p of players){
-  const l=readWire(p.look,rude);
-  const swatch=l&&paintOf(l).swatch,own=!!l&&!taken.has(swatch);
-  if(own)taken.add(swatch);
-  out.set(p.id,{look:l??{...DEFAULT_LOOK},swatch:own?swatch:palette[p.paint],own});
+  const l=readWire(p.look,rude),own=!!l&&!taken.has(l.paint);
+  if(own)taken.add(l.paint);
+  out.set(p.id,{look:l??{...DEFAULT_LOOK},paint:own?l.paint:(palette[p.paint]??palette[0]).id,own});
  }
  // Room slots are distinct from one another, but can coincide with a
  // driver's chosen BMW paint. Keep every non-conflicting slot first.
  const conflicts=[];
  for(const e of out.values())if(!e.own){
-  if(taken.has(e.swatch))conflicts.push(e);
-  else taken.add(e.swatch);
+  if(taken.has(e.paint))conflicts.push(e);
+  else taken.add(e.paint);
  }
  for(const e of conflicts){
-  e.swatch=palette.find(c=>!taken.has(c));
-  taken.add(e.swatch);
+  e.paint=(palette.find(c=>!taken.has(c.id))??palette[0]).id;
+  taken.add(e.paint);
+ }
+ for(const e of out.values()){
+  if(!e.own)e.look=cleanLook({...e.look,paint:e.paint});
+  e.swatch=paintOf(e.look).swatch;
  }
  return out;
 }
-// Paint a body material for a room entry: the driver's own paint and finish,
-// or the room paint as a gloss solid.
+// Paint a body material for a room entry: the paint it drives (the driver's
+// own, or the room's) in that paint's own finish, and the driver's livery.
 export function paintRoom(material,entry){
- setPaint(material,entry.own?entry.look:{paint:'alpine-white'});
- if(!entry.own)material.color.set(entry.swatch);
+ setPaint(material,entry.look);
  // A rival's livery: its own uniforms on its own paint material.
  setLivery(liveryShader(material,material.userData.livery??liveryUniforms()),entry.look??DEFAULT_LOOK);
 }

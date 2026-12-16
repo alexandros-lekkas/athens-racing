@@ -100,8 +100,8 @@ assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'black-sapphire');as
   {id:'o',paint:1},{id:'c',paint:7,look:wireLook({paint:'san-francisco-red'})}];
  const r=roomLooks(players,ROOM,rude);
  assert.equal(r.get('h').own,true);assert.equal(r.get('h').swatch,'#1d3f8f');
- assert.equal(r.get('g').own,false);assert.equal(r.get('g').swatch,ROOM[5]);assert.equal(r.get('g').look.wheels,'gold-bronze');
- assert.equal(r.get('o').own,false);assert.equal(r.get('o').swatch,ROOM[1]);
+ assert.equal(r.get('g').own,false);assert.equal(r.get('g').paint,ROOM[5].id);assert.equal(r.get('g').swatch,ROOM[5].hex);assert.equal(r.get('g').look.paint,ROOM[5].id);assert.equal(r.get('g').look.wheels,'gold-bronze');
+ assert.equal(r.get('o').own,false);assert.equal(r.get('o').swatch,ROOM[1].hex);assert.equal(r.get('o').look.finish,cleanLook({paint:ROOM[1].id}).finish,'a room paint comes in its own finish');
  assert.equal(r.get('c').own,true);
  assert.equal(new Set([...r.values()].map(e=>e.swatch)).size,4,'four distinct body colours');
  // Every client gets the same answer; when the first leaves, the second keeps their own paint.
@@ -123,6 +123,7 @@ for(let slot=0;slot<ROOM.length;slot++){
 }
 // The palette: BMW names, unique ids, the room's eight paints distinct.
 assert.equal(new Set(Z4_PAINTS.map(p=>p.id)).size,Z4_PAINTS.length);
-assert.equal(new Set(ROOM).size,8);
+assert.equal(new Set(ROOM.map(p=>p.id)).size,8);
+assert.ok(ROOM.every(p=>Z4_PAINTS.includes(p)),'room paints are palette paints');
 assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
 console.log('garage: profile, goals, plates, palette and room looks ok');

@@ -10,8 +10,10 @@
 // driver, glass and the four wheels merged into one geometry. Per vertex it
 // carries its finish (colour, roughness, metalness, clearcoat), whether it
 // takes the car's paint, which wheel it belongs to and which lamp it is;
-// per instance the paint (instanceColor) and a `rig` of wheel spin, steer,
-// brake and lights. The wheels turn about their hubs in the vertex shader.
+// per instance the paint (instanceColor, and `paintFinish`: the paint's own
+// roughness, metalness, clearcoat and reflection, with `paintSpec`, from
+// Tools/car-look.js paintFinish, as the player's car draws it) and a `rig` of
+// wheel spin, steer, brake and lights. The wheels turn about their hubs in the vertex shader.
 // Every car shares one material (no clones per car). Beside the three
 // levels: one draw of contact shadows, one draw for every lamp glow and
 // headlight pool, and in the sun's shadow passes (Medium and up) one draw
@@ -20,10 +22,10 @@
 // Slots are in route coordinates, the reference point of the player's car:
 // position (x, z+.012, y), rotation (roll, -yaw, pitch, 'YXZ'), as play.js
 // places `car`. steer is the front road-wheel angle, spin the wheel roll.
+// paint is a BMW paint id (Tools/z4-paints.js Z4_PAINTS).
 //
 // Nothing is built or allocated at import; update() allocates nothing.
-import {PAINTS} from './peer-room.js';
-export {PAINTS};
+import {paintFinish} from './car-look.js';
 
 const MAX=16;
 // Triangle budgets per car and the largest deviation allowed (metres) for
@@ -44,14 +46,14 @@ const KEEP=1.12;
 // Interior parts drawn in rivals: what shapes the open cockpit from outside.
 const CABIN=/^Z4_(Nappa|DashPad|Graphite|Recess|GlossBlack|CarbonBlack|Headliner|RollCover|SwitchPanel|CabinAluminium|Brushed)$/;
 const LAMP={Z4_TailCore:1,Z4_Garnet:1,Z4_DayGuide:3,Z4_LED:3};
-// The paint finish: clearcoat over a satin metallic base.
+// The paint's per-vertex finish before a car has a paint (each car's own comes per instance).
 const PAINT=[.36,.3,1,1];
 const GLASS={tint:[.010,.016,.021],finish:[.05,0,1,1.25]};
 // Lamp gains [tail lit, tail unlit, brake, head lit, head unlit, stop strip].
 const LAMPS_DAY=[.34,.34,2.3,.55,.55,1.2],LAMPS_DARK=[.95,.18,2.6,2.2,.3,1.2];
 
 export function rivalCars({scene,exterior,quality,T}){
- const cars=Array.from({length:MAX},()=>({visible:false,x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,brake:false,color:0xfa3832,lights:true,lod:-1}));
+ const cars=Array.from({length:MAX},()=>({visible:false,x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,brake:false,paint:'black-sapphire',lights:true,lod:-1}));
  const info={shown:0,near:0,mid:0,far:0,draws:0,triangles:0};
  const root=new T.Group();
  root.name='Rival cars';
@@ -60,6 +62,7 @@ export function rivalCars({scene,exterior,quality,T}){
  // ---- per-car state, reused every frame -----------------------------------
  const matrices=Array.from({length:MAX},()=>new T.Matrix4());
  const level=new Int8Array(MAX).fill(-1),distance=new Float32Array(MAX),paint=Array.from({length:MAX},()=>new T.Color());
+ const sheen=new Float32Array(5*MAX);   // per car: roughness, metalness, clearcoat, reflection, specular
  const painted=new Array(MAX).fill(null);
  const position=new T.Vector3(),quaternion=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ'),unit=new T.Vector3(1,1,1);
  const frustum=new T.Frustum(),viewProjection=new T.Matrix4(),sphere=new T.Sphere(),temp=new T.Matrix4(),point=new T.Vector3(),axis=new T.Vector3();
@@ -114,6 +117,8 @@ export function rivalCars({scene,exterior,quality,T}){
    mesh.name='Rival cars '+LEVELS[l].name;
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3*MAX),3).setUsage(T.DynamicDrawUsage);
+   g.setAttribute('paintFinish',new T.InstancedBufferAttribute(new Float32Array(4*MAX),4).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('paintSpec',new T.InstancedBufferAttribute(new Float32Array(MAX),1).setUsage(T.DynamicDrawUsage));
    mesh.count=0;mesh.visible=false;
    // The far level is the shadow caster itself: on Medium and up its coarse
    // cascade would shade the drawn body, so it takes no sun shadow (past 70 m).
@@ -208,7 +213,10 @@ export function rivalCars({scene,exterior,quality,T}){
    position.set(c.x,c.z+.012,c.y);
    euler.set(c.roll||0,-c.yaw,c.pitch||0,'YXZ');
    matrices[i].compose(position,quaternion.setFromEuler(euler),unit);
-   if(painted[i]!==c.color){paint[i].set(c.color);painted[i]=c.color;}
+   if(painted[i]!==c.paint){
+    const v=paintFinish(c.paint);
+    paint[i].copy(v.color);sheen.set([v.rough,v.metal,v.coat,v.env,v.spec],5*i);painted[i]=c.paint;
+   }
    distance[i]=d;
    const was=level[i];
    let l=d<NEAR*(was===0?KEEP:1)?0:d<midRange*(was===1||was===0?KEEP:1)?1:2;
@@ -266,6 +274,8 @@ export function rivalCars({scene,exterior,quality,T}){
     const mesh=meshes[l],k=mesh.count++;
     m.toArray(mesh.instanceMatrix.array,16*k);
     paint[i].toArray(mesh.instanceColor.array,3*k);
+    mesh.geometry.attributes.paintFinish.array.set(sheen.subarray(5*i,5*i+4),4*k);
+    mesh.geometry.attributes.paintSpec.array[k]=sheen[5*i+4];
     const rig=mesh.geometry.attributes.rig.array;
     rig[4*k]=c.spin||0;rig[4*k+1]=c.steer||0;rig[4*k+2]=c.brake?1:0;rig[4*k+3]=c.lights?1:0;
     if(l===0)near++;else if(l===1)mid++;else far++;
@@ -293,7 +303,7 @@ export function rivalCars({scene,exterior,quality,T}){
    const mesh=meshes[l];
    mesh.visible=mesh.count>0;
    if(!mesh.count)continue;
-   touch(mesh.instanceMatrix);touch(mesh.instanceColor);touch(mesh.geometry.attributes.rig);
+   touch(mesh.instanceMatrix);touch(mesh.instanceColor);touch(mesh.geometry.attributes.paintFinish);touch(mesh.geometry.attributes.paintSpec);touch(mesh.geometry.attributes.rig);
    bound(mesh,2.9);
   }
   shade.visible=shade.count>0;
@@ -575,8 +585,9 @@ function bodyMaterial(T,uniforms){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=`attribute vec3 tint;attribute vec4 finish;attribute vec4 tag;attribute vec4 rig;
+attribute vec4 paintFinish;attribute float paintSpec;
 uniform vec3 rivalHubs[4];uniform float rivalLamps[6];
-flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;
+flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rSpec;
 `+shader.vertexShader
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
   mat3 rTurn=mat3(1.);vec3 rHub=vec3(0.);
@@ -596,22 +607,28 @@ flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;
   #else
    rColor=tint;
   #endif
-  rFinish=finish;
+  // The paint: the per-car finish of its BMW paint; everything else its own.
+  bool rPaint=tag.x>.5;
+  rFinish=rPaint?paintFinish:finish;
+  rSpec=rPaint?paintSpec:1.;
   int rLamp=int(tag.z+.5);
   float brake=rig.z,lit=rig.w;
   rEmit=vec3(0.);
   if(rLamp==1)rEmit=vec3(1.,.012,.018)*(mix(rivalLamps[1],rivalLamps[0],lit)+brake*rivalLamps[2]);
   else if(rLamp==2)rEmit=vec3(1.,.01,.008)*brake*rivalLamps[5];
   else if(rLamp==3)rEmit=vec3(.9,.95,1.)*mix(rivalLamps[4],rivalLamps[3],lit);`);
-  shader.fragmentShader='flat in vec4 rFinish;flat in vec3 rColor;flat in vec3 rEmit;\n'+shader.fragmentShader
+  shader.fragmentShader='flat in vec4 rFinish;flat in vec3 rColor;flat in vec3 rEmit;flat in float rSpec;\n'+shader.fragmentShader
    .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb=rColor;')
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance=rEmit;')
    .replace('#include <envmap_physical_pars_fragment>',T.ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapIntensity','(envMapIntensity*rFinish.w)'))
    .replace('#include <lights_physical_fragment>',`roughnessFactor=rFinish.x;metalnessFactor=rFinish.y;
   #include <lights_physical_fragment>
+  // Specular intensity per paint (car-look.js specularIntensity), at the default IOR.
+  material.specularColor=mix(vec3(.04*rSpec),diffuseColor.rgb,metalnessFactor);
+  material.specularF90=mix(rSpec,1.,metalnessFactor);
   material.clearcoat=rFinish.z;`);
  };
- m.customProgramCacheKey=()=>'rival-cars-1';
+ m.customProgramCacheKey=()=>'rival-cars-2';
  return m;
 }
 

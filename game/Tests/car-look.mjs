@@ -6,7 +6,8 @@ import * as T from 'three';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder} from 'meshoptimizer';
-import {caliperMask,carLook,PAINTS,FINISHES,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,DEFAULT_LOOK} from '../Tools/car-look.js';
+import {caliperMask,carLook,PAINTS,FINISHES,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,DEFAULT_LOOK,paintFinish,paintRoom,roomLooks,wireLook} from '../Tools/car-look.js';
+import {ROOM_PAINTS,GRID,Z4_PAINTS} from '../Tools/z4-paints.js';
 
 await MeshoptDecoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
@@ -80,4 +81,36 @@ assert.ok(made.length>=2);
 assert.equal(mounted.id,'gold-bronze');
 assert.equal(other.id,'reflex-silver');
 assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='gold').color.r)<1e-6,'player keeps gold');
-console.log('car look: calipers, programs, wheels, tint, plate and rivals ok');
+// One paint pipeline: a paint id gives the same material on the player's car,
+// on a room car (paintRoom on its own physical material), on the player's car
+// driving that paint as a room's fallback, and on the instanced AI grid
+// (Tools/rival-cars.js draws paintFinish per car).
+const fields=m=>[...m.color.toArray(),m.metalness,m.roughness,m.clearcoat,m.clearcoatRoughness,m.specularIntensity,m.envMapIntensity].map(v=>+v.toFixed(5));
+for(const p of PAINTS){
+ style.apply({...DEFAULT_LOOK,paint:p.id});
+ const mine=fields(paint);
+ assert.equal(paint.userData.paint,p.id);
+ const v=paintFinish(p.id);
+ assert.deepEqual([...v.color.toArray(),v.metal,v.rough,v.coat,v.coatRough,v.spec,v.env].map(x=>+x.toFixed(5)),mine,p.id+' instanced values');
+ const [entry]=roomLooks([{id:'a',paint:0,look:wireLook({paint:p.id})}],ROOM_PAINTS).values();
+ const room=new T.MeshPhysicalMaterial();paintRoom(room,entry);
+ assert.deepEqual(fields(room),mine,p.id+' room car');assert.equal(room.userData.paint,p.id);
+ style.apply({...DEFAULT_LOOK});style.room({...entry,own:false});
+ assert.deepEqual(fields(paint),mine,p.id+' as a room fallback on the player\'s car');
+ style.room(null);
+ // Metallic and frozen read as such: a metal base under gloss, or no gloss at all.
+ if(p.finish==='frozen')assert.ok(v.coat<.01&&v.rough>.5,p.id);
+ else assert.ok(v.coat===1,p.id);
+}
+// Drivers with no look and duplicates drive ROOM_PAINTS paints, in their own finish.
+{
+ const r=roomLooks([{id:'a',paint:3},{id:'b',paint:1,look:wireLook({paint:'portimao-blue'})},{id:'c',paint:6,look:wireLook({paint:'portimao-blue'})}],ROOM_PAINTS);
+ for(const [id,e] of r){
+  assert.ok(Z4_PAINTS.some(p=>p.id===e.paint&&p.hex===e.swatch),id+' palette paint');
+  const m=new T.MeshPhysicalMaterial();paintRoom(m,e);
+  assert.deepEqual(fields(m),(style.apply({...DEFAULT_LOOK,paint:e.paint}),fields(paint)),id+' same as the garage car');
+ }
+ assert.equal(r.get('a').paint,ROOM_PAINTS[3].id);assert.equal(r.get('c').paint,ROOM_PAINTS[6].id);
+}
+assert.ok(GRID.every(p=>Z4_PAINTS.includes(p))&&ROOM_PAINTS.every(p=>Z4_PAINTS.includes(p)));
+console.log('car look: calipers, programs, wheels, tint, plate and rivals ok; one paint pipeline');

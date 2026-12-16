@@ -159,7 +159,7 @@ async function unit(){
  const camera=new T.PerspectiveCamera(56,16/9,.1,8000);
  camera.position.set(-6,1.8,0);camera.lookAt(10,.7,0);camera.updateMatrixWorld();
  // Cars straight ahead of the camera, 6 m to 706 m from it.
- const place=list=>{fleet.hide();list.forEach((x,i)=>Object.assign(fleet.cars[i],{visible:true,x,y:0,z:0,yaw:0,pitch:0,roll:0,brake:i%2===1,color:0x2386ff,lights:true}));};
+ const place=list=>{fleet.hide();list.forEach((x,i)=>Object.assign(fleet.cars[i],{visible:true,x,y:0,z:0,yaw:0,pitch:0,roll:0,brake:i%2===1,paint:'portimao-blue',lights:true}));};
  const field=[0,4,9,30,60,100,200,400,700];
  for(const [tier,expect] of [['high',{near:2,mid:3,far:3,shown:8}],['low',{near:1,mid:4,far:2,shown:7}],['potato',{near:0,mid:2,far:5,shown:7}]]){
   quality.tier=tier;

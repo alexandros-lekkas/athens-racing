@@ -1,9 +1,9 @@
-import {PAINTS,PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
+import {PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
 import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
 import {roomShow} from './room-show.js';
-import {roomLooks,paintRoom,wireLook} from './car-look.js';
+import {roomLooks,paintRoom,wireLook,cleanLook} from './car-look.js';
 import {ROOM_PAINTS} from './z4-paints.js';
 import {rude} from './leaderboard/worker.js';
 import {uiIcon} from './ui-icons.js';
@@ -174,7 +174,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const cars=new Map(),tracks=remoteCars();
   const checks=course?roomChecks({start:course.start,finish:course.finish}):null;
   // Spectating, the podium, reactions and the horn (Tools/room-show.js).
-  const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render(),swatch:p=>p?lookOf(p).swatch:ROOM_PAINTS[0]});
+  const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render(),swatch:p=>p?lookOf(p).swatch:ROOM_PAINTS[0].hex});
   // Room clock at the last drawn frame, advanced per physics step for contact.
   // carHits (debug): car hits this car took, seen here or reported by the other browser.
   let clock=0,carHits=0;
@@ -218,17 +218,23 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const body=new Set(),trim=new Map();
   // Each driver's car by id: their own look, or the host's distinct paint (Tools/car-look.js roomLooks).
   let looks=new Map();
-  const lookOf=p=>looks.get(p.id)??{look:null,swatch:ROOM_PAINTS[p.paint],own:false};
+  // Before the roster is read: the room paint of the driver's slot, in its own finish.
+  const lookOf=p=>looks.get(p.id)??fallback(p);
+  const fallback=p=>{const paint=(ROOM_PAINTS[p.paint]??ROOM_PAINTS[0]);return {look:cleanLook({paint:paint.id}),paint:paint.id,swatch:paint.hex,own:false};};
   const signature=p=>{const e=lookOf(p);return e.swatch+(e.own?'':'r')+JSON.stringify(e.look);};
   exterior.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=false;
     for(const m of [o.material].flat())if(m.name==='Z4_CarbonBlack')body.add(m);
   });
+  // The body's own probe reflection, for every rival's paint.
+  const probe=[...body][0]?.envMap??null;
   function rival(player){
     const car=exterior.clone(true),entry=lookOf(player);
-    const paint=new T.MeshStandardMaterial({color:ROOM_PAINTS[player.paint],roughness:.32,metalness:.12});
-    if(entry.look)paintRoom(paint,entry);
+    // The same physical paint as the player's car (Tools/car-look.js paintRoom):
+    // the driver's BMW paint in its own finish, clearcoat and probe reflection.
+    const paint=new T.MeshPhysicalMaterial({name:'Room paint',envMap:probe});
+    paintRoom(paint,entry);
     function material(source){
       if(body.has(source))return paint;
       if(!trim.has(source))trim.set(source,source.clone());
@@ -250,7 +256,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       if(on===pale)return;pale=on;
       for(const [mesh,mat] of meshes)mesh.material=on?(Array.isArray(mat)?mat.map(()=>ghost):ghost):mat;
     };
-    const made=style&&entry.look?style.dress(car,entry.look):[];
+    const made=style?style.dress(car,entry.look):[];
     const wheels=car.children.filter(o=>o.name.startsWith('Wheel_'));
     return {car,paint,fade,wheels,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
   }

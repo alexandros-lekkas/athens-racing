@@ -1069,11 +1069,11 @@ async function play(){
   get count(){return {state:trial.state,remaining:trial.remaining,open:grid.open,phase:grid.phase,waited:Math.round(grid.waited),rehearsed:rehearsal.done};},
   trace(){const c=camera,q=c.quaternion,p=lastPose??drive.pose();return [c.position.x,c.position.y,c.position.z,q.x,q.y,q.z,q.w,c.fov,car.position.y,p.bodyPitch,p.pitch+p.groundPitch,p.axleUp,p.speed,mode,intro.active?1:0,car.position.x,car.position.z];}};
  {
-  // The body colour as drawn (black, a room's paint, or the garage's).
+  // The BMW paint as drawn (the garage's, or a room's), by id (Tools/car-look.js setPaint).
   let paint=null;
   shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
   stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),ghosts:ghost,mode:v=>v==null?mode:(mode=v),
-   paint:()=>paint?'#'+paint.color.getHexString():'',light:()=>scene.userData.daylight,
+   paint:()=>paint?.userData.paint??'',light:()=>scene.userData.daylight,
    jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}},
    // Photo mode: the renderer, and one frame drawn at another size (the PNG), then the screen's size again.
    studio:{renderer,scene,camera,get film(){return film;},light:name=>trial.game.light(name),lightName:()=>scene.userData.daylight,
@@ -1589,13 +1589,13 @@ async function play(){
  if(road.userData.relief?.ready)Promise.resolve(road.userData.relief.ready).then(()=>quality.world?.adopt?.(),()=>{});
  // rivals lane: debug fleet. #rivalcars=N parks N rival Z4s in two columns ahead of the grid (Tests/rival-cars.mjs).
  let debugFleet=null;
- if(params.has('rivalcars'))Promise.all([import('./rival-cars.js'),import('./z4-paints.js')]).then(async([{rivalCars},{GRID,paintHex}])=>{
+ if(params.has('rivalcars'))Promise.all([import('./rival-cars.js'),import('./z4-paints.js')]).then(async([{rivalCars},{GRID}])=>{
   const fleet=rivalCars({scene,exterior,quality,T}),n=Math.min(fleet.max,Number(params.get('rivalcars'))||0);
   await fleet.ready;
   for(let i=0;i<n;i++){
    const s=course.start+12+8*(i>>1),u=drive.laneAt(s)-(i&1?3.5:0),f=drive.at(s),c=drive.axleChord(s);
    Object.assign(fleet.cars[i],{visible:true,x:f.x-Math.sin(f.yaw)*u,y:f.y+Math.cos(f.yaw)*u,z:c.z,yaw:f.yaw,pitch:c.pitch,roll:0,
-    steer:i?0:.3,spin:0,brake:i%2===1,color:paintHex(GRID[i%GRID.length])});
+    steer:i?0:.3,spin:0,brake:i%2===1,paint:GRID[i%GRID.length].id});
   }
   debugFleet=fleet;
   if(window.__debug)window.__fleet=fleet;

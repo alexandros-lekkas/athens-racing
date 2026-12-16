@@ -28,7 +28,6 @@ export const Z4_PAINTS=[
 // white, navy). The player keeps their own paint.
 export const GRID=['san-francisco-red','portimao-blue','thundernight','skyscraper-grey','glacier-silver','mineral-white','mediterranean-blue']
  .map(id=>Z4_PAINTS.find(p=>p.id===id));
-export const paintHex=paint=>parseInt(paint.hex.slice(1),16);
 // Rim finishes BMW offers on its light-alloy wheels.
 export const Z4_WHEELS=[
  {id:'ferric-grey',name:'Ferric Grey',rgb:[.16,.15,.14],metal:.55,rough:.4,hex:'#6f6c68'},
@@ -50,7 +49,7 @@ export const Z4_CALIPERS=[
 // Eight paints for a room's distinct cars (Tools/peer-room.js slots 0-7):
 // as far apart as the palette allows, in the order slots are handed out.
 export const ROOM_PAINTS=['san-francisco-red','portimao-blue','alpine-white','frozen-deep-green','thundernight','glacier-silver','black-sapphire','misano-blue']
- .map(id=>Z4_PAINTS.find(p=>p.id===id).hex);
+ .map(id=>Z4_PAINTS.find(p=>p.id===id));
 // G29 wheel castings. Keep the stock id and the Garage's earned custom
 // finishes on the original car. The other castings use factory pairings.
 export const Z4_WHEEL_DESIGNS=[

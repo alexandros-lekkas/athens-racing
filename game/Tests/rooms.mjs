@@ -3,7 +3,8 @@ import {signal,QUIET,GONE} from '../Tools/leaderboard/rooms.js';
 import {relayServers} from '../Tools/leaderboard/relay.js';
 import {roomChecks} from '../Tools/room-checks.js';
 import worker from '../Tools/leaderboard/worker.js';
-import {PAINTS,choosePaint,PeerRoom,nickname,codeOK} from '../Tools/peer-room.js';
+import {SLOTS,choosePaint,PeerRoom,nickname,codeOK} from '../Tools/peer-room.js';
+import {ROOM_PAINTS} from '../Tools/z4-paints.js';
 const sockets=[];
 let pings=new Map();
 function connection(){
@@ -103,10 +104,11 @@ console.log('PASS directory privacy, signaling, validation, ready, countdown, mo
 const drivers=[];
 for(let i=0;i<8;i++){
   const paint=choosePaint(drivers);
-  assert(PAINTS[paint]);
+  assert(Number.isInteger(paint)&&paint>=0&&paint<SLOTS&&ROOM_PAINTS[paint].id);
   drivers.push({paint});
 }
-assert.equal(new Set(drivers.map(p=>PAINTS[p.paint])).size,8);
+assert.equal(SLOTS,8);
+assert.equal(new Set(drivers.map(p=>ROOM_PAINTS[p.paint].id)).size,8);
 const departed=drivers.splice(3,1)[0];
 assert.equal(choosePaint(drivers,departed.paint),departed.paint);
 console.log('PASS eight distinct Z4 paints and returning driver');
