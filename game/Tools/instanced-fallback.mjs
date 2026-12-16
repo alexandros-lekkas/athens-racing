@@ -17,6 +17,24 @@ export function adaptRenderer(source){
  once(draw,`if ( object._multiDrawInstances !== null ) {
          renderer.renderInstances( starts[ i ] / bytesPerElement, counts[ i ], object._multiDrawInstances[ i ] );
        } else { ${draw} }`);
+ // Three r170 flattens every vec4 array on every material change. A
+ // PureArrayUniform belongs to one linked program, so its last upload
+ // survives program switches. Unmarked arrays retain Three's behaviour
+ // and invalidate the previous value (e.g. the mirror's outputOnly).
+ const setter='function setValueV4fArray( gl, v ) {';
+ once('this.info.render.frame ++;', 'this.info.render.frame ++; sharedPass ++;');
+ once(setter,`let sharedPass = 0;
+${setter}
+ const block = v[0]?.sharedVec4;
+ if ( block ) {
+  block.refresh( sharedPass );
+  if ( this.block === block && this.version === block.version ) return;
+  gl.uniform4fv( this.addr, block.values, 0, this.size * 4 );
+  this.block = block;
+  this.version = block.version;
+  return;
+ }
+ this.block = null;`);
  return source;
 }
 

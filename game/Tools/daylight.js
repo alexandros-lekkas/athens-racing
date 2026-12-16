@@ -1,3 +1,4 @@
+import {shareVec4} from './shared-vec4.js';
 import * as T from 'three';
 import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
 import {weatherLight} from './weather.js';
@@ -66,6 +67,8 @@ const order = ['sunrise','day','golden','dusk','night'];
 //  air[3] = white balance of the sky probe's diffuse light, and how much of
 //  its colour is kept (0 grey, 1 as captured)
 const air = [new T.Vector4(), new T.Vector4(), new T.Vector4(1,0,0,0), new T.Vector4(1,1,1,1)];
+shareVec4(air);
+shareVec4(night);
 
 // Rename the sky's atmosphere functions and uniforms into this block, so the
 // land fades through exactly the air the sky and sea are drawn with.
