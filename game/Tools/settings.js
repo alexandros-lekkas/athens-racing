@@ -54,7 +54,7 @@ export const SETTINGS = [
   // Feel lane assists (Tools/driving-aids.js). Automatic braking keeps a run off the board.
   // The racing line drawn on the road (Tools/racing-line-a.js), off by default.
   {id:'line', label:'Racing line', page:'driving', values:['off','on'], names:{off:'Off',on:'On'},
-    about:'The line through each bend drawn on the road: green to keep your speed, amber then red where to brake. Runs post with a mark.'},
+    about:'The line through each bend drawn on the road: blue to keep your speed, amber then red where to brake. Runs post with a mark.'},
   {id:'autobrake', label:'Auto brake', page:'driving', values:[false,true], format:v=>v?'On':'Off',
     about:'Brakes for you before each bend. Runs with it are not posted.'},
   {id:'steerhelp', label:'Steering help', page:'driving', values:[false,true], format:v=>v?'On':'Off',

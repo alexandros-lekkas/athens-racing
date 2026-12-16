@@ -27,7 +27,7 @@ if(process.argv.includes('--unit')){
   const st=stationAt(100,{line,drive,envelope:env},new Float32Array(10));
   assert.ok(Math.abs(st[8])<1e-6&&Math.abs(st[9]-1)<1e-6,'across the line: unit, towards the left edge');
   assert.ok(Math.abs(st[1]-(5+.035))<1e-4&&st[1]===st[4],'on the route height plus the lift, level across');
-  assert.ok(Math.abs((st[2]+st[5])/2-1.5)<1e-4&&Math.abs(Math.abs(st[2]-st[5])-.8)<1e-4,'0.8 m wide around the line');
+  assert.ok(Math.abs((st[2]+st[5])/2-1.5)<1e-4&&Math.abs(Math.abs(st[2]-st[5])-1.1)<1e-4,'1.1 m wide around the line');
 
   const scene=new T.Scene(),settings={line:'on'};
   const view=racingLineView(scene,{drive,settings,aids:{line}});
@@ -67,7 +67,7 @@ if(process.argv.includes('--unit')){
   view.update({s:450,speed:30},1/60,'running');
   assert.equal(u.lineS.value,450);assert.equal(u.lineSpeed.value,30);assert.equal(u.lineFar.value,200);
   const samples=view.debug.sample([20,100,140,170]);
-  assert.ok(samples[0].heat<.1,'green well before the bend');
+  assert.ok(samples[0].heat<.1,'blue well before the bend');
   assert.ok(samples.slice(1).some(x=>x.heat>.5),'red into the bend: '+samples.map(x=>x.heat.toFixed(2)));
   assert.ok(view.debug.brakeFrom>40&&view.debug.brakeFrom<150,'braking from '+view.debug.brakeFrom+' m');
   // Slow, there is nothing to brake for until much later.
@@ -94,10 +94,10 @@ if(process.argv.includes('--unit')){
 const {launch,openGame,ready,drive}=await import('./racing-line-page.mjs');
 const browser=await launch();
 const errors=[];
-// Paint classes: the line's green, amber or red over grey asphalt.
-const green=([r,g,b])=>g-r>14&&g-b>4;
+// Paint classes: the line's blue, amber or red over grey asphalt.
+const blue=([r,g,b])=>b-r>30&&b-g>4;
 const warm=([r,g,b])=>r-b>40&&r-g>12;
-const paint=c=>green(c)||warm(c);
+const paint=c=>blue(c)||warm(c);
 
 // Day, no line saved: the test switches it on in the menu.
 const {page}=await openGame(browser,{store:{'vouliagmeni.settings.v1':{light:'day'}},hash:'&chase',errors});

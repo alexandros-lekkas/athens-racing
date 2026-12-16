@@ -1,17 +1,17 @@
 // The racing line drawn on the road (Settings › Driving › Racing line, off by
 // default): one painted ribbon along Tools/assists.js racingLine,
 // from just ahead of the car to 150-250 m ahead (further the faster the car
-// goes), where it fades out. 0.8 m wide by the car, widening to 2.4 m far
-// off so it stays a band, not a hairline.
+// goes), where it fades out. 1.1 m wide by the car, widening to 2.6 m by
+// 70 m so it shows either side of the car in chase and stays a band far off.
 //
 // Colour, worked out per vertex in the shader from the car's speed:
-//  - green where the car can carry its speed (flat out or holding it);
+//  - blue where the car can carry its speed (flat out or holding it);
 //  - amber where it is within a few m/s of having to brake;
 //  - red over the stretch where, at its current speed, it has to brake: the
 //    speed it must have there (the line's racing pace, reached from behind at
 //    a comfortable COMFORT m/s²) is below the car's and still falling towards
 //    the apex. Brake well and the red stays just ahead of the nose; brake late
-//    and it starts under it. Mid-corner and on the exit it is green again.
+//    and it starts under it. Mid-corner and on the exit it is blue again.
 // Semi-transparent with soft edges, so the road's own markings show through.
 // Unlit, dimmed at dusk and night so it reads as paint, not a glow.
 //
@@ -37,15 +37,16 @@ import * as T from 'three';
 const STEP=2;               // m between stations
 const MAX=192;              // ring slots: 382 m, from ~110 m behind the car to AHEAD
 const AHEAD=262;            // m kept ahead of the car (the longest drawn line is 250 m)
-const HALF=.4;              // half width near the car, m
-const WIDEN=3;            // width at 150 m ahead, against near (keeps it legible far off)
+const HALF=.55;             // half width near the car, m
+const WIDEN=2.4;            // width from 70 m ahead on, against near: it shows either side of the car in chase
 const LIFT=.035;            // above the route height, m (the drawn bed is at +0..1 cm)
 const NEAR=2,FADE_IN=10;    // m ahead of the car: begins, fully drawn
 const COMFORT=8;            // m/s² a driver brakes at without drama
 const GONE=-1e6;            // station outside the line: never drawn
-// Restrained paint: green, amber, red (sRGB), and how much each covers the road.
-const FLAT=0x5fc48e,AMBER=0xf08a2e,RED=0xe0473a;   // amber leans orange: never the yellow of road paint
-const OPACITY={flat:.7,amber:.84,red:.92};
+// Paint: sky blue (apart from grey asphalt and green verges), amber, red
+// (sRGB), and how much each covers the road.
+const FLAT=0x3eb4ee,AMBER=0xf08a2e,RED=0xe0473a;   // amber leans orange: never the yellow of road paint
+const OPACITY={flat:.8,amber:.86,red:.92};
 // Brightness by time of day (fraction of the day paint), so the line stays
 // paint on a dark road rather than a lamp.
 const LEVEL={day:1,golden:.9,dusk:.68,night:.56};
@@ -71,7 +72,7 @@ void main(){
   vPaint=vec4(colour,alpha);
   vSide=station.w;
   // Wider with distance, so it stays a band rather than a hairline far off.
-  float grow=${HALF.toFixed(2)}*(${WIDEN.toFixed(2)}-1.)*smoothstep(10.,150.,d)*station.w;
+  float grow=${HALF.toFixed(2)}*(${WIDEN.toFixed(2)}-1.)*clamp((d-4.)/66.,0.,1.)*station.w;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(across.x,0.,across.y)*grow,1.);
 }`;
 const fragmentShader=`
