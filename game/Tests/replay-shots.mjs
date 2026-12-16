@@ -10,7 +10,8 @@ import {mkdirSync} from 'node:fs';
 const out=process.argv[2]||'.scratch/replay-shots',page=process.argv[3]||'dist/index.html';
 mkdirSync(out,{recursive:true});
 const url='file://'+process.cwd()+'/'+page;
-const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+// On the Windows PC, ANGLE's GL backend compiles in parallel (D3D11 stalls for seconds a frame); SwiftShader elsewhere.
+const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const harness=()=>{
   let fn,n=0;window.requestAnimationFrame=f=>{fn=f;return 1};
   window.ok=()=>Boolean(fn&&document.body.dataset.ready==='1');
