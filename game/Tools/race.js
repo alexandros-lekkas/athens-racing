@@ -54,6 +54,7 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
   }
   drive.startS = course.start - 4 - ROW * rows - ROW / 2;
   drive.startOffset = drive.laneAt(drive.startS);
+  drive.reset(); // onto the race grid now: the title already placed it on the solo grid
 
   function place(d, {s, offset}){
     d.resetMotion();
