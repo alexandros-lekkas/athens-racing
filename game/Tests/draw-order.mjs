@@ -76,3 +76,23 @@ target=null;
 const depth=new T.MeshDepthMaterial({name:'shadow'});
 assert.deepEqual(draw(camera,leaf,depth),['shadow']);
 console.log('PASS draw ranks, camera-ordered car parts, wheels hidden from the seat, depth-first vegetation');
+
+// Parked contact patches return after a mirror pass without uploading
+// the same transforms again. Movement and LOD changes still refresh them.
+const {plantProps}=await import('../Tools/props.js');
+const lot=plantProps(new T.Group(),[{model:'scooter',x:0,y:0,z:0},{model:'scooter',x:2000,y:0,z:0}]);
+const patches=lot.getObjectByName('Parked contact');
+const renderLot=(x,offscreen=false)=>{
+ camera.position.set(x,0,0);camera.updateMatrixWorld();
+ lot.update(camera);
+ patches.onBeforeRender({getRenderTarget:()=>offscreen?{}:null});
+ return [patches.count,patches.instanceMatrix.version,patches.instanceMatrix.array[12]];
+};
+assert.deepEqual(renderLot(0),[1,1,0]);
+assert.deepEqual(renderLot(0,true),[0,1,0]);
+assert.deepEqual(renderLot(0),[1,1,0]);
+lot.near.setMatrixAt(0,new T.Matrix4().makeTranslation(2,0,0));
+assert.deepEqual(renderLot(0),[1,2,2]);
+assert.deepEqual(renderLot(1000),[0,2,2]);
+assert.deepEqual(renderLot(2000),[1,3,2000]);
+console.log('PASS parked contact uploads follow lot membership and moved vehicles');

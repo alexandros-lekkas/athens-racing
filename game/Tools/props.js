@@ -1190,7 +1190,7 @@ class PropsLOD extends T.Object3D{
   constructor(){
     super();this.name='Props';this.isLOD=true;this.autoUpdate=true;this.userData.ownShading=true;
     this.geometry=new T.BufferGeometry();this.geometry.setAttribute('position',new T.Float32BufferAttribute([],3));
-    this.chunks=[];this.last=new T.Vector3(Infinity,0,0);
+    this.chunks=[];this.last=new T.Vector3(Infinity,0,0);this.nearRevision=0;
   }
   update(camera){
     const c=_eye.setFromMatrixPosition(camera.matrixWorld);
@@ -1203,6 +1203,7 @@ class PropsLOD extends T.Object3D{
       const d=Math.hypot(dx,dz);
       const state=d<k.bands.near?1:d<k.bands.far?2:0;
       if(state===k.state)continue;
+      if(state===1||k.state===1)this.nearRevision++;
       k.state=state;
       for(const [mesh,ids,on] of [[this.near,k.near,1],[this.far,k.far,2]])
         for(const id of ids)mesh.setVisibleAt(id,state===on);
@@ -1249,14 +1250,20 @@ function contactPatches(lod){
   const patches=new T.InstancedMesh(plane,mat,entries.length);
   patches.name='Parked contact';patches.frustumCulled=false;patches.userData.ownShading=true;
   const m=new T.Matrix4();
+  let revision=-1,matrices=-1,count=0;
   patches.onBeforeRender=renderer=>{
     // The small mirror targets and cubemap do not resolve tyre patches.
     if(renderer.getRenderTarget()){patches.count=0;return;}
+    // PropsLOD owns near membership. Three bumps the matrix texture's
+    // version for every setMatrixAt, including collisions and restarts.
+    const version=lod.near._matricesTexture.version;
+    if(revision===lod.nearRevision&&matrices===version){patches.count=count;return;}
+    revision=lod.nearRevision;matrices=version;
     let n=0;
     for(const [id,scale] of entries)if(lod.near.getVisibleAt(id)){
       lod.near.getMatrixAt(id,m);patches.setMatrixAt(n++,m.scale(scale));
     }
-    patches.count=n;
+    patches.count=count=n;
     if(n){patches.instanceMatrix.clearUpdateRanges();patches.instanceMatrix.addUpdateRange(0,n*16);patches.instanceMatrix.needsUpdate=true;}
   };
   lod.add(patches);
