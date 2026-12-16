@@ -156,7 +156,8 @@ const SCENES={
     for(let i=0;i<7;i++)await g.btn(13);
     await g.shot('pad-focus');await g.btn(0);await g.shot('pad-controls');await g.btn(1);await g.shot('pad-back');
     await g.context.close();
-    const t=await open('pages-phone',{width:390,height:844,touch:true});
+    // Landscape: a portrait phone gets the turn-your-phone sheet (Tools/touch-orient.js).
+    const t=await open('pages-phone',{width:844,height:390,touch:true});
     await t.page.tap('#trial-open');await t.shot('main');
     await t.page.tap('[data-page=controls]');await t.shot('controls');
     await t.context.close();
