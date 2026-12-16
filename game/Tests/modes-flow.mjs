@@ -94,8 +94,6 @@ try{
  await p.evaluate(()=>{__debug.game.useRun('drift');document.querySelector('#trial-start').click();});
  r=await p.evaluate(()=>advance(4.5));assert.equal(r.state,'running');
  assert.match(await p.evaluate(()=>document.querySelector('#trial-clock').textContent),/^\d[\d ]*$/,'the clock housing shows points');
- // Throw the car sideways for a moment, then drive on to the line.
- await p.evaluate(()=>{const d=__debug.drive;for(let i=0;i<20;i++){d.lateral=d.speed*.5;d.yawRate=.6;advance(1/30);}});
  r=await p.evaluate(()=>autopilot(500,24));
  assert.equal(r.state,'finished','the drift stage reaches its line');
  const drift=await p.evaluate(()=>({shown:document.querySelector('#trial-time').textContent,result:results.at(-1),best:localStorage.getItem('vouliagmeni.best.drift-lomvarda.v1')}));

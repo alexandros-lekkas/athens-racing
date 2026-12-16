@@ -477,7 +477,8 @@ try{
  // menu keeps it chosen until the full course is picked again.
  for(const n of [1,2,3,4]){
   await keys('ArrowUp','ArrowUp','Enter',...Array(n).fill('ArrowDown'),'Enter');
-  assert.equal((await step(.2)).lights,'1');
+  // Chosen on the mode screen, a stage starts with the full count, like Start.
+  assert.equal((await step(.2)).lights,'3');
   const clock=(await step(1)).clock;
   if(n>1)assert.equal(clock,'0:00.000','a rolling stage times from its line');
   await keys('r');
