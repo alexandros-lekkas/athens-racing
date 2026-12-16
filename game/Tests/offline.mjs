@@ -47,6 +47,8 @@ try{
   localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({...JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')||'{}'),light:'dusk'}));});
  // 2. Offline: the saved page and files, a run that starts and drives.
  await context.setOffline(true);
+ // about:blank first: a goto that changes only the hash would not load the page again.
+ await page.goto('about:blank');
  const t0=Date.now();
  await page.goto(base+'/play'+hash.replace('swdelay=500','swdelay=99999'));
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
@@ -88,6 +90,7 @@ try{
  errors.splice(quiet); // the broken page itself fails without its app
  fs.writeFileSync(page_,original);
  await context.setOffline(true);
+ await page.goto('about:blank');
  await page.goto(base+'/play'+hash.replace('swdelay=500','swdelay=99999'));
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
  assert.equal(await page.evaluate(()=>document.querySelector('meta[name=release-check]')?.content),'new','offline, the last good build loads');
