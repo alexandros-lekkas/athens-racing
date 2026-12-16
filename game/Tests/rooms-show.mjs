@@ -107,7 +107,7 @@ try{
     // grid C may start right behind B's parked car and shove it up the road at the launch.
     // Whoever leads, A then switches to B (arrow key), so B's retirement below always has to move A on.
     if(p===A){
-      const first=await dbg(A,()=>document.querySelector('#peer-strap .nm').textContent);
+      const first=await A.waitForFunction(()=>document.querySelector('#peer-strap .nm').textContent,null,{timeout:10000}).then(h=>h.jsonValue());
       log('A first watches',first);
       if(first!=='Niki')await A.keyboard.press('ArrowRight');
       await A.waitForFunction(()=>document.querySelector('#peer-strap .nm').textContent==='Niki',null,{timeout:10000});
