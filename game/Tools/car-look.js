@@ -8,7 +8,7 @@
 // colours on the body's existing blue part (no extra draw). A custom plate is
 // one extra draw of four triangles, none while the plate is the model's own.
 import * as T from 'three';
-import {Z4_PAINTS,Z4_WHEELS,Z4_CALIPERS,Z4_WHEEL_DESIGNS} from './z4-paints.js';
+import {Z4_PAINTS,Z4_WHEELS,Z4_CALIPERS,Z4_WHEEL_DESIGNS,RETIRED} from './z4-paints.js';
 export {Z4_WHEEL_DESIGNS};
 
 const lin=hex=>new T.Color(hex);   // sRGB hex to linear working colour
@@ -24,25 +24,23 @@ export const FINISHES=[
  {id:'matte',name:'Frozen'},
 ];
 const FINISH_OF={solid:'solid',metallic:'metallic',frozen:'matte'};
-// The Wheels strip shows one chip per casting and finish, free choices first.
+// The Wheels strip shows one chip per casting and finish, each casting's
+// first finish first. Names as BMW's price lists give them.
 export const WHEELS=Z4_WHEELS.map(w=>({...w,color:rgb(...w.rgb),swatch:w.hex}));
 export const WHEEL_OPTIONS=Z4_WHEEL_DESIGNS.flatMap(({id:design,name,finishes})=>
  finishes.map((id,index)=>{
   const finish=WHEELS.find(w=>w.id===id);
-  const custom=design==='standard'&&id!=='cerium-grey';
-  const detail=id==='bicolour'?'Jet Black Bicolour':custom||id==='jet-black'?finish.name:
+  const detail=id==='bicolour'?'Jet Black Bicolour':id==='jet-black'?finish.name:
    (id==='cerium-grey'?'Matt ':'')+finish.name+' Bicolour';
-  const label=custom?'19″ 800 M · '+(index?'Custom '+detail:'Original'):name+' · '+detail;
-  return {...finish,design,name:label,order:index};
+  return {...finish,design,name:name+' · '+detail,order:index};
  })).sort((a,b)=>a.order-b.order);
 const option=look=>WHEEL_OPTIONS.find(w=>w.design===look.design&&w.id===look.wheels);
 export const CALIPERS=Z4_CALIPERS.map(c=>({...c,color:rgb(...c.rgb),swatch:c.hex}));
-// Windscreen tint from outside. The driver's own view is unchanged (play.js
-// draws the glass at the same opacity from the seat whatever the tint).
+// Windscreen glass from outside: BMW's heat- and sun-protection glass, the
+// G29's only glazing (no tinted or privacy glass was offered). A list so
+// stored looks and the room wire keep their field.
 export const TINTS=[
  {id:'clear',name:'Clear',color:rgb(.027,.064,.08),opacity:.32},
- {id:'light',name:'Light',color:rgb(.014,.03,.04),opacity:.46},
- {id:'dark',name:'Dark',color:rgb(.005,.009,.013),opacity:.64},
 ];
 export const PARTS={paint:PAINTS,finish:FINISHES,wheels:WHEELS,calipers:CALIPERS,tint:TINTS};
 // Stripes painted by the body's own shader (no decal, no new program). Two
@@ -53,7 +51,7 @@ export const LIVERIES=[
  {id:'twin',name:'Twin stripes'},
  {id:'centre',name:'Centre stripe'},
 ];
-export const DEFAULT_LOOK=Object.freeze({paint:'black-sapphire',finish:'metallic',wheels:'ferric-grey',calipers:'blue',tint:'clear',plate:'',livery:'none',stripe:'alpine-white',pin:'san-francisco-red',design:'standard'});
+export const DEFAULT_LOOK=Object.freeze({paint:'black-sapphire',finish:'metallic',wheels:'cerium-grey',calipers:'blue',tint:'clear',plate:'',livery:'none',stripe:'alpine-white',pin:'san-francisco-red',design:'standard'});
 
 // ---- Number plate ---------------------------------------------------------------
 // Greek plates use only the letters Greek and Latin share. Accept Greek or
@@ -83,15 +81,20 @@ export function plateText(raw,rude=()=>false){
 // The plate as printed, in Greek letters (Latin storage keeps it portable).
 export const plateGreek=text=>[...text].map(c=>LATIN_TO_GREEK[c]??c).join('');
 
-// A look made safe: unknown parts fall back to the default, the plate to the model's.
+// A look made safe: unknown parts fall back to the default, the plate to the
+// model's. An option BMW never offered on the G29 (an older save, an older
+// client in a room) takes the nearest real one (Tools/z4-paints.js RETIRED).
 export function cleanLook(look,rude){
  const out={...DEFAULT_LOOK};
  if(!look||typeof look!=='object')return out;
- for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===look[key]))out[key]=look[key];
- if(LIVERIES.some(x=>x.id===look.livery))out.livery=look.livery;
  const design=Z4_WHEEL_DESIGNS.find(x=>x.id===look.design)??Z4_WHEEL_DESIGNS[0];
+ const swap=(map,id)=>map&&Object.hasOwn(map,id)?map[id]:id;
+ const real={...look,calipers:swap(RETIRED.calipers,look.calipers),tint:swap(RETIRED.tint,look.tint),
+  wheels:swap(RETIRED.wheels[design.id],look.wheels)};
+ for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===real[key]))out[key]=real[key];
+ if(LIVERIES.some(x=>x.id===look.livery))out.livery=look.livery;
  out.design=design.id;
- if(!design.finishes.includes(out.wheels))out.wheels=design.finishes[0];
+ if(!design.finishes.includes(real.wheels))out.wheels=design.finishes[0];
  for(const key of ['stripe','pin'])if(PAINTS.some(x=>x.id===look[key]))out[key]=look[key];
  out.plate=plateText(look.plate??'',rude)??'';
  // A BMW paint comes in its own finish.

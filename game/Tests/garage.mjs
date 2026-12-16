@@ -8,7 +8,9 @@ const PARTS={...CORE,livery:LIVERIES};
 import {rude} from '../Tools/leaderboard/worker.js';
 import {wireLook,readWire,roomLooks} from '../Tools/car-look.js';
 import {lookOK} from '../Tools/peer-room.js';
-import {ROOM_PAINTS as ROOM,Z4_PAINTS} from '../Tools/z4-paints.js';
+import {ROOM_PAINTS as ROOM,Z4_PAINTS,Z4_WHEELS,Z4_CALIPERS,Z4_WHEEL_DESIGNS} from '../Tools/z4-paints.js';
+import {TINTS} from '../Tools/car-look.js';
+const HEX=Object.fromEntries(Z4_PAINTS.map(p=>[p.id,p.hex]));
 
 const memory=(data={})=>{const m=new Map(Object.entries(data));return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),map:m};};
 globalThis.performance??={now:()=>Date.now()};
@@ -86,7 +88,7 @@ assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true
 // No storage at all still works.
 {const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);assert.equal(medalFor(300),'author');}
 // Rooms: the wire keeps part ids only; the host relays known short strings.
-assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1',livery:'side'}),{p:'san-francisco-red',f:'metallic',w:'ferric-grey',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'alpine-white',b:'san-francisco-red',d:'standard'});
+assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1',livery:'side'}),{p:'san-francisco-red',f:'metallic',w:'cerium-grey',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'alpine-white',b:'san-francisco-red',d:'standard'});
 assert.equal(readWire({l:'twin',a:'thundernight'}).livery,'twin');
 assert.deepEqual(lookOK({p:'thundernight',x:'evil',n:'A'.repeat(40),w:3}),{p:'thundernight'});
 assert.equal(lookOK('thundernight'),undefined);
@@ -99,8 +101,8 @@ assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'black-sapphire');as
  const players=[{id:'h',paint:2,look:wireLook({paint:'misano-blue'})},{id:'g',paint:5,look:wireLook({paint:'misano-blue',wheels:'gold-bronze'})},
   {id:'o',paint:1},{id:'c',paint:7,look:wireLook({paint:'san-francisco-red'})}];
  const r=roomLooks(players,ROOM,rude);
- assert.equal(r.get('h').own,true);assert.equal(r.get('h').swatch,'#1d3f8f');
- assert.equal(r.get('g').own,false);assert.equal(r.get('g').paint,ROOM[5].id);assert.equal(r.get('g').swatch,ROOM[5].hex);assert.equal(r.get('g').look.paint,ROOM[5].id);assert.equal(r.get('g').look.wheels,'gold-bronze');
+ assert.equal(r.get('h').own,true);assert.equal(r.get('h').swatch,HEX['misano-blue']);
+ assert.equal(r.get('g').own,false);assert.equal(r.get('g').paint,ROOM[5].id);assert.equal(r.get('g').swatch,ROOM[5].hex);assert.equal(r.get('g').look.paint,ROOM[5].id);assert.equal(r.get('g').look.wheels,'cerium-grey','a retired rim takes the 800 M\'s own finish');
  assert.equal(r.get('o').own,false);assert.equal(r.get('o').swatch,ROOM[1].hex);assert.equal(r.get('o').look.finish,cleanLook({paint:ROOM[1].id}).finish,'a room paint comes in its own finish');
  assert.equal(r.get('c').own,true);
  assert.equal(new Set([...r.values()].map(e=>e.swatch)).size,4,'four distinct body colours');
@@ -116,8 +118,8 @@ for(let slot=0;slot<ROOM.length;slot++){
  players[2].look=wireLook({paint:'san-francisco-red',design:'798m',wheels:'orbit-grey'});
  const r=roomLooks(players,ROOM,rude);
  assert.equal(new Set([...r.values()].map(e=>e.swatch)).size,8);
- assert.equal(r.get(0).swatch,'#1d3f8f');
- assert.equal(r.get(2).swatch,'#9c1520');
+ assert.equal(r.get(0).swatch,HEX['misano-blue']);
+ assert.equal(r.get(2).swatch,HEX['san-francisco-red']);
  assert.equal(r.get(1).look.design,'799m');
  assert.equal(r.get(1).look.wheels,'jet-black');
 }
@@ -126,4 +128,34 @@ assert.equal(new Set(Z4_PAINTS.map(p=>p.id)).size,Z4_PAINTS.length);
 assert.equal(new Set(ROOM.map(p=>p.id)).size,8);
 assert.ok(ROOM.every(p=>Z4_PAINTS.includes(p)),'room paints are palette paints');
 assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
-console.log('garage: profile, goals, plates, palette and room looks ok');
+// Real specs only: every option is one BMW listed for the G29, and a look
+// from an older save or client takes the nearest real option.
+{
+ const lists={paint:Z4_PAINTS,wheels:Z4_WHEELS,calipers:Z4_CALIPERS};
+ for(const g of GOALS)for(const [part,id] of g.gives)if(lists[part])assert.ok(lists[part].some(x=>x.id===id),g.id+' gives '+id);
+ assert.equal(GOALS.length,8);assert.ok(!GOALS.some(g=>g.id==='clean10'));
+ assert.deepEqual(Z4_CALIPERS.map(c=>c.id),['blue','red']);
+ assert.ok(!Z4_WHEELS.some(w=>['reflex-silver','gold-bronze'].includes(w.id)));
+ assert.deepEqual(TINTS.map(t=>t.id),['clear']);
+ assert.deepEqual(Z4_WHEEL_DESIGNS.find(d=>d.id==='standard').finishes,['cerium-grey','bicolour']);
+ const old={paint:'thundernight',calipers:'gold',design:'standard',wheels:'jet-black',tint:'dark',livery:'twin'};
+ assert.deepEqual(cleanLook(old),{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',design:'standard',wheels:'bicolour',tint:'clear',livery:'twin'});
+ assert.equal(cleanLook({calipers:'black'}).calipers,'blue');
+ assert.equal(cleanLook({tint:'light'}).tint,'clear');
+ for(const w of ['ferric-grey','orbit-grey','reflex-silver','gold-bronze'])assert.equal(cleanLook({design:'standard',wheels:w}).wheels,'cerium-grey',w);
+ assert.equal(cleanLook({design:'798m',wheels:'orbit-grey'}).wheels,'orbit-grey','a real pairing stays');
+ assert.equal(cleanLook({design:'799m',wheels:'reflex-silver'}).wheels,'bicolour');
+ assert.equal(readWire({p:'misano-blue',c:'gold',w:'gold-bronze',t:'dark'}).calipers,'red','an older client\'s look in a room');
+ // A version 1 save: the look moves to real options and the file is rewritten as version 2.
+ const v1={v:1,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,medals:{bronze:1,silver:1,gold:1,author:1},
+  seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],look:{...old,wheels:'reflex-silver'}};
+ const store=memory({[PROFILE_KEY]:JSON.stringify(v1)});
+ const pr=driverProfile(store);
+ assert.deepEqual(pr.look,{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',tint:'clear',livery:'twin'});
+ const saved=JSON.parse(store.getItem(PROFILE_KEY));
+ assert.equal(saved.v,2);assert.equal(saved.look.calipers,'red');assert.equal(saved.look.wheels,'cerium-grey');
+ assert.ok(!saved.seen.includes('clean10'));assert.equal(pr.goals().length,8);
+ assert.equal(pr.goals().filter(g=>g.done).length,8,'every remaining goal still done');
+ for(const key of ['paint','wheels','calipers'])for(const x of lists[key])assert.ok(pr.unlocked(key,x.id),key+' '+x.id);
+}
+console.log('garage: profile, goals, plates, palette, room looks and real specs ok');

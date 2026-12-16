@@ -55,9 +55,9 @@ assert.deepEqual([...seen].sort(),FINISHES.map(f=>f.id).sort(),'all three finish
 const compiled=()=>{const sh={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};paint.onBeforeCompile(sh);return sh;};
 const once=sh=>sh.fragmentShader.split('uniform vec3 liveryLayout').length-1;
 assert.equal(once(compiled()),1);
-style.room({own:false,swatch:'#9c1520',look:{...DEFAULT_LOOK,livery:'twin'}});
+style.room({own:false,paint:'san-francisco-red',look:{...DEFAULT_LOOK,paint:'san-francisco-red',livery:'twin'}});
 style.room(null);
-style.room({own:false,swatch:'#2c63b5',look:DEFAULT_LOOK});
+style.room({own:false,paint:'portimao-blue',look:{...DEFAULT_LOOK,paint:'portimao-blue'}});
 style.room(null);
 style.apply({livery:'centre'});
 const sh=compiled();
@@ -74,13 +74,13 @@ for(const t of TINTS){style.apply({tint:t.id});assert.equal(style.exteriorOpacit
 style.apply({plate:'IKA 2026'});assert.equal(style.plate.geometry.drawRange.count,12);
 style.plate.visible=true;style.apply({plate:''});assert.equal(style.plate.geometry.drawRange.count,0,'no plate draw without custom text, whatever visible says');
 // A rival copy gets its own calipers and rims, leaving the player's alone.
-style.apply({calipers:'gold',wheels:'gold-bronze'});
+style.apply({calipers:'red',design:'799m',wheels:'jet-black'});
 const copy=root.clone(true);
-const made=style.dress(copy,{calipers:'red',wheels:'reflex-silver'});
+const made=style.dress(copy,{calipers:'blue',design:'798m',wheels:'orbit-grey'});
 assert.ok(made.length>=2);
-assert.equal(mounted.id,'gold-bronze');
-assert.equal(other.id,'reflex-silver');
-assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='gold').color.r)<1e-6,'player keeps gold');
+assert.equal(mounted.id,'jet-black');
+assert.equal(other.id,'orbit-grey');
+assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='red').color.r)<1e-6,'player keeps red');
 // One paint pipeline: a paint id gives the same material on the player's car,
 // on a room car (paintRoom on its own physical material), on the player's car
 // driving that paint as a room's fallback, and on the instanced AI grid

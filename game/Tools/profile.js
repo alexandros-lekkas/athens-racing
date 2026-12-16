@@ -25,15 +25,17 @@ const ms=t=>Math.round(t*1000);
 export const medalFor=t=>Number.isFinite(t)?[...TIERS].sort((a,b)=>a.time-b.time).find(m=>ms(t)<=ms(m.time))?.id??null:null;
 
 // The goals, in the order the garage lists them. Each unlocks the parts in
-// `gives` ([part, id]). `value(p)` is progress towards `target`.
+// `gives` ([part, id]). `value(p)` is progress towards `target`. Only real
+// G29 options (Tools/z4-paints.js): the black and gold calipers and the Reflex
+// Silver and Gold Bronze rims are gone, and with them the 10 clean runs goal;
+// Cerium Grey is the 800 M's own factory finish, free from the start.
 export const GOALS=[
  {id:'first',name:'Finish a run',target:1,value:p=>p.totals.runs,gives:[['paint','misano-blue'],['calipers','red']]},
  {id:'bronze',name:'Bronze medal',target:1,value:p=>+!!p.medals.bronze,gives:[['paint','glacier-silver'],['paint','skyscraper-grey']]},
- {id:'clean3',name:'3 clean runs',target:3,value:p=>p.totals.clean,gives:[['calipers','black'],['wheels','jet-black']]},
+ {id:'clean3',name:'3 clean runs',target:3,value:p=>p.totals.clean,gives:[['wheels','jet-black']]},
  {id:'km50',name:'Drive 50 km',target:50000,unit:'km',value:p=>p.totals.distance,gives:[['paint','portimao-blue'],['wheels','orbit-grey'],['livery','twin']]},
- {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','thundernight'],['wheels','gold-bronze'],['livery','centre']]},
- {id:'clean10',name:'10 clean runs',target:10,value:p=>p.totals.clean,gives:[['calipers','gold'],['wheels','reflex-silver']]},
- {id:'km200',name:'Drive 200 km',target:200000,unit:'km',value:p=>p.totals.distance,gives:[['paint','mineral-white'],['wheels','cerium-grey']]},
+ {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','thundernight'],['livery','centre']]},
+ {id:'km200',name:'Drive 200 km',target:200000,unit:'km',value:p=>p.totals.distance,gives:[['paint','mineral-white']]},
  {id:'gold',name:'Gold medal',target:1,value:p=>+!!p.medals.gold,gives:[['paint','frozen-grey']]},
  {id:'author',name:'Author medal',target:1,value:p=>+!!p.medals.author,gives:[['paint','frozen-deep-green']]},
 ];
@@ -44,7 +46,7 @@ export const goalFor=(part,id)=>EARNED.get(part+':'+id)??null;
 const num=v=>Number.isFinite(v)&&v>=0?v:0;
 const count=v=>Number.isSafeInteger(v)&&v>=0?v:0;
 function blank(){
- return {v:1,totals:{distance:0,runs:0,clean:0},best:null,medals:{},seen:[],look:{...DEFAULT_LOOK},results:{},seeded:false};
+ return {v:2,totals:{distance:0,runs:0,clean:0},best:null,medals:{},seen:[],look:{...DEFAULT_LOOK},results:{},seeded:false};
 }
 // Read a stored profile into the current shape, keeping every field that reads back.
 export function readProfile(raw,rude){
@@ -52,7 +54,10 @@ export function readProfile(raw,rude){
  let d=null;
  try{d=typeof raw==='string'?JSON.parse(raw):raw;}catch{}
  if(!d||typeof d!=='object'||Array.isArray(d))return p;
- // Version 1 is the only one so far; a newer file is read for what this build understands.
+ // Version 2 (December 2026): a look with an option BMW never offered on the
+ // G29 takes the nearest real one (cleanLook, Tools/z4-paints.js RETIRED), and
+ // the file is saved as version 2. Version 1 files read the same way; a newer
+ // file is read for what this build understands.
  const t=d.totals&&typeof d.totals==='object'?d.totals:{};
  p.totals={distance:num(t.distance),runs:count(t.runs),clean:Math.min(count(t.clean),count(t.runs))};
  p.best=Number.isFinite(d.best)&&d.best>0?d.best:null;
@@ -165,5 +170,7 @@ export function driverProfile(store,{rude}={}){
  // A stored look with a part not yet earned (an edited file) drives the default part.
  for(const key of [...Object.keys(PARTS),'livery','stripe','pin'])if(!api.unlocked(key,p.look[key]))p.look[key]=DEFAULT_LOOK[key];
  p.look=cleanLook(p.look,rude);
+ // A version 1 file is rewritten now, with its look moved to real G29 options.
+ if(p.seeded&&(()=>{try{return JSON.parse(get(PROFILE_KEY))?.v!==2;}catch{return false;}})())save(true);
  return api;
 }

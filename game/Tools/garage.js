@@ -33,7 +33,6 @@ const CATS=[
  {key:'pin',label:'Pinstripe',list:PAINTS,sub:true},
  {key:'wheels',label:'Wheels',list:WHEEL_OPTIONS},
  {key:'calipers',label:'Calipers',list:CALIPERS},
- {key:'tint',label:'Tint',list:TINTS},
  {key:'plate',label:'Plate',list:null},
 ];
 const NOUN={wheels:' wheels',calipers:' calipers',livery:'',stripe:' stripe',pin:' pinstripe'};
@@ -56,7 +55,7 @@ function wheelArt({design,id,swatch}){
   '798m':'M.1-2.4 .8-8 1.7-16 3.8-15.6 2.3-8 1.2-3Z',
   '799m':'M1-3 1.5-7 2-7.5 2.5-17 3.7-17 2.2-3Z'
  };
- const bright=design==='standard'||id==='jet-black'?swatch:'#d8dbe0';
+ const bright=id==='jet-black'||design==='standard'&&id!=='bicolour'?swatch:'#d8dbe0';
  const radius=design==='798m'?16:17.4;
  const spokes=[0,72,144,216,288].map(a=>`<g transform="rotate(${a})"><path d="${paths[design]}"/><path d="${paths[design]}" transform="scale(-1 1)"/></g>`).join('');
  return svg(`<circle r="23.5" fill="#0c0e11"/><circle r="${radius}" fill="#50545a" stroke="${bright}" stroke-width="1.2"/><circle r="12" fill="#34383c"/><g style="fill:${bright};stroke:${swatch};stroke-width:.55">${spokes}<circle r="4.4"/></g><circle r="1.9" fill="#0c0e11"/>`,'sw wheel','-24 -24 48 48');

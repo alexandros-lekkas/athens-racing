@@ -84,13 +84,56 @@ For acceptance check 7 (Ship), the local HTML built from `c28abfa` contained byt
 
 No external release or commercial use has been cleared.
 
-## BMW Z4 (G29) paint names and colours
+## BMW Z4 (G29) paint names and colours: real specs
 
-`Tools/z4-paints.js` is the one palette for the player's car, the Race grid (`GRID`) and room cars (`ROOM_PAINTS`). It names the paints as BMW does and approximates each colour in sRGB by eye; no BMW images or colour data files are used. Names and codes checked on 16 December 2026 against BMW Group PressClub: "The updated BMW Z4" (Thundernight, Portimao Blue and Skyscraper Grey metallic new for the roadster), the BMW Ireland Z4 brochure as indexed (Alpine White non-metallic, San Francisco Red metallic, Frozen Grey II metallic), and a paint retailer's 2025 Z4 code list (Black Sapphire 475, Skyscraper Grey C4W, Thundernight C56, Portimao Blue C31, Frozen Grey II C37, Frozen Deep Green C7L, Alpine White 300). Mineral White, Glacier Silver, Misano Blue and Mediterranean Blue are from the 2018 launch line-up and were not re-checked against a BMW document (the brochure did not load); their codes are left blank. Rim finish names (Jet Black, Orbit Grey, Ferric Grey, Cerium Grey, Reflex Silver, Gold Bronze) are BMW's light-alloy wheel finishes and are not all offered on the Z4.
+`Tools/z4-paints.js` is the one palette for the player's car, the Race grid (`GRID`) and room cars (`ROOM_PAINTS`, indexed by the room's paint slot). Every option in it is one BMW listed for the G29 Z4; anything else was removed on 16 December 2026 and stored looks move to the nearest real option (`RETIRED`). It names the paints as BMW does and approximates each colour in sRGB by eye; no BMW images or colour data files are used or shipped.
+
+BMW sources, checked 16 December 2026:
+
+- Customer price lists (dealer-hosted copies of BMW's own lists): [Austria 03/2019](https://www.autofrey.at/wp-content/uploads/2019/02/Preisliste-Z4-03_2019.pdf), [Germany 03/2021](https://cdn.mportal.de/CDN/pdf/G29-03-2021.pdf), [Germany 07/2022](https://www.praller.de/wp-content/uploads/2022/09/Z4-Preisliste-G29-II.pdf), [Germany 11/2025](https://hubauer.de/kataloge-preislisten/bmw/BMW-Z4-Roadster-Katalog-Preisliste.pdf). Paint, wheel, brake, glass and soft-top option codes below are from these.
+- BMW Group press kits: [2018 launch](https://newsroom.bmwgroup.com/global/download/5d48643d-b571-4800-925e-6b1ef4c54a24/20260722124235319-499.pdf), [the updated BMW Z4 (2022)](https://newsroom.bmwgroup.com/emea/the-updated-bmw-z4), [model year 2023, Canada](https://newsroom.bmwgroup.com/americas/en-ca/pure-driving-pleasure-new-updates-the-bmw-z4-for-model-year-2023).
+- Edition releases: [Z4 M40i First Edition](https://newsroom.bmwgroup.com/emea/the-bmw-z4-m40i-first-edition), [Z4 M40i Handschalter](https://newsroom.bmwgroup.com/emea/the-bmw-z4-m40i-handschalter), [2025 Z4 M40i 6-speed manual (US)](https://newsroom.bmwgroup.com/americas/the-new-2025-bmw-z4-m40i-6-speed-manual), [Z4 Final Edition (US)](https://newsroom.bmwgroup.com/americas/the-bmw-z4-final-edition).
+- A [BMW Z4 brochure (July 2020)](https://xr793.com/wp-content/uploads/2021/01/2020-BMW-Z4-Roadster.pdf): its colour swatches are the reference for the `hex` values (San Francisco Red reads as a deep, warm, pure red, about #a90400 to #c20800 in print, not coral or orange-red).
+
+| Option | Code | Verdict | Source |
+|---|---|---|---|
+| Black Sapphire metallic | 475 | real, 2019 to 2025 | price lists 2019, 2022, 2025 |
+| Alpine White non-metallic | 300 | real, 2019 to 2025 | price lists |
+| Mineral White metallic | A96 | real, 2019 to 2022 | price lists 2019, 2022; brochure |
+| Glacier Silver metallic | A83 | real, 2019 to 2022 | price lists 2019, 2022 |
+| Skyscraper Grey metallic | C4W | real, from the 2022 update | 2022 press kit; price list 2025 |
+| San Francisco Red metallic | C34 | real, 2019 to 2025 | price lists |
+| Misano Blue metallic | C1D | real, 2019 to 2022 (M Sport, M40i) | price lists 2019, 2022 |
+| Mediterranean Blue metallic | C10 | real, 2019 to 2022 | price lists 2019, 2022 |
+| Portimao Blue metallic | C31 | real, from the 2022 update | 2022 press kit; price list 2025 |
+| Thundernight metallic | C56 | real, from the 2022 update | 2022 press kit; price list 2025 |
+| BMW Individual Frozen Grey II metallic (matt) | C37 | real, 2019 to 2025 (M Sport, M40i) | price lists |
+| BMW Individual Frozen Deep Green metallic (matt) | C7L | real, 2024 on (Handschalter, Pure Impulse) | Handschalter release; price list 2025 |
+| Calipers: M Sport brakes, blue | 2NH | real | price lists 2019 to 2025 |
+| Calipers: M Sport brakes, red high-gloss | 3M2 | real, from 2021 | price lists 2021 to 2025; 2022 press kit |
+| Calipers: black | | removed (never listed for the G29); stored looks take blue | |
+| Calipers: gold | | removed (never listed for the G29); stored looks take red | |
+| 19" 800 M double-spoke, Bicolour Cerium Grey matt | 1P5 | real (the car's own casting and default) | price lists |
+| 19" 800 M double-spoke, Bicolour Jet Black | 1R8 | real, 2024 editions | price list 2025; edition releases |
+| 800 M in Ferric Grey, Orbit Grey or Jet Black | | removed (not listed on this casting); take Cerium Grey, Cerium Grey and Bicolour Jet Black | |
+| Rim finish Reflex Silver | | removed (BMW lists it only on the 17" 768, not modelled); takes Cerium Grey | |
+| Rim finish Gold Bronze | | removed (never listed for the Z4); takes Cerium Grey | |
+| 19" 772 V-spoke, Bicolour Ferric Grey | 1SV | real, 2019 to 2022 | price lists 2019, 2022 |
+| 18" 798 M double-spoke, Bicolour Ferric Grey | 1P1 | real | price lists |
+| 18" 798 M double-spoke, Bicolour Orbit Grey | 1P2 | real | price lists |
+| 19" 799 M double-spoke, Bicolour Jet Black | 1P3 | real | price lists |
+| 19" 799 M double-spoke, Jet Black | 1P4 | real | price lists |
+| Windscreen tint Light, Dark | | removed (the G29 has only heat- and sun-protection glass, no tinted or privacy glass); take Clear | price lists |
+| Finish override (a matte or solid version of a metallic) | | not offered: each paint shows only its own finish | |
+| Liveries, stripes and pinstripes | | not factory options (no stripes or decals in any BMW list); kept pending the owner's decision | price lists |
+| Number plate text | | not a vehicle option (a Greek registration plate); kept | |
+| Soft top | | not offered in the Garage (the car is always open); BMW listed black and anthracite silver effect (3YA) | price lists |
+
+Not verified from BMW material: a 2023 or 2024 price list confirming exactly which launch colours left at the 2022 update; the colour of the standard (non-M) brakes. BMW publishes no colour values, so every `hex` is an approximation.
 
 ## G29 wheel geometry
 
-The stock 19-inch wheel in `Art/roadster.py` is an approximation of the 800 M double-spoke, identified by the five pairs of stepped shoulders, turned tips and interrupted lip. The original Garage colour rewards are custom finishes on that mesh. The factory reference for 800 M here is the bicolour matt Cerium Grey version.
+The stock 19-inch wheel in `Art/roadster.py` is an approximation of the 800 M double-spoke, identified by the five pairs of stepped shoulders, turned tips and interrupted lip. The factory reference for 800 M here is the bicolour matt Cerium Grey version, which the Garage offers in the model's own materials; the only other 800 M finish is BMW's Bicolour Jet Black.
 
 `Art/wheels.py` generates the additional wheels and the distance models in `Generated/wheels.glb`. All profile sections, geometry and materials are original to this project. The enamel centre uses the same geometric treatment as the car. The references below informed dimensions, finish combinations and visual comparisons only. No catalogue images, extracted geometry, textures or third-party meshes are included or licensed for redistribution. Include design and trademark questions in the vehicle review above.
 

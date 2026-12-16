@@ -48,17 +48,21 @@ function merge(parts,w,atlas,axle){
   const stock=m.name==='Z4_FerricGrey'||m.name==='Z4_FerricFold';
   const turned=m.name==='Z4_DiamondCut';
   const jet=w.design==='799m'&&w.id==='jet-black';
-  const fold=m.name==='Z4_FerricFold'||(turned&&w.design==='standard');
-  const tint=m.name==='Z4_Casting'||(turned&&(jet||fold))||(stock&&w.id!=='ferric-grey');
+  // The car's own 800 M is modelled on BMW's Bicolour Cerium Grey matt: it
+  // draws in the model's own materials. Its Bicolour Jet Black keeps the
+  // burnished (turned) faces bright.
+  const own=w.design==='standard'&&w.id==='cerium-grey';
+  const fold=m.name==='Z4_FerricFold'||(turned&&w.design==='standard'&&w.id!=='bicolour');
+  const tint=!own&&(m.name==='Z4_Casting'||(turned&&(jet||fold))||(stock&&w.id!=='ferric-grey'));
+  const black=w.design==='799m'||w.id==='bicolour';
   const c=tint?w.color:m.color;
   const gain=tint&&fold?1.4:1;
   const rough=tint?w.rough:m.roughness,metal=tint?w.metal:m.metalness;
-  const coat=tint&&w.design==='799m' ? .45 : m.clearcoat??0;
-  // The original ferric satin deliberately mutes sky reflections. The
-  // turned lands and gloss black need the full reflection, especially on
-  // the shaded side where the Garage camera starts.
-  const polished=(turned&&!tint)||(tint&&w.design==='799m')||
-   (fold&&w.id==='cerium-grey');
+  const coat=tint&&black ? .45 : m.clearcoat??0;
+  // The original satin deliberately mutes sky reflections. The turned
+  // lands and gloss black need the full reflection, especially on the
+  // shaded side where the Garage camera starts.
+  const polished=(turned&&!tint)||(tint&&black);
   const probe=polished?1.2:stock||turned||tint ? .6 : -1;
   for(let i=0;i<n;i++){
    if(tyre){

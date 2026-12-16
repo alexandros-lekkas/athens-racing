@@ -6,6 +6,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {Z4_PAINTS} from '../Tools/z4-paints.js';
+const HEX=Object.fromEntries(Z4_PAINTS.map(p=>[p.id,p.hex]));
 const idOf=hex=>Z4_PAINTS.find(p=>p.hex===hex)?.id;
 const base=process.argv[2]||process.env.WORKER;
 const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-background-timer-throttling']});
@@ -57,9 +58,9 @@ try{
  console.log(lists[0]);
  for(const l of lists)assert.deepEqual(l,lists[0],'every client lists the same colours');
  assert.equal(new Set(lists[0].map(x=>x.split('=')[1])).size,3,'three distinct colours');
- assert.ok(lists[0].some(x=>x==='Alex (you)=#1b5aa3'||x.startsWith('Alex')&&x.endsWith('#1d3f8f')),'host keeps Misano Blue');
- assert.ok(lists[0].some(x=>x.startsWith('Georgie')&&x.endsWith('#9c1520')),'San Francisco Red kept');
- assert.ok(!lists[0].some(x=>x.startsWith('Niki')&&x.endsWith('#1d3f8f')),'the second Misano Blue drives the room paint');
+ assert.ok(lists[0].some(x=>x.startsWith('Alex')&&x.endsWith(HEX['misano-blue'])),'host keeps Misano Blue');
+ assert.ok(lists[0].some(x=>x.startsWith('Georgie')&&x.endsWith(HEX['san-francisco-red'])),'San Francisco Red kept');
+ assert.ok(!lists[0].some(x=>x.startsWith('Niki')&&x.endsWith(HEX['misano-blue'])),'the second Misano Blue drives the room paint');
  await host.click('#peer-action');
  for(const p of [host,...guests])await p.waitForSelector('body[data-trial=running]',{state:'attached'});
  // The three Z4s start at the same point. Identical inputs keep them
