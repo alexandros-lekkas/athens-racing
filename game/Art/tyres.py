@@ -114,14 +114,14 @@ def bake():
     text = np.zeros((rows, cols))
     def stamp(word, left, top, scale, weight):
         for char in word:
+            # Bound work to this letter.
+            rect = np.ix_(np.where(abs(y[:, 0]-top)<30)[0],
+                          np.where(abs(x-left)<26)[0])
             for path in LETTERS.get(char, '').split('|'):
                 points = [(left+(a+.17*b)*scale, top+b*scale)
                           for a, b in (map(int, p.split(',')) for p in path.split())]
                 for (a, b), (c, d) in zip(points, points[1:]):
-                    # Bound work to this letter.
-                    rect = np.ix_(np.where(abs(y[:, 0]-top)<30)[0],
-                                  np.where(abs(x-left)<26)[0])
-                    u, v = x[rect[1]]-a, y[rect[0]]-b
+                    u, v = x[rect[1]]-a, y[rect[0], 0]-b
                     dx, dy = c-a, d-b
                     t = clip((u*dx+v*dy)/(dx*dx+dy*dy))
                     relief = clip(weight+.55-np.hypot(u-t*dx, v-t*dy))
