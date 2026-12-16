@@ -70,13 +70,6 @@ async function compress(file,kind){
   terrain.buried=buriedTerrain(doc,terrain);
   console.log('Buried ground triangles skipped:',terrain.buried.flat().length);
  }
- // All four stock hubs now use the wheel library's 19-inch casing.
- // Keep the original source GLB usable for standalone Blender previews.
- if(kind==='car')for(const mesh of doc.getRoot().listMeshes()){
-  if(!mesh.getName().startsWith('Wheel_'))continue;
-  for(const part of mesh.listPrimitives())
-   if(part.getMaterial()?.getName()==='Z4_Tire')mesh.removePrimitive(part);
- }
  const names=doc.getRoot().listNodes().map(n=>n.getName()).filter(Boolean).sort().join('\n');
  await doc.transform(prune({keepAttributes:true}),dedup({keepUniqueNames:true}),weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
  const triangles=doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((n,p)=>n+(p.getIndices()?.getCount()??0)/3,0);
