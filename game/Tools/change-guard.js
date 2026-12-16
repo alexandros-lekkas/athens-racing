@@ -33,50 +33,61 @@ function restore({kind,from,saved}){
  }else if(s){s.resolution=from;write(SETTINGS,s);}
 }
 const line=(c,how)=>`${label(c.kind,c.to)} ${how} · back to ${label(c.kind,c.from)}`;
+// What an undo put back, for the in-memory copy of the settings (Tools/trial.js).
+const undone=c=>c.kind==='tier'?{quality:c.saved??'auto'}:{resolution:c.from};
 
-// At start-up, before the stored tier and resolution are read. Returns the
-// line to show, or ''.
+// At start-up, before the stored tier, resolution or multisampling are read
+// (startupAntialias calls it first). Undoes once; later calls return the same line.
+let recovered=null;
+// Tests start several pages in one process.
+export function forgetRecovery(){recovered=null;}
 export function recoverChange(){
- const c=read(NOTE,null);
- if(!c)return '';
+ if(recovered!=null)return recovered;
+ const open=read(NOTE,null);
  write(NOTE,null);
- if(c.kind==='tier')fail(c.to);
- restore(c);
- return line(c,'stopped the page');
+ const list=open&&typeof open==='object'?Object.values(open).filter(c=>c?.kind):[];
+ for(const c of list){if(c.kind==='tier')fail(c.to);restore(c);}
+ return recovered=list.map(c=>line(c,'stopped the page')).join(' · ');
 }
 
-// control: Tools/quality.js qualityControl(). Call once it is built.
+// control: Tools/quality.js qualityControl(). Call once it is built. Only
+// changes the player makes are guarded; Auto's own drops to a lighter tier are not.
 export function guardChanges({control,renderer,say=show}){
  const canvas=renderer.domElement,gl=renderer.getContext();
- let open=null,timer=0,checks=0;
+ // Open changes by kind, each keeping the setting from before its first step.
+ let open={},timer=0,checks=0;
  // What is in force now, and the tier choice saved before the last change
  // (so an undo restores the player's choice, or Auto).
  let tier=control.tier,resolution=control.resolution,saved=currentSaved();
  function begin(c){
-  open={...c,at:performance.now()};
+  const was=open[c.kind];
+  open[c.kind]={...c,from:was?.from??c.from,saved:was?was.saved:c.saved,at:performance.now()};
   write(NOTE,open);
   clearTimeout(timer);timer=setTimeout(settle,SETTLE);
   // The new buffers are allocated on the next frames; ask the driver once each.
   checks=3;requestAnimationFrame(check);
  }
- function settle(){clearTimeout(timer);open=null;write(NOTE,null);}
+ function settle(){clearTimeout(timer);open={};write(NOTE,null);}
  function check(){
-  if(!open||--checks<0)return;
+  if(!Object.keys(open).length||--checks<0)return;
   if(gl.getError?.()===gl.OUT_OF_MEMORY)return undo('ran out of graphics memory');
   requestAnimationFrame(check);
  }
  function undo(how){
-  const c=open;if(!c)return;
+  const list=Object.values(open);if(!list.length)return;
   settle();
-  restore(c);
-  if(c.kind==='tier'){fail(c.to);tier=c.from;saved=currentSaved();control.apply(c.from);}
-  else{resolution=c.from;control.setResolution(c.from);}
-  say(line(c,how));
-  try{globalThis.report?.('changeUndone',{kind:c.kind,from:c.from,to:c.to,how});}catch{}
+  for(const c of list){
+   restore(c);
+   if(c.kind==='tier'){fail(c.to);tier=c.from;control.apply(c.from);saved=currentSaved();}
+   else{resolution=c.from;control.setResolution(c.from);}
+   try{dispatchEvent(new CustomEvent('settingsundo',{detail:undone(c)}));}catch{}
+   try{globalThis.report?.('changeUndone',{kind:c.kind,from:c.from,to:c.to,how});}catch{}
+  }
+  say(list.map(c=>line(c,how)).join(' · '));
  }
- control.onChange((s,name)=>{
+ control.onChange((s,name,chosen)=>{
   if(!name||name===tier)return;
-  begin({kind:'tier',from:tier,to:name,saved});
+  if(chosen)begin({kind:'tier',from:tier,to:name,saved});
   tier=name;saved=currentSaved();
  });
  addEventListener('resize',()=>{
@@ -86,7 +97,7 @@ export function guardChanges({control,renderer,say=show}){
  });
  // Ordinary reloads and navigation are not crashes.
  addEventListener('pagehide',settle);
- canvas.addEventListener('webglcontextlost',e=>{if(!open)return;e.preventDefault();undo('lost the graphics context');});
+ canvas.addEventListener('webglcontextlost',e=>{if(!Object.keys(open).length)return;e.preventDefault();undo('lost the graphics context');});
  return {get open(){return open;},undo};
 }
 function currentSaved(){

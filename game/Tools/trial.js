@@ -1185,9 +1185,13 @@ export function trialMenu(course,onReset,hooks={}){
   const settings=loadSettings(store);
   // The startup link can override an expensive saved preset before the first frame.
   for(const id of ['quality','resolution']){
-    const value=params.get(id);
+    // Ultra was removed (16 December): old links mean High.
+    const value=id==='quality'&&params.get(id)==='ultra'?'high':params.get(id);
     if(SETTINGS.find(row=>row.id===id).values.includes(value))settings[id]=value;
   }
+  // Tools/change-guard.js undid a Graphics or Resolution change: keep this copy in step,
+  // or the next save of any setting would write the failed choice back.
+  addEventListener('settingsundo',e=>{Object.assign(settings,e.detail);if(visible()==='settings')renderSettings();});
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
   const introKey='vouliagmeni.intro.v1',targetKey='vouliagmeni.target.v1',penaltyKey='vouliagmeni.penalty.v1';

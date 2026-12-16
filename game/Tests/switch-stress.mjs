@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import {chromium} from 'playwright';
 import {MAX_PIXELS} from '../Tools/quality.js';
+import {SETTLE} from '../Tools/change-guard.js';
 
 const file=process.argv[2]||'dist/index.html',html=fs.readFileSync(file);
 const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});r.end(html);});
@@ -27,7 +28,6 @@ try{
  await p.goto(origin+'/play#quality=ultra&debug');
  await p.waitForFunction(()=>document.body.dataset.ready==='1');
  assert.equal(await p.evaluate(()=>window.quality.tier),'high','#quality=ultra opens High');
- await p.evaluate(()=>document.querySelector('canvas').addEventListener('webglcontextlost',()=>window.__lost++));
  await p.keyboard.press('Enter');
  await p.waitForFunction(()=>document.body.dataset.trial==='running');
  const sample=()=>p.evaluate(()=>{const r=window.__debug.renderer,c=r.domElement,m=r.info.memory;
@@ -50,9 +50,8 @@ try{
  const native=seen.find(s=>s.res==='native');
  console.log('native buffer',native.w+'x'+native.h,(native.w*native.h/1e6).toFixed(2)+' MP; textures',first.at(-1).textures,'->',last.at(-1).textures,'geometries',first.at(-1).geometries,'->',last.at(-1).geometries);
 
- // Lose the context in the middle of a change.
- await p.evaluate(()=>{window.quality.set('high',{save:false});});
- await p.waitForTimeout(500);
+ // Lose the context in the middle of a change, once the switches above have settled.
+ await p.waitForTimeout(SETTLE+1000);
  const result=await p.evaluate(async()=>{
   const gl=window.__debug.renderer.getContext(),ext=gl.getExtension('WEBGL_lose_context');
   window.quality.set('medium',{save:false});
@@ -69,6 +68,13 @@ try{
  assert.ok(drawn>5,'draws again after the context returns: '+drawn+' frames');
  assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('vouliagmeni.failedTiers'))),['medium']);
  await p.screenshot({path:'.scratch/switch-stress.jpg',type:'jpeg',quality:70});
+ // An old Ultra link beats a saved Low, as Ultra did before: it opens High.
+ const q=await ctx.newPage();
+ await q.addInitScript(()=>{if(!sessionStorage.seeded){sessionStorage.seeded=1;localStorage.clear();localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'low',resolution:'auto'}));}});
+ await q.goto(origin+'/play#quality=ultra');
+ await q.waitForFunction(()=>document.body.dataset.ready==='1');
+ await q.waitForTimeout(1000);
+ assert.equal(await q.evaluate(()=>window.quality.tier),'high','#quality=ultra over a saved Low');
  assert.deepEqual(errors,[]);
  console.log('PASS High, Low, Medium and Native, 1440p, Auto switched three times at 2x without a lost context or growth; a context lost mid-change reverts with one line and draws again; #quality=ultra is High');
 }finally{await browser.close();server.close();}

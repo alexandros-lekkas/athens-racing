@@ -451,6 +451,8 @@ function storedChoice(){
 
 // WebGL multisampling is fixed when the context is created.
 export function startupAntialias(){
+ // A change the last visit died in is undone before multisampling is fixed.
+ recoverChange();
  const hash=tierName(new URLSearchParams(location.hash.slice(1)).get('quality'));
  return (NAMES.includes(hash)?hash:storedChoice()[0])!=='potato';
 }
@@ -500,21 +502,22 @@ export function qualityControl(renderer,software){
    if(!NAMES.includes(name))throw new Error('quality must be auto, '+NAMES.join(', '));
    if(save)try{localStorage.setItem(STORE,name);}catch{}
    auto=false;warmCount=warm.length;reason=save?'saved setting':'set';
-   control.apply(name);
+   control.apply(name,true);
   },
   // Forget a saved choice and return to the start-up guess.
   reset(){
    try{localStorage.removeItem(STORE);}catch{}
    if(auto)return;
    auto=true;reason=why;settled=false;dropped=0;
-   control.apply(guess);
+   control.apply(guess,true);
   },
   onChange(f){listeners.push(f);},
-  apply(name){
+  // chosen: the player's change (set, reset), not Auto's own drop.
+  apply(name,chosen=false){
    if(name===tier&&document.body.dataset.quality===name)return;
    tier=name;
    document.body.dataset.quality=name;
-   for(const f of listeners)f(TIERS[name],name);
+   for(const f of listeners)f(TIERS[name],name,chosen);
   },
   // Resolution (Settings › Resolution; owner, 13 December): the render
   // buffer's height, the CSS size unchanged. 'auto' (the default) keeps the
