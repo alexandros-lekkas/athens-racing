@@ -4,6 +4,7 @@ import * as T from 'three';
 import {carDetail} from '../Tools/car-detail.js';
 import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
 import {loadSettings,SETTINGS} from '../Tools/settings.js';
+import {BUDGETS,overBudget} from '../Tools/perf-budgets.js';
 
 const storage=new Map();
 Object.assign(globalThis,{
@@ -157,4 +158,11 @@ for(const [ms,frame] of [[3000,16],[14000,25],[6000,19],[16000,30]])for(const en
 assert.equal(helped.tier,'low','a drop that helped allows the next');
 document.body.dataset.trial='';
 delete globalThis.report;
+// Render budgets (Tools/perf-budgets.js): Potato's are below Low's, and a run over one fails.
+for(const k of ['calls','triangles','programs'])assert.ok(BUDGETS.potato[k]<=BUDGETS.low[k],k);
+assert.ok(BUDGETS.potato.calls<BUDGETS.low.calls&&BUDGETS.potato.triangles<BUDGETS.low.triangles);
+const cam=(calls,triangles,programs)=>({calls,triangles,programs});
+assert.deepEqual(overBudget({results:[{tier:'potato',spot:'town',cams:{chase:cam(200,5e5,250)}},{tier:'high',spot:'town',cams:{chase:cam(900,4e6,300)}}]}),[]);
+assert.deepEqual(overBudget({results:[{tier:'low',spot:'hill',cams:{cockpit:cam(331,1e6,250)}},{tier:'potato',spot:'start',failed:'timeout'}]}),
+ ['low hill cockpit: calls 331 over 330','potato start: not measured (timeout)']);
 console.log('PASS phone Auto, overrides, Mac resolution, sea and mirror switches, probe and shadow budgets, tier steps, sustained Auto');

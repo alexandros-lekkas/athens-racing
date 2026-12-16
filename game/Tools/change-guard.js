@@ -32,7 +32,7 @@ function restore({kind,from,saved}){
   try{saved&&saved!=='auto'?localStorage.setItem(STORE,saved):localStorage.removeItem(STORE);}catch{}
  }else if(s){s.resolution=from;write(SETTINGS,s);}
 }
-const line=(c,how)=>`${label(c.kind,c.to)} ${how} · back to ${label(c.kind,c.kind==='tier'?c.saved??c.from:c.from)}`;
+const line=(c,how)=>`${label(c.kind,c.to)} ${how} · back to ${label(c.kind,c.from)}`;
 
 // At start-up, before the stored tier and resolution are read. Returns the
 // line to show, or ''.

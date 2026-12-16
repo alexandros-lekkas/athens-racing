@@ -49,7 +49,7 @@ storage.clear();
 q.set('low',{save:false});
 error=0x505;runFrames();error=0;
 assert.equal(q.tier,'high');
-assert.match(notes.at(-1),/^Low ran out of graphics memory · back to Recommended$/);
+assert.match(notes.at(-1),/^Low ran out of graphics memory · back to High$/);
 // Auto never starts on a tier that failed here.
 storage.set('vouliagmeni.failedTiers',JSON.stringify(['high']));
 assert.equal(start().q.tier,'medium');
