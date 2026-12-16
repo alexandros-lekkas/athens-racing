@@ -1,6 +1,6 @@
 // What a room shows beyond your own car: watching the drivers still racing after
 // you finish or retire, the final order, quick reactions over the cars, and the horn.
-// Lives in the room panel (Tools/rooms.js); styled to match Tools/trial.js.
+// Lives in the room panel (Tools/rooms.js); styled in the tile language (docs/interface.md).
 import {PAINTS,nickname,REACTIONS,FLAG} from './peer-room.js';
 import {hornVoices} from './horn.js';
 
@@ -13,7 +13,7 @@ export const REACTION_ICONS=[
   // Laugh
   '<circle cx="12" cy="12" r="9"/><path d="M7.5 9.5l2 1-2 1M16.5 9.5l-2 1 2 1M7.5 14.5h9a4.5 4.5 0 0 1-9 0z"/>',
   // GG
-  '<text x="12" y="17.8" text-anchor="middle" font-size="16" font-weight="900" font-style="italic" font-family="Barlow Condensed,sans-serif" stroke="none" fill="currentColor">GG</text>'
+  '<text x="12" y="16.6" text-anchor="middle" font-size="13" font-weight="700" letter-spacing=".5" font-family="Tile Chakra,Chakra Petch,sans-serif" stroke="none" fill="currentColor">GG</text>'
 ];
 // A trumpet horn with its flare, not a loudspeaker (which reads as volume).
 export const HORN_ICON='<path d="M3 11.2v1.6h3.2l1.2 1.4H11L20 19V5l-9 4.8H7.4l-1.2 1.4zM11 9.8v4.4M20.5 9.5c1 .7 1 4.3 0 5"/>';
@@ -26,121 +26,132 @@ const BUBBLE_S=2.6;   // seconds a reaction stays up
 const HORN_RANGE=160; // metres at which a remote horn fades out
 
 
-// Styles. Units follow Tools/trial.js (1rem = 16 px at 1080p); touch screens get pixel floors.
-const GLASS='linear-gradient(165deg,#314459ee,#132233ed 27%,#070d16ec 75%)',RIM='inset 0 .22rem #e8f6ffb0,inset 0 -.3rem #03080feb';
+// Styles: tiles with cockpit (docs/interface.md), from the tokens in Tools/interface.js. Units follow
+// Tools/trial.js (1rem = 16 px at 1080p); touch screens get pixel floors. Selectors repeat #trial
+// to outrank trial.js and interface.js. Nothing moves: bubbles and tags fade in.
+const S='#trial#trial#trial',D='html:not([data-touch]) '+S,T='html[data-touch] '+S;
+const HUD='border:0;border-radius:var(--t-hr);clip-path:none;background:var(--t-hud);box-shadow:var(--t-tb);color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none';
+const TILE='border:0;border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg)';
+const PANEL='background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);border-radius:var(--t-r)';
+const LABEL='font-family:var(--t-ui);font-style:normal;font-weight:700;text-transform:uppercase;letter-spacing:var(--t-tls);text-shadow:none';
+const NUM='font-family:var(--t-num);font-style:normal;font-weight:var(--t-numw);letter-spacing:0;text-shadow:none';
 const CSS=`
 #trial #trial-rooms.watching,html[data-touch] #trial #trial-rooms.watching{background:none;overflow:hidden}
-html #trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;padding:0}
+html #trial #trial-rooms.watching .room-body,${S} #trial-rooms.watching .room-body,${T} #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;max-width:none;padding:0}
 #trial #trial-rooms.watching::before,#trial #trial-rooms.watching>:not(.room-body){display:none!important}
-#trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;padding:0}
 #trial #trial-rooms.watching .room-body>:not(#peer-spectate){display:none!important}
 #trial-rooms.watching ~ #trial-prompts{display:none!important}
-#trial .chip{display:block;flex:none;width:2.4rem;height:1.55rem;background:var(--paint);transform:skew(-12deg)}
-#trial-rooms svg.fin{width:1.9rem;height:1.9rem;fill:none;stroke:currentColor;stroke-width:1.6}
-#trial-rooms .tag{display:inline-flex;align-items:center;margin-left:.8rem;height:2.6rem;padding:0 1rem;background:${GLASS};box-shadow:${RIM};
- clip-path:polygon(.45rem 0,100% 0,calc(100% - .45rem) 100%,0 100%);border-bottom:.3rem solid var(--paint);animation:peer-pop .26s var(--out) both}
+${S} :is(#trial-rooms,#peer-spectate,#peer-podium) .chip{display:block;flex:none;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--paint);transform:none}
+${S} #trial-rooms svg.fin{width:1.9rem;height:1.9rem;fill:none;stroke:currentColor;stroke-width:1.6}
+${S} #trial-rooms .tag{display:inline-flex;align-items:center;height:2.6rem;padding:0 .8rem;${HUD};border-radius:var(--t-kr);animation:peer-in var(--t-d) var(--t-ease) both}
 #trial-rooms .tag svg,#peer-bubbles svg,#peer-own svg,#peer-touch svg{width:2rem;height:2rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-@keyframes peer-pop{0%{opacity:0;transform:translateY(.8rem) scale(.7)}60%{opacity:1;transform:translateY(-.2rem) scale(1.06)}100%{transform:none}}
-/* Live order: rows off the left edge on one straight edge. Watched lit, yours with the lobby's red edge. */
-#peer-tower{position:absolute;left:0;top:3.4rem;width:36rem}
-#peer-tower>div{position:relative;display:grid;grid-template-columns:4.2rem 3.6rem minmax(0,1fr) auto 4.4rem;align-items:center;height:3.2rem;margin-bottom:.22rem;padding-right:2rem;
- background:${GLASS};box-shadow:${RIM};clip-path:polygon(0 0,100% 0,calc(100% - .56rem) 100%,0 100%);font:italic 800 2.3rem/1 var(--display)}
-#peer-tower b{height:100%;display:grid;place-items:center;background:#0c1015c0;font:italic 900 2.4rem/1 var(--display)}
-#peer-tower .chip{justify-self:center;width:2.1rem;height:1.35rem}
-#peer-tower .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
-#peer-tower .v{display:flex;align-items:center;justify-content:flex-end;color:var(--soft);font:italic 800 2.2rem/1 var(--display)}
-#peer-tower .on{background:linear-gradient(110deg,#f4f8fc,#dfe8f1);box-shadow:inset 0 .14rem #fff,inset 0 -.2rem #8ea3b8;color:var(--ink)}
-#peer-tower .on b{background:var(--ink);color:#fff}
-#peer-tower .on .v{color:var(--ink)}
-#peer-tower .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent);z-index:1}
-#peer-tower .out>:not(.x){opacity:.78}
-/* The watched driver: a lower-third strap with the car ahead. */
-#peer-strap{position:absolute;left:0;bottom:7rem;height:6.6rem;display:flex;align-items:center;gap:1.8rem;padding-right:3.6rem;
- background:${GLASS};box-shadow:${RIM};clip-path:polygon(0 0,100% 0,calc(100% - 1.16rem) 100%,0 100%)}
-#peer-strap .p{align-self:stretch;min-width:11rem;display:flex;align-items:center;justify-content:center;padding:0 2rem;background:#f4f8fc;color:var(--ink);
- font:italic 900 4.6rem/1 var(--display);clip-path:polygon(0 0,100% 0,calc(100% - 1.16rem) 100%,0 100%)}
-#peer-strap>.chip{width:3rem;height:2rem}
-#peer-strap .nm{font:italic 900 4.8rem/1 var(--display);white-space:nowrap;max-width:36rem;overflow:hidden;text-overflow:ellipsis}
-#peer-strap .ahead{display:flex;align-items:center;gap:.9rem;margin-left:1.2rem;padding-left:2rem;border-left:.2rem solid #ffffff33;font:italic 800 3.2rem/1 var(--display);color:var(--soft)}
-#peer-strap .ahead .chip{width:2.2rem;height:1.45rem}
-#peer-strap .ahead[hidden]{display:none}
-#peer-strap .sw{display:none}
-/* Prompts: the game's bar, keys first. */
-#peer-keys{position:absolute;right:0;bottom:0;height:4.45rem;padding:0 6rem 0 9rem;display:flex;align-items:center;justify-content:flex-end;gap:3.4rem;
- font:700 2.33rem/1 var(--face);letter-spacing:-.015em;color:#eef2f6;background:linear-gradient(90deg,transparent,#081321d9 5rem,#091422e6)}
-#peer-keys .cap{background:#d8e3ef}
-#peer-keys .bump{width:auto;min-width:4.4rem;padding:0 .6rem;border-radius:1.5rem 1.5rem .5rem .5rem;font-size:1.6rem}
-#peer-keys .bump+.bump{margin-left:.4rem}
+@keyframes peer-in{from{opacity:0}to{opacity:1}}
+/* Live order, top left: one HUD row per driver; the watched one fills red, yours has a red name. */
+${S} #peer-tower{position:absolute;left:4.8rem;top:4.32rem;width:36rem}
+${S} #peer-tower>div{position:relative;display:grid;grid-template-columns:4rem 3rem minmax(0,1fr) auto 3.6rem;align-items:center;height:3.6rem;margin-bottom:.3rem;padding-right:1.2rem;
+ ${HUD};${LABEL};font-weight:600;font-size:1.7rem}
+${S} #peer-tower b{height:100%;display:grid;place-items:center;${NUM};font-size:2rem;color:rgba(255,255,255,.6)}
+${S} #peer-tower .chip{justify-self:center}
+${S} #peer-tower .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
+${S} #peer-tower .v{display:flex;align-items:center;justify-content:flex-end;${NUM};font-size:1.8rem;color:rgba(255,255,255,.7)}
+${S} #peer-tower .x{justify-self:end}
+/* The watched driver is a selection, not focus: a red outline and red position, never a fill. */
+${S} #peer-tower .on{box-shadow:inset 0 0 0 1px var(--t-red)}
+${S} #peer-tower .on b{color:var(--t-red)}
+/* You: a small muted tag after your name; red stays for focus and selection. */
+${S} :is(#peer-tower,#peer-podium) .you{margin-left:.6em;font-style:normal;font-size:.62em;letter-spacing:var(--t-uls);color:rgba(255,255,255,.55);vertical-align:.12em}
+${S} #peer-tower .out>:not(.x){opacity:.6}
+/* The watched driver: a lower-left strap above the prompts, and the car ahead. */
+${S} #peer-strap{position:absolute;left:4.8rem;bottom:8.4rem;height:6.4rem;display:flex;align-items:center;gap:1.6rem;padding-right:2.4rem;${HUD}}
+${S} #peer-strap .p{align-self:stretch;min-width:8.8rem;display:flex;align-items:center;justify-content:center;padding:0 1.6rem;border-radius:var(--t-hr) 0 0 var(--t-hr);
+ box-shadow:inset -1px 0 var(--t-line);color:var(--t-red);${NUM};font-size:3.6rem}
+${S} #peer-strap>.chip{width:1.8rem;height:1.8rem}
+${S} #peer-strap .nm{${LABEL};font-size:3rem;white-space:nowrap;max-width:36rem;overflow:hidden;text-overflow:ellipsis}
+${S} #peer-strap .ahead{display:flex;align-items:center;gap:.9rem;margin-left:.8rem;padding-left:1.8rem;border-left:1px solid var(--t-line);${NUM};font-size:2.6rem;color:rgba(255,255,255,.72)}
+${S} #peer-strap .ahead[hidden]{display:none}
+${S} #peer-strap .sw{display:none}
+/* Prompts: the game's footer, bottom left, keys first. */
+${S} #peer-keys{position:absolute;left:4.8rem;bottom:3.12rem;display:flex;align-items:center;gap:2.2rem;
+ font:600 1.62rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);color:rgba(255,255,255,.86);text-shadow:0 .1rem .5rem rgba(0,0,0,.5)}
+${S} #peer-keys .pb{display:inline-flex;align-items:center;gap:.9rem}
+${S} #peer-keys .key.bump{width:auto;min-width:4rem;padding:0 .6rem;border-radius:1.4rem 1.4rem .5rem .5rem;font-size:1.3rem}
+${S} #peer-keys .bump+.bump{margin-left:.4rem}
 #trial[data-input=pad] #peer-keys .gp{display:inline-flex;align-items:center}
-#peer-keys .gp .dpad{margin-right:.9rem}
+${S} #peer-keys .gp .dpad{width:2.6rem;height:2.6rem;margin-right:.6rem}
+#trial#trial:not([data-input=pad]) #peer-keys .kb{display:inline-flex;align-items:center;gap:.4rem}
+${S} #peer-keys .to{opacity:.6}
 #peer-touch{display:none}
-#peer-keys .rk{display:inline-flex;align-items:center;gap:.5rem;margin-right:1.2rem}
-#peer-keys .rk svg{width:2.6rem;height:2.6rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-/* Reaction and horn bubbles over the other cars, and your own reaction's confirmation. */
+/* Reaction and horn marks over the other cars, and your own reaction's confirmation. */
 #peer-bubbles{position:fixed;inset:0;pointer-events:none;z-index:5}
-#peer-bubbles .bubble,#peer-own{position:absolute;left:0;top:0;display:grid;place-items:center;width:4.6rem;height:4rem;color:#fff;
- background:${GLASS};box-shadow:${RIM};clip-path:polygon(.7rem 0,100% 0,calc(100% - .7rem) 100%,0 100%);border-bottom:.35rem solid var(--paint);
-}
-#peer-bubbles .bubble svg,#peer-own svg{width:2.6rem;height:2.6rem}
-#peer-bubbles .honk{width:4rem;height:3.4rem}
-#peer-bubbles .honk svg{width:2.2rem;height:2.2rem}
+html body #peer-bubbles .bubble,html body #peer-own{position:absolute;left:0;top:0;display:grid;place-items:center;width:4.4rem;height:4rem;${HUD};border-radius:var(--t-kr)}
+#peer-bubbles .bubble svg,#peer-own svg{width:2.4rem;height:2.4rem}
+html body #peer-bubbles .honk{width:3.8rem;height:3.4rem}
+#peer-bubbles .honk svg{width:2.1rem;height:2.1rem}
 #peer-bubbles .bubble[hidden],#peer-own[hidden]{display:none}
-#peer-own{position:fixed;left:auto;top:auto;right:6rem;bottom:7rem;z-index:6;pointer-events:none}
-#peer-own.pop{animation:peer-pop .26s cubic-bezier(.2,.9,.2,1) both}
-/* Final order: the game's numerals, top three weighted, one red edge for you. */
+html body #peer-own{position:fixed;left:auto;top:auto;right:4.8rem;bottom:8.4rem;z-index:6;pointer-events:none}
+#peer-own.pop{animation:peer-in var(--t-d) var(--t-ease) both}
+/* Final order: one panel over the blurred scene, rows in the game's numerals, the winner largest, your name in red. */
 #trial #trial-rooms.podium #peer-drivers{display:none}
-#peer-podium{position:absolute;left:62rem;top:-2rem;width:min(62rem,calc(100vw - 64rem))}
-#peer-podium>div{position:relative;display:grid;grid-template-columns:6rem 3.6rem minmax(0,1fr) auto 5rem;align-items:center;height:4.4rem;margin-bottom:.3rem;padding:0 1rem 0 0;
- background:#0b131dd8;box-shadow:inset 0 .12rem #d3ecff2a;clip-path:polygon(0 0,100% 0,calc(100% - .8rem) 100%,0 100%);font:italic 800 2.6rem/1 var(--display)}
-#peer-podium b{text-align:center;font:italic 900 3rem/1 var(--display);color:var(--soft)}
-#peer-podium .chip{justify-self:center;width:2.2rem;height:1.45rem}
-#peer-podium .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
-#peer-podium .t{display:flex;align-items:center;gap:.6rem;justify-self:end}
-#peer-podium .x{justify-self:end}
-#peer-podium .r1,#peer-podium .r2,#peer-podium .r3{background:${GLASS};box-shadow:${RIM}}
-#peer-podium .r1{height:8rem;font-size:4.4rem}
-#peer-podium .r1 b{font-size:7.2rem;color:#fff}
-#peer-podium .r2,#peer-podium .r3{height:5.6rem;font-size:3.3rem}
-#peer-podium .r2 b,#peer-podium .r3 b{font-size:4.6rem;color:#fff}
-#peer-podium .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent)}
-#peer-podium .mine{background:#243347ed}
-#peer-podium .out>:not(.x){opacity:.72}
-#peer-podium .flagged{display:inline-block;width:2.2rem;height:2.2rem;border-radius:50%;border:.2rem solid #ffffffcc}
-#peer-podium .flagged::before{content:"?";display:block;color:#fff;font:800 1.4rem/1.8rem var(--face);text-align:center;font-style:normal}
-/* Phones and narrow windows: pixel floors, the order trimmed to what matters, thumb-sized buttons. */
-@media(max-aspect-ratio:5/4),(pointer:coarse){
+${S} #peer-podium{position:absolute;left:62rem;top:0;width:min(58rem,calc(100vw - 71.6rem));padding:0 1.2rem;${PANEL}}
+${S} #peer-podium>div{position:relative;display:grid;grid-template-columns:5.6rem 3rem minmax(0,1fr) auto 4.4rem;align-items:center;height:5.2rem;padding:0 1.2rem 0 0;
+ box-shadow:inset 0 1px var(--t-line);color:var(--t-tfg);${LABEL};font-weight:600;font-size:2rem}
+${S} #peer-podium>div:first-child{box-shadow:none}
+${S} #peer-podium b{text-align:center;${NUM};font-size:2.4rem;color:rgba(255,255,255,.55)}
+${S} #peer-podium .chip{justify-self:center}
+${S} #peer-podium .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:1rem}
+${S} #peer-podium .t{display:flex;align-items:center;gap:.6rem;justify-self:end;${NUM};font-size:2.2rem}
+${S} #peer-podium .x{justify-self:end}
+${S} #peer-podium .r1{height:8.4rem;font-size:3.2rem}
+${S} #peer-podium .r1 b{font-size:5.2rem;color:#fff}
+${S} #peer-podium .r1 .t{font-size:3.4rem}
+${S} #peer-podium :is(.r2,.r3){height:6rem;font-size:2.4rem}
+${S} #peer-podium :is(.r2,.r3) b{font-size:3.2rem;color:#fff}
+${S} #peer-podium .out>:not(.x){opacity:.6}
+${S} #peer-podium .flagged{display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+${S} #peer-podium .flagged::before{content:"?";color:#fff;font:700 1.2rem/1 var(--t-ui)}
+/* Phones in landscape: the order is the right-hand column beside the room (Tools/rooms.js), scrolling on its own. */
+@media(min-aspect-ratio:5/4){
+ ${T} #peer-podium{left:calc(50% + 6px);right:0;width:auto;max-height:calc(100dvh - 84px - env(safe-area-inset-bottom));overflow:auto;padding:0 8px}
+}
+@media(max-aspect-ratio:5/4){
  #trial #trial-rooms.podium .room-body{display:flex;flex-direction:column}
  #trial #trial-rooms.podium #peer-podium{order:-1;margin:0 0 10px}
- #peer-podium{position:static;width:100%;margin-top:8px}
- #peer-podium>div{height:38px;font-size:17px;grid-template-columns:34px 26px minmax(0,1fr) auto 34px}
- #peer-podium b{font-size:20px}
- #peer-podium .r1{height:52px;font-size:24px}#peer-podium .r1 b{font-size:36px}
- #peer-podium .r2,#peer-podium .r3{height:44px;font-size:20px}#peer-podium .r2 b,#peer-podium .r3 b{font-size:26px}
+ ${S} #peer-podium{position:static;width:100%;margin-top:8px;padding:0 8px}
 }
-html[data-touch] #peer-tower{top:calc(6px + env(safe-area-inset-top));width:clamp(190px,34vw,300px)}
-html[data-touch] #peer-tower>div{height:28px;font-size:17px;grid-template-columns:28px 22px minmax(0,1fr) auto 30px}
-html[data-touch] #peer-tower b{font-size:16px}
-html[data-touch] #peer-tower .v{font-size:14px}
-html[data-touch] #peer-tower .far{display:none}
-html[data-touch] #peer-strap{bottom:calc(12px + env(safe-area-inset-bottom));height:52px;gap:10px;padding-right:20px}
-html[data-touch] #peer-strap .p{min-width:56px;font-size:28px;padding:0 12px}
-html[data-touch] #peer-strap .nm{font-size:26px;max-width:34vw}
-html[data-touch] #peer-strap .ahead{font-size:18px;padding-left:10px;margin-left:4px}
-html[data-touch] #peer-strap .sw{display:grid;place-items:center;width:48px;height:48px;border:1px solid #ffffff4d;border-radius:50%;background:#00000040;color:#fff;padding:0}
-html[data-touch] #peer-strap .sw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-html[data-touch] #peer-keys{display:none}
-html[data-touch] #peer-touch{display:flex;position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));gap:10px;align-items:flex-end}
-html[data-touch] #peer-touch button{display:grid;place-items:center;min-width:48px;height:48px;padding:0 14px;border:1px solid #ffffff4d;border-radius:24px;background:#000000a0;color:#fff;font:italic 800 18px/1 var(--display);text-transform:uppercase}
-html[data-touch] #peer-touch svg{width:24px;height:24px}
-html[data-touch] #peer-touch .fan{display:flex;flex-direction:column;gap:8px}
-html[data-touch] #peer-touch .fan[hidden]{display:none}
-html[data-touch] #peer-own{right:16px;bottom:72px}
+@media(max-aspect-ratio:5/4),(pointer:coarse){
+ ${S} #peer-podium>div{height:38px;font-size:15px;grid-template-columns:34px 22px minmax(0,1fr) auto 34px}
+ ${S} #peer-podium b{font-size:18px}
+ ${S} #peer-podium .t{font-size:16px}
+ ${S} #peer-podium .r1{height:50px;font-size:20px}${S} #peer-podium .r1 b{font-size:30px}${S} #peer-podium .r1 .t{font-size:22px}
+ ${S} #peer-podium :is(.r2,.r3){height:42px;font-size:17px}${S} #peer-podium :is(.r2,.r3) b{font-size:22px}
+ ${S} :is(#trial-rooms,#peer-spectate,#peer-podium) .chip{width:10px;height:10px}
+}
+${T} #peer-tower{left:calc(10px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:clamp(190px,34vw,300px)}
+${T} #peer-tower>div{height:28px;margin-bottom:3px;font-size:13px;grid-template-columns:28px 20px minmax(0,1fr) auto 30px}
+${T} #peer-tower b{font-size:15px}
+${T} #peer-tower .v{font-size:14px}
+${T} #peer-tower .far{display:none}
+${T} #peer-strap{left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));height:52px;gap:10px;padding-right:8px}
+${T} #peer-strap .p{min-width:52px;font-size:24px;padding:0 10px}
+${T} #peer-strap .nm{font-size:20px;max-width:30vw}
+${T} #peer-strap .ahead{font-size:17px;padding-left:10px;margin-left:2px}
+${T} #peer-strap .sw{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--t-kr);background:var(--t-kbg);box-shadow:var(--t-kb);color:var(--t-red)}
+${T} #peer-strap .sw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+${T} #peer-keys{display:none}
+${T} #peer-touch{display:flex;position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));gap:10px;align-items:flex-end}
+${T} #peer-touch button{display:grid;place-items:center;min-width:52px;height:52px;padding:0 16px;${TILE};${LABEL};font-size:15px;transition:background var(--t-d) var(--t-ease)}
+${T} #peer-touch button:active{background:var(--t-on);box-shadow:var(--t-onb);color:#fff}
+${T} #peer-touch svg{width:24px;height:24px;color:var(--t-red)}
+${T} #peer-touch button:active svg{color:#fff}
+${T} #peer-touch .fan{display:flex;flex-direction:column;gap:8px}
+${T} #peer-touch .fan[hidden]{display:none}
+html[data-touch] body #peer-own{right:16px;bottom:76px}
 #peer-horn{display:none}
 html[data-touch] body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #peer-horn.on{display:grid}
-#peer-horn{position:fixed;z-index:4;top:calc(60px + env(safe-area-inset-top));right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right));place-items:center;width:44px;height:44px;border-radius:50%;
- border:1px solid #ffffff4d;background:#00000030;color:#ffffffdb;padding:0;touch-action:none;pointer-events:auto}
+html body #peer-horn{position:fixed;z-index:4;top:calc(60px + env(safe-area-inset-top));right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right));place-items:center;width:48px;height:48px;padding:0;
+ ${HUD};border-radius:50%;color:var(--t-red);touch-action:none;pointer-events:auto}
 #peer-horn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#peer-horn.held{background:#00000059;border-color:#fff;color:#fff}
+html body #peer-horn.held{background:var(--t-on);box-shadow:var(--t-onb);color:#fff}
 `;
 
 // `swatch(player)` is the colour of that driver's car as every client resolves it
@@ -156,7 +167,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
     <section id="peer-spectate" hidden>
       <div id="peer-tower"></div>
       <div id="peer-strap"><button type="button" class="sw" data-step="-1" aria-label="Previous driver">${touchy?svg('<path d="m15 5-7 7 7 7"/>'):''}</button><span class="p"></span><i class="chip"></i><b class="nm"></b><span class="ahead"></span><button type="button" class="sw" data-step="1" aria-label="Next driver">${touchy?svg('<path d="m9 5 7 7-7 7"/>'):''}</button></div>
-      <nav id="peer-keys">${pb(`<i class="key bump" data-k="LB"></i><i class="key bump" data-k="RB"></i>`,cap('← →'),'Driver')}${pb(cross+'React',REACTION_ICONS.map((icon,i)=>`<span class="rk">${cap(String(i+1))}${svg(icon)}</span>`).join(''),'')}${pb(padKey('B'),cap('Esc'),'Room')}</nav>
+      <nav id="peer-keys">${pb(`<i class="key bump" data-k="LB"></i><i class="key bump" data-k="RB"></i>`,cap('← →'),'Driver')}${pb(cross,cap('1')+'<span class="to">–</span>'+cap('4'),'React')}${pb(padKey('B'),cap('Esc'),'Room')}</nav>
       <div id="peer-touch"><div class="fan" hidden>${REACTION_ICONS.map((icon,i)=>`<button type="button" data-react="${i}" aria-label="Reaction ${i+1}">${svg(icon)}</button>`).join('')}</div><button type="button" data-act="react" aria-label="React">${svg(REACTION_ICONS[0])}</button><button type="button" data-act="room" class="room">Room</button></div>
     </section>
     <section id="peer-podium" hidden></section>`);
@@ -372,7 +383,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
     const rows=list.map((y,k)=>{
       const v=y.rank===0?svg(FLAG_ICON,'fin'):y.rank===2?(y.p.retired?'Retired':'DNF'):y===lead?'':`+${metres(lead.s-y.s)}`;
       const cls=[y.p.id===watching&&'on',y.p.id===r.id&&'mine',y.rank===2&&'out',k>2&&y.p.id!==watching&&y.p.id!==r.id&&'far'].filter(Boolean).join(' ');
-      return `<div class="${cls}" style="--paint:${swatch(y.p)}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}${y.p.id===r.id?' (you)':''}</span><span class="v">${v}</span><span class="x">${reactionMark(y.p.id)}</span></div>`;
+      return `<div class="${cls}" style="--paint:${swatch(y.p)}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}${y.p.id===r.id?'<i class="you">You</i>':''}</span><span class="v">${v}</span><span class="x">${reactionMark(y.p.id)}</span></div>`;
     }).join('');
     const tower=$('tower');
     if(tower.dataset.html!==rows){tower.innerHTML=rows;tower.dataset.html=rows;}
@@ -389,7 +400,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
       const result=p.time?(k===0?clock(p.time):`+${(p.time-best).toFixed(3)}`):p.retired?'Retired':'DNF';
       const flag=p.flag?`<i class="flagged" title="Unverified result"></i>`:'';
       const tier=p.time&&k<3?` r${k+1}`:p.time?'':' out';
-      return `<div class="${mine?'mine':''}${tier}" style="--paint:${swatch(p)}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}${mine?' (you)':''}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
+      return `<div class="${mine?'mine':''}${tier}" style="--paint:${swatch(p)}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}${mine?'<i class="you">You</i>':''}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
     }).join('');
   }
   function render(){

@@ -42,7 +42,7 @@ try{
   console.log('created',code);
   const guest=await load(base+'/play?room='+code+'#'+(process.env.PROOF?'low':'norender')+'&debug');
   assert.equal(await guest.inputValue('#peer-code'),code);
-  if(process.env.PROOF){await guest.click('#peer-close');await capture(guest,'after');await guest.click('#trial-online');}
+  if(process.env.PROOF){await guest.evaluate(()=>document.getElementById('peer-close').click());await capture(guest,'after');await guest.click('#trial-online');}
   await guest.fill('#peer-name','Niki');
   await guest.click('#peer-find');
   await guest.waitForSelector('#peer-list button');
@@ -50,7 +50,7 @@ try{
   await guest.waitForSelector('#peer-action:visible');
   await guest.click('#peer-action');
   await host.waitForSelector('#peer-action:enabled');
-  const colors=p=>p.locator('#peer-drivers div').evaluateAll(rows=>rows.map(r=>r.style.getPropertyValue('--paint')));
+  const colors=p=>p.locator('#peer-drivers div:not(.state)').evaluateAll(rows=>rows.map(r=>r.style.getPropertyValue('--paint')));
   const paints=await colors(host);
   assert.equal(new Set(paints).size,2);
   assert.deepEqual(await colors(guest),paints);
@@ -71,7 +71,8 @@ try{
   await capture(guest,'race');
   await host.keyboard.press('Escape');
   await host.click('#trial-online-pause');
-  await host.click('#peer-action');
+  // End race asks once more (End for all) before ending it for everyone.
+  await host.click('#peer-action');await host.click('#peer-action');
   await guest.waitForSelector('#peer-action:visible');
   await host.click('#peer-leave');
   await guest.waitForFunction(()=>document.querySelector('#peer-drivers').textContent.includes('Host'));
@@ -80,9 +81,9 @@ try{
   const panel=async()=>{await host.reload();await host.waitForSelector('body[data-ready="1"]',{state:'attached'});
     await host.evaluate(()=>window.__debug.game.rooms.open());return host.textContent('#peer-public .lab');};
   assert.equal(JSON.parse(await host.evaluate(()=>localStorage.getItem('athens.rooms.v1'))).listed,true);
-  assert.equal(await panel(),'Public room','the Public choice survives a reload');
+  assert.equal(await panel(),'Public','the Public choice survives a reload');
   await host.evaluate(()=>localStorage.setItem('athens.rooms.v1','{bad'));
-  assert.equal(await panel(),'Private room','corrupt stored options fall back to the default');
+  assert.equal(await panel(),'Private','corrupt stored options fall back to the default');
   assert.deepEqual(errors,[]);
   console.log('PASS race, reset, transfer, leave, room options kept in the browser');
 }finally{await browser.close();}
