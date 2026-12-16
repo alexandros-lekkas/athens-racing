@@ -21,7 +21,7 @@ async function open(){
  console.log(await p.evaluate(()=>quality.gpu));
  await p.evaluate(()=>window.__debug.game.garage.open());
  await p.locator('.gx-tab',{hasText:'Wheels'}).click();
- await p.evaluate(()=>window.__debug.game.garage.spin(.62));
+ await p.evaluate(()=>window.__debug.game.garage.spin(.32));
  await p.waitForTimeout(2400);
 }
 async function measure(){
@@ -74,6 +74,7 @@ async function video(){
   for(let i=0;i<6;i++){
    await p.keyboard.press('ArrowRight');
    await until(2100+i*2100);
+   console.log('video',i+1,await mounted());
    const x=i%2?470:690;
    await p.mouse.move(x,250);await p.mouse.down();
    for(let j=1;j<=15;j++){
@@ -177,7 +178,7 @@ try{
    v:1,seeded:true,totals:{distance:258000,runs:28,clean:14},best:312.5,
    medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
    look:{paint:'san-francisco-red',calipers:'blue',design:'standard',wheels:'ferric-grey'}}));
-  localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'golden',padReady:true}));
+  localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'day',padReady:true}));
  });
  await p.goto(pathToFileURL('dist/index.html').href+'#debug&titlewait=60000&chase');
  await open();
