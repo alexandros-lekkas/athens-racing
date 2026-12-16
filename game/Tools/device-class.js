@@ -14,7 +14,7 @@ export function deviceClass(nav=globalThis.navigator){
 // Safari reports no deviceMemory; every 2 GB iPhone (6s to 8) stops at iOS 16 at the latest, so
 // an iPhone on iOS 16 or older starts on Potato too. Newer iPhones have 3 GB or more. (The
 // warm-up only ever lowers a tier, so capping every iPhone at Potato would keep them all there.)
-const ORDER=['potato','low','medium','high','ultra'];
+const ORDER=['potato','low','medium','high'];
 function smallPhone(nav){
  if(nav?.deviceMemory>0)return nav.deviceMemory<=2;
  const ios=+(nav?.userAgent?.match(/iPhone OS (\d+)_/)?.[1]??0);
