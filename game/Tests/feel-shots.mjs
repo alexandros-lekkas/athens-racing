@@ -398,7 +398,8 @@ const SCENES={
   // Racing line diagnosis: is the setting on, the mesh drawn near the car, and
   // does the road ahead change colour with the line on versus hidden?
   async linediag(){
-    const g=await open('linediag',{width:1280,height:720,hash:'&quality=high&chase',store:{'vouliagmeni.settings.v1':{line:'on',light:'day'},'vouliagmeni.lesson.v1':'1'}});
+   for(const v of ['lift','nodepth']){
+    const g=await open('linediag-'+v,{width:1280,height:720,hash:'&quality=high&chase'+(v==='lift'?'&linelift=0.3':'&linedepth=0'),store:{'vouliagmeni.settings.v1':{line:'on',light:'day'},'vouliagmeni.lesson.v1':'1'}});
     await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
     await g.page.evaluate(()=>window.bot.start('pad',20));
     await g.until(()=>__debug.drive.s-241>=500,null,120000);
@@ -418,7 +419,7 @@ const SCENES={
       return out;
     });
     console.log('LINEDIAG',JSON.stringify(info));
-    await g.page.screenshot({path:`${out}/linediag-on.jpg`,quality:90});
+    await g.page.screenshot({path:`${out}/linediag-${v}.jpg`,quality:90});
     const pix=async()=>g.page.evaluate(()=>{const c=document.querySelector('body>canvas')??document.querySelector('canvas');const w=c.width,h=c.height;
       const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.drawImage(c,0,0);
       const d=x.getImageData(Math.round(w*.3),Math.round(h*.55),Math.round(w*.4),Math.round(h*.25)).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i]+d[i+1]+d[i+2];return sum/(d.length/4);});
@@ -426,9 +427,9 @@ const SCENES={
     await g.page.evaluate(()=>{const m=__debug.scene.getObjectByName('Racing line');m.layers.set(31);});
     await g.page.waitForTimeout(400);
     const off=await pix();
-    await g.page.screenshot({path:`${out}/linediag-off.jpg`,quality:90});
     console.log('LINEDIAG pixels road-ahead mean rgb sum: on',on.toFixed(1),'hidden',off.toFixed(1));
     await g.context.close();
+   }
   },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});

@@ -24,7 +24,8 @@ import * as T from 'three';
 
 const MAX=132;              // stations, every 2 m: 262 m of ribbon at most
 const HALF=.25;             // half width, m
-const LIFT=.06;             // above the physics bed, m: the drawn asphalt sits ~1-3 cm above it
+const DIAG=new URLSearchParams(globalThis.location?.hash.slice(1)??'');
+const LIFT=Number(DIAG.get('linelift'))||.06;             // above the physics bed, m: the drawn asphalt sits ~1-3 cm above it
 const NEAR=1.5,FADE_IN=8;   // m ahead of the car: begins, fully drawn
 const COMFORT=8;            // m/s² a driver brakes at without drama
 const REACH=330;            // m looked past the drawn end for braking (69 m/s at 8 m/s²)
@@ -57,6 +58,7 @@ export function racingLineView(scene,host){
   // paint never showed on Georgie's PC. Colour carries the light level instead.
   const material=new T.MeshBasicMaterial({name:'Racing line paint',vertexColors:true,transparent:true,depthWrite:false,
     side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,toneMapped:false,fog:true});
+  if(DIAG.get('linedepth')==='0')material.depthTest=false;
   material.visible=false;
   const rgba=new Float32Array(band.length/3*4);
   const C=new T.BufferAttribute(rgba,4).setUsage(T.DynamicDrawUsage);
