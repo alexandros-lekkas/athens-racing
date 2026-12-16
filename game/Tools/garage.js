@@ -386,7 +386,7 @@ export function garageScreen({trial,look,profile,touch}){
   card.innerHTML=`<span class="gx-who">${esc(profile.name||'Driver')}</span>
 <span class="gx-best">${bestHtml()}${medalsHtml()}</span>
 <span class="gx-stats">${statsHtml()}</span>
-<span class="gx-goals">Goals<span class="gx-segs">${goals.map(g=>`<i${g.done?' class="on"':''}></i>`).join('')}</span><b>${done}/${goals.length}</b><span class="gx-open"><span class="gp">${B('Y')}</span><span class="kb"><i class="cap" data-k="G"></i></span></span></span>`;
+<span class="gx-goals">Goals<span class="gx-segs">${goals.map((g,i)=>`<i${i<done?' class="on"':''}></i>`).join('')}</span><b>${done}/${goals.length}</b><span class="gx-open"><span class="gp">${B('Y')}</span><span class="kb"><i class="cap" data-k="G"></i></span></span></span>`;
   relabel(card);
  }
  function renderGoals(){
