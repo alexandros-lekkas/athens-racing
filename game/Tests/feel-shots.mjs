@@ -395,6 +395,39 @@ const SCENES={
       await g.page.waitForTimeout(2500);await shoot(2,0);await g.page.waitForTimeout(6000);await g.page.evaluate(()=>window.bot.stop());
     });
   },
+  // Racing line diagnosis: is the setting on, the mesh drawn near the car, and
+  // does the road ahead change colour with the line on versus hidden?
+  async linediag(){
+    const g=await open('linediag',{width:1280,height:720,hash:'&quality=high&chase',store:{'vouliagmeni.settings.v1':{line:'on',light:'day'},'vouliagmeni.lesson.v1':'1'}});
+    await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+    await g.page.evaluate(()=>window.bot.start('pad',20));
+    await g.until(()=>__debug.drive.s-241>=500,null,120000);
+    await g.page.evaluate(()=>window.bot.stop());
+    await g.page.waitForTimeout(2500);
+    const info=await g.page.evaluate(()=>{
+      const sc=__debug.scene,cam=__debug.camera,m=sc.getObjectByName('Racing line');
+      const out={setting:JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')).line,debug:window.__debug.racingLineA,found:!!m,state:document.body.dataset.trial};
+      if(!m)return out;
+      const T=m.geometry;T.computeBoundingBox();const b=T.boundingBox;
+      Object.assign(out,{parent:m.parent?.type,inScene:!!sc.getObjectById(m.id),visible:m.visible,matVisible:m.material.visible,opacity:m.material.opacity,
+        transparent:m.material.transparent,depthTest:m.material.depthTest,draw:T.drawRange,count:T.attributes.position.count,layers:m.layers.mask,camLayers:cam.layers.mask,
+        box:[b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z].map(v=>+v.toFixed(1)),car:[cam.position.x,cam.position.y,cam.position.z].map(v=>+v.toFixed(1)),
+        mat:m.material.type,renderOrder:m.renderOrder,frustumCulled:m.frustumCulled});
+      return out;
+    });
+    console.log('LINEDIAG',JSON.stringify(info));
+    await g.page.screenshot({path:`${out}/linediag-on.jpg`,quality:90});
+    const pix=async()=>g.page.evaluate(()=>{const c=document.querySelector('body>canvas')??document.querySelector('canvas');const w=c.width,h=c.height;
+      const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d');x.drawImage(c,0,0);
+      const d=x.getImageData(Math.round(w*.3),Math.round(h*.55),Math.round(w*.4),Math.round(h*.25)).data;let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i]+d[i+1]+d[i+2];return sum/(d.length/4);});
+    const on=await pix();
+    await g.page.evaluate(()=>{const m=__debug.scene.getObjectByName('Racing line');m.layers.set(31);});
+    await g.page.waitForTimeout(400);
+    const off=await pix();
+    await g.page.screenshot({path:`${out}/linediag-off.jpg`,quality:90});
+    console.log('LINEDIAG pixels road-ahead mean rgb sum: on',on.toFixed(1),'hidden',off.toFixed(1));
+    await g.context.close();
+  },
   async phone(){
     const g=await open('phone',{width:844,height:390,touch:true});
     await g.shot('menu');await g.page.tap('#trial-start');await g.shot('countdown',900);
