@@ -76,6 +76,13 @@ try{
   await host.click('#peer-leave');
   await guest.waitForFunction(()=>document.querySelector('#peer-drivers').textContent.includes('Host'));
   await guest.click('#peer-leave');
+  // The host's room options live in this browser: Public survives a reload; corrupt data falls back.
+  const panel=async()=>{await host.reload();await host.waitForSelector('body[data-ready="1"]',{state:'attached'});
+    await host.evaluate(()=>window.__debug.game.rooms.open());return host.textContent('#peer-public .lab');};
+  assert.equal(JSON.parse(await host.evaluate(()=>localStorage.getItem('athens.rooms.v1'))).listed,true);
+  assert.equal(await panel(),'Public room','the Public choice survives a reload');
+  await host.evaluate(()=>localStorage.setItem('athens.rooms.v1','{bad'));
+  assert.equal(await panel(),'Private room','corrupt stored options fall back to the default');
   assert.deepEqual(errors,[]);
-  console.log('PASS race, reset, transfer, leave');
+  console.log('PASS race, reset, transfer, leave, room options kept in the browser');
 }finally{await browser.close();}

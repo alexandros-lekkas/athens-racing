@@ -75,11 +75,14 @@ export function installRooms({trial,scene,exterior,T}){
   </div>`);
   const gapLabel=document.createElement('div');
   gapLabel.id='peer-gap';document.getElementById('trial-hud').append(gapLabel);
-  let listed=false;
-  el('public').onclick=()=>{
-    listed=!listed;
-    el('public').querySelector('.lab').textContent=listed?'Public room':'Private room';
-  };
+  // Room options this host prefers, kept in this browser: {listed, contact}.
+  const PREFS='athens.rooms.v1';
+  const prefs=(()=>{try{const v=JSON.parse(localStorage.getItem(PREFS)||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}})();
+  const keep=()=>{try{localStorage.setItem(PREFS,JSON.stringify({listed,contact:contactMode}));}catch{}};
+  let listed=prefs.listed===true,contactMode=prefs.contact===true;
+  const publicLabel=()=>{el('public').querySelector('.lab').textContent=listed?'Public room':'Private room';};
+  publicLabel();
+  el('public').onclick=()=>{listed=!listed;publicLabel();keep();};
   if(codeOK(invite))el('code').value=invite;
   else if(seat){el('code').value=seat.code;el('name').value=seat.name;}
   let room,browse;
@@ -262,9 +265,10 @@ export function installRooms({trial,scene,exterior,T}){
   el('leave').onclick=()=>leave();
   el('watch').onclick=()=>show.watch();
   el('retire').onclick=()=>{room?.retire();trial.menu();open();};
-  // Remembered for the next room this page hosts.
-  let contactMode=false;
-  el('mode').onclick=()=>{if(room?.leader&&!room.round){contactMode=!room.contact;room.setContact(contactMode);}};
+  el('mode').onclick=()=>{
+    if(!room?.leader||room.round)return;
+    contactMode=!room.contact;room.setContact(contactMode);keep();
+  };
   el('action').onclick=()=>room.round?room.lobby():room.leader?room.start():room.ready();
   el('copy').onclick=async()=>{
     const link=location.origin+'/play?room='+room.code;
