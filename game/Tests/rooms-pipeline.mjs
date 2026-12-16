@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Drive} from '../Tools/browser-drive.js';
 import {PeerRoom,FLAG} from '../Tools/peer-room.js';
-import {attachCarContact} from '../Tools/car-contact-room.js';
+import {attachCarContact} from '../Tools/car-contact.js';
 import {remoteCars} from '../Tools/remote-cars.js';
 const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url),'utf8'));
 // A manual clock for performance.now() and Date.now().

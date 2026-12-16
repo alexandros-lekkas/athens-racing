@@ -288,13 +288,13 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
 // Review finding 1: a hit report is applied only when the reporter is still racing and the
 // two cars are actually close; a report from across the track is dropped.
 {
-  const {attachCarContact}=await import('../Tools/car-contact-room.js');
+  const {attachCarContact}=await import('../Tools/car-contact.js');
   const {Drive}=await import('../Tools/browser-drive.js');
   const {readFileSync}=await import('node:fs');
   const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url),'utf8'));
   const d=new Drive(course.points);d.s=1000;d.offset=4;d.speed=d.wheelSpeed=20;
   const c=attachCarContact(d,{others:()=>[]});
-  const me=(await import('../Tools/car-contact-room.js')).driveState(d);
+  const me=(await import('../Tools/car-contact.js')).driveState(d);
   const far={x:me.x+400,y:me.y,yaw:me.yaw};
   assert.equal(c.struck('x',16,0,far),false,'a report from 400 m away is ignored');
   assert.equal(d.speed,20);

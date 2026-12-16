@@ -1,5 +1,5 @@
 import {PAINTS,PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
-import {attachCarContact} from './car-contact-room.js';
+import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
 import {roomShow} from './room-show.js';
