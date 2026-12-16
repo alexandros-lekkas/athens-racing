@@ -18,6 +18,8 @@ try {
   const store = k => p.evaluate(k => localStorage.getItem(k), k);
   const run = async clocks => {
     await p.waitForFunction(() => document.body.dataset.trial === 'running', null, {timeout: 60000});
+    // The trial takes its start station on its first running tick; jumping before it leaves the sectors untimed.
+    await p.waitForTimeout(600);
     for (const [f, c] of [[1/3 + .0005, clocks[0]], [2/3 + .0005, clocks[1]], [1.0003, clocks[2]]]) {
       await p.evaluate(([f, clock]) => { const d = __debug.drive; d.s = course.start + (course.finish - course.start)*f; d.clock = clock; d.relativeYaw = 0; }, [f, c]);
       await p.waitForTimeout(500);
