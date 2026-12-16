@@ -28,7 +28,7 @@ async function light(name,first,views){
   // Straight: out of the start along the first straight.
   {
     const {page,context}=await openGame(browser,{store:{'vouliagmeni.settings.v1':{line:'on',light:name}},hash:'&chase',errors});
-    await drive(page,24);
+    await drive(page,24,null,'line');
     await view(page,views[0]);
     await until(page,()=>__debug.drive.s-(__debug.drive.startS??0)>=330&&window.__debug.racingLineA.brakeFrom<0);
     await shot(page,first,name+' straight '+views[0]);
@@ -37,7 +37,7 @@ async function light(name,first,views){
   // Braking zone, then the bend: the R41 approach at 30 m/s, braking late to 15.
   {
     const {page,context}=await openGame(browser,{store:{'vouliagmeni.settings.v1':{line:'on',light:name}},hash:'&chase',errors});
-    await drive(page,30,APPROACH);
+    await drive(page,30,APPROACH,'line');
     await view(page,views[1]);
     await until(page,()=>{const b=window.__debug.racingLineA.brakeFrom;return b>=15&&b<=32;});
     await shot(page,first+1,name+' braking '+views[1]);
@@ -53,7 +53,7 @@ try{
   if(!only||only.includes('night'))await light('night',4,['cockpit','chase','cockpit']);
   if(!only||only.includes('video')){
     const {page,context}=await openGame(browser,{store:{'vouliagmeni.settings.v1':{line:'on',light:'day'}},hash:'&chase',errors});
-    await drive(page,30,APPROACH-250);
+    await drive(page,30,APPROACH-250,'line');
     await until(page,()=>__debug.drive.speed>25);
     // The canvas itself, 15 s at 30 fps; the bot brakes for the bend once the red is near.
     const b64=await page.evaluate(()=>new Promise((resolve,reject)=>{

@@ -44,7 +44,7 @@ const NEAR=2,FADE_IN=10;    // m ahead of the car: begins, fully drawn
 const COMFORT=8;            // m/s² a driver brakes at without drama
 const GONE=-1e6;            // station outside the line: never drawn
 // Restrained paint: green, amber, red (sRGB), and how much each covers the road.
-const FLAT=0x5fc48e,AMBER=0xe8a33a,RED=0xe0473a;
+const FLAT=0x5fc48e,AMBER=0xf08a2e,RED=0xe0473a;   // amber leans orange: never the yellow of road paint
 const OPACITY={flat:.62,amber:.8,red:.9};
 // Brightness by time of day (fraction of the day paint), so the line stays
 // paint on a dark road rather than a lamp.

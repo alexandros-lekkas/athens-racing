@@ -14,18 +14,20 @@ export const init=()=>{
     }
   },300);
   for(const t of [window,document])t.addEventListener(t===window?'blur':'visibilitychange',e=>e.stopImmediatePropagation(),true);
-  // A scripted driver on a synthetic pad: pure pursuit on the right-hand lane at `speed` m/s.
+  // A scripted driver on a synthetic pad: pure pursuit at `speed` m/s on the right-hand lane or the racing line.
   const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
   window.pad={connected:true,mapping:'standard',index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',axes:[0,0,0,0],buttons,timestamp:0};
   window.padOn=false;
   const real=navigator.getGamepads?.bind(navigator);
   navigator.getGamepads=()=>window.padOn?[window.pad]:real?real():[];
   const press=(i,v)=>{const b=window.pad.buttons[i];b.pressed=v>.5;b.value=v;};
-  window.bot={on:false,speed:20,start(speed=20){Object.assign(this,{on:true,speed});window.padOn=true;tick();},stop(){this.on=false;window.pad.axes[0]=0;press(7,0);press(6,0);}};
+  window.bot={on:false,speed:20,path:'lane',start(speed=20,path='lane'){Object.assign(this,{on:true,speed,path});window.padOn=true;tick();},stop(){this.on=false;window.pad.axes[0]=0;press(7,0);press(6,0);}};
   function tick(){
     const b=window.bot;if(!b.on)return;requestAnimationFrame(tick);
     const d=window.__debug?.drive;if(!d||document.body.dataset.trial!=='running'||document.body.dataset.view!=='drive')return;
-    const p=d.pose(),look=Math.max(9,p.speed*.9),t=d.at(p.s+look),lane=d.laneAt?.(p.s+look)??4;
+    // path 'line': on the racing line itself, as a player following it.
+    const p=d.pose(),look=Math.max(9,p.speed*.9),t=d.at(p.s+look),line=b.path==='line'&&window.__debug.game?.aids?.line;
+    const lane=line?line.at(p.s+look,{}).offset:d.laneAt?.(p.s+look)??4;
     const err=Math.atan2(t.y+Math.cos(t.yaw)*lane-p.y,t.x-Math.sin(t.yaw)*lane-p.x)-p.yaw;
     const e=Math.atan2(Math.sin(err),Math.cos(err));
     const lock=Math.min(.55,Math.atan(12.5*2.47/(1+p.speed*p.speed)));
@@ -84,9 +86,9 @@ export async function ready(page){
   await page.waitForTimeout(1200);
 }
 // Start a run (optionally from route station `from`) and drive at `speed` m/s.
-export async function drive(page,speed,from){
+export async function drive(page,speed,from,path='lane'){
   if(from!=null)await page.evaluate(s=>{__debug.drive.startS=s;},from);
   await page.click('#trial-start');
   await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
-  await page.evaluate(v=>window.bot.start(v),speed);
+  await page.evaluate(([v,path])=>window.bot.start(v,path),[speed,path]);
 }
