@@ -52,7 +52,9 @@ export const SETTINGS = [
   // (paddles Q E, bumpers; held on the limiter in Sport, as the real car).
   {id:'gearbox', label:'Gearbox', page:'driving', values:['auto','manual'], names:{auto:'Automatic',manual:'Manual'}},
   // Feel lane assists (Tools/driving-aids.js). Automatic braking keeps a run off the board.
-  {id:'line', label:'Racing line', page:'driving', values:['off','on'], names:{off:'Off',on:'On'},
+  // Hidden until it has been seen on screen (feel lane wrap-up): the drawn line
+  // (Tools/racing-line.js) was never captured working; the logic is tested.
+  {id:'line', label:'Racing line', page:'driving', hidden:true, values:['off','on'], names:{off:'Off',on:'On'},
     about:'The line through each bend drawn on the road, red where to brake. Runs post with a mark.'},
   {id:'autobrake', label:'Auto brake', page:'driving', values:[false,true], format:v=>v?'On':'Off',
     about:'Brakes for you before each bend. Runs with it are not posted.'},
