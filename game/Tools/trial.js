@@ -1871,6 +1871,7 @@ export function trialMenu(course,onReset,hooks={}){
     lit=0;pending=true;
     get('lights').classList.add('off');
     setClock(0);
+    if(drift){clockMain.textContent='0';clockFrac.textContent='';get('gap').textContent='';}
     get('fill').style.transform='scaleX(0)';
     for(let n=1;n<=SN;n++)get('seg'+n).setAttribute('class','seg');
     get('top').classList.toggle('solo',practice);
