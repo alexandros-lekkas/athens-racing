@@ -131,7 +131,8 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
   const listeners=new Set();
   const emit=()=>{for(const f of listeners)f();};
   const replay={
-    active:false,playing:false,time:0,rate:1,camera:'auto',player:null,run:null,
+    // The replay camera is the player's preference: kept in this browser (vouliagmeni.replay.v1.camera).
+    active:false,playing:false,time:0,rate:1,camera:(()=>{try{const c=store?.getItem(KEY+'camera');return CAMERAS.includes(c)?c:'auto';}catch{return 'auto';}})(),player:null,run:null,
     shots:[],cams:[],world:null,savedMode:0,shot:null,lastCut:-1,
     get duration(){return this.player?.duration??0;},
     clock(t=this.time){return this.player?.clock(t)??0;},
@@ -170,7 +171,7 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     step(frames){this.pause();this.seek(this.time+frames/20);},
     setRate(r){this.rate=RATES.includes(r)?r:1;emit();},
     cycleRate(dir=1){const i=RATES.indexOf(this.rate);this.setRate(RATES[(i+dir+RATES.length)%RATES.length]);},
-    setCamera(name){if(CAMERAS.includes(name)){this.camera=name;this.shot=null;jumped();emit();}},
+    setCamera(name){if(CAMERAS.includes(name)){this.camera=name;this.shot=null;try{store?.setItem(KEY+'camera',name);}catch{}jumped();emit();}},
     cycleCamera(dir=1){const i=CAMERAS.indexOf(this.camera);this.setCamera(CAMERAS[(i+dir+CAMERAS.length)%CAMERAS.length]);},
     // Sector lines and hits along the timeline, as fractions of the duration.
     markers(){
