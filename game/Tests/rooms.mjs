@@ -248,22 +248,31 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   const host=new PeerRoom('Host',{...hooks,error(){}});
   host.publish=()=>{};host.advertise=()=>{};
   await host.create(false);
-  const fake=()=>{const out=[];return {out,id:null,post(m){out.push(m);},accepted(){},close(){this.closed=true;}};};
-  const idA=crypto.randomUUID();
+  const fake=()=>{const out=[];return {out,id:null,nonce:crypto.randomUUID(),post(m){out.push(m);},accepted(){},close(){this.closed=true;}};};
+  const settle=()=>new Promise(r=>setTimeout(r,60));
+  // Review finding 5: a seat is proved by a signature over this connection's nonce.
+  const niki=new PeerRoom('Niki',{...hooks,error(){}});
   const a=fake();host.peers.add(a);
-  host.hear(a,{type:'join',version:3,id:idA,name:'Niki',key:'key-of-niki-000000'});
-  await new Promise(r=>setTimeout(r,20));
-  assert.equal(a.id,idA);
-  const lock=host.players.find(p=>p.id===idA).lock;
-  assert.ok(/^[0-9a-f]{32}$/.test(lock)&&!JSON.stringify(host.players).includes('key-of-niki'),'only the hash travels');
+  const join=await niki.signedJoin(a.nonce);
+  assert.ok(!('key' in join)&&!JSON.stringify(join).includes('"d"'),'the join carries no secret, only a public key and a signature');
+  host.hear(a,join);await settle();
+  assert.equal(a.id,niki.id);
+  const lock=host.players.find(p=>p.id===niki.id).lock;
+  assert.ok(/^[0-9a-f]{32}$/.test(lock),'only the public key hash travels');
+  // A thief with the same driver id but its own key is refused.
+  const thiefRoom=new PeerRoom('Niki',{...hooks,error(){}});thiefRoom.id=niki.id;
   const thief=fake();host.peers.add(thief);
-  host.hear(thief,{type:'join',version:3,id:idA,name:'Niki',key:'not-nikis-key-0000'});
-  await new Promise(r=>setTimeout(r,20));
+  host.hear(thief,await thiefRoom.signedJoin(thief.nonce));await settle();
   assert.match(thief.out[0].message,/belongs to someone else/);assert.equal(a.closed,undefined);
+  // A join captured on one connection cannot be replayed on another (a different nonce).
+  const replay=fake();host.peers.add(replay);
+  host.hear(replay,join);await settle();
+  assert.equal(replay.closed,true,'a replayed join is refused');assert.equal(a.closed,undefined);
+  // The real driver reconnecting signs the new nonce and replaces the old link.
   const back=fake();host.peers.add(back);
-  host.hear(back,{type:'join',version:3,id:idA,name:'Niki',key:'key-of-niki-000000'});
-  await new Promise(r=>setTimeout(r,20));
-  assert.equal(back.id,idA);assert.equal(a.closed,true,'the real driver reconnecting replaces the old link');
+  host.hear(back,await niki.signedJoin(back.nonce));await settle();
+  assert.equal(back.id,niki.id);assert.equal(a.closed,true,'the real driver reconnecting replaces the old link');
+  niki.close();thiefRoom.close();
   // Claim refused while the old host is still heard: the roster comes back intact.
   const g=new PeerRoom('G',{...hooks,error(){}});
   g.id=crypto.randomUUID();g.host='h';g.code='ABCDEF';g.live=true;
@@ -274,7 +283,7 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   g.claimBusy();clearTimeout(g.retry);
   assert.ok(!g.players.find(p=>p.id==='x').away&&g.host==='h'&&!g.tried.has(g.id),'restored, and may claim again');
   for(const r of [host,g])r.close();
-  console.log('PASS seat lock, thief refused, rejoin replaces link, refused claim restores roster');
+  console.log('PASS signed seats: no secret in the join, thief and replay refused, rejoin replaces link, refused claim restores roster');
 }
 // Review finding 1: a hit report is applied only when the reporter is still racing and the
 // two cars are actually close; a report from across the track is dropped.

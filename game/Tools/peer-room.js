@@ -125,7 +125,7 @@ const SEAT='athens.room.v1',SEAT_MS=90000;
 export function savedSeat(){
   try{
     const s=JSON.parse(sessionStorage.getItem(SEAT)||'null');
-    if(s&&codeOK(s.code)&&/^[a-f0-9-]{36}$/.test(s.id)&&typeof s.key==='string'&&Date.now()-s.at<SEAT_MS)return s;
+    if(s&&codeOK(s.code)&&/^[a-f0-9-]{36}$/.test(s.id)&&typeof s.key==='string'&&s.seat?.d&&Date.now()-s.at<SEAT_MS)return s;
   }catch{}
   return null;
 }
@@ -133,6 +133,28 @@ export function savedSeat(){
 // host, or a member who later takes over, can check a rejoin without learning the key.
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 export const lockOf=async key=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))).slice(0,32);
+// A seat is a P-256 signing key made on this device. The host sends a fresh nonce on
+// every connection; the join carries the public key and a signature over the nonce and
+// driver id. The roster carries only the public key's hash (`lock`), so neither a host
+// nor a member ever holds anything that could claim another driver's seat.
+const EC={name:'ECDSA',namedCurve:'P-256'},SIGN={name:'ECDSA',hash:'SHA-256'};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const said=text=>new TextEncoder().encode(text);
+const pubOk=p=>p&&typeof p.x==='string'&&typeof p.y==='string'&&p.x.length<64&&p.y.length<64;
+async function seatKeys(jwk){
+  let priv;
+  if(jwk?.d)priv=await crypto.subtle.importKey('jwk',jwk,EC,true,['sign']);
+  else priv=(await crypto.subtle.generateKey(EC,true,['sign','verify'])).privateKey;
+  const full=await crypto.subtle.exportKey('jwk',priv),pub={x:full.x,y:full.y};
+  return {priv,pub,jwk:full,lock:await lockOf(pub.x+'.'+pub.y)};
+}
+export async function seatSigned(pub,sig,text){
+  if(!pubOk(pub)||typeof sig!=='string'||sig.length>200)return false;
+  try{
+    const k=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:pub.x,y:pub.y,ext:true},EC,false,['verify']);
+    return await crypto.subtle.verify(SIGN,k,unb64(sig),said(text));
+  }catch{return false;}
+}
 // A dropped driver's seat (paint, result) is held this long between races.
 const AWAY_MS=30000;
 // Give up recovering a room after this long without a host.
@@ -144,7 +166,8 @@ const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.i
 export class PeerRoom {
   constructor(name,hooks,seat=null){
     this.name=nickname(name);this.hooks=hooks;this.id=seat?.id||uid();this.key=seat?.key||uid();
-    this.lock=lockOf(this.key);
+    // `key` proves a reconnecting host to the directory only; `seat` signs joins.
+    this.seat=seatKeys(seat?.seat);this.seat.then(k=>{this.seatJwk=k.jwk;},()=>{});
     this.peers=new Set();this.players=[];this.poses=new Map();
     this.offset=0;this.sequence=0;this.lastSend=-Infinity;
     this.contact=false;this.flags=0;this.goAt=null;this.heard=new Map();this.toggles=new Map();
@@ -164,13 +187,13 @@ export class PeerRoom {
   change(){this.save();this.hooks.change(this);}
   save(){
     if(!this.live||!this.code)return;
-    try{sessionStorage.setItem(SEAT,JSON.stringify({code:this.code,id:this.id,key:this.key,name:this.name,at:Date.now()}));}catch{}
+    try{sessionStorage.setItem(SEAT,JSON.stringify({code:this.code,id:this.id,key:this.key,seat:this.seatJwk,name:this.name,at:Date.now()}));}catch{}
   }
   broadcast(m,fast=false){for(const c of this.peers)if(c.id)c.post(m,fast);}
   fail(message){if(!this.closed){this.close();this.hooks.error(message);}}
   async create(listed,contact=false,code=uid().slice(0,6).toUpperCase()){
     this.code=code;this.listed=!!listed;this.contact=!!contact;this.host=this.id;this.secret=uid();
-    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([]),lock:await this.lock}];
+    this.players=[{id:this.id,name:this.name,ready:true,paint:choosePaint([]),lock:(await this.seat).lock}];
     if(!this.closed)this.publish();
   }
   // Register as the room's host with the directory. `takeover` replaces a host
@@ -225,7 +248,7 @@ export class PeerRoom {
   async accept(offer,ws){
     const servers=await iceServers();
     if(this.closed||!this.leader||this.ws!==ws)return;
-    const c=link(()=>{},(peer,m)=>this.hear(peer,m),peer=>this.lost(peer),servers);
+    const c=link(peer=>{peer.nonce=uid();peer.post({type:'hello',nonce:peer.nonce});},(peer,m)=>this.hear(peer,m),peer=>this.lost(peer),servers);
     this.peers.add(c);
     describe(c.pc,offer.sdp).then(sdp=>send(ws,{type:'answer',id:offer.id,code:this.code,sdp})).catch(c.close);
   }
@@ -235,9 +258,15 @@ export class PeerRoom {
       if(m.type==='ping')return peer.post({type:'pong',sent:m.sent,now:this.now()});
       if(m.type!=='join'||typeof m.id!=='string'||!/^[a-f0-9-]{36}$/.test(m.id))return peer.close();
       if(m.version!==VERSION)return peer.post({type:'error',message:m.version>VERSION?HOST_OUTDATED:OUTDATED});
-      if(typeof m.key!=='string'||m.key.length<16||m.key.length>64||peer.checking)return peer.close();
+      if(!peer.nonce||!pubOk(m.pub)||peer.checking)return peer.close();
       peer.checking=true;
-      lockOf(m.key).then(lock=>{peer.checking=false;if(!this.closed&&this.leader)this.admit(peer,m,lock);},()=>peer.close());
+      // The signature covers this connection's nonce, so a join seen elsewhere cannot be replayed.
+      seatSigned(m.pub,m.sig,`${peer.nonce}|${m.id}`).then(async good=>{
+        peer.checking=false;
+        if(!good)return peer.close();
+        const lock=await lockOf(m.pub.x+'.'+m.pub.y);
+        if(!this.closed&&this.leader)this.admit(peer,m,lock);
+      },()=>peer.close());
       return;
     }
     const player=this.players.find(p=>p.id===peer.id);
@@ -299,7 +328,6 @@ export class PeerRoom {
       return this.upstream=link(peer=>{
         // The clock first, so a late arrival knows whether the race already started.
         this.ping(peer);
-        peer.post({type:'join',version:VERSION,id:this.id,name:this.name,key:this.key});
         clearInterval(this.pinger);this.pinger=setInterval(()=>this.ping(peer),3000);
       },(peer,m)=>this.heardHost(peer,m),peer=>{clearTimeout(wait);this.dropped(peer,ws);},servers);
     });
@@ -315,10 +343,17 @@ export class PeerRoom {
     ws.onclose=()=>{if(!answered)made.then(c=>c?.close());};
   }
   ping(peer){peer.post({type:'ping',sent:Date.now()});}
+  // A join that proves this seat: the public key and a signature over the host's nonce.
+  async signedJoin(nonce){
+    const k=await this.seat;
+    const sig=b64(await crypto.subtle.sign(SIGN,k.priv,said(`${nonce}|${this.id}`)));
+    return {type:'join',version:VERSION,id:this.id,name:this.name,pub:k.pub,sig};
+  }
   // Guest: a message from the host.
   heardHost(peer,m){
     if(m instanceof ArrayBuffer)return this.motion(m);
     if(m.type==='error')return this.fail(m.message);
+    if(m.type==='hello'&&typeof m.nonce==='string'&&m.nonce.length<=64){this.signedJoin(m.nonce).then(j=>peer.post(j));return;}
     if(m.type==='pong'&&Number.isFinite(m.now)&&Number.isFinite(m.sent)){
       // Keep the estimate from the quickest round trip on this connection.
       const rtt=Date.now()-m.sent;

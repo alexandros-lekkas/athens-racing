@@ -35,8 +35,8 @@ export function signal(ws,raw,connections,heard=()=>null){
   if(m.type==='publish'&&(!a.role||a.role==='host'&&a.code===code)){
     const secret=typeof m.secret==='string'?m.secret.slice(0,64):'';
     if(host&&host!==ws){
-      // The same driver reconnecting (proved by their private key, which never leaves
-      // their page), or a member taking over a quiet host with the shared room secret.
+      // The same host reconnecting (proved by its private key, which it gives only to
+      // this directory, never to players), or a member taking over a quiet host with the room secret.
       const same=typeof m.key==='string'&&!!h.key&&m.key===h.key&&m.id===h.id;
       if(!same){
         if(!m.takeover||!secret||secret!==h.secret)return reject('Code in use. Create a new room.');
