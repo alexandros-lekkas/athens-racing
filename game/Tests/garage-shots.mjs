@@ -36,7 +36,8 @@ const STATES=(globalThis.GARAGE_STATES??[
  {name:'garage-potato',size:'laptop',quality:'potato',storage:veteran,setup:open},
  {name:'garage-keys',size:'laptop',storage:veteran,setup:open,keys:['ArrowRight','ArrowRight','ArrowDown','ArrowRight']},
  {name:'garage-pad-veteran',size:'laptop',storage:veteran,setup:pad},
- {name:'toast',size:'desktop',setup:()=>window.__debug.game.garage.toast(['gold'])},
+ // The notice lasts five seconds: capture it soon after, even on a slow software renderer.
+ {name:'toast',size:'desktop',after:400,setup:()=>window.__debug.game.garage.toast(['gold'])},
  {name:'veteran-car',size:'desktop',storage:veteran},
  {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
  // Builder C: goals, livery, plate error, a locked preview and the turntable round the car.

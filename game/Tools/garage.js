@@ -249,7 +249,8 @@ html[data-touch] #trial-garage .gx-eu{display:flex;width:26px;font-size:12px;pad
 html[data-touch] #trial-garage .gx-eu::before{content:"";display:block;width:12px;height:12px;margin-top:6px}
 html[data-touch] #trial-garage .gx-plate input{font-size:36px;user-select:text;-webkit-user-select:text}
 html[data-touch] #trial-garage .gx-plate input::placeholder{font-size:26px}
-html[data-touch] #trial #trial-garage .gx-dock{display:flex;left:0;right:0;width:auto;transform:none;bottom:calc(8px + env(safe-area-inset-bottom));height:48px;min-height:0;padding:0 6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;clip-path:none;touch-action:pan-x}
+html[data-touch] #trial #trial-garage .gx-dock{display:flex;left:0;right:0;width:auto;transform:none;bottom:calc(8px + env(safe-area-inset-bottom));height:48px;min-height:0;padding:0 6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;clip-path:none;touch-action:pan-x;
+ mask-image:linear-gradient(90deg,transparent,#000 5%,#000 92%,transparent)}
 html[data-touch] #trial-garage .gx-tab{display:flex;flex:none;padding:0 6.5px;font:italic 800 15px/1 var(--display)}
 html[data-touch] #trial-garage .gx-tab.sub{padding:0 5px;font-size:13px;gap:3px}
 /* A phone's dock has no room to rest the stripe colours: they appear with a layout. */
@@ -333,7 +334,11 @@ export function garageScreen({trial,look,profile,touch}){
  const unlocked=(key,id)=>profile.unlocked(key,id);
 
  // ---- Camera: a turntable round the car ------------------------------------------
- let yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false],goalKey=false;
+ let yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false],goalKey=false,creep=1;
+ // The grid's right-hand side is barriers, a lamp post and cones within the
+ // orbit: the turntable keeps to the open arc from the front three-quarter
+ // round the left flank to the tail (radians from ahead towards the car's left).
+ const ARC=[.05,3.45],hold=a=>Math.max(ARC[0],Math.min(ARC[1],a));
  const base=aspect=>7.25+Math.max(0,Math.min(2.4,(1.5-aspect)*2.2));
  const ease=x=>x>=1?1:x*x*(3-2*x);
  function pose(goals){
@@ -364,7 +369,7 @@ export function garageScreen({trial,look,profile,touch}){
  el.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const h=Math.max(1,innerHeight);
-  yaw-=(e.clientX-drag.x)/h*2.4;
+  yaw=hold(yaw-(e.clientX-drag.x)/h*2.4);
   lift=Math.max(-.68,Math.min(1.6,lift+(e.clientY-drag.y)/h*2.2));
   drag.x=e.clientX;drag.y=e.clientY;idle=0;
  });
@@ -592,7 +597,7 @@ export function garageScreen({trial,look,profile,touch}){
   for(const p of pads){
    if(!p?.connected||p.mapping!=='standard')continue;
    const ax=Math.abs(p.axes[2]??0)>.15?p.axes[2]:0,ay=Math.abs(p.axes[3]??0)>.15?p.axes[3]:0;
-   if(ax||ay){yaw-=ax*1.9*dt;lift=Math.max(-.68,Math.min(1.6,lift+ay*1.3*dt));idle=0;}
+   if(ax||ay){yaw=hold(yaw-ax*1.9*dt);lift=Math.max(-.68,Math.min(1.6,lift+ay*1.3*dt));idle=0;}
    const lb=!!p.buttons[4]?.pressed,rb=!!p.buttons[5]?.pressed;
    if(v===NAME&&lb&&!bumpers[0])setCat(cats().indexOf(current())-1,-1);
    if(v===NAME&&rb&&!bumpers[1])setCat(cats().indexOf(current())+1,1);
@@ -604,11 +609,14 @@ export function garageScreen({trial,look,profile,touch}){
    break;
   }
   // Left alone, the turntable creeps round.
-  if(idle>3&&!drag)yaw+=.075*dt*Math.min(1,(idle-3)/2);
+  if(idle>3&&!drag){
+   yaw=hold(yaw+creep*.075*dt*Math.min(1,(idle-3)/2));
+   if(yaw>=ARC[1]||yaw<=ARC[0])creep=yaw>=ARC[1]?-1:1;
+  }
  }
  return {frame,toast,
   open:()=>{if(trial.view!==NAME)handle.open();},
   // For screenshots and tests: turn the car to an angle.
-  spin(a,l=0){yaw=a;lift=l;idle=-1e9;}};
+  spin(a,l=0){yaw=hold(a);lift=l;idle=-1e9;}};
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
