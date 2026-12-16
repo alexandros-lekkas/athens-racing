@@ -92,10 +92,10 @@ export class Tape {
     if(jump)this.cut=true;
     if(this.cut)c[21]|=CUT;
     if(this.prevT<0||jump){
-      while(this.n<=t*RATE+1e-9)this.push(c,c,1);
+      while(this.on&&this.n<=t*RATE+1e-9)this.push(c,c,1);
     }else{
       const a=this.prevT,span=t-a;
-      while(this.n/RATE<=t+1e-9){
+      while(this.on&&this.n/RATE<=t+1e-9){
         const u=span>1e-9?(this.n/RATE-a)/span:1;
         this.push(this.prev,c,Math.max(0,Math.min(1,u)));
       }
@@ -104,8 +104,9 @@ export class Tape {
     this.prev.set(c);
   }
   push(a,b,u){
+    // The cap ends the recording (the loops in frame() stop when it is off).
+    if(this.n>=LIMITS.maxFrames){this.on=false;return;}
     if((this.n+1)*WIDTH>this.data.length){
-      if(this.n>=LIMITS.maxFrames){this.on=false;return;}
       const grown=new Int32Array(this.data.length*2);grown.set(this.data);this.data=grown;
     }
     const o=this.n*WIDTH;

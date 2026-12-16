@@ -91,5 +91,14 @@ export function replayWorld(drive,player){
     seek(Infinity,false);
     phase='end';
   }
-  return {enter,leave,frame,seek,get busy(){return phase!=='off';},counts:{damage:damage.length,knocks:knocks.length,marks:marks.length}};
+  // A reset during or just after a replay: the live lists and counters back
+  // now, untouched by the replay, for the drive's reset to clear as usual.
+  function abort(){
+    if(phase==='off'||!saved)return;
+    W.events=saved.events;W.marks=saved.marks;W.eventCount=saved.eventCount;
+    W.eventSerial=saved.eventSerial;W.markSerial=saved.markSerial;
+    for(const k of FIELDS)D[k]=saved.damage[k];
+    saved=null;phase='off';pending=null;ending=false;
+  }
+  return {enter,leave,abort,frame,seek,get busy(){return phase!=='off';},counts:{damage:damage.length,knocks:knocks.length,marks:marks.length}};
 }

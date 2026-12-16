@@ -100,4 +100,15 @@ assert.equal(world.busy,false);
 assert.equal(W.events,liveRing);assert.equal(W.marks,liveMarks);assert.equal(D.events,liveDamage);
 assert.equal(W.eventSerial,7);assert.equal(W.markSerial,3);
 assert.equal(D.lamp[2],1,'the live damage flags are back');
+// A reset during a replay: abort hands the live lists back at once.
+{
+  const live2=drive(),W2=live2.world,D2=live2.damage,ring2=W2.events,marks2=W2.marks,dev2=D2.events;
+  D2.lamp[1]=3;
+  const w2=replayWorld(live2,new ReplayPlayer(run,road));
+  w2.enter();w2.frame(0);w2.frame(0);w2.frame(5);
+  w2.abort();
+  assert.equal(w2.busy,false);
+  assert.equal(W2.events,ring2);assert.equal(W2.marks,marks2);assert.equal(D2.events,dev2);
+  assert.equal(W2.eventSerial,7);assert.equal(W2.markSerial,3);assert.equal(D2.lamp[1],3,'live flags back, untouched');
+}
 console.log('replay-player ok');

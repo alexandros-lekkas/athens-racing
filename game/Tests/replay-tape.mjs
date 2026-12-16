@@ -88,4 +88,10 @@ function drive(seconds,fps=60,{jumpAt=-1}={}){
   const flipped=bytes.slice();flipped[20]^=255;
   await assert.rejects(decodeTape(flipped));
 }
+// Past the cap (25 minutes of samples) the recorder stops, without hanging.
+{
+  const {result,tape}=drive(LIMITS.maxFrames/RATE+120,30);
+  assert.equal(result,null,'an over-long run has no tape');
+  assert.equal(tape.n,LIMITS.maxFrames,'recording stopped at the cap');
+}
 console.log('replay-tape ok');

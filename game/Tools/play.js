@@ -952,9 +952,9 @@ async function play(){
  // Replays, photo mode and the share card (Tools/theatre.js), made below.
  let stage=null;
  const trial=trialMenu(course,why=>{
+  stage?.reset();
   reset();
   race?.reset(); // rivals lane: race
-  stage?.reset();
   if(why==='menu')practice.sector=null;
   if(practice.sector)practice.reset(drive);
   ghost.disabled=!!practice.sector||params.has('m')||params.has('race'); // rivals lane: no ghost in a race

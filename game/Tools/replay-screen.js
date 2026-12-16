@@ -312,7 +312,7 @@ export function replayScreen({trial,theatre}){
   // Per-frame work rides on the theatre's tick (no requestAnimationFrame of our own).
   const tick=theatre.tick;
   let live=false,off=null;
-  theatre.tick=dt=>{const r=tick(dt);if(live&&R.active)frame(dt);return r;};
+  theatre.tick=dt=>{const r=tick(dt);if(live){if(R.active)frame(dt);else stop();}return r;};
   function start(){
     stop();
     live=true;over=false;hidden=false;idle=0;el.classList.remove('kbnav');

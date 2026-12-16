@@ -47,7 +47,13 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     if(!recording)return;
     recording=false;
     const run=tape.end(drive,drive.pose(),{ms:Math.round(time*1000),fees:Math.round((time-raw)*1000),date,practice:!!practice});
-    if(!run||run.n<2)return;
+    if(!run||run.n<2){
+      // Too long to record (or nothing recorded): don't offer an older run.
+      tapes.last=null;
+      for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=true;}
+      try{store?.removeItem(KEY+'last');}catch{}
+      return;
+    }
     tapes.last=run;
     // Share only when the share card is installed (Tools/share-card.js sets api.share).
     for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=id==='share'&&typeof api.share!=='function';}
@@ -73,8 +79,11 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
       return tapes[which]=run;
     }catch{return null;}
   }
+  // Before the drive resets (Tools/play.js): the live damage and debris lists
+  // come back at once, so the reset clears them and not the replay's.
   function reset(){
-    if(replay.active)replay.close(true);
+    if(replay.active)replay.close(true,true);
+    else replay.world?.abort();
     if(photo?.active)photo.close(true);
     recording=false;tape.reset();
   }
@@ -140,10 +149,10 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
       jumped();emit();
       return true;
     },
-    close(quiet){
+    close(quiet,abort){
       if(!this.active)return;
       this.active=false;this.playing=false;
-      this.world?.leave();
+      if(abort)this.world?.abort();else this.world?.leave();
       mode(this.savedMode);
       jumped();
       if(!quiet)emit();
@@ -182,7 +191,11 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
   let dtScaled=0;
   function tick(dt){
     if(photo?.active){dtScaled=0;return true;}
-    if(!replay.active)return false;
+    if(!replay.active){
+      // After Back: two more frames hand the live damage and debris lists back.
+      if(replay.world?.busy)replay.world.frame(0);
+      return false;
+    }
     dtScaled=replay.playing?dt*replay.rate:0;
     if(replay.playing){
       replay.time+=dtScaled;
@@ -287,8 +300,12 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     }catch{return false;}
   }
   // From a leaderboard row: race it now.
+  let raceToken=0;
   async function race(id){
+    const mine=++raceToken,state=trial.state,view=trial.view;
     if(!await pinShared(id))return false;
+    // Not if the player started something else, or asked for another ghost, meanwhile.
+    if(mine!==raceToken||trial.state!==state||trial.view!==view)return false;
     if(trial.view==='board')trial.leave();
     trial.retry();
     return true;
