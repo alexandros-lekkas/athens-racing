@@ -37,6 +37,8 @@ const hooks={
  pad:async(p)=>{await p.evaluate(()=>{window.padOn=true;window.pad.buttons[13].pressed=true;});await p.waitForTimeout(300);await p.evaluate(()=>{window.pad.buttons[13].pressed=false;});await p.waitForTimeout(900);},
  countdown:async(p)=>{await press(p,'Enter');await until(p,'countdown');await p.waitForFunction(()=>document.querySelector('#trial-lights:not(.off)'),null,{timeout:90000,polling:100});await p.waitForTimeout(700);},
  running:async(p)=>{await press(p,'Enter');await until(p,'running');await p.keyboard.down('w');await p.waitForTimeout(3000);await p.keyboard.up('w');},
+ 'race-grid':async(p)=>{await press(p,'Enter');await until(p,'countdown');await p.waitForFunction(()=>document.querySelector('#trial-lights:not(.off)'),null,{timeout:90000,polling:100});await p.waitForTimeout(1500);},
+ 'race-hud':async(p)=>{await press(p,'Enter');await until(p,'running');await p.keyboard.down('w');await p.waitForTimeout(6000);await p.keyboard.up('w');},
  paused:async(p)=>{await press(p,'Enter');await until(p,'running');await p.waitForTimeout(1000);await press(p,'Escape');await p.waitForTimeout(800);},
 };
 const states=(only??['menu','pad','countdown','running','paused','results']);
@@ -51,7 +53,8 @@ try{
     await p.waitForTimeout(2500);await shot(p,size,state);await context.close();continue;
    }
    if(!hooks[state])continue;
-   const {p,context}=await open(size,'debug');
+   // Race states open the hidden race (#race, Tools/race.js).
+   const {p,context}=await open(size,state.startsWith('race')?'debug&race=medium&field=5':'debug');
    await hooks[state](p,size);
    await shot(p,size,state);
    await context.close();

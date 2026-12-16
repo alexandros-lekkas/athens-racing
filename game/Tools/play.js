@@ -935,16 +935,19 @@ async function play(){
  },true);
  const touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
  if(touch)document.documentElement.dataset.touch='';
+ let race=null; // rivals lane: race (#race; Tools/race.js)
  const trial=trialMenu(course,why=>{
   reset();
+  race?.reset(); // rivals lane: race
   if(why==='menu')practice.sector=null;
   if(practice.sector)practice.reset(drive);
-  ghost.disabled=!!practice.sector||params.has('m');
+  ghost.disabled=!!practice.sector||params.has('m')||params.has('race'); // rivals lane: no ghost in a race
   ghost.begin();
   replay.reset();
   if(why==='run')panel.clear();
  },{
-  practice:location.hash.includes('m='),
+  // rivals lane: a race (#race) counts as practice: never the leaderboard, best, ghost, history or medals.
+  practice:()=>location.hash.includes('m=')||params.has('race'),
   finish:(time,record,walls,date)=>ghost.complete(time,drive.pose(),record,walls,date),
   delta:(time,s)=>ghost.delta(time,s),
   resume:rehold,
@@ -972,6 +975,8 @@ async function play(){
  phantom.visible=false;
  scene.add(phantom);
  const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T});
+ // rivals lane: race. Off unless the hash says #race.
+ if(params.has('race')){race=(await import('./race.js')).installRace({course,drive,scene,exterior,quality,T,hud:$('#trial-hud')});race?.reset();if(window.__debug)window.__race=race;}
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
@@ -1108,7 +1113,8 @@ async function play(){
    const held=state==='countdown'&&!grid.open;
    if(practice.sector&&state==='countdown'){
     if(!held)raw=practice.roll(drive,dt);
-   }else if(bench||state!=='running')drive.tick(dt,raw);
+   }else if(race&&!bench)race.tick(dt,state,state==='running'?(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step):raw); // rivals lane: race
+   else if(bench||state!=='running')drive.tick(dt,raw);
    else drive.tick(dt,(remaining,step)=>driver.sample(t-remaining*1000,raw,drive.speed,step));
    const current=bench||state!=='running'?raw:driver.merge(raw);
    // The engine free-revs on the grid while the car is held.
@@ -1128,6 +1134,7 @@ async function play(){
   updateLamps(brake>0);
   const p=lastPose=drive.pose(),a=car.position;
   if(state==='running'&&trial.state==='finished'){
+   race?.results($('#trial-results')); // rivals lane: race
    if(ghost.disabled)ghost.finish(drive.clock,p,false);
    replay.start(ghost.camera.run);
   }
@@ -1162,6 +1169,7 @@ async function play(){
   rumble.update(p,motionDt);
   if(trial.state==='running')ghost.record(drive.clock,p);
   rooms.frame(t,p);
+  race?.frame(t,trial.state); // rivals lane: race
   const lead=state==='running'&&!rooms.active?ghost.at(drive.clock):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
@@ -1301,6 +1309,7 @@ async function play(){
   bar.set(warm.done?1:warm.progress);
   if(!norender)switchLight.update(camera,car,brake>0);
   debugFleet?.update(camera,scene.userData.daylight); // rivals lane: debug fleet
+  race?.fleet.update(camera,scene.userData.daylight); // rivals lane: race
   renderer.shadowMap.needsUpdate=true;
   diagnostic.before();
   if(!norender)ordered.frame(t);

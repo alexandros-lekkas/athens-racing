@@ -1,0 +1,189 @@
+// Rivals lane: a solo race against AI Z4s. Off by default: the URL hash
+// #race (or #race=easy|medium|hard, &field=3..7, &catchup) turns it on.
+// Every car is an ordinary Drive. The player and the AI cars advance in
+// lockstep at the contact module's fixed step, with the car-to-car solve
+// after each step (car-contact.js recipe). The AI cars are drawn by the
+// instanced fleet (rival-cars.js). A race never reaches the leaderboard,
+// best time, ghost, run history or medals: play.js passes it to the trial
+// as practice, and this module relabels the results.
+import {Drive} from './browser-drive.js';
+import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';
+import {STEP, contactStep, contactPair, resetPair, solveField} from './car-contact.js';
+import {rivalCars, PAINTS} from './rival-cars.js';
+
+const LENGTH = 4.33, HALF = .93, ROW = 8, LANE = 3.25;
+
+export function raceOptions(hash){
+  const params = new URLSearchParams(hash.slice(1));
+  if (!params.has('race')) return null;
+  const level = Object.hasOwn(LEVELS, params.get('race')) ? params.get('race') : 'medium';
+  const field = Math.max(3, Math.min(7, Number(params.get('field')) || 5));
+  return {level, field, catchup: params.has('catchup') && LEVELS[level].rubber};
+}
+
+export function installRace({course, drive, scene, exterior, quality, T, hud}){
+  const options = raceOptions(location.hash);
+  if (!options) return null;
+  // Potato keeps the field to four. The field is fixed for the page: the
+  // contact solve needs the same cars in the same order every step.
+  const n = Math.min(options.field, quality.tier === 'potato' ? 4 : 7);
+  const line = racingLine(course, drive);
+  const ai = [], rivals = [], entries = [], fields = [];
+  // The fastest cars line up at the front, the player at the back.
+  for (let i = 0; i < n; i++) {
+    const d = courseDrive(Drive, course);
+    rivals.push(d);
+    ai.push(new AIDriver(d, line, {level: options.level, seed: 11 + i * 7, skill: 1 - .035 * i / Math.max(1, n - 1)}));
+  }
+  const cars = [drive, ...rivals];
+  for (let i = 0; i < cars.length; i++) entries.push({id: i, s: 0, offset: 0, speed: 0, length: LENGTH, half: HALF, player: i === 0});
+  for (let i = 0; i < n; i++) fields.push(entries.filter((_, j) => j !== i + 1));
+  const pairs = [];
+  for (let i = 0; i < cars.length * cars.length; i++) pairs.push(contactPair());
+  const fleet = rivalCars({scene, exterior, quality, T});
+  const paints = PAINTS.slice(0, n).map(c => parseInt(c.slice(1), 16));
+  const held = {throttle: 0, brake: 1, steer: 0, keySteer: 0, handbrake: false};
+  const finish = new Float64Array(cars.length), lastS = new Float64Array(cars.length), lastClock = new Float64Array(cars.length);
+  let acc = 0, live = false, done = false;
+
+  // The grid: two staggered columns behind the line, fastest in front.
+  const rows = Math.ceil(n / 2);
+  function slot(k){
+    const s = course.start - 4 - ROW * (k >> 1) - (k & 1 ? ROW / 2 : 0);
+    return {s, offset: drive.laneAt(s) - (k & 1 ? LANE : 0)};
+  }
+  drive.startS = course.start - 4 - ROW * rows - ROW / 2;
+  drive.startOffset = drive.laneAt(drive.startS);
+
+  function place(d, {s, offset}){
+    d.resetMotion();
+    d.s = s; d.offset = offset; d.relativeYaw = 0;
+    d.remainder = d.clock = d.contacts = d.timedTows = 0;
+    d.timing = false; d.finished = false;
+  }
+  function reset(){
+    for (let i = 0; i < n; i++) { place(rivals[i], slot(i)); ai[i].reset(); ai[i].pace = 1; }
+    for (const P of pairs) resetPair(P);
+    finish.fill(NaN); acc = 0; live = false; done = false;
+    for (let i = 0; i < cars.length; i++) { lastS[i] = cars[i].s; lastClock[i] = 0; }
+    plate.textContent = '';
+    board?.remove(); board = null;
+  }
+  function sync(){
+    for (let i = 0; i < cars.length; i++) {
+      const d = cars[i], e = entries[i];
+      e.s = d.s; e.offset = d.offset; e.speed = d.speed;
+    }
+  }
+  // Catch-up: a car far ahead of the player eases off, one far behind
+  // presses on. Never on Hard (LEVELS.hard.rubber is false).
+  function catchup(i){
+    if (!options.catchup) return;
+    const gap = rivals[i].s - drive.s;
+    ai[i].pace = 1 - Math.max(-.04, Math.min(.06, gap / 2500));
+  }
+  function stamp(i){
+    const d = cars[i];
+    if (Number.isFinite(finish[i]) || !d.timing) return;
+    if (d.s >= course.finish && lastS[i] < course.finish)
+      finish[i] = lastClock[i] + (d.clock - lastClock[i]) * (course.finish - lastS[i]) / Math.max(1e-6, d.s - lastS[i]);
+    lastS[i] = d.s; lastClock[i] = d.clock;
+  }
+
+  // One frame of the field. `controls` is the player's: an object or a
+  // function (remaining, step) like Drive.tick takes.
+  function tick(dt, state, controls){
+    // From green to the end the AI race on, past the player's own finish.
+    if (state === 'running' && !live) { live = true; for (const d of cars) d.timing = true; }
+    const running = live;
+    acc = Math.min(acc + Math.min(.25, dt), .1);
+    sync();
+    const fn = typeof controls === 'function';
+    while (acc >= STEP) {
+      acc -= STEP;
+      contactStep();
+      drive.tick(STEP, fn ? controls(acc, STEP) : controls);
+      for (let i = 0; i < n; i++) {
+        if (running) { catchup(i); rivals[i].tick(STEP, ai[i].control(STEP, fields[i])); }
+        else rivals[i].tick(STEP, held);
+      }
+      solveField(cars, pairs);
+      sync();
+      for (let i = 0; i < cars.length; i++) stamp(i);
+    }
+  }
+
+  // HUD: place and the gaps to the cars either side, in seconds.
+  const plate = document.createElement('div');
+  plate.id = 'race-place';
+  hud.append(plate);
+  const style = document.createElement('style');
+  style.textContent = `#race-place:not(:empty){position:absolute;left:4rem;top:30%;display:grid;gap:.6rem;background:#101929dc;padding:1.2rem 2rem;border-left:.4rem solid var(--accent);font:italic 800 2.5rem/1 var(--display);color:#fff}
+#race-place b{font-size:4.6rem}#race-place span{color:#c5d6e9;font-size:2.1rem}
+html[data-touch] #race-place:not(:empty){left:auto;right:12px;top:calc(env(safe-area-inset-top) + 64px);padding:8px 12px;font-size:16px}html[data-touch] #race-place b{font-size:26px}html[data-touch] #race-place span{font-size:14px}
+#race-board{display:grid;gap:.35rem;margin:1.5rem 0;max-width:46rem;font:italic 800 2.3rem/1 var(--display)}
+#race-board div{display:flex;align-items:center;gap:1.2rem;padding:.55rem 1.2rem;background:#0a1320df}
+#race-board div.me{border-left:.4rem solid var(--accent);background:#243347ed}
+#race-board i{width:2.2rem;height:1.3rem;background:var(--paint);transform:skew(-12deg)}
+#race-board em{margin-left:auto;font-style:normal;color:#c5d6e9;font-size:2rem}
+html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #race-board em{font-size:14px}`;
+  document.head.append(style);
+  let board = null, hudAt = 0;
+  const order = () => {
+    return [...cars.keys()].sort((a, b) => {
+      const fa = finish[a], fb = finish[b];
+      if (Number.isFinite(fa) || Number.isFinite(fb)) return (Number.isFinite(fa) ? fa : Infinity) - (Number.isFinite(fb) ? fb : Infinity);
+      return cars[b].s - cars[a].s;
+    });
+  };
+  const gapText = g => (g > 0 ? '+' : '−') + Math.abs(g).toFixed(1);
+  function frame(t, state){
+    // Draw the field.
+    for (let i = 0; i < fleet.cars.length; i++) {
+      const c = fleet.cars[i];
+      if (i >= n) { c.visible = false; continue; }
+      const d = rivals[i], f = d.at(d.s), chord = d.axleChord(d.s);
+      c.visible = true;
+      c.x = f.x - Math.sin(f.yaw) * d.offset; c.y = f.y + Math.cos(f.yaw) * d.offset;
+      c.z = chord.z + d.heave; c.yaw = f.yaw + d.relativeYaw;
+      c.pitch = chord.pitch + d.roadPitch; c.roll = 0;
+      c.steer = d.wheels[0].steer; c.spin = d.wheels[2].roll;
+      c.brake = !live || (d.speed > 1 && d.accel < -2);
+      c.color = paints[i]; c.lights = true;
+    }
+    if (t - hudAt < 250) return;
+    hudAt = t;
+    if (done) { if (board) fill(); return; }
+    if (state !== 'running') return;
+    const o = order(), me = o.indexOf(0), v = Math.max(8, drive.speed);
+    const ahead = me > 0 ? (cars[o[me - 1]].s - drive.s) / v : null, behind = me < o.length - 1 ? (drive.s - cars[o[me + 1]].s) / v : null;
+    plate.innerHTML = `<b>${me + 1}/${o.length}</b>` + (ahead != null ? `<span>${gapText(-ahead)}</span>` : '') + (behind != null ? `<span>${gapText(behind)}</span>` : '');
+  }
+  // Results: the finishing order under the trial's own results.
+  function results(screen){
+    done = true;
+    plate.textContent = '';
+    const o = order(), me = o.indexOf(0);
+    board = document.createElement('div');
+    board.id = 'race-board';
+    fill();
+    screen.querySelector('.bar')?.after(board);
+    const tag = screen.querySelector('#trial-verdict .tag');
+    if (tag) tag.textContent = 'P' + (me + 1) + ' of ' + o.length;
+  }
+  // The order, refreshed while the AI still running finish.
+  function fill(){
+    const o = order(), winner = finish[o[0]];
+    const html = o.map((i, k) => {
+      const t = finish[i];
+      const right = Number.isFinite(t) ? (k === 0 ? fmt(t) : '+' + (t - winner).toFixed(1)) : Math.round(course.finish - cars[i].s) + ' m';
+      return `<div class="${i === 0 ? 'me' : ''}" style="--paint:${i === 0 ? '#111' : PAINTS[(i - 1) % PAINTS.length]}"><span>${k + 1}</span><i></i>${i === 0 ? 'You' : 'Z4 ' + i}<em>${right}</em></div>`;
+    }).join('');
+    if (board.innerHTML !== html) board.innerHTML = html;
+  }
+  const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(3).padStart(6, '0');
+
+  reset();
+  return {active: true, options, tick, frame, reset, results, fleet, cars, ai, get finished(){ return done; },
+    hide(){ fleet.hide(); plate.textContent = ''; }};
+}
