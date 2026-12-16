@@ -138,7 +138,9 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   const DEVICE={keyboard:'keyboard',pad:'controls',touch:'phone'};
   // Feel lane: a run driven with an assist that may post (line, steering help, manual) carries a mark.
   const AIDS={line:'racing line',steer:'steering help',manual:'manual gearbox'};
-  const aid=r=>typeof r.assists==='string'&&r.assists?`<i class="aid" role="img" aria-label="Assisted: ${r.assists.split(',').map(a=>AIDS[a]??a).join(', ')}">${icon('assist')}</i>`:'';
+  // Only known tags, and the label is set as text afterwards (fill), never as markup.
+  const aids=r=>typeof r.assists==='string'?r.assists.split(',').filter(a=>Object.hasOwn(AIDS,a)).map(a=>AIDS[a]):[];
+  const aid=r=>aids(r).length?`<i class="aid" role="img">${icon('assist')}</i>`:'';
   const shown=(r,kind)=>kind==='points'?formatPoints(valueOf(r)):formatTime(valueOf(r)/1000);
   // A row whose run was uploaded offers its ghost to race (only full-course rows carry one).
   const raceable=r=>!!race&&typeof r.ghost==='string'&&GHOST_ID.test(r.ghost);
@@ -150,6 +152,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     const named=rows.filter(r=>!r.gap);
     [...el.querySelectorAll('li:not(.gap)')].forEach((li,i)=>{
       li.querySelector('span').textContent=named[i].name;
+      li.querySelector('.aid')?.setAttribute('aria-label','Assisted: '+aids(named[i]).join(', '));
       li.querySelector('.race')?.setAttribute('aria-label','Race '+named[i].name+' '+formatTime(named[i].ms/1000));
     });
   }

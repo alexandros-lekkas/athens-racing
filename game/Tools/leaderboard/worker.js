@@ -41,7 +41,10 @@ export const LIMITS={
   bodyBytes:1024,cacheSeconds:45,browserSeconds:30,
 };
 export const DEVICES=['keyboard','pad','touch'];
-// Feel lane: assists a posted run may carry (sorted, comma separated); others are refused.
+// Feel lane: assist tags a posted run may carry (sorted, comma separated); others are
+// refused. The tag is client-asserted, like the time: the server cannot see the player's
+// settings, so a post without it is stored untagged. The client (Tools/trial.js) is the
+// one place that keeps an auto-braked run off the board.
 export const ASSISTS=['line','manual','steer'];
 const cleanAssists=v=>{
   if(v==null||v==='')return '';

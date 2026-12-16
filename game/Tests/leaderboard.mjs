@@ -23,9 +23,9 @@ import {STAGES,boardRules,daily,dayOf} from '../Tools/modes.js';
 import {scoreboard,formatPoints} from '../Tools/scoreboard.js';
 
 // ---- A D1 stand-in: prepare/bind/first/all/run and batch in one transaction ----
-export function fakeD1(){
+export function fakeD1(sql=fs.readFileSync('Tools/leaderboard/schema.sql','utf8')){
   const db=new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync('Tools/leaderboard/schema.sql','utf8'));
+  db.exec(sql);
   let calls=0;
   const exec=(sql,args)=>{
     const p=db.prepare(sql);
@@ -66,7 +66,9 @@ async function unit(){
   assert.equal(checkRun(run(331400,split(331400),{device:'wheel'})).error,'device');
   assert.equal(checkRun(run(331400,split(331400),{build:'x'.repeat(80)})).value.build,'');
   assert.equal(checkRun([]).error,'body');
-  // Feel lane: assist tags, normalised; automatic braking never posts.
+  // Feel lane: assist tags are client-asserted like the time (the server cannot see
+  // settings): known tags are normalised, unknown ones refused, and a post without the
+  // field is stored untagged. Keeping auto-braked runs off the board is the client's job.
   assert.equal(checkRun(run(331400,split(331400))).value.assists,'');
   assert.equal(checkRun(run(331400,split(331400),{assists:'steer,line,line'})).value.assists,'line,steer');
   assert.equal(checkRun(run(331400,split(331400),{assists:'autobrake'})).error,'assists');
@@ -161,6 +163,23 @@ async function unit(){
   // A rank is counted over at most 1,000 faster rows.
   r=await get('?ms=999999');assert.equal(r.data.rank,null);
   r=await get('?ms=300500');assert.equal(r.data.rank,2);
+  // A database not yet migrated with assists.sql still serves and accepts runs
+  // (untagged); after the migration the tag is stored. Runs last: the Worker
+  // remembers a missing column for the life of its isolate.
+  {
+    const old=fakeD1(fs.readFileSync('Tools/leaderboard/schema.sql','utf8').replace(/\n\s*assists TEXT[^\n]*/,''));
+    assert.throws(()=>old.sql.prepare('SELECT assists FROM scores').all());
+    const oldEnv={...env,DB:old,CACHE:fakeCache()};
+    const oldCall=async req=>{const res=await worker.fetch(req,oldEnv,ctx);await Promise.all(pending.splice(0));return {status:res.status,data:await res.json().catch(()=>null)};};
+    let o=await oldCall(new Request(url));
+    assert.equal(o.status,200,'an unmigrated board still lists');
+    now+=86400000;
+    o=await oldCall(new Request(url,{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.99','sec-fetch-site':'same-origin'},body:JSON.stringify({...good('Late',333000),assists:'line'})}));
+    assert.equal(o.status,200,'and still accepts a run');
+    assert.deepEqual(o.data.top.find(r=>r.name==='Late'),{name:'Late',device:'keyboard',ms:333000});
+    old.sql.exec(fs.readFileSync('Tools/leaderboard/assists.sql','utf8'));
+    assert.throws(()=>old.sql.exec(fs.readFileSync('Tools/leaderboard/assists.sql','utf8')),/duplicate column/,'a second migration run changes nothing');
+  }
   await categories();
   console.log('unit: PASS');
 }
