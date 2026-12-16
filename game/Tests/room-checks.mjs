@@ -50,3 +50,18 @@ assert.ok(out.caughtTooFast===1,'impossible times are always flagged');
 assert.ok(out.caughtTeleport400m>=.95,'a 400 m skip is caught');
 assert.ok(out.caughtShave10>=.9,'a 10% shaved time is caught');
 console.log('PASS result checks: honest runs, takeover, shaved time, skipped course, impossible time');
+// Review finding 2: finishes the host never saw driven.
+{
+  const go=2e6,C2={start:241,finish:10548};
+  const grid=roomChecks(C2);grid.reset(null);
+  assert.ok(grid.judge('g',140,go-1000),'a finish posted on the grid, before the start, is flagged');
+  const silent=roomChecks(C2);silent.reset(go);
+  assert.equal(silent.judge('s',140,go+141000),'distance','a finish with no positions at all is flagged');
+  const stride=roomChecks(C2);stride.reset(go);
+  let s=C2.start,t=go;while(s<C2.finish){t+=50;s+=34;stride.observe('x',s,t);}
+  assert.equal(stride.judge('x',(t-go)/1000+140,t),'distance','34 m every 50 ms (680 m/s) is a skip');
+  const short=roomChecks(C2);short.reset(go);
+  s=C2.start;t=go;while(s<C2.start+3000){t+=50;s+=1.5;short.observe('y',s,t);}
+  assert.equal(short.judge('y',300,t),'distance','a finish claimed 7 km before the line is flagged');
+  console.log('PASS grid finish, no positions, impossible stride, finish far from the line');
+}

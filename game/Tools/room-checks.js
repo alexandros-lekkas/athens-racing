@@ -11,12 +11,13 @@ export function roomChecks({start,finish}){
   const length=finish-start;
   // A flat-out run at TOP from the line is impossible to beat.
   const fastest=length/TOP;
-  let go=null;
+  // watched: this host has been watching since the start, so a car it never saw is suspect.
+  let go=null,watched=true;
   const tracks=new Map();
   return {
-    reset(at){go=Number.isFinite(at)?at:null;tracks.clear();},
-    // The start time arrived after the round (a guest that may later take over).
-    start(at){if(Number.isFinite(at))go=at;},
+    reset(at){go=Number.isFinite(at)?at:null;watched=true;tracks.clear();},
+    // The start time, learned before the start (a guest) or later (a host that took over at `now`).
+    start(at,now){if(Number.isFinite(at)){go=at;watched=!(now>at+2000);}},
     // s: the car's road distance; now: room clock in ms.
     observe(id,s,now){
       if(!Number.isFinite(s)||!Number.isFinite(now))return;
@@ -26,7 +27,8 @@ export function roomChecks({start,finish}){
       if(go==null||now<go){t.lastS=s;t.last=now;t.first=now;t.firstS=s;return;}
       const dt=(now-t.last)/1000,ds=s-t.lastS;
       // Forward faster than any car could go between two packets, beyond tow and loss slack.
-      if(ds>TOP*dt+30)t.jumps++;
+      // Slack once per gap, not per packet: a steady stride just above top speed is caught.
+      if(ds>TOP*dt+3)t.jumps++;
       // Time the car spent moving forward counts; parked, paused or reversing time does not.
       if(ds>.05*dt)t.moving+=Math.min(dt,1.5);
       const a=Math.floor((Math.min(t.lastS,s)-start)/BUCKET),b=Math.floor((Math.max(t.lastS,s)-start)/BUCKET);
@@ -37,9 +39,14 @@ export function roomChecks({start,finish}){
     },
     judge(id,time,now){
       if(time<fastest)return 'fast';
+      // A finish before the start: nobody can have driven the course yet.
+      if(go==null||now<go)return 'time';
       const t=tracks.get(id);
-      if(!t||go==null)return null;
+      // A host that watched from the start saw no positions from this car at all.
+      if(!t)return watched?'distance':null;
       if(t.jumps)return 'distance';
+      // The last position this host saw is nowhere near the line.
+      if(!t.done&&t.lastS<finish-150)return 'distance';
       // Coverage from where this host began watching (a takeover starts mid-course).
       const from=Math.max(0,Math.floor((t.firstS-start)/BUCKET)+1),to=Math.floor(length/BUCKET)-1;
       let missing=0;
