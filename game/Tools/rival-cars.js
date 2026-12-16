@@ -115,7 +115,9 @@ export function rivalCars({scene,exterior,quality,T}){
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(3*MAX),3).setUsage(T.DynamicDrawUsage);
    mesh.count=0;mesh.visible=false;
-   mesh.receiveShadow=true;mesh.castShadow=false;
+   // The far level is the shadow caster itself: on Medium and up its coarse
+   // cascade would shade the drawn body, so it takes no sun shadow (past 70 m).
+   mesh.receiveShadow=l<2;mesh.castShadow=false;
    mesh.boundingSphere=new T.Sphere();
    meshes.push(mesh);root.add(mesh);
   });
