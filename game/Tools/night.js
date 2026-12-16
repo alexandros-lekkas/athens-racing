@@ -187,27 +187,6 @@ export function patchSea(scene, atmosphere) {
     const m = o.material;
     if (!m?.isShaderMaterial || m.uniforms !== uniforms || m.userData.twilight) return;
     const sky = m.side === T.BackSide, water = m.name === 'Aegean';
-    // Cinema swaps the dome for a daylight-only cloud shader on Ultra.
-    // Use the moon and stars for every twilight pass, including mirrors
-    // and cube faces. Restore Cinema's choice before the next pass.
-    if (sky) {
-      const before = scene.onBeforeRender, after = scene.onAfterRender;
-      let saved = null;
-      scene.onBeforeRender = function(renderer, scene, camera, target) {
-        before.call(this, renderer, scene, camera, target);
-        if (night[S].x && o.material !== m) {
-          saved = o.material;
-          o.material = m;
-        }
-      };
-      scene.onAfterRender = function(renderer, scene, camera) {
-        if (saved) {
-          o.material = saved;
-          saved = null;
-        }
-        after.call(this, renderer, scene, camera);
-      };
-    }
     m.userData.twilight = true;
     m.onBeforeCompile = shader => {
       let f = shader.fragmentShader;

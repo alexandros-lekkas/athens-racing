@@ -62,8 +62,6 @@ assert.deepEqual(draw(camera,dash),['Interior_1']);
 assert.deepEqual(draw(other,tyre),['Wheel_FL_1']); // mirror, probe, shadow
 target={};
 assert.deepEqual(draw(camera,tyre),['Wheel_FL_1']); // an unrelated target
-target={courseCamera:camera};
-assert.deepEqual(draw(camera,tyre),[]); // Ultra's scene target
 target=null;inside=false;order.frame(2002);
 
 // Vegetation: depth first, then lit, in the main view; one draw elsewhere.
@@ -74,8 +72,6 @@ assert.deepEqual(draw(camera,leaf),['pre','lit']);
 assert.deepEqual(draw(other,leaf),['leaf']);
 target={};
 assert.deepEqual(draw(camera,leaf),['leaf']);
-target={courseCamera:camera};
-assert.deepEqual(draw(camera,leaf),['pre','lit']);
 target=null;
 const depth=new T.MeshDepthMaterial({name:'shadow'});
 assert.deepEqual(draw(camera,leaf,depth),['shadow']);

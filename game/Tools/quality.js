@@ -119,7 +119,7 @@ export function monitorFrames(renderer,scene,overlay=false){
 //  probe, pmrem              cube faces of the environment probe and the
 //                            prefilter Three runs when a capture completes
 //  mirror rear, mirror doors the cockpit's three lenses
-//  main opaque, main transparent, post (Ultra's cinema.js), warm (the
+//  main opaque, main transparent, warm (the
 //  background warm-up), offscreen (anything else), and
 //  upload canvas, upload other   texImage2D/texSubImage2D from the page
 //                            (the cabin screens are canvases), with CPU ms.
@@ -242,9 +242,7 @@ export function passTimer(renderer,{paused,mirrors}){
   const target=renderer.getRenderTarget();
   if(target?.isWebGLCubeRenderTarget)return 'probe';
   if(target?.texture?.mapping===T.CubeUVReflectionMapping)return 'pmrem';
-  if(camera?.isOrthographicCamera)return 'post';
   if(target&&mirrors.has(target))return target.width>=target.height*3?'mirror rear':'mirror doors';
-  // No target, or Ultra's scene target (Tools/cinema.js).
   return material?.transparent?'main transparent':'main opaque';
  }
  function install(){
@@ -356,8 +354,8 @@ export function passTimer(renderer,{paused,mirrors}){
 //    60% of their distances; main-pass reach for terrain, town, dressing
 //    and small things shorter on each step;
 //  - sea grid stride 2 / 2 / 3; tyre smoke 400 / 250 / 100.
-// Ultra is High plus the full sea grid, sharper far shadows and mirrors
-// and cinema.js. Every tier uses the same soft-shadow filter and the same
+// High is the top preset (owner, 16 December: Ultra removed, "high looks
+// fantastic"). Every tier uses the same soft-shadow filter and the same
 // programs, so switching tier never recompiles a shader.
 const MIRROR={view:450,town:450,dressing:250,small:120,ghost:80,flora:120};
 const PROBE={view:2000,town:900,dressing:400,small:150,ghost:0,flora:250};
@@ -375,10 +373,6 @@ export const TIERS={
   view:Infinity,town:Infinity,dressing:Infinity,small:1400,ghost:400,townShadowDetail:Infinity,floraFarShadow:true,cabinShadow:true,
   mirror:MIRROR,probeCull:PROBE}
 };
-// Ultra: chosen only by hand in Settings, never by the start-up guess or the
-// warm-up. Keep the full sea grid, mirrors and far cascade, plus cinema.js.
-TIERS.ultra={...TIERS.high,farShadowSize:2048,farShadowEvery:2,
- mirrorScale:1.5,mirrorPeriod:50,sea:1,post:true};
 // Opt-in for laptops struggling on Low. Keep the road and barriers visible
 // well beyond stopping distance, trim decorative and secondary passes first.
 TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadowRange:14,
@@ -387,7 +381,9 @@ TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadow
  view:650,town:220,dressing:135,small:110,townShadowDetail:20,street:165,rockDetail:100,coarseTown:true,
  mirror:{...TIERS.low.mirror,view:140,town:90,dressing:50,small:25,flora:20},
  probeCull:{...TIERS.low.probeCull,view:400,town:180,dressing:90,small:35,flora:40}};
-const NAMES=['potato','low','medium','high','ultra'];
+const NAMES=['potato','low','medium','high'];
+// Ultra was removed: a saved choice or a #quality=ultra link means High.
+export const tierName=name=>name==='ultra'?'high':name;
 // The start-up guess and the warm-up only ever pick from these.
 const AUTO=['low','medium','high'];
 const STORE='vouliagmeni.quality';
@@ -439,29 +435,27 @@ function storedChoice(){
  let saved=null;
  try{
   const settings=JSON.parse(localStorage.getItem(SETTINGS)??'null');
-  if(settings&&'quality' in settings)return NAMES.includes(settings.quality)?[settings.quality,'Settings']:[null,'Settings: auto'];
-  saved=localStorage.getItem(STORE);
+  if(settings&&'quality' in settings)return NAMES.includes(tierName(settings.quality))?[tierName(settings.quality),'Settings']:[null,'Settings: auto'];
+  saved=tierName(localStorage.getItem(STORE));
  }catch{}
  return NAMES.includes(saved)?[saved,'saved setting']:[null,''];
 }
 
 // WebGL multisampling is fixed when the context is created.
 export function startupAntialias(){
- const hash=new URLSearchParams(location.hash.slice(1)).get('quality');
+ const hash=tierName(new URLSearchParams(location.hash.slice(1)).get('quality'));
  return (NAMES.includes(hash)?hash:storedChoice()[0])!=='potato';
 }
 
 // window.quality, as Tools/settings.js reads and sets it:
-//  quality.tier            'potato' | 'low' | 'medium' | 'high' | 'ultra'
+//  quality.tier            'potato' | 'low' | 'medium' | 'high'
 //  quality.set(name)       a tier, saved; 'auto' (or 'recommended') returns to the start-up guess
-//  quality.effects         Ultra's post effects, each switchable (Tools/cinema.js, set by play.js)
-//  quality.cinema          the post pass itself: active, allocated, stats, profile, timings
 //  quality.reset()         the same as set('auto')
 //  quality.auto            true while the tier is the automatic choice
 //  quality.tiers, settings, gpu, reason, onChange(f)
 export function qualityControl(renderer,software){
  const gpu=gpuName(renderer);
- const hash=new URLSearchParams(location.hash.slice(1)).get('quality');
+ const hash=tierName(new URLSearchParams(location.hash.slice(1)).get('quality'));
  const [guess,why]=guessTier(gpu,software);
  const [saved,source]=storedChoice();
  const preview=location.pathname==='/play/embed',phone=isPhone(globalThis.navigator);
@@ -487,6 +481,7 @@ export function qualityControl(renderer,software){
   set(name,{save=true}={}){
    // Settings calls the automatic choice Recommended.
    if(name==='auto'||name==='recommended')return control.reset();
+   name=tierName(name);
    if(!NAMES.includes(name))throw new Error('quality must be auto, '+NAMES.join(', '));
    if(save)try{localStorage.setItem(STORE,name);}catch{}
    auto=false;warmCount=warm.length;reason=save?'saved setting':'set';
@@ -1210,10 +1205,8 @@ export function courseBlocks(renderer,scene,road,control){
   if(!solids.has(o)||!o.frustumCulled||s!==scene||material!==o.material||material.transparent||
      group||!index||g.drawRange.start!==0||g.drawRange.count!==Infinity)
    return draw.apply(this,arguments);
-  // Ultra draws the same camera into a texture before the final composite.
-  // Keep mirrors, probes and unrelated offscreen draws on their original indices.
-  const target=this.getRenderTarget();
-  if(target&&target.courseCamera!==camera)return draw.apply(this,arguments);
+  // Keep mirrors, probes and other offscreen draws on their original indices.
+  if(this.getRenderTarget())return draw.apply(this,arguments);
   const p=g.attributes.position;
   let b=cache.get(index);
   // Damage and resets can move vertices without replacing the attribute.

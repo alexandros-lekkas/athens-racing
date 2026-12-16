@@ -34,8 +34,8 @@ export const RULES = {penalty:.5, perMinute:30, floor:20};
 
 const percent = v => Math.round(v * 100) + '%';
 export const SETTINGS = [
-  {id:'quality', label:'Graphics', values:['auto','potato','low','medium','high','ultra'],
-    names:{auto:'Recommended', potato:'Potato', low:'Low', medium:'Medium', high:'High', ultra:'Ultra'}},
+  {id:'quality', label:'Graphics', values:['auto','potato','low','medium','high'],
+    names:{auto:'Recommended', potato:'Potato', low:'Low', medium:'Medium', high:'High'}},
   // Performance lane (owner, 13 December): the render height, the window size unchanged.
   {id:'resolution', label:'Resolution', values:['auto','360','480','540','720','900','1080','1440','native'],
     names:{auto:'Auto', 360:'360p', 480:'480p', 540:'540p', 720:'720p', 900:'900p', 1080:'1080p', 1440:'1440p', native:'Native'},
@@ -68,6 +68,8 @@ export function loadSettings(storage = safeStorage()) {
   const settings = {...DEFAULTS};
   try {
     const saved = JSON.parse(storage?.getItem(KEY));
+    // Ultra was removed (owner, 16 December): a saved Ultra is High.
+    if (saved?.quality === 'ultra') saved.quality = 'high';
     for (const row of SETTINGS)
       if (saved && row.values.includes(saved[row.id])) settings[row.id] = saved[row.id];
   } catch {}

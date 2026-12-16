@@ -54,6 +54,7 @@ export function checkPerf(body,country){
   if(typeof body.id!=='string'||!/^[0-9a-f]{32}$/.test(body.id))return {error:'id'};
   const memory=num(body.memory)?MEMORY.filter(m=>m<=body.memory).pop()??null:null;
   const t=body.timing??{};
+  // 'ultra' only from pages cached before it was removed (16 December).
   const tiers=['potato','low','medium','high','ultra'];
   const change=body.tuning;
   const tuning=change&&tiers.includes(change.from)&&tiers.includes(change.to)&&

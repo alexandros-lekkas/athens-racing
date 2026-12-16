@@ -19,7 +19,7 @@ export function frameWindow(slowOnly=true){
 }
 
 export function lowerGraphics(tier,height){
- const next={ultra:'high',high:'medium',medium:'low',low:'potato',potato:'potato'}[tier];
+ const next={high:'medium',medium:'low',low:'potato',potato:'potato'}[tier];
  if(!next)return;
  const cap={high:1080,medium:900,low:720,potato:540}[next];
  const target=[1080,900,720,540,480,360].find(h=>h<=cap&&h<height);

@@ -105,9 +105,8 @@ export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
   renderer.renderBufferDirect=function(view,scene,geometry,material,object,group){
     const pair=material.userData.depthFirst;
     if(!pair&&!(inside&&hidden.has(object)))return draw.apply(this,arguments);
-    // The screen, or Ultra's scene target for the same camera (Tools/cinema.js).
-    const target=this.getRenderTarget();
-    if(view!==camera||target&&target.courseCamera!==camera)return draw.apply(this,arguments);
+    // The screen only: mirrors, the probe and shadows keep one plain draw.
+    if(view!==camera||this.getRenderTarget())return draw.apply(this,arguments);
     if(!pair)return;
     if(!switches.depthFirst)return draw.apply(this,arguments);
     draw.call(this,view,scene,geometry,pair.pre,object,group);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {carDetail} from '../Tools/car-detail.js';
 import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
+import {loadSettings,SETTINGS} from '../Tools/settings.js';
 
 const storage=new Map();
 Object.assign(globalThis,{
@@ -22,14 +23,23 @@ for(const [ua,mobile] of [['iPhone',undefined],['Android 15 Mobile',undefined],[
  assert.equal(q.auto,true);
  assert.equal(q.pixelRatio(844,390),1);
 }
+// Ultra was removed (owner, 16 December): a saved Ultra or #quality=ultra is High.
+assert.equal(TIERS.ultra,undefined);
+assert.deepEqual(SETTINGS.find(r=>r.id==='quality').values,['auto','potato','low','medium','high']);
+assert.equal(loadSettings({getItem:()=>JSON.stringify({quality:'ultra'})}).quality,'high');
 storage.set('vouliagmeni.settings.v1',JSON.stringify({quality:'ultra',resolution:'native'}));
 const saved=start();
 assert.equal(saved.auto,false);
-assert.equal(saved.tier,'ultra');
+assert.equal(saved.tier,'high');
 assert.equal(saved.pixelRatio(844,390),3);
 saved.reset();
 assert.equal(saved.tier,'low');
 assert.equal(saved.pixelRatio(844,390),3);
+location.hash='#quality=ultra';
+assert.equal(start().tier,'high');
+storage.set('vouliagmeni.quality','ultra');
+assert.equal(start().tier,'high');
+storage.delete('vouliagmeni.quality');
 location.hash='#quality=high&resolution=720';
 const forced=start();
 assert.equal(forced.tier,'high');
@@ -91,19 +101,15 @@ scene.add(road);
 road.add(sea);
 const mirror=new T.WebGLRenderTarget(400,200);
 const world=cullWorld({scene,road,control,renderer:{shadowMap:{}},stats:{mirrorTargets:new Set([mirror])},
- probe:{width:256,setSize(){assert.fail('High and Ultra must share the probe');}}});
-for(const name of ['high','ultra','high','ultra']){
+ probe:{width:256,setSize(size){this.width=size;}},refreshProbe(){}});
+for(const name of ['high','medium','high']){
  control.set(name,{save:false});
  world.frame();
  const high=name==='high';
- assert.equal(sea.geometry.index.count/3,high?31752:127008);
- assert.deepEqual([mirror.width,mirror.height],high?[500,250]:[600,300]);
- assert.equal(control.pixelRatio(1512,839),Math.sqrt(2.1e6/(1512*839)));
+ assert.equal(sea.geometry.index.count/3,31752);
+ assert.deepEqual([mirror.width,mirror.height],high?[500,250]:[360,180]);
 }
-assert.ok(TIERS.high.farShadowSize<TIERS.ultra.farShadowSize);
-assert.ok(TIERS.high.farShadowEvery>TIERS.ultra.farShadowEvery);
-assert.ok(TIERS.high.mirrorPeriod>TIERS.ultra.mirrorPeriod);
-assert.equal(TIERS.high.shadowSize,TIERS.ultra.shadowSize);
+assert.throws(()=>control.set('cinema',{save:false}));
 
 // Each step down costs clearly less (owner, 14 December; measured ratios in
 // docs/reviews/perf-gpu-1.md). Every GPU-side setting is at least as cheap
@@ -121,8 +127,8 @@ assert.ok(L.sea>H.sea&&!L.cabinShadow&&!L.floraFarShadow&&!M.floraFarShadow&&H.f
 storage.clear();location.hash='';location.pathname='/';
 const mac=start('Apple M4 Pro'),pixels=()=>{const r=mac.pixelRatio(1512,839);return Math.floor(1512*r)*Math.floor(839*r)/1e6;};
 const mp={};
-for(const n of ['low','medium','high','ultra']){mac.set(n,{save:false});mp[n]=pixels();}
-assert.ok(Math.abs(mp.high-2.1)<.01&&mp.ultra===mp.high,JSON.stringify(mp));
+for(const n of ['low','medium','high']){mac.set(n,{save:false});mp[n]=pixels();}
+assert.ok(Math.abs(mp.high-2.1)<.01,JSON.stringify(mp));
 assert.ok(Math.abs(mp.medium-1.5)<.01&&Math.abs(mp.low-1)<.01,JSON.stringify(mp));
 
 // Auto steps down while driving when the frame rate stays under 50, once

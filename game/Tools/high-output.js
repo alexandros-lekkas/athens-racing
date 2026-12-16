@@ -44,6 +44,6 @@ export function highOutput(renderer, quality) {
     else night[slot].set(0, 0, 0, 0);
     night[slot].toArray(outputOnly, slot * 4);
   }
-  quality.onChange(update); // High and Ultra can have identical buffer sizes.
+  quality.onChange(update);
   return update;
 }

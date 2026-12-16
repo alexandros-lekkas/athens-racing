@@ -51,7 +51,6 @@ import {drawOrder} from './draw-order.js';
 import {carDamage} from './damage.js';
 import {puffs} from './puffs.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {cinema} from './cinema.js';
 import {highOutput} from './high-output.js';
 const $=s=>document.querySelector(s), V=T.Vector3;
 // The HUD's fixed elements, looked up once (again only if one was replaced).
@@ -1049,8 +1048,7 @@ async function play(){
  function renderSample(){
   const {width,height}=renderer.domElement;
   return {width,height,resolution:quality.resolution,mode:inspecting?-1:mode,
-   station:Math.round(drive.s),light:scene.userData.daylight,
-   post:film.active,allocated:film.allocated,hooked:film.hooked,applying:film.applying};
+   station:Math.round(drive.s),light:scene.userData.daylight};
  }
  function animateFrame(t){
   brightness?.poll();
@@ -1304,10 +1302,7 @@ async function play(){
   renderer.shadowMap.needsUpdate=true;
   diagnostic.before();
   if(!norender)ordered.frame(t);
-  // Ultra draws the same scene plus one post pass.
-  if(film.active)film.render(scene,camera,{dt,mode:inspecting?-1:mode,cockpit:mode===1&&!inspecting,speed:Math.abs(p.speed),
-   still:!bench&&!inspecting&&(state==='menu'||state==='finished')});
-  else renderer.render(scene,camera);
+  renderer.render(scene,camera);
   if(!bench)brightness?.(t,elapsed,trial.state,inspecting?-1:mode,p,!!profile.first,quality.tier,intro,sized);
   diagnostic.after();
   if(checkProbe||probeEvery&&t-probeAt>probeEvery){doctor.check(checkProbe||'#probe',{mainDrawn:true});checkProbe='';probeAt=t;}
@@ -1341,9 +1336,6 @@ async function play(){
  }
  // Per-pass culling, and sea, mirror, probe, vegetation and smoke for the tier.
  quality.attach(cullWorld({scene,road,stats,control:quality,probe,renderer,ghost:phantom,movers:[car],refreshProbe:()=>{scene.environment=null;}}));
- const film=cinema({renderer,scene,camera,car});
- quality.effects=film.effects;quality.cinema=film;
- quality.onChange(s=>{film.set(!!s.post);});
  // A new tier draws with other targets and programs: rehearse the start again.
  quality.onChange(()=>{rehearsal.done=false;rehearsal.step=0;});
  stats.load=profile;
@@ -1377,8 +1369,6 @@ async function play(){
   for(const target of stats.mirrorTargets)renderer.initRenderTarget(target);
   for(const o of shown)o.visible=true;
   profile.step('mirror and probe targets');
-  // A saved Ultra choice: build the post pass behind the progress line.
-  if(quality.settings.post){await film.set(true);profile.step('ultra');}
  }
  const norender=location.hash.includes('norender');
  const brightness=norender?null:roadBrightness(renderer,scene,camera,drive);

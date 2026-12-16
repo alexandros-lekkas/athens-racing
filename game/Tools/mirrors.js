@@ -258,8 +258,7 @@ function batchMirrorGhost(scene){
 // its own view. No extra scene pass, texture allocation or shadow update.
 function probeGlass(){
  // Raw keeps light counts and shadow settings out of the program key.
- // This material only draws to the display (including Ultra's RGBA8
- // screen proxy). Apply the same patched ACES and sRGB transfer as Basic
+ // This material only draws to the display. Apply the same patched ACES and sRGB transfer as Basic
  // once, after mixing the two scene-linear sources.
  return new T.RawShaderMaterial({
   glslVersion:T.GLSL3,
