@@ -117,6 +117,10 @@ try{
   assert.ok(rb.players.find(p=>p.name==='Alex').away,'the lost host keeps a seat as away');
   // Positions flow again through the new host.
   await C.waitForFunction(id=>window.__debug.game.rooms.room.poses.has(id),rb.id,{timeout:20000});
+  // ...both ways: the new host must have C's position (300 m in, far from the line) before C's
+  // finish, or it judges a car it never saw since the takeover, which is never flagged.
+  await B.waitForFunction(id=>window.__debug.game.rooms.room.poses.has(id),rc.id,{timeout:20000});
+  log('B saw C at',await B.evaluate(id=>window.__debug.game.rooms.checks?.track?.(id)?.lastS??window.__debug.game.rooms.room.poses.get(id).pose[7],rc.id));
   // Results: C reports a time after a 300 m teleport, B retires.
   await C.evaluate(()=>window.__debug.game.rooms.finish(400.25));
   await B.evaluate(()=>window.__debug.game.rooms.room.retire());
