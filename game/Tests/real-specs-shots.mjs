@@ -90,7 +90,8 @@ try{
   p=await load(page0+'#debug&chase&gate=1&rivalcars=7',{paint:'black-sapphire'},'fleet');
   await p.waitForFunction(()=>window.__fleet,null,{polling:200});
   await p.keyboard.press('Enter');
-  await p.waitForFunction(()=>document.body.dataset.trial==='running'||document.body.dataset.trial==='countdown',null,{polling:100});
+  await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{polling:100,timeout:120000});
+  await p.waitForTimeout(2500);
   const park=gaps=>p.evaluate(gaps=>{
    const {drive}=window.__debug,fleet=window.__fleet,s0=drive.s;
    gaps.forEach(([ahead,lane,turn],i)=>{
@@ -100,7 +101,7 @@ try{
    return fleet.cars.filter(c=>c.visible).map(c=>c.paint);
   },gaps);
   const R=Math.PI;
-  console.log('fleet near',JSON.stringify(await park([[9,-1.6,R],[9,1.9,R],[15,-3.4,R],[15,0,R],[15,3.4,R],[22,-1.6,R],[22,1.9,R]])));
+  console.log('fleet near',JSON.stringify(await park([[11,-2.2,R],[11,2.4,R],[17,-4.4,R],[17,0,R],[17,4.4,R],[24,-2.2,R],[24,2.4,R]])));
   await p.waitForTimeout(2500);
   await shot(p,pre+'grid-3-nose-on');
   console.log('fleet far',JSON.stringify(await park([[20,-1.5,0],[38,1.5,0],[60,-1.5,0],[90,1.5,0],[130,-1.5,0],[180,1.5,0],[250,-1.5,0]])));
@@ -141,9 +142,19 @@ try{
   await host.waitForTimeout(3000);
   for(const [p,n] of [[host,'alex'],[guests[0],'niki'],[guests[1],'georgie']]){await shot(p,`${pre}room-grid-${n}`);console.log(n,'grid',JSON.stringify(await bodies(p)));}
   for(const p of [host,...guests])await p.waitForSelector('body[data-trial=running]',{state:'attached'});
-  // The two guests drive off; the host retires and watches them.
-  for(const g of guests)await g.keyboard.down('w');
-  await host.waitForTimeout(3500);
+  // Room cars start on the same spot: Niki drives 30 m up the road and Georgie
+  // 15 m, then both stop; the host, still on the line, sees both ahead.
+  for(const [g,m] of [[guests[0],30],[guests[1],15]]){
+   const start=await g.evaluate(()=>window.__debug.drive.s);
+   await g.keyboard.down('w');
+   await g.waitForFunction(([s,m])=>window.__debug.drive.s>s+m,[start,m],{timeout:45000}).catch(()=>{});
+   await g.keyboard.up('w');await g.keyboard.down('s');
+  }
+  await host.waitForTimeout(4000);
+  for(const g of guests)await g.keyboard.up('s');
+  await host.waitForFunction(()=>window.__debug.scene.children.filter(o=>o.visible&&o.getObjectByName?.('Body')&&!o.getObjectByName('Steering')).length===2,null,{timeout:30000}).catch(()=>log('rivals not both visible'));
+  await shot(host,pre+'room-race-alex');
+  console.log('race',JSON.stringify(await bodies(host)));
   await host.evaluate(()=>window.__debug.game.rooms.open());
   await host.click('#peer-retire');
   await host.waitForSelector('#peer-watch:visible');
@@ -154,7 +165,9 @@ try{
   await host.waitForTimeout(3000);
   await shot(host,pre+'room-spectate-2');
   console.log('spectate',JSON.stringify(await bodies(host)));
-  for(const g of guests)await g.keyboard.up('w');
+  await host.keyboard.press('ArrowRight');
+  await host.waitForTimeout(3000);
+  await shot(host,pre+'room-spectate-3');
  }
 }finally{await browser.close();}
 if(errors.length){console.log('PAGE ERRORS\n'+errors.join('\n'));process.exitCode=1;}
