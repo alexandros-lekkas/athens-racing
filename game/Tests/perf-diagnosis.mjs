@@ -6,6 +6,9 @@ for(const [name,family] of [['ANGLE (NVIDIA GeForce RTX 3060 Ti)','RTX 30'],['Ap
  assert.equal(gpuFamily(name),family);
 assert.equal(guessTier('NVIDIA GeForce MX250')[0],'medium');
 assert.equal(guessTier('NVIDIA GeForce RTX 3060 Ti')[0],'high');
+assert.equal(guessTier('ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)')[0],'low');
+assert.equal(guessTier('Apple M1 Pro')[0],'high');
+assert.equal(guessTier('Apple M2')[0],'high');
 for(const [wall,gpu,callback,expected] of [[24,20,8,'GPU pressure'],[28,10,23,'long callback'],[28,22,22,'mixed'],[34,8,8,'unattributed'],[30,null,5,'GPU timing unavailable'],[16,12,10,'60 fps budget met']])
  assert.equal(diagnose({wall,gpu,callback}),expected);
 const {row,errors}=checkPerf({id:'0'.repeat(32),gpu:'secret',timing:{camera:'cockpit',wall:28.44,pass:'secret',gpu:22.2,callback:10},errs:[{message:'error',at:'secret'},{message:'private'}]}).value;

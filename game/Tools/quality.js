@@ -419,7 +419,9 @@ function guessFromGpu(gpu,software,dpr){
  if((nav?.deviceMemory>0&&nav.deviceMemory<=2)||(nav?.hardwareConcurrency>0&&nav.hardwareConcurrency<=2))return ['low','limited device resources'];
  if(/GTX (?:[4-9]\d{2}|10[35]0)|GeForce (?:MX|GT )|Radeon (?:Vega|Graphics)|Intel.*Arc.*Graphics/i.test(gpu))return ['medium','entry-level graphics'];
  if(/Apple M\d+ (Pro|Max|Ultra)|Apple M[2-9]|Apple GPU|NVIDIA|GeForce|Radeon RX|Radeon Pro|Arc\b/i.test(gpu))return ['high','discrete or Apple silicon GPU'];
- if(/Apple M1/i.test(gpu))return ['medium','Apple M1'];
+ // A base M1 measured 15 fps on Medium in the live telemetry (16 December);
+ // Low, then the low-FPS offer of Potato, keeps it playable from the start.
+ if(/Apple M1/i.test(gpu))return ['low','Apple M1'];
  if(/Intel.*(UHD|HD Graphics|Iris)|Mali|Adreno|PowerVR|Mesa|SwiftShader|llvmpipe/i.test(gpu))return ['low','integrated GPU'];
  if(dpr>2.5)return ['low','dense mobile display'];
  return ['medium','unknown GPU'];
