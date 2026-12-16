@@ -84,7 +84,7 @@ try{
     gpu:r1(s.gpu),gpuPasses:s.gpuPasses,calls:sum('calls'),triangles:sum('triangles'),mainCalls:passes.main.calls,mainTris:passes.main.triangles,
     passes,programs:s.snap.programs,textures:s.snap.textures,geometries:s.snap.geometries,
     allocKBPerFrame:r1(s.alloc/1024/Math.max(1,s.t.length)),gcPerSec:r1(s.gc/(hold/1000)),canvas:s.canvas};
-   if(opt.shots!=='0'){const shot=`${out}-${tier}-${spot}-${cam}.jpg`;await p.screenshot({path:shot,type:'jpeg',quality:72});}
+   if(opt.shots!=='0'){const shot=`${out}-${tier}-${spot}-${cam}.jpg`;await p.addStyleTag({content:'#stats{display:none!important}'});await p.screenshot({path:shot,type:'jpeg',quality:72});}
   }
   results.push(row);
   const c=row.cams;
