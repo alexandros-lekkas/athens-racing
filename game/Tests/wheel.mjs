@@ -50,6 +50,18 @@ const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>stor
 saveWheel({...p,range:12345},storage);
 assert.equal(loadWheel(storage).range,WHEEL_DEFAULTS.range,'an unknown range falls back');
 store.set('vouliagmeni.wheel.v1','{"id":1}');assert.equal(loadWheel(storage),null);
+// A gas pedal still held into the brake step is never taken for the brake.
+const held=make('Held Wheel',[0,1,1]);
+const h=run(held,[
+  ['steer',[w=>w.axes[0]=-1,w=>w.axes[0]=1,w=>w.axes[0]=0]],
+  ['gas',[w=>w.axes[1]=-1]],
+  ['brake',[w=>w.axes[1]=-.9,w=>w.axes[2]=-1,w=>w.axes[2]=1]],
+]);
+assert.equal(h.gas.axis,1);assert.equal(h.brake.axis,2,'the held gas axis is skipped');
+// A save with a missing or non-numeric endpoint, or no pedal travel, is refused.
+for(const bad of [{...p,gas:{...p.gas,full:'x'}},{...p,brake:{...p.brake,rest:p.brake.full}},{...p,steer:{...p.steer,left:null}}]){
+  store.set('vouliagmeni.wheel.v1',JSON.stringify(bad));assert.equal(loadWheel(storage),null);
+}
 wheel.profile=p;
 Object.defineProperty(globalThis,'navigator',{value:{getGamepads:()=>[g29]},configurable:true});
 const controls=gamepadControls(new Set(),{pedals:'triggers'});

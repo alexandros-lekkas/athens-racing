@@ -1207,9 +1207,13 @@ async function play(){
    const held=state==='countdown'&&!grid.open;
    if(practice.sector&&!practice.standing&&state==='countdown'){
     if(!held)raw=practice.roll(drive,dt);
-   }else if(race&&!bench&&!practice.sector)race.tick(dt,state,state==='running'?(remaining,step)=>aids.apply(driver.sample(t-remaining*1000,raw,drive.speed,step),step):raw); // rivals lane: race
-   else if(bench||state!=='running')drive.tick(dt,raw);
-   else drive.tick(dt,(remaining,step)=>aids.apply(driver.sample(t-remaining*1000,raw,drive.speed,step),step));
+   }else if(bench||state!=='running'&&!(race&&!practice.sector))drive.tick(dt,raw);
+   else{
+    // Manual gearbox: the selector key (G) is ignored too, not only the pad's lever.
+    const controls=(remaining,step)=>{const c=driver.sample(t-remaining*1000,raw,drive.speed,step);if(trial.settings.gearbox==='manual')c.gearLever=false;return aids.apply(c,step);};
+    if(race&&!practice.sector)race.tick(dt,state,state==='running'?controls:raw); // rivals lane: race
+    else drive.tick(dt,controls);
+   }
    const current=bench||state!=='running'?raw:driver.merge(raw);
    trial.game.controls=current; // feel lane: the lesson reads what the player is doing
    // The engine free-revs on the grid while the car is held.
@@ -1266,7 +1270,7 @@ async function play(){
   // Effects lane: the contact world's boundary kind (rail, wall, seawall, bank) picks sparks, dust or earth.
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
-  rumble.update(p,motionDt);
+  rumble.update(p,replay.active?0:motionDt); // no rumble through the finish replay
   lineView.update(p,motionDt,state);
   const clock=runClock();
   if(trial.state==='running'&&clock>=0)ghost.record(clock,p);

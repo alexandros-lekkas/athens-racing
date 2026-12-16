@@ -72,5 +72,7 @@ export function throttleToggle(scope=globalThis,on=()=>false){
   scope.addEventListener('keyup',e=>{
     if(latched&&e.code===latched){e.stopImmediatePropagation();}
   },true);
+  // Losing the window lets go, as releasing the key would.
+  scope.addEventListener('blur',release);
   return {get latched(){return latched;},release};
 }

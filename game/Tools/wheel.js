@@ -34,11 +34,14 @@ export function calibrate(pad){
   let peak=null;
   const reset=()=>{for(let i=0;i<n;i++)lo[i]=hi[i]=base[i];peak=null;};
   // The axis that moved furthest from rest, skipping those already taken.
-  function moved(skip){
+  // `gas` (in the brake step): its axis only counts when it moves the other way
+  // from the gas (combined pedals), so a gas pedal still held is never taken for the brake.
+  function moved(skip,gas){
     let best=-1,amount=0;
     for(let i=0;i<n;i++){
       if(skip.includes(i))continue;
-      const d=Math.max(hi[i]-base[i],base[i]-lo[i]);
+      const up=hi[i]-base[i],down=base[i]-lo[i];
+      const d=gas&&gas.axis===i?(gas.full>gas.rest?down:up):Math.max(up,down);
       if(d>amount){amount=d;best=i;}
     }
     return {axis:best,amount};
@@ -54,10 +57,11 @@ export function calibrate(pad){
       state.progress=m.axis<0?0:clamp(Math.min(hi[m.axis]-base[m.axis],base[m.axis]-lo[m.axis])/.6,0,1);
       peak=m.axis<0?null:{axis:m.axis,centre:base[m.axis],left:lo[m.axis],right:hi[m.axis]};
     }else{
-      const m=moved([state.steer?.axis]);
+      const m=moved([state.steer?.axis],state.step==='brake'?state.gas:null);
       state.progress=clamp(m.amount/.5,0,1);
       if(m.axis>=0){
-        const up=hi[m.axis]-base[m.axis]>=base[m.axis]-lo[m.axis];
+        const g=state.step==='brake'&&state.gas?.axis===m.axis?state.gas:null;
+        const up=g?g.full<g.rest:hi[m.axis]-base[m.axis]>=base[m.axis]-lo[m.axis];
         peak={axis:m.axis,rest:base[m.axis],full:up?hi[m.axis]:lo[m.axis]};
       }
     }
@@ -108,7 +112,10 @@ export function readWheel(pad,profile,out={steer:0,gas:0,brake:0}){
 }
 
 // ---- Storage and the connected wheel -------------------------------------------------
-const validEnd=e=>e&&Number.isInteger(e.axis)&&e.axis>=0&&e.axis<16;
+const num=Number.isFinite;
+// Every endpoint finite, and a pedal's travel and the wheel's lock non-zero, or the profile is refused.
+const validEnd=e=>!!e&&Number.isInteger(e.axis)&&e.axis>=0&&e.axis<16&&
+  ('centre' in e?num(e.centre)&&num(e.left)&&num(e.right)&&e.left<e.centre&&e.right>e.centre:num(e.rest)&&num(e.full)&&e.full!==e.rest);
 export function loadWheel(storage=safeStorage()){
   try{
     const p=JSON.parse(storage?.getItem(KEY));

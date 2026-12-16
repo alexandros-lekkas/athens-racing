@@ -8,7 +8,7 @@
 //            the plate turns red; a firm press near the point completes it
 //   Recover  after the brake corner, or at once whenever the car is in trouble
 // Skip: hold Enter (or Tab), the pad's B position, or tap Skip on touch.
-import {connectedPad} from './gamepad.js';
+import {connectedPad,buttonName} from './gamepad.js';
 
 const K=.1763; // tan 10 degrees
 const ICON={
@@ -155,8 +155,10 @@ export function createLesson(host){
   // ---- Drawn controls --------------------------------------------------------
   function padGlyph(step,l,stick){
     const fam=family(l);
-    if(step==='gas')return stick?`<i class="mold stk" data-dir="up">L</i>`:`<i class="mold trig">${l.RT}</i>`;
-    if(step==='brake')return stick?`<i class="mold stk" data-dir="down">L</i>`:`<i class="mold trig">${l.LT}</i>`;
+    // The player's own buttons for gas and brake (Tools/bindings.js through the host).
+    const bn=id=>buttonName(host.button?.(id)??(id==='gas'?7:6),l);
+    if(step==='gas')return stick?`<i class="mold stk" data-dir="up">L</i>`:`<i class="mold trig">${bn('gas')}</i>`;
+    if(step==='brake')return stick?`<i class="mold stk" data-dir="down">L</i>`:`<i class="mold trig">${bn('brake')}</i>`;
     if(step==='steer')return `<i class="mold stk" data-dir="lr">L</i>`;
     if(step==='recover')return `<i class="mold stk" data-dir="press">R</i>`;
     if(step==='pause'){
@@ -171,11 +173,15 @@ export function createLesson(host){
     const fam=family(l);
     return fam==='generic'?`<i class="mold face dot"></i>`:`<i class="mold face" style="color:${TINT[fam]}">${l.B}</i>`;
   }
+  // The player's own keys (Tools/bindings.js through the host): the arrow set when
+  // they drive on it, else the first key of each action.
+  const kn=id=>{const k=host.keys?.(id)??[];return (arrows&&k[1]?k[1]:k[0])??'';};
+  const capOf=id=>{const n=kn(id);return `<i class="cap${n.length>3?' sm':''}">${n}</i>`;};
   function keyGlyph(step){
-    if(step==='gas')return `<i class="cap">${arrows?'↑':'W'}</i>`;
-    if(step==='brake')return `<i class="cap">${arrows?'↓':'S'}</i>`;
-    if(step==='steer')return arrows?`<i class="cap">←</i><i class="cap">→</i>`:`<i class="cap">A</i><i class="cap">D</i>`;
-    if(step==='recover')return `<i class="cap sm">Backspace</i>`;
+    if(step==='gas')return capOf('gas');
+    if(step==='brake')return capOf('brake');
+    if(step==='steer')return capOf('left')+capOf('right');
+    if(step==='recover')return capOf('recover');
     if(step==='pause')return `<i class="cap sm">Esc</i>`;
     return '';
   }

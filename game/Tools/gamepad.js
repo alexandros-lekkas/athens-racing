@@ -111,7 +111,8 @@ export function gamepadControls(pressed,settings={}) {
     if(settings.throttle==='toggle'){
       const squeezed=gasIn>.5,live=globalThis.document?.body?.dataset.trial==='running';
       if(squeezed&&!wasSqueezed&&live)latched=!latched;
-      if(brakeIn>.3||!live)latched=false;
+      // ...and lets go when its device is gone (no pad and no wheel) or the brake is pressed.
+      if(brakeIn>.3||!live||(!pad&&!rig))latched=false;
       wasSqueezed=squeezed;gasIn=latched?1:0;
     }else latched=false;
     const restart=!!input?.getButtonByIndex(button('restart'));
