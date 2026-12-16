@@ -135,22 +135,28 @@ async function drive(i){
  await p.waitForFunction(()=>document.body.dataset.trial==='running');
  await p.keyboard.down('w');
  await p.waitForFunction(()=>game.trace()[12]>6);
+ await p.waitForSelector('#trial-help',{state:'hidden'});
  await p.evaluate(()=>{
   const {scene,renderer,camera}=window.__debug;
   const car=scene.children.find(o=>o.getObjectByName('Steering'));
   const draw=renderer.render;
+  window.flank=-1;
   window.trackOff=()=>{renderer.render=draw;};
   renderer.render=function(s,c){
    if(c===camera&&s===scene){
     const local=(x,y,z)=>car.position.clone().set(x,y,z).applyQuaternion(car.quaternion).add(car.position);
-    c.position.copy(local(3.2,.68,-3.65));
-    c.lookAt(local(.78,.43,-.9));c.fov=27;c.updateProjectionMatrix();
+    const side=window.flank;
+    c.position.copy(local(3.2,.93,side*3.95));
+    c.lookAt(local(.68,.6,side*.78));c.fov=31;c.updateProjectionMatrix();
    }
    return draw.apply(this,arguments);
   };
  });
- await p.waitForTimeout(320);
+ await p.waitForTimeout(180);
  await shot(w.design+'-2');
+ await p.evaluate(()=>{window.flank=1;});
+ await p.waitForTimeout(180);
+ await shot(w.design+'-sun');
  const a=await p.evaluate(()=>{
   window.trackOff();
   const car=window.__debug.scene.children.find(o=>o.getObjectByName('Steering'));

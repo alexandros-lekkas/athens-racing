@@ -49,7 +49,12 @@ function merge(parts,w){
   const gain=tint&&fold?1.4:1;
   const rough=tint?w.rough:m.roughness,metal=tint?w.metal:m.metalness;
   const coat=tint&&w.design==='799m' ? .45 : m.clearcoat??0;
-  const probe=stock||turned||tint ? .6 : -1;
+  // The original ferric satin deliberately mutes sky reflections. The
+  // turned lands and gloss black need the full reflection, especially on
+  // the shaded side where the Garage camera starts.
+  const polished=(turned&&!tint)||(tint&&w.design==='799m')||
+   (fold&&w.id==='cerium-grey');
+  const probe=polished?1.2:stock||turned||tint ? .6 : -1;
   for(let i=0;i<n;i++){
    color.setXYZ(i,c.r*gain,c.g*gain,c.b*gain);
    finish.setXYZW(i,rough,metal,coat,probe);
