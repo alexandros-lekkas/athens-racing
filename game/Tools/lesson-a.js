@@ -181,8 +181,8 @@ export function createLesson(host){
   }
   const pointer=dir=>svg(dir==='left'?ICON.left:dir==='up'?ICON.upright:ICON.right,'to');
   function touchGlyph(step){
-    if(step==='gas')return `<i class="tb">GAS</i>${pointer('right')}`;
-    if(step==='brake')return `<i class="tb">BRAKE</i>${pointer('right')}`;
+    // Judges: the word already names the pedal; the arrow points at the real, glowing button.
+    if(step==='gas'||step==='brake')return pointer('right');
     if(step==='steer')return `${pointer('left')}<i class="tb">${svg(ICON.left)}</i><i class="tb">${svg(ICON.right)}</i>`;
     if(step==='recover')return `<i class="tb round">${svg(ICON.recover)}</i>${pointer('up')}`;
     if(step==='pause')return `<i class="tb round">${svg(ICON.pause)}</i>${pointer('up')}`;
@@ -213,7 +213,7 @@ export function createLesson(host){
     }
     if(restyle||tone!==rTone&&(tone==='hot'||rTone==='hot'&&tone!=='done')){
       const glyph=device==='pad'?padGlyph(step,l,stick):device==='touch'?touchGlyph(step):keyGlyph(step);
-      const extra=step==='recover'?`<span class="x">+${host.recoveryCost} s</span>`:step==='brake'||bars>=0?`<span class="bars"><i></i><i></i><i></i></span>`:'';
+      const extra=step==='brake'||bars>=0?`<span class="bars"><i></i><i></i><i></i></span>`:'';
       const next=document.createElement('div');
       next.className='p'+(fresh||tone==='hot'&&rTone!=='hot'?' in':'');
       next.innerHTML=`<span class="g">${glyph}</span><span class="ok">${svg(ICON.tick)}</span><span class="w">${WORD[step]}</span>${extra}`;
@@ -287,7 +287,8 @@ export function createLesson(host){
       }
       if(st==='running'){
         const moving=Math.abs(v)>2;
-        if(moving&&(Math.abs(c.steer||0)>.3||c.keySteer))steerTime+=dt;
+        // Judges: show the steering keys for a second before ticking them.
+        if(moving&&shown==='steer'&&showFor>=1&&(Math.abs(c.steer||0)>.3||c.keySteer))steerTime+=dt;
         if(!done.gas&&v>6)complete('gas',true);
         if(done.gas&&!done.steer&&steerTime>=.6)complete('steer',shown==='steer');
         if(info.recoveries>seenRecoveries){seenRecoveries=info.recoveries;complete('recover',shown==='recover');}
