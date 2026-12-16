@@ -28,7 +28,16 @@ const STEP=1/120;
   const h=touch(me,them,pairs,STEP);
   assert.ok(h.dvx<0&&Math.abs(h.dvx+10*1.18/2)<1e-6,'half of the closing speed with restitution');
   assert.equal(ageOf(65530,65540-65536+65536),.01);
-  console.log('PASS overlap, ghost until clear, equal-mass impulse, clock stamps');
+  // Review finding 6: a car that stops being hittable (a snap, a tow, late packets) is a
+  // ghost again until it has been clear, so it cannot reappear inside us and shove.
+  const p2=contactPairs(),me2={x:0,y:0,yaw:0,vx:10,vy:0,w:0},o2={id:'s',x:9,y:0,yaw:0,vx:0,vy:0,w:0};
+  for(let i=0;i<60;i++)touch(me2,o2,p2,STEP);
+  assert.ok(p2.solid('s'));
+  touch(me2,{...o2,solid:false},p2,STEP);
+  assert.equal(touch(me2,{...o2,x:3.9},p2,STEP),null,'after a snap the overlapping car is a ghost');
+  const v=remoteCars();v.update('z',[1,0,0,0,0,0,0,500,20,0,0,0,0],0);v.update('z',[2,30,0,0,0,0,0,530,20,0,0,0,50],50);
+  assert.equal(v.at('z',60).jumped,true,'a 28 m correction reads as a snap');
+  console.log('PASS overlap, ghost until clear, equal-mass impulse, clock stamps, snapped car ghosted');
 }
 
 // Two simulated browsers. `lag` in ms, `jitter` in ms, `loss` 0..1.

@@ -112,6 +112,8 @@ export function touch(me,o,pairs,dt,box=CAR,other=CAR){
   const fade=Math.exp(-dt/ECHO);
   pair.ex*=fade;pair.ey*=fade;
   const hit=o.solid===false?null:overlap(me,o,box,other);
+  // A car that stops being hittable must clear us again before it counts.
+  if(o.solid===false&&pair.solid)pairs.ghost(o.id);
   if(!pair.solid){
     // Ghosts until apart: count clear time while the boxes do not overlap.
     if(o.solid===false||hit){pair.clear=0;return null;}

@@ -118,7 +118,7 @@ export function installRooms({trial,scene,exterior,T}){
   });
   // A car you can hit: fresh packets, not ghosting after a reset or tow, not paused
   // (a paused car would be a wall nobody can move), not finished or retired.
-  const solidCar=(player,p)=>p.solid&&!(p.flags&(FLAG.ghost|FLAG.paused))&&!player.time&&!player.retired;
+  const solidCar=(player,p)=>p.solid&&!p.jumped&&!(p.flags&(FLAG.ghost|FLAG.paused))&&!player.time&&!player.retired;
   // The other driver's browser saw a hit this one missed: take the opposite kick now.
   function struck(from,dvx,dvy){
     const sender=room?.players.find(p=>p.id===from),near=sender&&tracks.at(from,room.now());
