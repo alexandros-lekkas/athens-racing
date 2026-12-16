@@ -44,6 +44,9 @@ const tap=async sel=>{const p=await centre(sel);if(!p)throw new Error('no '+sel)
 const state=()=>page.evaluate(()=>({trial:document.body.dataset.trial,view:document.body.dataset.view,steer:+(__debug.drive.steerInput||0).toFixed(2),speed:+__debug.drive.speed.toFixed(1),held:document.querySelectorAll('#touch-drive .held,#touch-drive [data-held]').length}));
 // The rotate or small-screen prompt, if this build has one: capture it, then carry on here.
 async function prompt(tag){
+ // Upright or tiny viewports: give a slow renderer time to put the prompt up.
+ const expect=await page.evaluate(()=>innerHeight>innerWidth&&Math.min(screen.width,screen.height)<600||Math.min(innerWidth,innerHeight)<300);
+ if(expect)await page.locator('#touch-rotate:not([hidden]) .stay').waitFor({timeout:8000}).catch(()=>{});
  if(!await centre('#touch-rotate:not([hidden]) .stay'))return false;
  await shot(tag+'-rotate');await tap('#touch-rotate .stay');
  if(await centre('#trial-resume')&&await page.evaluate(()=>document.body.dataset.trial==='paused'))await tap('#trial-resume');
