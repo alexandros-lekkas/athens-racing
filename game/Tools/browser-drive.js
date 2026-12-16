@@ -129,6 +129,7 @@ export class Drive {
     this.pitchRate = this.rollRate = this.heaveRate = 0;
     this.onEdge = this.finished = false;
     this.wheels = hubs.map(() => ({roll:0, steer:0}));
+    this.wet = undefined; // weather lane: wet-grip.js sets it again next step
   }
 
   reset() {
@@ -188,7 +189,7 @@ export class Drive {
       lockup:this.lockup, handbrake:this.handbrake, dsc:this.dsc, scrape:this.scrape, ...cluster(this),
       roll:this.wheels[0].roll, steer, s, speed, contacts, finished, ...this.contactPose(),
       // Weather lane: road wetness, standing water under a wheel, grip it took (0 to 1).
-      wet:this.weather?.wet||0, puddle:this.puddle||0, aquaplane:this.aquaplane||0};
+      wet:this.weather?.wet||0, puddle:this.wet?.puddle||0, aquaplane:this.wet?.aquaplane||0};
   }
 
   // Contact lane: the sprung body over the wheels' own ground (kerbs,
@@ -263,7 +264,7 @@ export class Drive {
     this.grade = origin.grade;
     // Weather lane: wet road and puddles under the tyres (`this.weather`,
     // wet-grip.js), before the gearbox, steering and DSC read them.
-    wetStep(this,step);
+    wetStep(this);
     const emergency = powertrain(this,step,controls,clamp(throttle,0,1),clamp(brake,0,1));
     if (emergency) throttle = 0;
     if (this.world) this.world.pose(this, this.prior);

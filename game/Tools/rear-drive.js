@@ -48,6 +48,10 @@ export const tune={
   spin:[.8,.07,1.0],
   // Road-wheel radians. Reserve the last 7° of rack for opposite lock.
   maxLock:.55, oppositeLock:.67,
+  // Weather lane: braking on a wet road, the load shift is taken against
+  // the road's friction to this power (rearDrive): 1 turns the car in on
+  // the brakes as in the dry, 0 is the plain physics (less turn-in).
+  wetTurnIn:1,
   // Lock past the kinematic angle for 1 g, as front slip. It tapers with
   // speed so a full input asks for about 1.1 times the front peak everywhere.
   peakLock:[.05,1.3,100,.8],
@@ -194,7 +198,7 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
   // travel used to multiply even the first few ticks of a key tap or a
   // small stick correction. Bring that reserve in quadratically with
   // input, retaining full reach and the same zero-input castor.
-  const mu=car.wetMu??1; // weather lane (wet-grip.js): the lock for the grip there is
+  const mu=car.wet?.mu??1; // weather lane (wet-grip.js): the lock for the grip there is
   const full=lockFor(v,input,drift,mu);
   const normalLock=lockAt(v,mu);
   const base=Math.min(full,Math.max(normalLock,tune.counterStart-tune.deadband));
@@ -275,7 +279,7 @@ function stability(car,dt,throttle,emergency){
   const level=emergency ? 1 : clamp(car.stability??.5,0,1), D=tune.dsc;
   // Weather lane (wet-grip.js): what the tyres can turn the path by scales
   // with the wet road's friction.
-  const g=G*(car.wetMu??1);
+  const g=G*(car.wet?.mu??1);
   // 0 at Sport, 1 at On; below Sport everything fades out to Off.
   const k=clamp(2*level-1,0,1), on=clamp(2*level,0,1);
   car.traction=on;
@@ -383,10 +387,10 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const braking=pedal*u<0 || ((emergency>0 || holdStop>0) && speed>.05);
     const reversing=!braking && P.reverse && pedal<0;
     const stop=Math.max(pedal*u<0 ? brakeDemand(Math.abs(pedal)) : 0,emergency,holdStop);
-    // Weather lane: in the wet the load shift is taken against the wet
-    // road's grip, so braking into a bend turns the car as it does in the dry
-    // (wet-grip.js). Dry: wetMu is unset.
-    const transfer=tune.height/wheelbase*car.accel/(G*(car.wetMu??1));
+    // Weather lane: braking on a wet road, the load shift is taken against
+    // its grip to the power `wetTurnIn` (a handling tune: braking into a
+    // wet bend turns the car in as in the dry). Dry, or accelerating: as is.
+    const transfer=tune.height/wheelbase*car.accel/(G*Math.pow(car.wet?.mu??1,car.accel<0 ? tune.wetTurnIn : 0));
     // Aerodynamic lift (Z4.lift200, in kg at 200 km/h) unloads each axle with v².
     const aero=u*u/(200/3.6)**2*G/Z4.mass;
     const frontLoad=clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[0], rearLoad=G*lift-clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[1];
@@ -397,11 +401,11 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const fvy=v+front*r;
     const rollF=u*cos+fvy*sin, slideF=-u*sin+fvy*cos;
     const refF=Math.max(Math.abs(rollF),tune.slipFloor);
-    // Weather lane: wetGrip is the wet road and its puddles (wet-grip.js).
-    const frontPeak=peakForce(tune.frontGrip*(car.groundGrip?.[0]??1)*(car.wetGrip?.[0]??1),frontLoad,frontStatic);
+    // Weather lane: wet.grip is the wet road and its puddles (wet-grip.js).
+    const frontPeak=peakForce(tune.frontGrip*(car.groundGrip?.[0]??1)*(car.wet?.grip[0]??1),frontLoad,frontStatic);
     const rvy=v-rear*r;
     const refR=Math.max(speed,tune.slipFloor);
-    const rearPeak=peakForce(tune.rearGrip*(car.groundGrip?.[1]??1)*(car.wetGrip?.[1]??1),rearLoad,rearStatic);
+    const rearPeak=peakForce(tune.rearGrip*(car.groundGrip?.[1]??1)*(car.wet?.grip[1]??1),rearLoad,rearStatic);
     // Fixed proportioning sends a share to the rear, capped by electronic
     // distribution at a share of what the rear axle can carry; the front
     // takes the rest up to the ABS limit.
@@ -417,7 +421,11 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     // braking and reverse so a badly damaged car can still get unstuck.
     const loss=car.damageMode==='full'&&line.drive>0 ? .48*(car.damage?.drivetrain||0) : 0;
     const missing=car.damageMode==='full'&&line.drive>0&&(car.damage?.loose&15);
-    const drive=car.held ? 0 : line.drive*(1-loss)*(missing?(missing&12?.35:.62):1);
+    let drive=car.held ? 0 : line.drive*(1-loss)*(missing?(missing&12?.35:.62):1);
+    // Weather lane: on a wet road the drive is held to what the rears can
+    // take beside the cornering force, plus a margin (wet-grip.js kickLimit),
+    // whatever the gear: slip grows with the pedal and the load, no cliff.
+    if(car.wet && drive>car.wet.kick)drive=car.wet.kick;
     car.rearDrive=drive;
     // Electronic brake distribution counts the engine's drag on the rears
     // (more after a braking downshift) as rear braking.
@@ -492,7 +500,7 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     let fx=fxR-Math.abs(car.yawBrake)/.8+flF*cos-fsF*sin;
     const fy=fyR+flF*sin+fsF*cos;
     // Weather lane: standing water drags the wheels in it (wet-grip.js).
-    if(car.waterDecel)fx-=car.waterDecel*Math.sign(u);
+    if(car.wet?.decel)fx-=car.wet.decel*Math.sign(u);
     car.rearForce=fyR;
     car.travelRate=(u*fy-v*fx)/Math.max(1,u*u+v*v);
     const drag=u*(tune.drag[1]+tune.drag[2]*speed);
@@ -542,7 +550,7 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
 
 // Weather lane: grip under each wheel: the contact world's ground, times a puddle's.
 function wheelGrip(car){
-  const g=car.ride?.grip, p=car.puddleGrip;
+  const g=car.ride?.grip, p=car.wet?.wheel;
   if(!p)return g;
   const out=car.wheelGrip||=new Float64Array(4);
   for(let i=0;i<4;i++)out[i]=(g?g[i]:1)*p[i];
@@ -566,12 +574,12 @@ function wheelGrip(car){
 // key held the unequal front braking also steers the free wheels towards
 // the grippy side (`car.brakePull`, `tune.scrub`, in steering).
 // Weather lane: the one path for puddles too. Each wheel's grip is the
-// ground's times its puddle's (wet-grip.js `car.puddleGrip`), and the water
-// drag on one side (`car.waterMoment`) joins the moment, so DSC holds both.
+// ground's times its puddle's (wet-grip.js `car.wet.wheel`), and the water
+// drag on one side (`car.wet.moment`) joins the moment, so DSC holds both.
 function splitMoment(car,demandF,forceF,frontPeak,fxR,rearPeak,braking){
   const g=wheelGrip(car), split=!!g && !(g[0]===g[1] && g[2]===g[3]);
   car.brakePull=0;
-  let m=car.waterMoment||0;
+  let m=car.wet?.moment||0;
   if(!m && !split)return 0;
   if(split && braking && demandF>0 && forceF>0){
     const sum=g[0]+g[1], capL=frontPeak*tune.brakeGrip*g[0]/sum, capR=frontPeak*tune.brakeGrip*g[1]/sum;

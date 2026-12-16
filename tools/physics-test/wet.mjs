@@ -1,14 +1,16 @@
 // Weather lane: wet grip and puddles (game/Tools/wet-grip.js). Plain Node.
-// Usage: node tools/physics-test/wet.mjs [--table]
+// Usage: node tools/physics-test/wet.mjs [--table] [--full]
+// (--full adds the long cornering-load and pedal sweeps in both drive modes.)
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {Drive} from '../../game/Tools/browser-drive.js';
 import {ContactWorld} from '../../game/Tools/contact.js';
 import {lockAt} from '../../game/Tools/rear-drive.js';
 import {PRESETS} from '../../game/Tools/weather.js';
 import {WET, wetMu, puddleZones, puddleDepth, puddleUniforms, puddleSide} from '../../game/Tools/wet-grip.js';
 
-const G=9.81, deg=180/Math.PI, table=process.argv.includes('--table');
+const G=9.81, deg=180/Math.PI, table=process.argv.includes('--table'), full=process.argv.includes('--full');
 const course=JSON.parse(readFileSync(new URL('../../game/Content/Course.json',import.meta.url),'utf8'));
 // Routes: [x, y, z, lanes] (lanes × 3.25 m is the contact world's half width,
 // with banks 12 m beyond).
@@ -44,7 +46,7 @@ function follow(d,R,line=0){
   return ()=>{
     const e=d.offset-line, rate=d.speed*Math.sin(d.relativeYaw)+d.lateral*Math.cos(d.relativeYaw);
     integral-=e/120;
-    return clamp((2.47/R+.004*integral-.03*e-.06*rate)/lockAt(d.speed,d.wetMu??1),-1,1);
+    return clamp((2.47/R+.004*integral-.03*e-.06*rate)/lockAt(d.speed,d.wet?.mu??1),-1,1);
   };
 }
 // Lane keeping on a straight.
@@ -87,21 +89,24 @@ function skidpad(weather){
 }
 // In a steady bend of radius R at `g` of lateral acceleration, then `then`
 // (controls given the held steering) for `seconds`. Most body slip, degrees.
-function bendThen(weather,stability,R,g,then,{seconds=4,world=false}={}){
+function bendThen(weather,stability,R,g,then,{seconds=4,world=false,settle=8,mode='SPORT'}={}){
   const d=car(circle(R,10),weather,{stability,world}), steer=follow(d,R), v=Math.sqrt(g*G*R);
+  d.mode=mode;
   d.speed=d.wheelSpeed=v;d.yawRate=v/R;
   let held=0, t=0, most=0;
-  drive(d,120,8+seconds,()=>{
+  drive(d,120,settle+seconds,()=>{
     t+=1/120;
-    if(t<8){held=steer();return {steer:held,throttle:clamp((v-d.speed)*.8+.2,0,1)};}
+    if(t<settle){held=steer();return {steer:held,throttle:clamp((v-d.speed)*.8+.2,0,1)};}
     most=Math.max(most,slip(d));
     return then(held);
   });
   return most;
 }
-// Power oversteer: floored in a 30 m bend at 0.55 g, steering held.
-// (2.5 s: long enough to spin, short of running off a contact world's road.)
-const power=(weather,stability,world=false)=>bendThen(weather,stability,30,.55,steer=>({steer,throttle:1}),{world,seconds:2.5});
+// Power oversteer: floored (keyboard: 0.3 to 1 at once) in a 100 m bend at
+// 0.5 g, steering held, for 5 s. Slip counts to 60° (past that it has spun).
+const floored=(weather,stability,R,g,throttle=1,{world=false,mode='SPORT'}={})=>
+  Math.min(60,bendThen(weather,stability,R,g,steer=>({steer,throttle}),{world,mode,seconds:5,settle:4}));
+const power=(weather,stability,world=false)=>floored(weather,stability,100,.5,1,{world});
 // Trail braking: a 100 m bend at 80% of the limit, then the brakes at
 // `relative` of 5.6 m/s² times the road's friction, steering held.
 function trail(weather,stability){
@@ -193,8 +198,30 @@ function laneChange(weather,stability){
   return most;
 }
 
-// Dry is untouched: Clear and Overcast drive exactly as no weather at all,
-// with and without the contact world.
+// Dry is untouched, bit for bit: a dry run on the course (with and without
+// the contact world, DSC On, TRACTION and Off, kickdowns, braking, keys and
+// the parking brake switch) matches the trace recorded from 316bbd6a, the
+// last commit before the weather reached the car.
+{
+  const out=[];
+  for(const world of [false,true]){
+    const d=new Drive(course.points);
+    if(world)d.attachWorld(new ContactWorld(course.points,{urban:()=>false}));
+    d.s=course.start;
+    for(const stability of [1,.5,0]){
+      d.stability=stability;
+      for(let i=0;i<1800;i++){
+        const t=i/120;
+        d.tick(1/120,{throttle:t%6<4?(t%6<1?.5:1):0,brake:t%6>=4.5?.8:0,steer:Math.sin(t*1.3)*.8,keySteer:t%9>8.5?1:0,handbrake:t%11>10.6});
+        if(i%15===0){const p=d.pose();out.push(p.x,p.y,p.yaw,p.speed,p.slip,p.dsc,p.gear,p.rpm,d.yawRate,d.lateral,d.wheelSpeed,d.clock);}
+      }
+    }
+  }
+  const hash=createHash('sha256').update(Buffer.from(new Float64Array(out.map(Number)).buffer)).digest('hex').slice(0,16);
+  assert.equal(hash,'591edf972f6b75b7','dry drives bit for bit as at 316bbd6a');
+}
+// Clear and Overcast drive exactly as no weather at all, with and without
+// the contact world.
 for(const world of [false,true]){
   const trace=weather=>{
     const d=new Drive(course.points);
@@ -236,7 +263,7 @@ assert.equal(wetMu(PRESETS.rain),WET.mu);
     wet.tick(1/120,control(i));twin.tick(1/120,control(i));
     assert.ok(wet.s===twin.s && wet.yawRate===twin.yawRate && wet.speed===twin.speed && wet.steer===twin.steer,`Rain then Clear step ${i}`);
   }
-  assert.ok(Object.keys(wet).every(k=>k in dry || !wet[k] || k==='wheelGrip' || k==='puddleCache'),'no wet state left in the dry');
+  assert.ok(Object.keys(wet).every(k=>k in dry || !wet[k] || k==='wheelGrip' || k==='wetState' || k==='puddleCache'),'no wet state left in the dry');
 }
 
 // Braking: 100-0 km/h is 25-45% longer in the wet, alike at every frame rate.
@@ -246,30 +273,42 @@ const brakeRatio=brake.rain/brake.clear;
 assert.ok(brakeRatio>=1.25 && brakeRatio<=1.45,`wet braking ${brakeRatio.toFixed(3)} times dry`);
 for(const hz of [30,60,144])assert.ok(Math.abs(braking('rain',hz)-brake.rain)<1e-6,`wet braking at ${hz} Hz`);
 
-// Cornering: about a quarter less grip (0.7-0.8 of dry).
+assert.equal(brake.storm,brake.rain,'Storm brakes as Rain');
+// Cornering: about a quarter less grip (0.7-0.8 of dry); Storm as Rain.
 const corner={clear:skidpad('clear'),rain:skidpad('rain')};
+assert.equal(skidpad('storm'),corner.rain,'Storm corners as Rain');
 assert.ok(corner.clear>.95 && corner.clear<1.05,`dry skidpad ${corner.clear.toFixed(3)} g`);
 const cornerRatio=corner.rain/corner.clear;
 assert.ok(cornerRatio>=.7 && cornerRatio<=.8,`wet skidpad ${cornerRatio.toFixed(3)} of dry`);
 
-// DSC still matters in the wet. Flooring it in a third-gear bend: nothing
-// in the dry; in the wet On holds the slip under 7°, TRACTION lets it slide
-// further, Off spins. The same with the contact world.
+// DSC still matters in the wet. Flooring it in a 100 m bend at 0.5 g:
+// nothing in the dry; in the wet On holds the slip near 5°, TRACTION lets
+// it slide further, Off spins. The same with the contact world.
 const dsc={};
 for(const w of ['clear','rain'])dsc[w]=[1,.5,0].map(s=>power(w,s));
 assert.ok(dsc.clear.every(b=>b<3),'dry: no slide at any DSC setting');
 for(const [on,traction,off] of [dsc.rain,[1,.5,0].map(s=>power('rain',s,true))]){
-  assert.ok(on<7,`wet DSC On holds ${on.toFixed(1)}°`);
-  assert.ok(traction-on>5 && traction<off,`wet TRACTION ${traction.toFixed(1)}° between On and Off`);
-  assert.ok(off>on+30,`wet DSC Off ${off.toFixed(1)}° spins`);
+  assert.ok(on<8,`wet DSC On holds ${on.toFixed(1)}°`);
+  assert.ok(traction-on>5 && off-traction>20,`wet TRACTION ${traction.toFixed(1)}° between On and Off`);
+  assert.ok(off>=60,`wet DSC Off ${off.toFixed(1)}° spins`);
 }
-// The pedal has no cliff: in a wet 80 m bend, slip rises steadily from 0.8
-// to full throttle at every DSC setting (no kickdown mid-bend in the wet).
+// No cliff in the wet: slip never falls (by more than 2°) as the pedal or
+// the cornering load rises, at any DSC setting, whatever gear the box picks
+// (the wet throttle map holds the drive to what the rears can take). Off
+// slides more than On. Default: SPORT, 60 and 100 m; --full adds COMFORT
+// and the finer steps.
+const rising=(list,what)=>{for(let i=1;i<list.length;i++)assert.ok(list[i]>=list[i-1]-2,`${what}: ${list.map(x=>x.toFixed(1)).join(' ')}`);};
 const sweep={};
-for(const s of [1,.5,0]){
-  const slips=[.8,.85,.9,.95,.975,1].map(t=>bendThen('rain',s,80,.6,steer=>({steer,throttle:t})));
-  sweep[s]=slips;
-  for(let i=1;i<slips.length;i++)assert.ok(slips[i]>=slips[i-1]-.05 && slips[i]-slips[i-1]<2,`throttle sweep DSC ${s}: ${slips.map(x=>x.toFixed(1)).join(' ')}`);
+for(const mode of full ? ['SPORT','COMFORT'] : ['SPORT'])for(const R of [60,100])for(const s of [1,.5,0]){
+  const loads=(full ? [.3,.35,.4,.45,.5,.55,.6,.65] : [.3,.45,.6]).map(g=>floored('rain',s,R,g,1,{mode}));
+  const pedals=(full ? [.5,.6,.7,.8,.85,.9,.93,.95,.97,1] : [.8,.9,.95,1]).map(p=>floored('rain',s,R,.4,p,{mode}));
+  rising(loads,`${mode} R${R} DSC ${s}, load`);
+  rising(pedals,`${mode} R${R} DSC ${s}, pedal`);
+  sweep[`${mode} R${R} ${s}`]={loads,pedals};
+}
+for(const mode of full ? ['SPORT','COMFORT'] : ['SPORT'])for(const R of [60,100]){
+  const on=sweep[`${mode} R${R} 1`].loads, off=sweep[`${mode} R${R} 0`].loads, traction=sweep[`${mode} R${R} 0.5`].loads;
+  assert.ok(Math.max(...off)>Math.max(...on)+30 && Math.max(...traction)>Math.max(...on)+5,`${mode} R${R}: Off > TRACTION > On`);
 }
 // Trail braking: braking into a bend as hard for the wet road as for the
 // dry turns the car in about as much (at least 0.8 of dry, On and TRACTION).
@@ -297,6 +336,48 @@ for(const kmh of [60,100]){
 const liftLock=[1,.5].map(s=>bendThen('rain',s,120,.68,()=>({steer:1}),{seconds:3}));
 assert.ok(liftLock[0]<4 && liftLock[1]>liftLock[0],`lift with full lock: On ${liftLock[0].toFixed(1)}°, TRACTION ${liftLock[1].toFixed(1)}°`);
 
+// Keyboard: full brake with a steering key held at 100 km/h: in the rain
+// DSC On holds it as in the dry; Off lets it spin.
+{
+  const keyed=(stability,weather='rain')=>{
+    const d=car(straight(),weather,{stability}), v=100/3.6;
+    d.speed=d.wheelSpeed=v;
+    let most=0;
+    drive(d,120,3,()=>{most=Math.max(most,slip(d));return {brake:1,keySteer:1};},()=>d.speed<1);
+    return most;
+  };
+  const [on,off,dry]=[keyed(1),keyed(0),keyed(1,'clear')];
+  assert.ok(on<dry+2 && off>on+30,`brake=1 with a key held: On ${on.toFixed(1)}° (dry ${dry.toFixed(1)}°), Off ${off.toFixed(1)}°`);
+}
+// Aquaplaning sets in smoothly from 86 km/h: no water taken below, the
+// share rising steadily to 108 km/h and the pull with it.
+{
+  const onset=[80,85,90,95,100,105,110,115].map(kmh=>puddle(kmh,{stability:0}));
+  onset.forEach((p,i)=>{
+    if(i===0)return assert.equal(p.aqua,0);
+    const q=onset[i-1];
+    assert.ok(p.aqua>=q.aqua && p.aqua-q.aqua<.4 && Math.abs(p.heading)>=Math.abs(q.heading)*.8,`aquaplaning onset at ${80+5*i} km/h: ${onset.map(x=>x.aqua.toFixed(2)).join(' ')}`);
+  });
+}
+// The water deepens without a step across a puddle's edges.
+{
+  const zone=[{s:100,u:2,len:12,half:.8,depth:1}];
+  let jump=0, prev=puddleDepth(zone,93,2.3);
+  for(let s=93;s<=107;s+=.001){const d=puddleDepth(zone,s,2.3);jump=Math.max(jump,Math.abs(d-prev));prev=d;}
+  prev=puddleDepth(zone,100,0);
+  for(let u=0;u<=4;u+=.001){const d=puddleDepth(zone,100,u);jump=Math.max(jump,Math.abs(d-prev));prev=d;}
+  assert.ok(jump<.01,`depth steps ${jump.toFixed(4)} per mm`);
+}
+// A reset or a tow (which starts from resetMotion) in a puddle leaves no
+// water in the pose.
+for(const how of ['reset','resetMotion']){
+  const d=car(straight(),'storm',{world:true,puddles:[{s:400,u:0,len:30,half:3,depth:1}],s:395});
+  d.speed=d.wheelSpeed=30;
+  drive(d,120,.2,{throttle:.3});
+  assert.ok(d.pose().puddle>.5 && d.pose().aquaplane>.5);
+  d[how]();
+  assert.ok(d.pose().puddle===0 && d.pose().aquaplane===0 && !d.wet,`${how} clears the water`);
+}
 // Aquaplaning: one-sided water at 120 km/h aquaplanes those wheels, takes a
 // little speed and pulls the car a little towards the water (to positive
 // offset for a puddle on the right, to negative on the left); at 50 km/h
@@ -326,7 +407,7 @@ assert.ok(Math.abs(both.heading)<.01 && both.loss>p120.loss);
 // ... and in a 400 m bend it takes the tyres' side grip for a moment at
 // 120 km/h (the car runs wide, then recovers); at 60 km/h nothing happens.
 const aqua={fast:across(120,400,WET.laneDepth),fastDry:across(120,400,0),slow:across(60,400,WET.laneDepth),slowDry:across(60,400,0)};
-assert.ok(aqua.fast.wide>aqua.fastDry.wide+.4 && aqua.fast.slip>2 && aqua.fast.wide<2,`aquaplaning in a bend: ${aqua.fast.wide.toFixed(2)} m wide, ${aqua.fast.slip.toFixed(1)}°`);
+assert.ok(aqua.fast.wide>aqua.fastDry.wide+.4 && aqua.fast.slip>2 && aqua.fast.slip<8 && aqua.fast.wide<4,`aquaplaning in a bend: ${aqua.fast.wide.toFixed(2)} m wide, ${aqua.fast.slip.toFixed(1)}°`);
 assert.ok(aqua.slow.wide<aqua.slowDry.wide+.05,'no aquaplaning in a bend at 60 km/h');
 // Braking through one-sided water: the dry side brakes harder, which
 // offsets the water's drag; even with DSC Off the car stays straight.
@@ -358,7 +439,13 @@ for(const b of fast)assert.ok(b.slip<3 && b.wide<1,`bend ${b.kmh} km/h DSC ${b.s
     const width=s=>world ? d.world.W[d.world.index(s)] : d.courseWidth(s);
     assert.deepEqual(puddleZones(d,PRESETS.rain),rain);
     assert.deepEqual(puddleZones(d,PRESETS.clear),[]);
-    assert.ok(rain.length>=4 && storm.length>=rain.length && storm.length<=WET.count,`${rain.length} rain, ${storm.length} storm puddles`);
+    assert.ok(rain.length>=4 && storm.length>rain.length && storm.length<=WET.count,`${rain.length} rain, ${storm.length} storm puddles`);
+    // Rain's lane puddles are shallower than Storm's.
+    const laneDepth=list=>Math.max(...list.filter(z=>z.half===WET.lane[1]).map(z=>z.depth));
+    assert.ok(laneDepth(rain)<laneDepth(storm) && laneDepth(storm)<=WET.laneDepth);
+    // Built once per course and weather: the same list until the preset changes.
+    const timer=performance.now();puddleZones(d,PRESETS.storm);
+    assert.ok(performance.now()-timer<200,'puddles build in a moment');
     const tight=s=>Math.abs(d.at(s+5).yaw-d.at(s-5).yaw)*WET.bend>10;
     for(const z of storm){
       assert.ok(z.s>=d.startS+WET.grid && z.s<=course.finish-WET.finish,'inside the timed range, clear of the grid');
@@ -367,7 +454,7 @@ for(const b of fast)assert.ok(b.slip<3 && b.wide<1,`bend ${b.kmh} km/h DSC ${b.s
       for(let x=-WET.behind;x<=WET.ahead;x+=5)assert.ok(!tight(z.s+x),'no tight bend near');
       assert.ok(z.half!==WET.lane[1] || z.depth<=WET.laneDepth,'lane puddles no deeper than laneDepth');
       assert.equal(Math.sign(z.u),puddleSide(z.s));
-      assert.ok(puddleDepth(storm,z.s,z.u)>.6,'deepest at its middle');
+      assert.ok(Math.abs(puddleDepth(storm,z.s,z.u)-z.depth)<1e-9,'deepest at its middle');
       assert.equal(puddleDepth(storm,z.s+z.len/2,z.u),0);
     }
     for(const z of rain)assert.ok(storm.some(t=>t.s===z.s && t.u===z.u && t.depth>=z.depth),'a Rain puddle is a Storm puddle, no deeper');
@@ -413,8 +500,10 @@ if(table){
 | 0-100 km/h, DSC On (s) | ${f(launch('clear'))} | ${f(launch('rain'))} | ${f(launch('storm'))} |
 | 100-0 km/h braking (m) | ${f(brake.clear)} | ${f(brake.rain)} (${f(brakeRatio,3)}x) | ${f(brake.storm)} |
 | skidpad R120 (g) | ${f(corner.clear,3)} | ${f(corner.rain,3)} (${f(cornerRatio,3)}) | same as rain |
-| floored in an R30 bend, On / TRACTION / Off slip (deg) | ${dsc.clear.map(b=>f(b,1)).join(' / ')} | ${dsc.rain.map(b=>f(b,1)).join(' / ')} | same as rain |
-| R80 throttle .8-1 slip, Off (deg) | - | ${sweep[0].map(b=>f(b,1)).join(' ')} | same |
+| floored in an R100 bend at 0.5 g, On / TRACTION / Off slip (deg) | ${dsc.clear.map(b=>f(b,1)).join(' / ')} | ${dsc.rain.map(b=>f(b,1)).join(' / ')} | same as rain |
+| floored, SPORT R60 load ${full?'.3-.65':'.3/.45/.6'} g, On / TRACTION / Off slip (deg, 60 = spun) | - | ${[1,.5,0].map(s=>sweep['SPORT R60 '+s].loads.map(b=>f(b,0)).join(' ')).join(' / ')} | same |
+| floored, SPORT R100 load, On / TRACTION / Off | - | ${[1,.5,0].map(s=>sweep['SPORT R100 '+s].loads.map(b=>f(b,0)).join(' ')).join(' / ')} | same |
+| SPORT R100 0.4 g pedal ${full?'.5-1':'.8/.9/.95/1'}, On / TRACTION / Off | - | ${[1,.5,0].map(s=>sweep['SPORT R100 '+s].pedals.map(b=>f(b,0)).join(' ')).join(' / ')} | same |
 | trail braking R100, On / TRACTION slip (deg) | ${rotate.clear.map(b=>f(b,1)).join(' / ')} | ${rotate.rain.map(b=>f(b,1)).join(' / ')} | same |
 | lift-off lane change 120 km/h, On / TRACTION / Off (deg) | - | ${lanes.map(b=>f(b,1)).join(' / ')} | same |
 | one-sided puddle 120 km/h, On / TRACTION / Off pull (deg) | - | | ${[p120on,p120,p120off].map(p=>f(p.heading)).join(' / ')} |

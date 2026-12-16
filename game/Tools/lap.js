@@ -1,13 +1,27 @@
 // The benchmark autopilot. Steering input is normalized to the speed-dependent lock.
 export function autopilot(drive,cruise=18,look=11){
   const p=drive.pose(), target=drive.at(p.s+look);
+  // Weather lane: on a wet road (wet-grip.js) the lock follows its grip, and
+  // the cruise drops in time for a bend the wet tyres cannot take at it.
+  const mu=drive.wet?.mu;
+  if(mu)cruise=Math.min(cruise,wetCruise(drive,p.s,mu));
   const lane=drive.laneAt?.(p.s+look) ?? 4.875+Math.max(0,1-(p.s+look)/54);
   const error=Math.atan2(target.y+Math.cos(target.yaw)*lane-p.y,target.x-Math.sin(target.yaw)*lane-p.x)-p.yaw;
-  const lock=Math.min(.55,Math.atan(12.5*2.47/(1+p.speed*p.speed)));
+  const lock=Math.min(.55,Math.atan(12.5*(mu??1)*2.47/(1+p.speed*p.speed)));
   // Match the native controller's steady throttle and speed correction.
   const resistance=cruise*(.013+.00031*cruise)+.16+9.81*drive.at(p.s).grade;
   const throttle=Math.max(0,Math.min(1,(resistance+3*(cruise-p.speed))/6.85));
   return {steer:Math.atan(2*2.47*Math.sin(error)/look)/lock, throttle};
+}
+
+// The speed for the tightest bend in the next 60 m at 70% of the wet grip.
+function wetCruise(drive,s,mu){
+  let bend=0;
+  for(let x=0;x<=60;x+=5){
+    const turn=drive.at(s+x+5).yaw-drive.at(s+x-5).yaw;
+    bend=Math.max(bend,Math.abs(turn-2*Math.PI*Math.round(turn/(2*Math.PI)))/10);
+  }
+  return Math.sqrt(.7*mu*9.81/Math.max(bend,1e-6));
 }
 
 export function lapResult(frames,contacts){
