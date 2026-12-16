@@ -125,8 +125,6 @@ body[data-view=drive]:not([data-mouse=on]),body[data-view=drive]:not([data-mouse
 #trial .cap{display:grid;place-items:center;flex:none;min-width:2.7rem;height:2.7rem;padding:0 .7rem;background:#fff;color:var(--ink);font:800 2.4rem/1 var(--display);letter-spacing:.02em;font-style:normal;
  clip-path:polygon(0 0,100% 0,100% calc(100% - .7rem),calc(100% - .7rem) 100%,0 100%)}
 #trial .cap::before{content:attr(data-k)}
-#trial-prompts[data-set=finished]{top:calc(var(--action-top) + 6rem);bottom:auto;right:auto;justify-content:flex-start;background:none;padding:0 0 0 6rem;gap:2.2rem;font-size:2.08rem;color:#bacadd}
-#trial-prompts[data-set=finished] :is(.key,.cap){background:#b9c9dc}
 #trial .dpad{width:3.35rem;height:3.35rem;flex:none}
 #trial[data-input=pad] .kb,#trial:not([data-input=pad]) .gp{display:none}
 /* ---- Title ---- */
@@ -218,7 +216,6 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-history>span:nth-child(8n+1){padding-left:6rem;min-width:19rem;justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4}
 #trial-history>span:nth-child(8n+2){min-width:17rem;gap:.8rem;font:italic 800 3.14rem/1 var(--display);color:#fff;background:rgba(10,13,18,.96)}
 #trial-history>span:nth-child(8n){min-width:13rem;padding-right:calc(3.75rem*var(--k) + 1.6rem);justify-content:flex-start;font:600 2.14rem/1 var(--face);letter-spacing:0;color:#c7d4e4;clip-path:polygon(0 0,100% 0,calc(100% - 3.75rem*var(--k)) 100%,0 100%)}
-#trial-history>.head{height:3.3rem;font:700 var(--history-label,2.22rem)/1 var(--face)!important;letter-spacing:0;color:var(--soft)!important;background:var(--ink3)!important}
 #trial-history>span.best{color:var(--ahead);font-weight:900}
 #trial-history>.void{color:#8a95a2!important}
 #trial #trial-history>span:nth-child(8n){padding-left:1.55rem;border-left:.12rem solid #b2cfe137}
@@ -572,7 +569,7 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 /* Results and the sector breakdown occupy the same space. */
 #trial-results{--action-top:29rem;--result-shift:-3rem}
 #trial-results .bar{mask-image:linear-gradient(black 34rem,transparent 39rem)}
-#trial-prompts[data-set=finished],#trial-results:not(.expanded) #trial-table,
+#trial-results:not(.expanded) #trial-table,
 #trial-results.expanded :is(#trial-time,#trial-verdict),#trial-results.expanded .actions .item:not(#trial-details),
 #trial-results #trial-basis{display:none}
 #trial-results.expanded .actions{left:6rem;width:14rem}
@@ -904,7 +901,7 @@ body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
 // Phone menus use normal flow, including in short landscape viewports.
 // Only the active screen scrolls. Driving gestures pass through the HUD.
 const touchCss=`
-html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
+html[data-touch] #trial{-webkit-text-size-adjust:100%}
 #trial-prompts,#trial-help,#trial-pausebtn,#trial-hold,#trial-pen.reverse,body[data-trial=paused] #trial-hud{display:none}
 #trial .screen{
  position:absolute;inset:0;pointer-events:auto;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
@@ -1135,16 +1132,17 @@ const PROMPTS={
   settings:adjust+back,
   controller:changeValue+vertical,
   navigate:vertical,
-  history:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
   back,
   confirm:pb(btn('A'),cap('Enter'),'Select')+pb(btn('B'),cap('Esc'),'Back'),
   paused:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
-  finished:pb(btn('A'),cap('Enter'),'Select')+horizontal,
   actions:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
   rooms:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
   volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>'+back,
   muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>'+back,
   race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical+back,
+  resultActions:pb(btn('A'),cap('Enter'),'Select')+horizontal,
+  raceResult:pb(btn('A'),cap('Enter'),'Race ghost')+vertical,
+  post:pb(btn('A'),cap('Enter'),'Post')+back,
   setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
   modeList:pb(btn('A'),cap('Enter'),'Setup')+vertical+back, // lane modes: a run in the list opens its setup
   modeStart:pb(btn('A'),cap('Enter'),'Start')+vertical+back, // lane modes: the setup's Start
@@ -1298,17 +1296,17 @@ export function trialMenu(course,onReset,hooks={}){
  ${head('controls','<h2>Controls</h2>')}
  <button class="item" id="trial-device" aria-describedby="trial-rules" aria-controls="trial-keys">${icon('left')}<span aria-live="polite"></span>${icon('right')}</button>
  <div id="trial-keys" class="sheet"></div>
- <p id="trial-rules" aria-description="The limit uses run time before hit and recovery fees."><span class="fees">Hit +${RULES.penalty} s</span><span class="limit">${limitRule}</span></p>
+ <p hidden id="trial-rules" aria-description="The limit uses run time before hit and recovery fees."><span class="fees">Hit +${RULES.penalty} s</span><span class="limit">${limitRule}</span></p>
  <button class="item act back" id="trial-keys-back" aria-describedby="trial-rules">${back}</button>
 </div>
 <div class="screen dark" id="trial-runs">
  ${head('runs','<h2>Runs</h2>')}
  <div id="trial-history" class="sheet"></div>
- <div class="acts sheet foot"><button class="item act" id="trial-runs-back">${back}</button>${plate('reset','reset','Reset best time','<b class="num" id="trial-reset-best"></b>')}</div>
+ <div class="acts sheet foot"><button class="item act" id="trial-runs-back">${back}</button>${plate('reset','reset','Reset best time')}</div>
 </div>
 <div class="screen dark" id="trial-board-screen">
  ${head('leaderboard','<h2>Leaderboard</h2>')}
- <ol class="board sheet" id="trial-board-list"></ol>
+ <ol class="board sheet" id="trial-board-list" aria-live="polite"></ol>
  <button class="item act back" id="trial-board-back">${back}</button>
 </div>
 <div class="screen dark" id="trial-credits">
@@ -1526,7 +1524,10 @@ export function trialMenu(course,onReset,hooks={}){
       const v=visible();if(!v)return;
       actions=listActions(v);
       const c=current();
-      if(!c||!actions.includes(c))focusOn(get(defaults[v])??actions[0]);
+      if(!c||!actions.includes(c)){
+        const fallback=get(defaults[v]);
+        focusOn(actions.includes(fallback)?fallback:actions[0]);
+      }
     },
     menus(on){
       get('board-open').hidden=!on;
@@ -1635,7 +1636,10 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='modes')set=item?.matches('#trial-setup .row')?'setup':item?.matches('#trial-setup-start')?'modeStart':item?.matches('[data-run]')?'modeList':'actions';
     if(view==='rooms')set='rooms';
     if(added[view]?.prompts)set=added[view].prompts(item)??set;
-    if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
+    if(view==='runs')set=item?.hasAttribute('data-date')?'race':get('reset').hidden?'back':'actions';
+    if(view==='board'&&item?.matches('.race'))set='race';
+    if(view==='finished')set=screens.finished.classList.contains('expanded')?'back':
+      item?.matches('.race')?'raceResult':item?.matches('#trial-name-box')?'post':'resultActions';
     if(view==='settings'){
       if(setup)set='controller';
       if(item?.matches('.act,.link'))set='actions';
@@ -1817,7 +1821,6 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function renderHistory(){
     get('reset').hidden=!best;
-    get('reset-best').textContent=formatTime(best?.at(-1));
     // Finishing a run replaces history and updates the available recordings.
     if(shownHistory===history)return;
     shownHistory=history;
@@ -2118,7 +2121,11 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('runs-back',leave);
   on('credits-open',()=>enter('credits','trial-credits-open'));
-  on('board-open',()=>{enter('board','trial-board-open');board.openScreen(run.category);});
+  on('board-open',()=>{
+    get('board-screen').querySelector('h2').textContent=(run.category?run.name:'Full course')+' leaderboard';
+    enter('board','trial-board-open');
+    board.openScreen(run.category);
+  });
   on('board-back',leave);
   on('credits-back',leave);
   on('resume',pause);
@@ -2137,10 +2144,20 @@ export function trialMenu(course,onReset,hooks={}){
   on('share',()=>hooks.share?.());
   on('pphoto',()=>hooks.photo?.('paused'));
   function details(show){
+    const wasOpen=screens.finished.classList.contains('expanded');
     screens.finished.classList.toggle('expanded',show);
     get('details').querySelector('span').textContent=show?'Back':'Details';
     get('details').querySelector('.ico').innerHTML=icon(show?'back':'runs');
     get('details').setAttribute('aria-expanded',String(show));
+    if(show||wasOpen){
+      if(!show||touch)focusOn(get('details'));
+      prompts('finished');
+    }
+  }
+  if(touch)for(const screen of [screens.finished,screens.board,screens.runs]){
+    screen.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='touch')focusOn(e.target.closest('button.item'));
+    });
   }
   on('details',()=>details(!screens.finished.classList.contains('expanded')));
   on('menu-button',()=>game.rooms?.active?game.rooms.open():menu());
@@ -2182,6 +2199,7 @@ export function trialMenu(course,onReset,hooks={}){
   addEventListener('mousemove',()=>{mouseIdle=2.5;if(!document.body.dataset.mouse)document.body.dataset.mouse='on';},{passive:true});
 
   function activate(){
+    if(visible()==='finished'&&screens.finished.classList.contains('expanded'))return details(false);
     const item=current();
     if(!item||!visible()){
       const d=defaults[visible()];

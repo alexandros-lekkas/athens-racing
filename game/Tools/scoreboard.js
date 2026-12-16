@@ -82,8 +82,7 @@ body[data-trial=paused] #trial #trial-rescue{display:none}
 #trial[data-input=pad] #trial-rescue .kb,#trial:not([data-input=pad]) #trial-rescue .gp{display:none}
 `;
 export const boardTouchCss=`
-#trial-results{--board-gap:10px}
-.screen #trial-post{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;max-width:340px;width:100%}
+.screen #trial-post{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--t-s2);max-width:340px;width:100%}
 .screen #trial-post .item{min-height:48px;background:#141e2bee}
 .screen #trial-name-box{display:flex;align-items:center;justify-content:flex-start;width:auto;padding:0 14px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);cursor:text}
 .screen #trial-name{display:block;width:100%;min-width:0;font:italic 800 20px/1 var(--display);color:#fff;text-transform:none;user-select:text;-webkit-user-select:text}
@@ -93,26 +92,15 @@ export const boardTouchCss=`
 .screen #trial-send[aria-disabled=true]{color:var(--mute)}
 .screen #trial-send .ic{display:none}
 .screen .board{display:block;width:100%;max-width:420px}
-.screen .board li{display:grid;grid-template-columns:34px minmax(0,1fr) auto 22px;align-items:center;gap:8px;height:28px;margin-bottom:2px;padding-right:8px;background:#0c1220d9;color:var(--soft);font:italic 800 17px/1 var(--display)}
-.screen .board li b{display:grid;place-items:center;height:100%;background:#232c38;color:#fff}
-.screen .board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none}
-.screen .board li em{color:#fff}
-.screen .board li i{display:grid;place-items:center;color:#7d8996}
+.screen .board li{display:grid;align-items:center}
+.screen .board li b{display:grid;height:100%}
+.screen .board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen .board li i{display:grid;place-items:center}
 .screen .board li i svg{width:14px;height:14px}
-.screen .board li.me{background:#eef3f8;color:var(--ink)}
-.screen .board li.me :is(em,b){color:var(--ink)}
-.screen .board li.me b{background:#fff}
-.screen .board li.gap{height:8px;background:none}
-.screen .board li.ghosted{grid-template-columns:34px minmax(0,1fr) auto 22px 44px;padding-right:0;height:44px}
-.screen .board li .race{display:grid;place-items:center;height:100%;background:#232c38;color:#dfe6ee}
+.screen .board li .race{display:grid;place-items:center;height:100%}
 .screen .board li .race svg{width:20px;height:20px}
-.screen .board li .race:focus{background:var(--accent);color:#fff}
-.screen #trial-board{position:static;width:100%;animation:none}
-.screen #trial-board-list{position:static;width:100%}
-#trial-results:has(#trial-name:focus) :is(#trial-board,#trial-verdict){display:none}
-@media(orientation:landscape){
- .screen #trial-board{position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));width:min(40vw,300px);max-height:calc(100% - 28px);overflow:auto}
-}
+.screen #trial-board,.screen #trial-board-list{position:static;width:100%}
+#trial-results:has(#trial-name:focus) #trial-verdict{display:none}
 /* The title's grid with Leaderboard in it: Credits takes the odd row; without Runs, two columns. */
 #trial-menu .tower:not(:has(#trial-runs-open[hidden])):has(#trial-board-open:not([hidden])) #trial-credits-open{grid-column:1/-1}
 #trial-menu .tower:has(#trial-runs-open[hidden]):has(#trial-board-open:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -160,7 +148,12 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     token++;run=null;sending=false;
     post.hidden=true;list.hidden=true;
     box.hidden=send.hidden=true;
-    box.classList.remove('bad');
+    invalid(false);
+  }
+  function invalid(bad){
+    box.classList.toggle('bad',bad);
+    input.setAttribute('aria-invalid',String(bad));
+    if(bad)setSend('Invalid',false);
   }
   function setSend(text,disabled){
     label.textContent=text;
@@ -184,7 +177,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   async function submit(){
     if(!run||sending||send.getAttribute('aria-disabled')==='true')return;
     const name=cleanName(input.value);
-    box.classList.toggle('bad',!name);
+    invalid(!name);
     if(!name){input.focus({preventScroll:true});return;}
     sending=true;setSend('…',true);
     const mine=token;
@@ -201,7 +194,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       const had=root.contains(document.activeElement)&&post.contains(document.activeElement);
       box.hidden=send.hidden=true;post.hidden=true;
       const key=name.toLocaleLowerCase('en');
-      const rows=ranked(data.top).slice(0,ROWS).map(r=>({...r,me:r.name.toLocaleLowerCase('en')===key&&r.device===run.device}));
+      const rows=ranked(data.top).slice(0,touch?6:ROWS).map(r=>({...r,me:r.name.toLocaleLowerCase('en')===key&&r.device===run.device}));
       if(!rows.some(r=>r.me))rows.push({gap:true},{name,...category?{value:data.value}:{ms:data.ms},device:run.device,assists:run.assists,rank:data.rank,me:true});
       fill(list,rows,kindOf(category));
       list.hidden=false;
@@ -209,7 +202,7 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       refresh(had);
       return;
     }
-    if(status===400&&data?.error==='name'){box.classList.add('bad');setSend('Post',false);input.focus({preventScroll:true});return;}
+    if(status===400&&data?.error==='name'){invalid(true);input.focus({preventScroll:true});return;}
     // Busy (rate limit or the day's budget): say so quietly and keep the result.
     if(status===429||status===503){setSend('Busy',true);return;}
     hide();refresh();
@@ -227,13 +220,23 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   async function openScreen(category){
     let saved='';try{saved=(store?.getItem(NAME_KEY)??'').toLocaleLowerCase('en');}catch{}
     const mine=++screenToken,kind=kindOf(category);
-    const draw=data=>{if(mine!==screenToken)return;fill(screenList,ranked(data?.top??[]).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})),kind);refresh();};
-    draw(category?null:(await probed)??null);
-    const url=api();if(!url)return;
+    const draw=(data,message='No times yet')=>{
+      if(mine!==screenToken)return;
+      if(data?.top.length)fill(screenList,ranked(data.top).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})),kind);
+      else screenList.innerHTML='<li class="status">'+message+'</li>';
+      refresh();
+    };
+    draw(null,'Loading…');
+    const cached=category?null:await probed;
+    if(mine!==screenToken)return;
+    if(cached)draw(cached);
+    const url=api();
+    if(!url)return draw(null,'Unavailable');
     const {status,data}=await call(url+query(category));
     if(status===200&&validTop(data))draw(data);
+    else if(!cached)draw(null,'Unavailable');
   }
-  input.addEventListener('input',()=>box.classList.remove('bad'));
+  input.addEventListener('input',()=>{if(input.getAttribute('aria-invalid')==='true'){invalid(false);setSend('Post',false);}});
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();}});
   send.addEventListener('click',submit);
   for(const el of [list,screenList])el.addEventListener('click',e=>{const b=e.target.closest?.('[data-ghost]');if(b)race?.(b.dataset.ghost);});
