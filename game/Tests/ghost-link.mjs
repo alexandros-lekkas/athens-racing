@@ -100,4 +100,79 @@ try{
   assert.equal(await r.evaluate(()=>window.__debug.game.ghosts.pinned??null),null);
   assert.deepEqual(errors,[],'no page errors');
   console.log('ghost-link ok');
+  // SHOWCASE=<dir>: stills and a clip for the owner, drawn on the GPU (Windows) at 1280x720.
+  if(process.env.SHOWCASE)await showcase(process.env.SHOWCASE,id);
 }finally{await b.close();stop();}
+
+async function showcase(out,id){
+  const {mkdirSync,readdirSync}=await import('node:fs'),{join}=await import('node:path');
+  mkdirSync(out,{recursive:true});
+  const root=join(process.env.LOCALAPPDATA??process.env.HOME??'.','ms-playwright');
+  const ffmpeg=(()=>{try{for(const d of readdirSync(root).filter(n=>n.startsWith('ffmpeg')))for(const f of readdirSync(join(root,d)))if(/^ffmpeg/.test(f))return join(root,d,f);}catch{}return null;})();
+  const g=await chromium.launch({headless:true,args:process.platform==='win32'?['--use-angle=gl','--enable-gpu','--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+  try{
+    const ctx=await g.newContext({viewport:{width:1280,height:720}}),p=await ctx.newPage();p.setDefaultTimeout(240000);
+    p.on('pageerror',e=>console.log('showcase pageerror',e.message));
+    const cdp=await ctx.newCDPSession(p);
+    const still=async n=>{await p.waitForTimeout(400);await p.screenshot({path:`${out}/${n}.jpg`,quality:88,type:'jpeg'});console.log('still',n);};
+    await p.addInitScript(()=>{
+      try{const k='vouliagmeni.settings.v1',s=JSON.parse(localStorage.getItem(k)||'{}');s.padReady=true;localStorage.setItem(k,JSON.stringify(s));}catch{}
+      const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+      window.pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons};window.padOn=false;
+      navigator.getGamepads=()=>window.padOn?[window.pad]:[];
+      const raf=window.requestAnimationFrame.bind(window);
+      const pilot=()=>{
+        if(window.padOn&&window.__debug&&document.body.dataset.trial==='running'){
+          const d=__debug.drive,q=d.pose(),look=11,target=d.at(q.s+look),lane=d.laneAt(q.s+look),cruise=24;
+          const e0=Math.atan2(target.y+Math.cos(target.yaw)*lane-q.y,target.x-Math.sin(target.yaw)*lane-q.x)-q.yaw,e=Math.atan2(Math.sin(e0),Math.cos(e0));
+          const lock=Math.min(.55,Math.atan(12.5*2.47/(1+q.speed*q.speed)));
+          const throttle=Math.max(0,Math.min(1,(cruise*(.013+.00031*cruise)+.16+9.81*d.at(q.s).grade+3*(cruise-q.speed))/6.85));
+          const steer=Math.max(-1,Math.min(1,Math.atan(2*2.47*Math.sin(e)/look)/lock));
+          const r=u=>Math.abs(u)<1e-4?0:Math.sign(u)*(.12+.88*Math.abs(u));
+          window.pad.axes[0]=r(steer);buttons[7].value=r(throttle);buttons[7].pressed=throttle>.05;
+        }
+        raf(pilot);
+      };
+      raf(pilot);
+    });
+    const state=s=>p.waitForFunction(s=>document.body.dataset.trial===s,s,{timeout:240000,polling:250});
+    // The title from a #ghost= link, then the board with its Race buttons.
+    await p.goto(base+'/play#debug&quality=high&ghost='+id);
+    await state('countdown');
+    await p.keyboard.press('Escape');await state('paused');
+    await p.click('#trial-quit');
+    if(await p.evaluate(()=>document.body.dataset.view==='confirm'))await p.click('#trial-erase');
+    await state('menu');
+    await p.waitForFunction(id=>window.__debug.game.ghosts.pinned?.shared===id,id);
+    await p.waitForTimeout(2500);
+    await still('ghost-title');
+    await p.click('#trial-board-open');
+    await p.locator('#trial-board-list .race').first().waitFor();
+    await p.locator('#trial-board-list .race').first().focus();
+    await still('ghost-board');
+    // Race it: the clip from the click, through the count, chasing the shared run.
+    const frames=[];
+    const onFrame=f=>{frames.push({t:f.metadata.timestamp,data:Buffer.from(f.data,'base64')});cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{});};
+    await p.locator('#trial-board-list .race').first().click();
+    await state('countdown');
+    await p.evaluate(()=>{window.padOn=true;});
+    await state('running');
+    await p.waitForTimeout(2000);
+    cdp.on('Page.screencastFrame',onFrame);
+    await cdp.send('Page.startScreencast',{format:'jpeg',quality:80,maxWidth:1280,maxHeight:720,everyNthFrame:1});
+    await p.waitForTimeout(6000);
+    await still('ghost-race');
+    await p.waitForTimeout(9000);
+    await cdp.send('Page.stopScreencast');cdp.off('Page.screencastFrame',onFrame);
+    console.log('ghost clip',frames.length,'frames');
+    if(ffmpeg&&frames.length>1){
+      const {spawn}=await import('node:child_process');
+      const fps=25,t1=frames[0].t,n=Math.min(Math.round((frames.at(-1).t-t1)*fps),15*fps);
+      const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-i','pipe:0','-c:v','vp8','-b:v','2M','-qmin','0','-qmax','50','-crf','8','-deadline','realtime','-speed','8','-y',`${out}/ghost.webm`]);
+      let k=0;
+      for(let i=0;i<n;i++){const t=t1+i/fps;while(k+1<frames.length&&frames[k+1].t<=t)k++;if(!ff.stdin.write(frames[k].data))await new Promise(r=>ff.stdin.once('drain',r));}
+      ff.stdin.end();await new Promise(r=>ff.on('close',r));
+      console.log('encoded ghost.webm');
+    }
+  }finally{await g.close();}
+}
