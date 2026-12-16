@@ -51,6 +51,17 @@ try {
   history = JSON.parse(await store(HISTORY));
   assert.equal(history.at(-1).condition, 'dry');
 
+  // A lap that turns wet part way and ends in Clear stays wet: a faster time
+  // does not replace the dry best (the grip that made it was wet).
+  await p.keyboard.press('KeyR');
+  await p.waitForFunction(() => document.body.dataset.trial === 'running', null, {timeout: 60000});
+  await p.evaluate(() => __debug.game.weather('rain'));
+  await p.waitForTimeout(600);
+  await p.evaluate(() => __debug.game.weather('clear'));
+  await run([100.2, 200.4, 300.6]);
+  assert.ok(Math.abs(JSON.parse(await store(BEST))[2] - 333.6) < .2, 'a lap that went wet keeps the dry best');
+  assert.equal(JSON.parse(await store(HISTORY)).at(-1).condition, 'wet');
+
   // The Weather row sits after Time of day (its icons are drawn when Settings opens).
   const rows = await p.evaluate(() => [...document.querySelectorAll('#trial-settings [data-id]')].map(e => e.dataset.id));
   assert.equal(rows[rows.indexOf('light') + 1], 'weather', rows.join());

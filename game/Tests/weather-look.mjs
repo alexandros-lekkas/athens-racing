@@ -142,7 +142,7 @@ import {rain, COUNTS} from '../Tools/rain.js';
   assert.equal(night[WEATHER + 1].x, 0, 'Potato: no reflection streaks');
   quality.tier = 'low';
   sky.update(.016);
-  assert.equal(Math.floor(night[WEATHER + 1].x*24 + .5), 12, 'Low: twelve streaked lights');
+  assert.equal(night[WEATHER + 1].x, 0, 'Low: no reflection streaks (phones start on Low)');
   quality.tier = 'potato';
   sky.update(.016);
   assert.equal(COUNTS.potato, 0);

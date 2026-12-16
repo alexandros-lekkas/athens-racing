@@ -1723,8 +1723,11 @@ export function trialMenu(course,onReset,hooks={}){
     sound('select');
     retry(false);
   }
+  // Weather lane: a run is wet if it was ever wet from the count to the finish (switching to Clear late keeps it wet).
+  let runWet=false;
   function retry(quick=true,online=false){
     if(game.rooms?.active&&!online)return game.rooms.open();
+    runWet=game.condition?.()==='wet';
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
@@ -2417,7 +2420,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(counts)game.rooms?.finish(total);
     // Weather lane: a wet run (Rain, Storm) keeps its own best under wetKey and
     // leaves the dry best, sectors, ghost and leaderboard alone.
-    const condition=game.condition?.()??'dry',wet=condition!=='dry';
+    const wet=runWet||game.condition?.()==='wet',condition=wet?'wet':'dry';
     const wetBest=wet?read(key+'.'+condition,ordered):null;
     const record=counts&&(wet?!wetBest||ms(total)<ms(wetBest[2]):!previous||ms(total)<ms(previous[2]));
     const sectors=index>=0?[0,1,2].map(i=>i===index?total:NaN):marks.map((t,i)=>t-sectorStart(i));
@@ -2575,6 +2578,7 @@ export function trialMenu(course,onReset,hooks={}){
   const gearText=document.querySelector('#gear');
   const revs=[...document.querySelectorAll('aside .rev')];let litRevs=-1;
   function frame(dt,p,camera,inspecting){
+    if((state==='countdown'||state==='running'||state==='paused')&&game.condition?.()==='wet')runWet=true;
     if(!applied){
       applied=true;
       applySettings(settings,game);

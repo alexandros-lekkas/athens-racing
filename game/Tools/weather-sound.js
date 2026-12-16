@@ -455,6 +455,6 @@ export class WeatherSound {
     for (const k of ['wash', 'splat', 'splatStorm', 'body', 'dash', 'glass', 'hiss', 'spray', 'wind', 'surf']) sum += T[S[k]];
     if (sum > 0 || this.active.size) this.quiet = null;
     else if (this.quiet == null) this.quiet = m.now ?? 0;
-    else if ((m.now ?? 0) - this.quiet > IDLE) this.stop();
+    else if (this.live && (m.now ?? 0) - this.quiet > IDLE) this.stop();
   }
 }

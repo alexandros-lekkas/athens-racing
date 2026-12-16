@@ -73,7 +73,8 @@ export function weather({switchLight, quality, random = Math.random} = {}) {
   const state = {name: 'clear', preset: PRESETS.clear, flash: 0, time: 0, strike: null, next: 4 + 6*random()};
   // Potato draws no reflections; Low streaks only the first half of the
   // lights in the block (Tools/weather-look.js wetStreaks).
-  const reflections = () => quality?.tier === 'potato' ? 0 : quality?.tier === 'low' ? .5 : 1;
+  // Reflection streaks cost a lamp loop per wet-road pixel: off on Potato and Low (phones start on Low).
+  const reflections = () => quality?.tier === 'potato' || quality?.tier === 'low' ? 0 : 1;
   function write() {
     const w = state.preset;
     night[WEATHER].set(w.cover, w.wet, w.rain, w.sea);

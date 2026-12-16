@@ -178,10 +178,9 @@ export function rain(scene, quality) {
     const tier = quality?.tier ?? 'high';
     count = amount > 0 ? Math.round((COUNTS[tier] ?? COUNTS.high)*Math.min(1, .3 + .7*amount)) : 0;
     mesh.visible = count > 0;
-    if (!camera) return;
+    if (!camera || !mesh.visible) { primed = false; return; }
     camera.updateMatrixWorld();
     const eye = camera.position;
-    if (!mesh.visible) { primed = false; return; }
     // The camera's own velocity, smoothed; a jump resets it.
     if (primed && dt > 0) {
       step.subVectors(eye, last).divideScalar(dt);
