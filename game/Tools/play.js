@@ -1007,7 +1007,7 @@ async function play(){
    light:name=>{if(scene.userData.daylight!==name){isDay=switchLight(name).day;lastMirror=-Infinity;}},bench:startBench,
    weather:name=>{if(sky.name!==name||!sky.state.applied){sky.set(name);drive.weather=sky.preset;lastMirror=-Infinity;}},weatherName:()=>sky.name,condition:()=>sky.condition}
  });
- if(window.__debug)window.__debug.game=trial.game;
+ if(window.__debug)Object.assign(window.__debug,{game:trial.game,settings:trial.settings});
  const touchPad=touchDrive(driver,trial);
  // Feel lane: racing line, automatic braking and keyboard steering help.
  drive.points=course.points;

@@ -1,182 +1,244 @@
-// The racing line drawn on the road (feel lane, Settings › Driving › Racing
-// line), build a: one continuous painted ribbon half a metre wide, laid on
-// the asphalt along Tools/assists.js racingLine from just ahead of the car
-// to 150-250 m ahead (further the faster the car goes), where it fades out.
+// The racing line drawn on the road (Settings › Driving › Racing line, off by
+// default): one painted ribbon 0.6 m wide along Tools/assists.js racingLine,
+// from just ahead of the car to 150-250 m ahead (further the faster the car
+// goes), where it fades out.
 //
-// Colour: a pale chalk neutral where the car can carry its speed, warming to
-// the game's accent red only over the stretch where the car, at its current
-// speed, has to brake: where the speed it must have at each point ahead
-// (the line's racing-pace profile, then reached from behind at a
-// comfortable COMFORT m/s²) is below the car's speed and still falling
-// towards the apex. Brake well and the red stays just ahead of the nose;
-// brake late and it starts under it. Mid-corner and on the exit it is pale.
+// Colour, worked out per vertex in the shader from the car's speed:
+//  - green where the car can carry its speed (flat out or holding it);
+//  - amber where it is within a few m/s of having to brake;
+//  - red over the stretch where, at its current speed, it has to brake: the
+//    speed it must have there (the line's racing pace, reached from behind at
+//    a comfortable COMFORT m/s²) is below the car's and still falling towards
+//    the apex. Brake well and the red stays just ahead of the nose; brake late
+//    and it starts under it. Mid-corner and on the exit it is green again.
+// Semi-transparent with soft edges, so the road's own markings show through.
+// Unlit, dimmed at dusk and night so it reads as paint, not a glow.
 //
-// The ribbon is paint, not light: a lit standard material, so sun, shade,
-// headlamps and the air of each light state fall on it as on the road. It
-// lifts a little at dusk and night (dim retroreflective paint) so the
-// braking stretch past the headlamps still reads. Semi-transparent, so the
-// road's own markings show through it.
+// It sits on the drawn asphalt: Tools/course-road.js lays the bed flat across
+// at the route's height, so the ribbon takes the route's height at each
+// station (elevation and grade) plus LIFT, with a polygon offset as well.
 //
-// Cost: one draw call, at most MAX-1 quads (≤ 2·MAX triangles), rebuilt
-// in place each frame with no allocation. Off: the material is invisible
-// (nothing drawn) and the line is never built.
+// Cost: one draw call (front faces only). The geometry is a ring of stations
+// every 2 m at fixed route stations; as the car moves on, only the new
+// stations are written and uploaded (a few dozen bytes a frame at speed, the
+// whole ring only after a restart or a jump back). Everything that changes
+// with the car (fade, colour, braking zone) is uniforms. Off: the material is
+// invisible, so nothing is drawn or updated.
+//
+// Why the first build never showed (fix/racing-line): its vertex colours
+// carried no alpha into the blend; see the commit that introduced this file.
 import * as T from 'three';
 
-const MAX=132;              // stations, every 2 m: 262 m of ribbon at most
-const HALF=.25;             // half width, m
-const DIAG=new URLSearchParams(globalThis.location?.hash.slice(1)??'');
-const LIFT=Number(DIAG.get('linelift'))||.06;             // above the physics bed, m: the drawn asphalt sits ~1-3 cm above it
-const NEAR=1.5,FADE_IN=8;   // m ahead of the car: begins, fully drawn
+const STEP=2;               // m between stations
+const MAX=192;              // ring slots: 382 m, from ~110 m behind the car to AHEAD
+const AHEAD=262;            // m kept ahead of the car (the longest drawn line is 250 m)
+const HALF=.3;              // half width, m
+const LIFT=.035;            // above the route height, m (the drawn bed is at +0..1 cm)
+const NEAR=2,FADE_IN=10;    // m ahead of the car: begins, fully drawn
 const COMFORT=8;            // m/s² a driver brakes at without drama
-const REACH=330;            // m looked past the drawn end for braking (69 m/s at 8 m/s²)
-const CARRY=0xd6d1c4, BRAKE=0xd8392b;   // chalk; the accent (#ff3b2f) as paint
-// Carry sits well under the road's white paint (r1a shots: .42 read as
-// bright as a marking in cockpit by day).
-const OPACITY={carry:.5,brake:.85};
-// Self-light by time of day (fraction of the paint's albedo).
-const GLOW={day:0,golden:0,dusk:.035,night:.055};
+const GONE=-1e6;            // station outside the line: never drawn
+// Restrained paint: green, amber, red (sRGB), and how much each covers the road.
+const FLAT=0x5fc48e,AMBER=0xe8a33a,RED=0xe0473a;
+const OPACITY={flat:.5,amber:.68,red:.82};
+// Brightness by time of day (fraction of the day paint), so the line stays
+// paint on a dark road rather than a lamp.
+const LEVEL={day:1,golden:.9,dusk:.62,night:.48};
+
+const vertexShader=`
+attribute vec4 station;   // route s, speed needed there, braking it needs (m/s²), side -1..1
+uniform float lineS,lineSpeed,lineFar,lineLevel;
+uniform vec3 lineFlat,lineAmber,lineRed;
+uniform vec3 lineOpacity;
+varying vec4 vPaint;
+varying float vSide;
+void main(){
+  float d=station.x-lineS;
+  float fade=smoothstep(${NEAR.toFixed(1)},${FADE_IN.toFixed(1)},d)*(1.-smoothstep(lineFar-60.,lineFar,d));
+  // Still slowing towards the apex: a braking rate, not a held mid-corner speed.
+  float slowing=smoothstep(1.5,4.,station.z);
+  float over=lineSpeed-station.y;
+  float warm=smoothstep(-6.,-.5,over)*slowing;
+  float hot=smoothstep(.5,3.,over)*slowing;
+  vec3 colour=mix(mix(lineFlat,lineAmber,warm),lineRed,hot)*lineLevel;
+  float alpha=mix(mix(lineOpacity.x,lineOpacity.y,warm),lineOpacity.z,hot)*fade;
+  vPaint=vec4(colour,alpha);
+  vSide=station.w;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`;
+const fragmentShader=`
+varying vec4 vPaint;
+varying float vSide;
+void main(){
+  // Soft edges: full paint over the middle half, feathered to nothing at the sides.
+  float edge=1.-smoothstep(.45,1.,abs(vSide));
+  gl_FragColor=vec4(vPaint.rgb,vPaint.a*edge);
+  #include <colorspace_fragment>
+}`;
+
+// The speed the line needs at each of its samples, reached from behind at
+// COMFORT (a backward pass over the racing pace), and the braking that takes.
+// Independent of the car, so it is worked out once per line.
+export function lineEnvelope(line,comfort=COMFORT){
+  const {n,step,speed}=line,need=new Float32Array(n),brake=new Float32Array(n);
+  need[n-1]=speed[n-1];
+  for(let j=n-2;j>=0;j--){const a=need[j+1];need[j]=Math.min(speed[j],Math.sqrt(a*a+2*comfort*step));}
+  for(let j=0;j<n;j++){const a=need[j],b=need[Math.min(n-1,j+1)];brake[j]=(a*a-b*b)/(2*step);}
+  return {need,brake};
+}
+
+// The ribbon's two edge points at route station s into out (scene x, y, z for
+// left then right), its needed speed and braking.
+export function stationAt(s,{line,drive,envelope},out){
+  const f=drive.at(s),L=line.at(s,scratch);
+  const sn=Math.sin(f.yaw),cs=Math.cos(f.yaw),u=L.offset;
+  // Drive's lateral axis: x -= sin(yaw)·u, y += cos(yaw)·u.
+  const cx=f.x-sn*u,cy=f.y+cs*u,z=f.z+LIFT;
+  // Across the line itself (it slants against the road by du/ds).
+  const q=Math.tan(L.heading),dx=cs-sn*q,dy=sn+cs*q,l=Math.hypot(dx,dy);
+  const ax=-dy/l*HALF,ay=dx/l*HALF;
+  // Route (x, y, z) is scene (x, z, y). Left is the line's +lateral side.
+  out[0]=cx+ax;out[1]=z;out[2]=cy+ay;
+  out[3]=cx-ax;out[4]=z;out[5]=cy-ay;
+  return envelopeAt(s,line,envelope,out);
+}
+// Needed speed and braking at route station s into out[6], out[7].
+export function envelopeAt(s,line,{need,brake},out){
+  const k=Math.min(Math.max((s-line.from)/line.step,0),line.n-1),j=Math.min(line.n-2,Math.floor(k)),t=k-j;
+  out[6]=need[j]+(need[j+1]-need[j])*t;
+  out[7]=brake[j]+(brake[j+1]-brake[j])*t;
+  return out;
+}
+const scratch={};
 
 export function racingLineView(scene,host){
-  const {drive,world,settings}=host;
-  const pos=new Float32Array(MAX*6),nor=new Float32Array(MAX*6),band=new Float32Array(MAX*6);
-  const index=new Uint16Array((MAX-1)*6);
-  for(let i=0;i<MAX-1;i++){
-    const a=2*i;
-    // Left, right, next left / right, next right, next left: faces up.
-    index.set([a,a+1,a+2,a+1,a+3,a+2],i*6);
+  const {drive,settings}=host;
+  const pos=new Float32Array(MAX*6),sta=new Float32Array(MAX*8);
+  // Quads between consecutive slots, the last one closing the ring. The seam
+  // (newest slot to oldest) joins two stations the fade has already hidden.
+  const index=new Uint16Array(MAX*6);
+  for(let i=0;i<MAX;i++){
+    const a=2*i,b=2*((i+1)%MAX);
+    // Left, right, next left; right, next right, next left: faces up.
+    index.set([a,b,a+1,a+1,b,b+1],i*6);
   }
+  for(let i=0;i<MAX;i++)sta[i*8]=sta[i*8+4]=GONE;
   const g=new T.BufferGeometry();
   const P=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);
-  const N=new T.BufferAttribute(nor,3).setUsage(T.DynamicDrawUsage);
-  const B=new T.BufferAttribute(band,3).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('position',P);g.setAttribute('normal',N);g.setAttribute('band',B);
+  const S=new T.BufferAttribute(sta,4).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('position',P);g.setAttribute('station',S);
   g.setIndex(new T.BufferAttribute(index,1));
-  g.setDrawRange(0,0);
 
-  const uniforms={lineCarry:{value:new T.Color(CARRY)},lineBrake:{value:new T.Color(BRAKE)},lineGlow:{value:0}};
-  // Plain unlit vertex colour (feel lane wrap-up): the lit, custom-shader
-  // paint never showed on Georgie's PC. Colour carries the light level instead.
-  const material=new T.MeshBasicMaterial({name:'Racing line paint',vertexColors:true,transparent:true,depthWrite:false,
-    side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40,toneMapped:false,fog:true});
-  if(DIAG.get('linedepth')==='0')material.depthTest=false;
+  const uniforms={
+    lineS:{value:0},lineSpeed:{value:0},lineFar:{value:150},lineLevel:{value:1},
+    lineFlat:{value:new T.Color(FLAT)},lineAmber:{value:new T.Color(AMBER)},lineRed:{value:new T.Color(RED)},
+    lineOpacity:{value:new T.Vector3(OPACITY.flat,OPACITY.amber,OPACITY.red)}};
+  const material=new T.ShaderMaterial({name:'Racing line paint',uniforms,vertexShader,fragmentShader,
+    transparent:true,depthWrite:false,toneMapped:false,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8});
   material.visible=false;
-  const rgba=new Float32Array(band.length/3*4);
-  const C=new T.BufferAttribute(rgba,4).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('color',C);
-  const carry=new T.Color(CARRY),brake=new T.Color(BRAKE);
-  const LEVEL={day:1,golden:.85,dusk:.5,night:.32};
-  let level=1;
   const mesh=new T.Mesh(g,material);
   mesh.name='Racing line';
-  mesh.frustumCulled=false;
-  mesh.receiveShadow=true;
-  mesh.castShadow=false;
+  mesh.frustumCulled=false;   // the ring's bounds change every frame
+  mesh.matrixAutoUpdate=false;
+  // After the road, the kerbs and the paint, with the other see-through things.
   mesh.renderOrder=1;
-  // Kept out of the mirrors and the reflection probe (Tools/quality.js
-  // cullWorld shows it in the main pass only); its draw is switched by the
-  // material, not by visible, which cullWorld owns.
-  // Not userData.mirror=false: the main pass never drew it with that flag (feel lane wrap-up).
+  // Tools/quality.js cullWorld leaves it alone.
   mesh.userData.cull=false;
-  mesh.visible=false;
   scene.add(mesh);
+  // The main view only: the mirrors and the reflection probe never show it.
+  // Ultra's main pass reaches this hook with no target (Tools/cinema.js).
+  let on=false;
+  const before=scene.onBeforeRender;
+  scene.onBeforeRender=function(r,s,camera,target){
+    mesh.visible=on&&!target;
+    return before.call(this,r,s,camera,target);
+  };
 
-  // Scratch, reused every frame.
-  const F={},L={};
-  const S=new Float64Array(MAX),Z=new Float64Array(MAX);
-  const env=new Float32Array(Math.ceil((262+REACH)/2)+8);
-  const debug={on:false,speed:0,far:0,brakeFrom:-1,brakeTo:-1};
+  const debug={on:false,speed:0,far:0,brakeFrom:-1,brakeTo:-1,writes:0,rewrites:0,
+    // Scene points of the ribbon's middle d metres ahead of the car, with the
+    // paint the shader gives them (for tests and captures).
+    sample(ds){return ds.map(d=>{
+      if(!state.ready)return null;
+      const s=state.s0+d;stationAt(s,state,tmp);
+      return {d,x:(tmp[0]+tmp[3])/2,y:tmp[1],z:(tmp[2]+tmp[5])/2,heat:heat(tmp[6],tmp[7])};
+    });}};
   if(globalThis.window?.__debug)window.__debug.racingLineA=debug;
-  let light='';
-
-  // The profile's window: from, step, first index, last slot.
-  const E=new Float64Array(4);
-  function envAt(s){
-    const m=E[3],x=Math.min(Math.max((s-E[0])/E[1]-E[2],0),m-1e-6),i=Math.floor(x),t=x-i;
-    return env[i]+(env[Math.min(i+1,m)]-env[i])*t;
-  }
+  const state={ready:false,line:null,drive,envelope:null,s0:0};
+  const tmp=new Float32Array(8);
   const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+  // The shader's braking weight, for the debug readout.
+  const heat=(need,brake)=>smooth(.5,3,state.speed-need)*smooth(1.5,4,brake);
+
+  // Ring state: stations k (route s = STEP·k) from head-MAX+1 to head.
+  let head=-Infinity;
+  function write(k){
+    const slot=((k%MAX)+MAX)%MAX,s=k*STEP,o=slot*6,q=slot*8;
+    const line=state.line,inside=s>=line.from&&s<=line.to;
+    // Past either end of the line: a hidden copy of the end station, so the
+    // quads out to it collapse instead of stretching to a stale slot.
+    stationAt(Math.min(Math.max(s,line.from),line.to),state,tmp);
+    pos.set(tmp.subarray(0,6),o);
+    sta[q]=sta[q+4]=inside?s:GONE;
+    sta[q+1]=sta[q+5]=tmp[6];
+    sta[q+2]=sta[q+6]=tmp[7];
+    sta[q+3]=1;sta[q+7]=-1;
+    debug.writes++;
+    return slot;
+  }
+  function upload(first,count){
+    P.addUpdateRange(first*6,count*6);S.addUpdateRange(first*8,count*8);
+  }
+  function fill(to){
+    const from=Math.max(head+1,to-MAX+1);
+    if(from>to)return;
+    if(to-from+1>=MAX)debug.rewrites++;
+    let run=-1,len=0;
+    for(let k=from;k<=to;k++){
+      const slot=write(k);
+      if(run>=0&&slot===run+len)len++;
+      else{if(len)upload(run,len);run=slot;len=1;}
+    }
+    if(len)upload(run,len);
+    P.needsUpdate=S.needsUpdate=true;
+    head=to;
+  }
 
   function hide(){
-    material.visible=false;
+    material.visible=false;on=false;mesh.visible=false;
     debug.on=false;
   }
 
   return {
-    mesh,
-    update(p,dt,state){
-      const on=settings.line&&settings.line!=='off'&&(state==='countdown'||state==='running'||state==='paused');
-      if(!on){if(material.visible)hide();return;}
-      const line=host.aids.line;
-      // Drawn in the main pass even if cullWorld never registered the mesh
-      // (it toggles visible per pass for the ones it did).
-      if(!mesh.visible)mesh.visible=true;
+    mesh,debug,
+    update(p,dt,mode){
+      const want=settings.line&&settings.line!=='off'&&(mode==='countdown'||mode==='running'||mode==='paused');
+      // Kept while off too, so debug.sample still points at the road ahead.
+      state.s0=p.s;state.speed=Math.max(0,p.speed||0);
+      if(!want){if(material.visible)hide();return;}
+      if(!state.line){
+        state.line=host.aids.line;
+        state.envelope=lineEnvelope(state.line);
+      }
       const v=Math.max(0,p.speed||0),s0=p.s;
       // The drawn length grows with speed: 150 m at 72 km/h, 250 m by 144 km/h.
       const far=Math.min(250,150+Math.max(0,v-20)*5);
-      const end=Math.min(line.to,world.length??drive.length??Infinity);
-      let k=Math.ceil((s0+NEAR)/2);
-      let n=0;
-      for(;n<MAX;n++,k++){
-        const s=2*k;
-        if(s>end||s-s0>far+2)break;
-        S[n]=s;
+      const want0=Math.ceil((s0+AHEAD)/STEP);
+      // A jump back past the ring's tail (restart, recovery) rewrites it.
+      if(!material.visible||s0-NEAR<(head-MAX+1)*STEP)head=-Infinity;
+      fill(want0);
+      state.ready=true;
+      const u=uniforms;
+      u.lineS.value=s0;u.lineSpeed.value=v;u.lineFar.value=far;
+      u.lineLevel.value=LEVEL[scene.userData.daylight]??1;
+      material.visible=true;on=true;
+      // Where the red is, for tests and captures (a scan of the envelope, no upload).
+      let from=-1,to=-1;
+      for(let d=NEAR;d<=far;d+=STEP){
+        envelopeAt(s0+d,state.line,state.envelope,tmp);
+        if(heat(tmp[6],tmp[7])>.5){if(from<0)from=d;to=d;}else if(from>=0)break;
       }
-      if(n<2){g.setDrawRange(0,0);material.visible=true;debug.on=true;return;}
-
-      // Speed it must have at each line sample from here on, reached from
-      // behind at COMFORT: the racing-pace profile, then a backward pass.
-      const {from,step,speed}=line,ln=line.n;
-      const j0=Math.max(0,Math.floor((s0-from)/step));
-      const j1=Math.min(ln-1,Math.ceil((s0+far+REACH-from)/step),j0+env.length-1);
-      env[j1-j0]=speed[j1];
-      for(let j=j1-1;j>=j0;j--){
-        const ahead=env[j+1-j0];
-        env[j-j0]=Math.min(speed[j],Math.sqrt(ahead*ahead+2*COMFORT*step));
-      }
-      E[0]=from;E[1]=step;E[2]=j0;E[3]=j1-j0;
-
-      // Bed heights first (for the grade), then the ribbon.
-      // Heights from the route itself, as the car's own (browser-drive.js pose: chord.z),
-      // not the collision world's bed, which can sit elsewhere in the game.
-      for(let i=0;i<n;i++)Z[i]=drive.at(S[i]).z;
-      let brakeFrom=-1,brakeTo=-1;
-      for(let i=0;i<n;i++){
-        const s=S[i],d=s-s0;
-        line.at(s,L);
-        world.frame(s,F);
-        const u=L.offset,cx=F.x-F.ty*u,cy=F.y+F.tx*u,z=Z[i]+LIFT;
-        // Across the line itself (it slants against the road by du/ds).
-        const q=Math.tan(L.heading),r=1/Math.sqrt(1+q*q);
-        const ax=(-F.ty-F.tx*q)*r*HALF,ay=(F.tx-F.ty*q)*r*HALF;
-        const o=i*6;
-        // Route (x, y, z) is scene (x, z, y).
-        pos[o]=cx-ax;pos[o+1]=z;pos[o+2]=cy-ay;
-        pos[o+3]=cx+ax;pos[o+4]=z;pos[o+5]=cy+ay;
-        const a=Math.max(0,i-1),b=Math.min(n-1,i+1),grade=(Z[b]-Z[a])/(2*(b-a));
-        const nx=-F.tx*grade,nz=-F.ty*grade,nl=1/Math.sqrt(1+nx*nx+nz*nz);
-        nor[o]=nor[o+3]=nx*nl;nor[o+1]=nor[o+4]=nl;nor[o+2]=nor[o+5]=nz*nl;
-        // Braking: slower than the car here, and still slowing (the
-        // profile falls at a braking rate, not a held mid-corner speed).
-        const e=envAt(s),e2=envAt(s+2),fall=(e*e-e2*e2)/4;
-        const heat=smooth(.5,3,v-e)*smooth(1.5,4,fall);
-        if(heat>.5){if(brakeFrom<0)brakeFrom=d;brakeTo=d;}
-        const alpha=(OPACITY.carry+(OPACITY.brake-OPACITY.carry)*heat)
-          *smooth(NEAR,FADE_IN,d)*(1-smooth(far-60,far,d));
-        band[o]=-1;band[o+3]=1;
-        band[o+1]=band[o+4]=alpha;
-        band[o+2]=band[o+5]=heat;
-        const q4=i*8,rr=(carry.r+(brake.r-carry.r)*heat)*level,gg=(carry.g+(brake.g-carry.g)*heat)*level,bb=(carry.b+(brake.b-carry.b)*heat)*level;
-        rgba[q4]=rgba[q4+4]=rr;rgba[q4+1]=rgba[q4+5]=gg;rgba[q4+2]=rgba[q4+6]=bb;rgba[q4+3]=rgba[q4+7]=alpha;
-      }
-      P.needsUpdate=N.needsUpdate=B.needsUpdate=C.needsUpdate=true;
-      P.clearUpdateRanges();N.clearUpdateRanges();B.clearUpdateRanges();
-      P.addUpdateRange(0,n*6);N.addUpdateRange(0,n*6);B.addUpdateRange(0,n*6);
-      g.setDrawRange(0,(n-1)*6);
-
-      const now=scene.userData.daylight;
-      if(now!==light){light=now;level=LEVEL[now]??1;}
-      material.visible=true;
-      debug.on=true;debug.speed=v;debug.far=far;debug.brakeFrom=brakeFrom;debug.brakeTo=brakeTo;
+      debug.brakeFrom=from;debug.brakeTo=to;
+      debug.on=true;debug.speed=v;debug.far=far;
     },
   };
 }

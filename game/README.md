@@ -99,4 +99,6 @@ Settings keeps the everyday rows and three pages:
 
 Assists and the leaderboard: a run that used auto brake is never posted. Runs with the racing line, steering help or the manual gearbox post with a tag shown as a dashed-line mark on the board (`scores.assists`; existing databases need `Tools/leaderboard/assists.sql`). The evidence is `Tests/assist-evidence.mjs`.
 
+The racing line is one see-through ribbon on the road, green where you can keep your speed, amber then red where you must brake for what comes. `Tests/racing-line.mjs --unit` checks it without a browser. `Tests/racing-line.mjs` drives a real run on a GPU and reads the drawn frame on the road ahead, in chase and cockpit, with the line on and off. `Tests/racing-line-shots.mjs` captures stills and a video.
+
 Steering wheels are read through the Gamepad API after a one-time calibration and were tested with synthetic devices only. Rumble uses `vibrationActuator` where the browser offers it, with trigger rumble on pads that list it.
