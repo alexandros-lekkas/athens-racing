@@ -40,7 +40,8 @@ self.addEventListener('fetch',event=>{
 
 async function page(event,path){
  try{
-  const res=await fetch(event.request);
+  // Past the HTTP cache: a stored copy of the page would hide a release and be saved as if new.
+  const res=await fetch(event.request,{cache:'no-cache'});
   // Tied to the event, so the worker is not stopped halfway through a save.
   if(whole(res))event.waitUntil(savePage(path,res.clone()).catch(()=>{}));
   return res;
@@ -91,7 +92,8 @@ async function staticFile(req){
  for(let attempt=0;attempt<4;attempt++){
   if(attempt)await sleep(800*attempt);
   try{
-   const res=await fetch(path);
+   // A retry skips the HTTP cache, which may hold the very 404 being retried.
+   const res=await fetch(path,{cache:attempt?'no-store':'default'});
    if(whole(res)){
     if(await intact(path,res.clone())){await store.put(path,res.clone());return res;}
     last=new Response(null,{status:502,statusText:'Corrupt download'});continue;

@@ -28,6 +28,9 @@ try{
  const sw=await page.evaluate(async()=>{const r=await fetch('/sw.js');return {status:r.status,type:r.headers.get('content-type'),cache:r.headers.get('cache-control')};});
  console.log('/sw.js',JSON.stringify(sw));
  assert.equal(sw.status,200);
+ // Game pages are revalidated on every load, like /sw.js, so a release is never hidden by a cached copy.
+ for(const path of ['/play','/play/embed'])
+  assert.match(await page.evaluate(async p=>(await fetch(p,{cache:'no-store'})).headers.get('cache-control')??'',path),/no-cache/,path+' Cache-Control');
  await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:120000,polling:2000}).catch(async e=>{
   console.log('registration',await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return JSON.stringify(r&&{installing:r.installing?.state,waiting:r.waiting?.state,active:r.active?.state,scope:r.scope});}));
   throw e;});

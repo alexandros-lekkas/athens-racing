@@ -88,16 +88,18 @@ if site is not None:
     tags = site.head_tags('play')
 (base/'assets/play.html').write_text(html.replace('<style>', tags+'<style>', 1)+'\n<!--\n'+notices+'\n-->')
 # Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /, /play and
-# /play/embed. It is revalidated on every check so a new release reaches it at once.
+# /play/embed. It and the game pages are revalidated on every load so a new release reaches them at once.
 (base/'assets/sw.js').write_text(Path('Tools/site/sw.js').read_text())
 (base/'assets/_headers').write_text("""/sw.js
   Cache-Control: no-cache
 /play/static/*
   Cache-Control: public, max-age=31536000, immutable
 /play
+  Cache-Control: no-cache
   Referrer-Policy: no-referrer
   Content-Security-Policy: frame-ancestors 'none'
 /play/embed
+  Cache-Control: no-cache
   Content-Security-Policy: frame-ancestors 'self' https://x.com https://*.x.com https://twitter.com https://*.twitter.com; connect-src 'self' data: blob:
   Referrer-Policy: no-referrer
 """+(site.HEADERS if site is not None else ''))

@@ -3,7 +3,8 @@
 //  2. a release whose new file 404s, arrives corrupt or arrives partial (206) is not adopted: the
 //     previous page and all its files stay, and nothing broken is cached;
 //  3. once every file is there, the release is adopted and the old build's files are deleted;
-//  4. offline, a navigation gets the saved page; two saves at once keep both pages whole.
+//  4. offline, a navigation gets the saved page; two saves at once keep both pages whole;
+//  5. pages are fetched past the HTTP cache, and a retried static file skips it too.
 //   node Tests/service-worker.mjs [path to sw.js]   (no browser; Tests/offline.mjs runs it in Chromium)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -124,5 +125,11 @@ await check('two saves at once keep both saved pages whole',async()=>{
  assert.match(text('athens-pages-v1','/play/embed'),/e1/);
  for(const f of [app3,embed,model,course1])assert.ok(cached('athens-static-v1',f.path),'cached '+f.path);
  assert.equal(cached('athens-static-v1',app2.path),undefined);
+});
+await check('pages revalidate past the HTTP cache; a retried static file skips it',async()=>{
+ const pages=log.filter(l=>l.path==='/play'),retries=log.filter(l=>l.path===app2.path);
+ assert.ok(pages.length>=6&&pages.every(l=>l.cache==='no-cache'),'page fetches: '+[...new Set(pages.map(l=>l.cache))]);
+ assert.equal(retries[0].cache,'default','a first try may use a cached copy of an immutable file');
+ assert.ok(retries.slice(1,4).every(l=>l.cache==='no-store'),'retries: '+retries.slice(0,4).map(l=>l.cache));
 });
 console.log(`service worker: ${checks} checks ok`);
