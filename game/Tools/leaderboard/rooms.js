@@ -8,10 +8,12 @@ const OUTDATED='This room runs a newer version of the game. Reload the page to j
 const HOST_OUTDATED='The host runs an older version of the game. Ask them to reload the page.';
 // Protocol 3 hosts send "ping" every 4 s; the directory answers without waking.
 // A host silent for longer than this can be replaced by a member of its room.
-export const QUIET=10000;
+// Longer than a hidden tab's timers can stall (Chrome runs them once a minute), so a
+// live host in a background tab is never displaced. A closed tab is replaced at once.
+export const QUIET=70000;
 // Joiners are only turned away from a host silent for much longer: a hidden tab's
 // timers can be throttled to once a minute while its room is still fine.
-export const GONE=75000;
+export const GONE=90000;
 const silent=(h,now,heard)=>now-Math.max(heard?.()??0,h.beat||0,h.at||0);
 const quiet=(h,now,heard,limit=QUIET)=>versionOf(h.version)>=3&&silent(h,now,heard)>limit;
 export function signal(ws,raw,connections,heard=()=>null){

@@ -317,3 +317,18 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   g.close();
   console.log('PASS a new host\'s own result is checked');
 }
+// Review finding 4: a host whose hidden tab only pings once a minute keeps its room, and
+// drivers who just lost the host are not counted as finished while they rejoin.
+{
+  assert.ok(QUIET>=65000,'takeover waits out a hidden tab\'s once-a-minute timers');
+  const g=new PeerRoom('G',{...hooks,error(){}});
+  g.id='g';g.host='h';g.code='ABCDEF';g.live=true;g.round='r';g.goAt=g.now()-100000;
+  g.players=[{id:'h',paint:0,name:'H'},{id:'g',paint:1,name:'G',time:300},{id:'x',paint:2,name:'X'}];
+  g.publish=()=>{};g.lostAt=Date.now();g.lostHost='h';g.tried=new Set();
+  g.claim();
+  assert.equal(g.done,false,'a driver away for a moment is not a result yet');
+  g.players.find(p=>p.id==='x').left=Date.now()-60000;g.players.find(p=>p.id==='h').left=Date.now()-60000;
+  assert.equal(g.done,true,'after the seat window they count as DNF');
+  g.close();
+  console.log('PASS takeover waits out hidden-tab timers; recent away drivers are not DNF');
+}

@@ -136,7 +136,7 @@ export const lockOf=async key=>hex(await crypto.subtle.digest('SHA-256',new Text
 // A dropped driver's seat (paint, result) is held this long between races.
 const AWAY_MS=30000;
 // Give up recovering a room after this long without a host.
-const RECOVER_MS=40000;
+const RECOVER_MS=100000;
 export const REACTIONS=4;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const validPlayer=p=>typeof p?.id==='string'&&typeof p.name==='string'&&Number.isInteger(p.paint)&&PAINTS[p.paint]&&(p.grid==null||Number.isInteger(p.grid)&&p.grid>=0&&p.grid<8)&&(p.lock==null||typeof p.lock==='string'&&p.lock.length<=64);
@@ -159,7 +159,8 @@ export class PeerRoom {
   get startAt(){return this.goAt==null?null:this.goAt-this.offset;}
   get recovering(){return !!this.lostAt;}
   // Everyone has a result: a time, a retirement, or they left without one.
-  get done(){return !!this.round&&this.players.every(p=>p.time||p.retired||p.away);}
+  // A driver who left counts as DNF only once their seat window has passed.
+  get done(){return !!this.round&&this.players.every(p=>p.time||p.retired||p.away&&Date.now()-(p.left||0)>AWAY_MS);}
   change(){this.save();this.hooks.change(this);}
   save(){
     if(!this.live||!this.code)return;
