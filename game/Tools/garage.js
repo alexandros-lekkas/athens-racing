@@ -6,7 +6,7 @@
 // Cost: DOM only. Choices go to the car through look.apply (material values
 // and uniforms, no new programs). With the garage closed, frame() compares
 // two strings and returns.
-import {PAINTS,FINISHES,WHEELS,CALIPERS,TINTS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
+import {PAINTS,FINISHES,WHEELS,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
 import {GOALS,goalFor} from './profile.js';
 import {formatTime} from './trial.js';
 import {titlePose} from './title.js';
@@ -31,7 +31,7 @@ const CATS=[
  {key:'livery',label:'Livery',list:LIVERIES},
  {key:'stripe',label:'Stripe',list:PAINTS,sub:true},
  {key:'pin',label:'Pinstripe',list:PAINTS,sub:true},
- {key:'wheels',label:'Wheels',list:WHEELS},
+ {key:'wheels',label:'Wheels',list:WHEEL_OPTIONS},
  {key:'calipers',label:'Calipers',list:CALIPERS},
  {key:'tint',label:'Tint',list:TINTS},
  {key:'plate',label:'Plate',list:null},
@@ -48,9 +48,18 @@ function progress(g){
 }
 
 // ---- Chip art ------------------------------------------------------------------
-function wheelArt(color){
- const spokes=[0,72,144,216,288].map(a=>`<path d="M-2.3-4.6-3.6-16.6h7.2L2.3-4.6z" transform="rotate(${a})"/>`).join('');
- return svg(`<circle r="23.5" fill="#0c0e11"/><circle r="17.6" fill="#1b1f25"/><circle r="17.2" fill="none" stroke="#c2c9d1" stroke-width="1.3"/><g style="fill:${color}">${spokes}<circle r="5.4"/></g><circle r="1.9" fill="#0c0e11"/>`,'sw wheel','-24 -24 48 48');
+function wheelArt({design,id,swatch}){
+ // One mirrored half of the real casting, repeated around five axes.
+ const paths={
+  standard:'M.4-3 1.4-10 3.8-12 4.9-16.5 6-16 5-12 3.6-10 1.7-3Z',
+  '772':'M1-3 2-8 4-15 4-17 7-15 5.5-14 3-8 1.8-3Z',
+  '798m':'M.1-2.4 .8-8 1.7-16 3.8-15.6 2.3-8 1.2-3Z',
+  '799m':'M1-3 1.5-7 2-7.5 2.5-17 3.7-17 2.2-3Z'
+ };
+ const bright=design==='standard'||id==='jet-black'?swatch:'#d8dbe0';
+ const radius=design==='798m'?16:17.4;
+ const spokes=[0,72,144,216,288].map(a=>`<g transform="rotate(${a})"><path d="${paths[design]}"/><path d="${paths[design]}" transform="scale(-1 1)"/></g>`).join('');
+ return svg(`<circle r="23.5" fill="#0c0e11"/><circle r="${radius}" fill="#50545a" stroke="${bright}" stroke-width="1.2"/><circle r="12" fill="#34383c"/><g style="fill:${bright};stroke:${swatch};stroke-width:.55">${spokes}<circle r="4.4"/></g><circle r="1.9" fill="#0c0e11"/>`,'sw wheel','-24 -24 48 48');
 }
 function caliperArt(color){
  const holes=Array.from({length:10},(_,i)=>`<circle r="1.1" cx="0" cy="-14" transform="rotate(${i*36})"/>`).join('');
@@ -70,7 +79,7 @@ function liveryArt(id,look){
 function art(key,item,look){
  if(key==='paint'||key==='stripe'||key==='pin')return `<i class="sw paint" style="--c:${item.swatch}"></i>`;
  if(key==='finish')return `<i class="sw paint ${item.id}" style="--c:${paintHex(look.paint)}"></i>`;
- if(key==='wheels')return wheelArt(item.swatch);
+ if(key==='wheels')return wheelArt(item);
  if(key==='calipers')return caliperArt(item.swatch);
  if(key==='tint')return `<i class="sw tint" style="--o:${(item.opacity*1.25).toFixed(2)}"></i>`;
  if(key==='livery')return liveryArt(item.id,look);
@@ -329,11 +338,11 @@ export function garageScreen({trial,look,profile,touch}){
  const cats=()=>CATS;
  const inert=c=>!!c.sub&&saved().livery==='none';
  const current=()=>cats()[Math.min(cat,cats().length-1)];
- const indexOf=(c,look=saved())=>Math.max(0,c.list.findIndex(x=>x.id===look[c.key]));
+ const indexOf=(c,look=saved())=>Math.max(0,c.list.findIndex(x=>x.id===look[c.key]&&(c.key!=='wheels'||x.design===look.design)));
  const unlocked=(key,id)=>profile.unlocked(key,id);
 
  // ---- Camera: a turntable round the car ------------------------------------------
- let yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false],goalKey=false,creep=1;
+ let wheelFocus=0,yaw=.62,lift=0,zoom=1,idle=0,age=0,showing=false,lastState=trial.state,bumpers=[false,false],goalKey=false,creep=1;
  // The grid's right-hand side is barriers, a lamp post and cones within the
  // orbit: the turntable keeps to the open arc from the front three-quarter
  // round the left flank to the tail (radians from ahead towards the car's left).
@@ -343,11 +352,21 @@ export function garageScreen({trial,look,profile,touch}){
  function pose(goals){
   return (t,aspect)=>{
    const want={angle:yaw,radius:base(aspect)*zoom,height:Math.max(.7,Math.min(3,1.38+lift)),offset:goals&&aspect>1.2?-.26:0};
+   // Move in smoothly when browsing Wheels. Keep drag, lift and zoom.
+   // The cropped view stays on the open side of the front-left hub.
+   if(wheelFocus>0&&!goals){
+    const f=ease(wheelFocus),angle=1.16+(yaw-.62)*.48;
+    want.forward=1.265*f;want.left=.916*f;want.aimY=.55-.36*f;
+    want.angle+=(angle-want.angle)*f;
+    want.radius+=(1.89*zoom-want.radius)*f;
+    want.height+=(.59+.38*lift-want.height)*f;
+   }
    const k=ease(Math.min(1,age/.75));
    if(k>=1)return want;
    // Ease out of the title's framing as the garage opens.
    const from=titlePose(t,aspect,false);
    return {angle:from.angle+(want.angle-from.angle)*k,radius:from.radius+(want.radius-from.radius)*k,
+    forward:(want.forward??0)*k,left:(want.left??0)*k,aimY:.55+((want.aimY??.55)-.55)*k,
     height:from.height+(want.height-from.height)*k,offset:from.offset+(want.offset-from.offset)*k};
   };
  }
@@ -437,10 +456,11 @@ export function garageScreen({trial,look,profile,touch}){
   const chip=chips[i];
   if(chip)track.style.transform=`translateX(${-(chip.offsetLeft+chip.offsetWidth/2)}px)`;
   const item=c.list[i],goal=!unlocked(c.key,item.id)&&goalOf(c.key,item.id);
+  const name=c.key==='wheels'&&(goal||innerWidth<480)?item.name.replace(/ (Double-spoke|V-spoke)/,''):item.name;
   if(goal){
    const g=profile.goals().find(x=>x.id===goal.id),p=progress(g);
-   label.innerHTML=`<span>${item.name}</span><span class="why">${glyph('lock')}${g.name}${p?`<small>· ${p}</small>`:''}</span>`;
-  }else label.innerHTML=`<span>${item.name}</span>`;
+   label.innerHTML=`<span>${name}</span><span class="why">${glyph('lock')}${g.name}${p?`<small>· ${p}</small>`:''}</span>`;
+  }else label.innerHTML=`<span>${name}</span>`;
  }
  function plateLabel(error){
   strip.classList.toggle('bad',!!error);
@@ -454,15 +474,17 @@ export function garageScreen({trial,look,profile,touch}){
   i=Math.max(0,Math.min(c.list.length-1,i));
   const item=c.list[i];
   cursor[c.key]=i;
+  const choice={...saved(),[c.key]:item.id};
+  if(c.key==='wheels')choice.design=item.design;
   if(unlocked(c.key,item.id)){
    const was=saved().livery;
-   const next=profile.setLook({...saved(),[c.key]:item.id});
+   const next=profile.setLook(choice);
    look.apply(next);previewing=false;
    // A layout added or removed shows or hides its two colours in the dock.
    if((was==='none')!==(next.livery==='none'))renderDock();
    else if(c.key==='stripe'||c.key==='pin'||c.key==='paint')renderDock();
    if(c.key==='paint')renderLivery();
-  }else{look.apply({...saved(),[c.key]:item.id});previewing=true;}
+  }else{look.apply(choice);previewing=true;}
   mark();
  }
  // The livery and finish chips are drawn in the car's colours: redraw on paint changes.
@@ -584,13 +606,15 @@ export function garageScreen({trial,look,profile,touch}){
  function frame(dt){
   const v=trial.view,on=v===NAME||v===GOALS_NAME;
   if(!on){
-   if(showing){showing=false;revert();}
+   if(showing){showing=false;wheelFocus=0;revert();}
    // A distance goal can complete mid-run: announce it when the run stops.
    if(trial.state!==lastState){if(lastState==='running')profile.check();lastState=trial.state;}
    return;
   }
   showing=true;
   age+=dt;idle+=dt;
+  const inspect=v===NAME&&current().key==='wheels';
+  wheelFocus=Math.max(0,Math.min(1,wheelFocus+(inspect?1:-1)*dt/.5));
   // The right stick turns the car and raises the eye; the bumpers change part.
   const pads=navigator.getGamepads?.()??[];
   for(const p of pads){

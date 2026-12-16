@@ -6,7 +6,7 @@ import * as T from 'three';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder} from 'meshoptimizer';
-import {caliperMask,carLook,PAINTS,FINISHES,WHEELS,CALIPERS,TINTS,LIVERIES,DEFAULT_LOOK} from '../Tools/car-look.js';
+import {caliperMask,carLook,PAINTS,FINISHES,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,DEFAULT_LOOK} from '../Tools/car-look.js';
 
 await MeshoptDecoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
@@ -31,7 +31,6 @@ const shell=new T.Group(),root=new T.Group();root.add(shell);
 const body=new T.Group();body.name='Body';shell.add(body);
 const paintMesh=new T.Mesh(new T.BoxGeometry(),phys('Z4_CarbonBlack'));body.add(paintMesh);
 const blueMesh=new T.Mesh(g,phys('Z4_Blue',{color:new T.Color().setRGB(.012,.113,.47)}));body.add(blueMesh);
-const rim=new T.Mesh(new T.BoxGeometry(),phys('Z4_FerricGrey',{color:new T.Color().setRGB(.16,.15,.14),metalness:.55,roughness:.4}));root.add(rim);
 const glass=new T.MeshPhysicalMaterial({name:'Z4_Windscreen',transparent:true,opacity:.32});
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:100}):()=>{} ,set:()=>true})})};
 const style=carLook(shell,{windscreen:glass});
@@ -39,7 +38,8 @@ const paint=paintMesh.material;
 // Programs: the cache key and every define-driving property stay put across all choices.
 const key=()=>[paint.customProgramCacheKey(),paint.clearcoat>0,paint.vertexColors,!!paint.map,paint.transparent].join();
 const k0=key();
-let refreshed=0;style.wheels={refresh(){refreshed++;}};
+let mounted,other;
+style.wheels={refresh(w){mounted=w;},dress(copy,w){other=w;return {dispose(){}};}};
 // Each paint brings its own finish (solid, metallic, frozen): every paint
 // with every livery covers all three finishes.
 const seen=new Set();
@@ -66,8 +66,7 @@ assert.equal(key(),k0,'one program after rooms');
 style.apply({...DEFAULT_LOOK});
 assert.deepEqual(paint.color.toArray().map(v=>+v.toFixed(3)),[.006,.007,.009],'shipped black');
 assert.equal(paint.roughness,.5);assert.equal(paint.specularIntensity,.12);
-for(const w of WHEELS){style.apply({wheels:w.id});assert.ok(rim.material.color.equals(w.id==='ferric-grey'?new T.Color().setRGB(.16,.15,.14):w.color));}
-assert.ok(refreshed>=WHEELS.length,'batched wheels re-read');
+for(const w of WHEEL_OPTIONS){style.apply({design:w.design,wheels:w.id});assert.equal(mounted,w);}
 const caliper=blueMesh.geometry.attributes.color,at=mask.indexOf(1),off=mask.indexOf(0);
 for(const c of CALIPERS){style.apply({calipers:c.id});assert.ok(Math.abs(caliper.getX(at)-c.color.r)<1e-6);assert.ok(Math.abs(caliper.getZ(off)-.47)<1e-6,'badges stay blue');}
 for(const t of TINTS){style.apply({tint:t.id});assert.equal(style.exteriorOpacity,t.opacity);}
@@ -78,5 +77,7 @@ style.apply({calipers:'gold',wheels:'gold-bronze'});
 const copy=root.clone(true);
 const made=style.dress(copy,{calipers:'red',wheels:'reflex-silver'});
 assert.ok(made.length>=2);
+assert.equal(mounted.id,'gold-bronze');
+assert.equal(other.id,'reflex-silver');
 assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='gold').color.r)<1e-6,'player keeps gold');
 console.log('car look: calipers, programs, wheels, tint, plate and rivals ok');

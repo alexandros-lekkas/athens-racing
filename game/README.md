@@ -14,7 +14,7 @@ npm run build
 
 Open `dist/index.html` for offline play. To generate the public pages locally run `python3 Tools/leaderboard/package.py`. It writes the play page, embed and cover into `.scratch/play-release/assets/`. The database ID defaults to a placeholder. Supply `ATHENS_D1_ID` and your Cloudflare account configuration separately for release packaging.
 
-The runtime and course data come from Vouliagmeni revision `2097184f`. The four included models in `Generated/` are build inputs. No private photos, agent history or sibling checkout are needed. The cover is a frame from the game.
+The runtime and course data come from Vouliagmeni revision `2097184f`. The five included models in `Generated/` are build inputs. No private photos, agent history or sibling checkout are needed. The cover is a frame from the game.
 
 Map data © OpenStreetMap contributors, ODbL 1.0. Elevations from EU-DEM v1.1 via OpenTopoData. See [credits and model provenance](LICENSING.md) and [audio sources](docs/audio-sources.md).
 
@@ -33,6 +33,8 @@ Each driver races the Z4 they set up in the Garage: the join message and the ros
 ## Garage
 
 Garage on the title screen shows the driver's own Z4 on the grid, turning on a turntable (drag, the right stick or a swipe). Paint, finish, livery, wheels, calipers, windscreen tint and a Greek-style plate apply to the real car at once without new shaders ([Tools/car-look.js](Tools/car-look.js)). The driver card shows the leaderboard name, best time, medals, distance, runs and clean runs; goals (Y or G) unlock further parts. The profile is one versioned local entry, `athens.profile.v1` ([Tools/profile.js](Tools/profile.js)). Other modes can report results through `trial.onRun` or `profile.record`.
+
+Wheels closes in on the front-left hub. Choose the casting and finish together. The existing 19″ 800 M and its custom finishes are joined by the 19″ 772 V-spoke, 18″ 798 M and 19″ 799 M. Some finishes unlock through goals. The profile stores the casting as `look.design` and the finish as `look.wheels`. Wheel choice is cosmetic. To regenerate `Generated/wheels.glb` from the [section profiles](Art/wheels.py), run `blender -b --factory-startup -P Art/wheels.py` from `game/`. See [wheel references](LICENSING.md#g29-wheel-geometry).
 
 Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown, reactions and self-reported results. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol. The host flags, but keeps, a result faster than the Z4 can cover the course, one that skipped part of the course, or one shorter than the time the host saw the car moving.
 

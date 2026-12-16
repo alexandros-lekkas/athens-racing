@@ -218,7 +218,7 @@ const inputs=process.argv.slice(2,4);
 // The driver's forearms and hands (Art/hands.py), compressed like the car.
 if(fs.existsSync('Generated/hands.glb'))inputs.push('Generated/hands.glb');
 // Moored fleet and ferry (Art/boats.py, Tools/boats.js): play.js finds it by the sloopNear node.
-inputs.push('Generated/boats.glb');
+inputs.push('Generated/boats.glb','Generated/wheels.glb');
 const blocks=[],models=[];
 for(const [i,file] of inputs.entries()){
  const raw=fs.statSync(file).size;

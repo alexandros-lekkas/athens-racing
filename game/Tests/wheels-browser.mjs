@@ -4,6 +4,8 @@ import {chromium} from 'playwright';
 import {mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {WHEEL_OPTIONS} from '../Tools/car-look.js';
+const showcase=process.argv.includes('--showcase');
 const out=process.argv[2]??'.scratch/wheels';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({args:process.platform==='win32'?
@@ -19,6 +21,7 @@ async function open(){
  console.log(await p.evaluate(()=>quality.gpu));
  await p.evaluate(()=>window.__debug.game.garage.open());
  await p.locator('.gx-tab',{hasText:'Wheels'}).click();
+ await p.evaluate(()=>window.__debug.game.garage.spin(.62));
  await p.waitForTimeout(2400);
 }
 async function measure(){
@@ -45,17 +48,121 @@ async function measure(){
  console.log(JSON.stringify(result));
  return result;
 }
+const selected=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('athens.profile.v1')).look);
+const mounted=()=>p.evaluate(()=>window.__debug.scene.children.find(o=>o.getObjectByName('Steering'))
+ .getObjectByName('Wheel_FL').children[0].geometry.name);
+async function choose(i){
+ const w=WHEEL_OPTIONS[i];
+ await p.locator('#trial-garage .gx-chip[data-i="'+i+'"]').evaluate(o=>o.click());
+ await p.waitForTimeout(500);
+ const saved=await selected();
+ assert.equal(saved.design,w.design);
+ assert.equal(saved.wheels,w.id);
+ assert.equal(await mounted(),[w.design,w.id,'F',await p.evaluate(()=>quality.tier==='potato')].join('/'));
+}
+async function video(){
+ await choose(0);
+ await p.locator('#trial-garage-strip').focus();
+ await p.screencast.start({path:out+'/wheels.webm',size:{width:1280,height:720}});
+ const start=Date.now(),until=ms=>p.waitForTimeout(Math.max(0,start+ms-Date.now()));
+ try{
+  await until(1100);
+  for(let i=0;i<6;i++){
+   await p.keyboard.press('ArrowRight');
+   await until(2100+i*2100);
+   const x=i%2?470:690;
+   await p.mouse.move(x,250);await p.mouse.down();
+   for(let j=1;j<=15;j++){
+    await p.mouse.move(x+(i%2?1:-1)*j*12,250+10*Math.sin(j/4));
+    await until(2100+i*2100+j*45);
+   }
+   await p.mouse.up();
+   await until(3200+i*2100);
+  }
+  await until(15000);
+ }finally{await p.screencast.stop();}
+}
+// The same moving game car, with a camera tracking the front wheel for
+// the still. Leave the scene, physics and HUD alone.
+async function drive(i){
+ const w=WHEEL_OPTIONS[i];
+ await choose(i);
+ await p.keyboard.press('Escape');
+ await p.locator('#trial-start').click();
+ await p.waitForFunction(()=>document.body.dataset.trial==='running');
+ await p.keyboard.down('w');
+ await p.waitForFunction(()=>game.trace()[12]>6);
+ await p.evaluate(()=>{
+  const {scene,renderer,camera}=window.__debug;
+  const car=scene.children.find(o=>o.getObjectByName('Steering'));
+  const draw=renderer.render;
+  window.trackOff=()=>{renderer.render=draw;};
+  renderer.render=function(s,c){
+   if(c===camera&&s===scene){
+    const local=(x,y,z)=>car.position.clone().set(x,y,z).applyQuaternion(car.quaternion).add(car.position);
+    c.position.copy(local(3.2,.68,-3.65));
+    c.lookAt(local(.78,.43,-.9));c.fov=27;c.updateProjectionMatrix();
+   }
+   return draw.apply(this,arguments);
+  };
+ });
+ await p.waitForTimeout(320);
+ await shot(w.design+'-2');
+ const a=await p.evaluate(()=>{
+  window.trackOff();
+  const car=window.__debug.scene.children.find(o=>o.getObjectByName('Steering'));
+  return [game.trace()[12],car.getObjectByName('Wheel_FL').rotation.z];
+ });
+ await p.keyboard.up('w');await p.keyboard.down('a');await p.keyboard.down('s');
+ await p.waitForTimeout(180);
+ const b=await p.evaluate(()=>{
+  const car=window.__debug.scene.children.find(o=>o.getObjectByName('Steering'));
+  const hub=car.getObjectByName('Wheel_FL');
+  let brake=0;
+  car.traverse(o=>{if(o.material?.name==='Z4_TailCore')brake=o.material.emissiveIntensity;});
+  return [hub.rotation.z,hub.rotation.y,brake];
+ });
+ await p.keyboard.up('a');await p.keyboard.up('s');
+ console.log('drive',w.design,a,b,await mounted());
+ assert.ok(a[0]>0&&a[1]!==b[0]&&b[1]!==0,'roll and steer');
+ assert.ok(b[2]>1,'brake glow');
+ assert.equal(await mounted(),[w.design,w.id,'F',false].join('/'));
+ await p.keyboard.press('Escape');
+ await p.locator('#trial-quit').click();await p.locator('#trial-erase').click();
+ await open();
+}
 try{
  await p.addInitScript(()=>{
-  if(!localStorage.getItem('athens.profile.v1'))localStorage.setItem('athens.profile.v1',JSON.stringify({v:1,seeded:true,look:{paint:'crimson'}}));
+  if(!localStorage.getItem('athens.profile.v1'))localStorage.setItem('athens.profile.v1',JSON.stringify({
+   v:1,seeded:true,totals:{distance:258000,runs:28,clean:14},best:312.5,
+   medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
+   look:{paint:'san-francisco-red',calipers:'blue'}}));
   localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({quality:'high',light:'golden',padReady:true}));
  });
  await p.goto(pathToFileURL('dist/index.html').href+'#debug&titlewait=60000&chase');
  await open();
- for(const tier of ['high','low','potato']){
-  await p.evaluate(t=>quality.set(t),tier);
-  await p.waitForTimeout(2500);
-  await measure();await shot(tier);
+ for(const tier of ['high','potato']){
+  await p.evaluate(t=>quality.set(t),tier);await p.waitForTimeout(2300);
+  for(const [i,w] of WHEEL_OPTIONS.entries()){
+   if(tier==='potato'&&i>=4)break;
+   await choose(i);
+   const name=tier==='high'&&i<4?w.design+'-1':tier+'-'+w.design+'-'+w.id;
+   console.log(name,await mounted());await shot(name);
+   const {byWheel}=await measure();
+   assert.equal(byWheel.FL.calls,1);
+   assert.ok(byWheel.FL.tris>0&&byWheel.FL.tris<=(tier==='potato'?3100:15530));
+  }
+ }
+ await p.evaluate(()=>quality.set('high'));await p.waitForTimeout(1200);
+ await choose(6);
+ const saved=await selected();
+ await p.reload();await open();
+ assert.deepEqual(await selected(),saved);
+ assert.equal(await mounted(),[saved.design,saved.wheels,'F',false].join('/'));
+ console.log('reload OK',saved.design,saved.wheels);
+ if(showcase){
+  await video();
+  for(const i of [1,2,3,0])await drive(i);
  }
  assert.deepEqual(errors,[]);
 }finally{await browser.close();}

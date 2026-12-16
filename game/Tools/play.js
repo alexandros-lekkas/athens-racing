@@ -435,7 +435,8 @@ async function play(){
  // Keep the deadline current even while animation frames are suspended.
  setInterval(checkScale,500);
  const [road,car,...extras]=await load(window.models,show,profile,offThread.terrain);
- // hands.glb is optional, boats.glb always follows it: tell them apart by a boat node.
+ // The wheel library follows the optional hands and the boats.
+ const wheelLibrary=extras.pop();
  const hands=extras.find(m=>!m.getObjectByName('sloopNear'));
  window.course.boatModels=extras.find(m=>m.getObjectByName('sloopNear'));
  window.models=null;
@@ -632,10 +633,6 @@ async function play(){
    m.clearcoatRoughness=.045;
    m.envMap=probe.texture;
    m.envMapIntensity=1.05;
-  }else if(m.name==='Z4_FerricGrey'||m.name==='Z4_FerricFold'){
-   // Satin wheels take less of the sky than the scene default, so they do not tint blue.
-   m.envMap=probe.texture;
-   m.envMapIntensity=.6;
   }else if(m.name==='Z4_RearValance'){
    // Satin graphite catches a wider reflection on the rolled lower edge.
    // Three uses the scene intensity unless this material binds the probe.
@@ -1014,6 +1011,7 @@ async function play(){
  }
  phantom.visible=false;
  scene.add(phantom);
+ const ghostWheels=phantom.children.filter(o=>o.name.startsWith('Wheel_'));
  const rooms=trial.game.rooms=installRooms({trial,scene,exterior,T,look:carStyle,profile:driverFile});
  // rivals lane: race. Off unless the hash says #race.
  if(params.has('race')){race=(await import('./race.js')).installRace({course,drive,scene,exterior,quality,T,hud:$('#trial-hud'),paint:driverFile.look.paint});race?.reset();if(window.__debug)window.__race=race;}
@@ -1023,7 +1021,8 @@ async function play(){
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
  let splashed=false;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
- carStyle.wheels=wheelBatches(wheels,quality,probe.texture);
+ const rims=wheelBatches(wheels,quality,wheelLibrary,phantom);
+ carStyle.wheels=rims;
  await carDetail(car,quality);
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
@@ -1254,7 +1253,10 @@ async function play(){
   const lead=state==='running'&&!rooms.active?ghost.at(Math.max(0,clock)):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
-  if(lead){phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);}
+  if(lead){
+   phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);
+   for(const hub of ghostWheels)hub.rotation.z=-lead.s/.335;
+  }
   updateSea(t,a);
   sky.update(motionDt,p,camera);
   // Capture the sky probe after a jump or state change, and refresh it face by face along the route.
@@ -1373,6 +1375,8 @@ async function play(){
   if(!inspecting&&!waiting)intro.frame(camera,car,p.yaw,dt,state,trial.remaining,mode,active,!bench&&!ghost.disabled,state==='countdown'&&!grid.open);
   // Multiplayer lane: watching another driver after the finish moves the camera to their car.
   if(!inspecting)rooms.camera(camera,dt);
+  // Wheels lane: near or distance wheel models from the final camera.
+  rims.frame(camera);
   if(mode===1&&!inspecting&&intro.active)person.fade(intro.figure);
   // Use the final camera owner and post-tick state, including the finish cut.
   fx.protectChase(trial.state==='running'&&mode===0&&!inspecting&&!bench&&

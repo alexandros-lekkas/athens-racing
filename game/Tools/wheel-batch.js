@@ -10,7 +10,7 @@ function wheelMaterial(gloss,reference){
  material.color.setRGB(1,1,1);
  material.vertexColors=true;
  // Paused relighting scales every explicit probe material, including
- // the hidden originals. Read that shared gain at uniform upload time.
+ // the rear valance. Read that shared gain at uniform upload time.
  // Gloss still inherits the scene's independent environment intensity.
  const strength=reference?.envMapIntensity;
  const gain={get value(){return strength?reference.envMapIntensity/strength:1;}};
@@ -30,71 +30,107 @@ function wheelMaterial(gloss,reference){
  return material;
 }
 
-function batch(wheel,probe){
- const parts=wheel.children.slice();
- const gloss=parts.find(o=>o.material?.name==='Z4_GlossBlack')?.material;
- // Leave unfamiliar exports on the original path.
- if(!gloss?.clearcoat||!parts.every(o=>{
-  const m=o.material,g=o.geometry;
-  return o.isMesh&&o.visible&&!o.children.length&&o.matrix.equals(identity)&&g.index&&g.attributes.normal&&
-   m.isMeshPhysicalMaterial&&!m.transparent&&m.side===gloss.side&&!m.map&&!m.vertexColors&&
-   !m.emissive.getHex()&&(!m.clearcoat||m===gloss)&&(!m.envMap||m.envMap===probe);
- }))return;
+// Bake the finish into the batch, not the GLB materials. An opponent can
+// have the same casting in another finish without changing the player.
+function merge(parts,w){
  const geometries=parts.map(({geometry:g,material:m})=>{
   const part=new T.BufferGeometry(),n=g.attributes.position.count;
-  part.userData.source=m;
   part.setIndex(g.index);
   part.setAttribute('position',g.attributes.position);
   part.setAttribute('normal',g.attributes.normal);
   const color=new T.BufferAttribute(new Float32Array(3*n),3);
   const finish=new T.BufferAttribute(new Float32Array(4*n),4);
+  const stock=m.name==='Z4_FerricGrey'||m.name==='Z4_FerricFold';
+  const turned=m.name==='Z4_DiamondCut';
+  const jet=w.design==='799m'&&w.id==='jet-black';
+  const fold=m.name==='Z4_FerricFold'||(turned&&w.design==='standard');
+  const tint=m.name==='Z4_Casting'||(turned&&(jet||fold))||(stock&&w.id!=='ferric-grey');
+  const c=tint?w.color:m.color;
+  const gain=tint&&fold?1.4:1;
+  const rough=tint?w.rough:m.roughness,metal=tint?w.metal:m.metalness;
+  const coat=tint&&w.design==='799m' ? .45 : m.clearcoat??0;
+  const probe=stock||turned||tint ? .6 : -1;
   for(let i=0;i<n;i++){
-   color.setXYZ(i,m.color.r,m.color.g,m.color.b);
-   finish.setXYZW(i,m.roughness,m.metalness,m.clearcoat,m.envMap?m.envMapIntensity:-1);
+   color.setXYZ(i,c.r*gain,c.g*gain,c.b*gain);
+   finish.setXYZW(i,rough,metal,coat,probe);
   }
   part.setAttribute('color',color);
   part.setAttribute('finish',finish);
   return part;
  });
- const reference=parts.find(o=>o.material.envMap&&o.material.envMapIntensity>0)?.material;
- const merged=mergeGeometries(geometries);
- // Each part's vertex range, to re-read its finish when the garage recolours it.
- let at=0;
- const ranges=geometries.map(g=>{const n=g.attributes.position.count,r={m:g.userData.source,from:at,n};at+=n;return r;});
- const mesh=new T.Mesh(merged,wheelMaterial(gloss,reference));
- mesh.name=wheel.name+' finishes';
- mesh.castShadow=parts[0].castShadow;
- mesh.receiveShadow=parts[0].receiveShadow;
- // Keep the alternate representation separate from the GLB siblings.
- const group=new T.Group();
- group.add(mesh);
- wheel.add(group);
- const set=low=>{
-  group.visible=low;
-  for(const part of parts)part.visible=!low;
- };
- set.refresh=()=>{
-  const {color,finish}=merged.attributes;
-  for(const {m,from,n} of ranges)for(let i=from;i<from+n;i++){
-   color.setXYZ(i,m.color.r,m.color.g,m.color.b);
-   finish.setXYZW(i,m.roughness,m.metalness,m.clearcoat,m.envMap?m.envMapIntensity:-1);
-  }
-  color.needsUpdate=finish.needsUpdate=true;
- };
- return set;
+ return mergeGeometries(geometries);
 }
-const identity=new T.Matrix4();
 
-export function wheelBatches(wheels,quality,probe){
- // Register both representations before the warmer scans the car. A
- // first switch to Low from a paused run must not compile a new program.
- const batches=wheels.map(w=>batch(w,probe)).filter(Boolean);
- function apply(){
-  const low=quality.tier==='low'||quality.tier==='potato';
-  for(const set of batches)set(low);
+// All designs use the same original hub Object3Ds. Changing rims swaps
+// geometry on one mesh per hub, preserving steering, wobble, detachment,
+// shadows and the cockpit draw filter. Stock lives in car.glb. The library
+// contains left-hand components in the same axes, in metres from the lip.
+export function wheelBatches(wheels,quality,library,phantom){
+ const root=wheels[0].parent.parent;
+ const originals=new Map(wheels.filter(h=>h.name.endsWith('L')).map(h=>[h.name,[...h.children]]));
+ const stock=name=>originals.get('Wheel_FL').find(o=>o.material.name===name).material;
+ const reference=root.getObjectByName('Body').children.find(o=>o.material?.name==='Z4_RearValance');
+ const material=wheelMaterial(stock('Z4_GlossBlack'),reference?.material);
+ const cache=new Map(),cars=new Set();
+ function geometry(w,axle,low){
+  const key=[w.design,w.id,axle,low].join('/');
+  if(cache.has(key))return cache.get(key);
+  let g;
+  if(!low&&w.design==='standard'){
+   g=merge(originals.get('Wheel_'+axle+'L'),w);
+  }else{
+   const size=w.design==='798m'?(w.id==='ferric-grey'?'18N':'18'):'19';
+   const face=w.design==='standard'?'800':w.design.slice(0,3);
+   const parts=['Hub','Face'+face,'Tyre'+size+axle].flatMap(name=>{
+    const node=library.getObjectByName(name+(low?'Low':''));
+    return node.isMesh?[node]:node.children;
+   });
+   g=merge(parts,w);
+   g.translate(0,0,axle==='F'?-.112:-.125);
+  }
+  g.name=key;
+  cache.set(key,g);
+  return g;
  }
- apply();
- quality.onChange(apply);
- // The garage (Tools/car-look.js) recolours the rims: copy their finishes again.
- return {refresh(){for(const set of batches)set.refresh();}};
+ function mount(hubs,ghost=false,player=false){
+  return hubs.map(h=>{
+   const mesh=new T.Mesh(undefined,ghost?h.children[0].material:material);
+   mesh.name=h.name+' batch';
+   mesh.rotation.y=h.name.endsWith('R')?Math.PI:0;
+   mesh.castShadow=mesh.receiveShadow=player;
+   h.clear().add(mesh);
+   return mesh;
+  });
+ }
+ const player=mount(wheels,false,true);
+ const ghost=mount(wheels.map(h=>phantom.getObjectByName(h.name)),true);
+ let last=null;
+ function fit(meshes,w,low){
+  for(const mesh of meshes)mesh.geometry=geometry(w,mesh.parent.name[6],low);
+ }
+ function frame(camera){
+  const light=quality.tier==='potato';
+  for(const car of cars){
+   const low=light||car.root.position.distanceToSquared(camera.position)>16*16;
+   if(car.low===low)continue;
+   fit(car.meshes,car.w,low);car.low=low;
+  }
+ }
+ const own={root,meshes:player};
+ cars.add(own);
+ return {frame,
+  refresh(w){
+   if(w===last)return;
+   last=w;own.w=w;
+   own.low=quality.tier==='potato';
+   fit(player,w,own.low);
+   fit(ghost,w,true);
+  },
+  dress(copy,w){
+   const meshes=mount(wheels.map(h=>copy.getObjectByName(h.name)));
+   const entry={root:copy,meshes,w,low:true};
+   fit(meshes,w,true);
+   cars.add(entry);
+   return {dispose(){cars.delete(entry);}};
+  }};
 }

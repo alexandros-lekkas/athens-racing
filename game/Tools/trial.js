@@ -2829,16 +2829,18 @@ export function trialMenu(course,onReset,hooks={}){
     // A front three-quarter view leaves the right side for the menu.
     // Wide tables retain their separate rear view.
     const table=state==='menu'&&(overlay==='credits'||overlay==='board'||(overlay==='runs'&&history.length>0));
-    const {angle,radius,height,offset,fov:finishFov}=ending?
+    const {angle,radius,height,offset,fov:finishFov,forward=0,left=0,aimY=.55}=ending?
       finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs');
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     const dx=Math.cos(angle),dl=Math.sin(angle);
     // Forward is (c, s) and left is (s, -c) in Three's x/z.
-    const x=p.x+radius*(dx*c+dl*s),z=p.y+radius*(dx*s-dl*c),y=p.z+height;
+    // The Garage can orbit a part of the car, e.g. the front rim.
+    const cx=p.x+forward*c+left*s,cz=p.y+forward*s-left*c;
+    const x=cx+radius*(dx*c+dl*s),z=cz+radius*(dx*s-dl*c),y=p.z+height;
     // The opening and tables reserve opposite sides for their text.
-    const vx=p.x-x,vz=p.y-z,len=Math.hypot(vx,vz)||1;
+    const vx=cx-x,vz=cz-z,len=Math.hypot(vx,vz)||1;
     const shift=touch&&!ending&&camera.aspect<1?0:radius*offset;
-    const aim=[p.x+vz/len*shift,p.z+.55,p.y-vx/len*shift];
+    const aim=[cx+vz/len*shift,p.z+aimY,cz-vx/len*shift];
     if(!blend)blend={from:camera.position.clone(),aim:aim.slice(),t:0};
     blend.t+=dt;
     // Cut to a car-relative pose at the line. Blending from a fixed point

@@ -32,6 +32,7 @@ export const paintHex=paint=>parseInt(paint.hex.slice(1),16);
 // Rim finishes BMW offers on its light-alloy wheels.
 export const Z4_WHEELS=[
  {id:'ferric-grey',name:'Ferric Grey',rgb:[.16,.15,.14],metal:.55,rough:.4,hex:'#6f6c68'},
+ {id:'bicolour',name:'Bicolour',rgb:[.009,.011,.015],metal:.35,rough:.22,hex:'#191b20'},
  {id:'jet-black',name:'Jet Black',rgb:[.012,.013,.016],metal:.35,rough:.22,hex:'#16171a'},
  {id:'orbit-grey',name:'Orbit Grey',rgb:[.09,.095,.1],metal:.6,rough:.32,hex:'#4a4d51'},
  {id:'reflex-silver',name:'Reflex Silver',rgb:[.6,.61,.63],metal:.85,rough:.28,hex:'#c9cbcd'},
@@ -50,14 +51,11 @@ export const Z4_CALIPERS=[
 // as far apart as the palette allows, in the order slots are handed out.
 export const ROOM_PAINTS=['san-francisco-red','portimao-blue','alpine-white','frozen-deep-green','thundernight','glacier-silver','black-sapphire','misano-blue']
  .map(id=>Z4_PAINTS.find(p=>p.id===id).hex);
-// Wheel designs. Each is keyed by id with a name, the rim finishes it comes in
-// (ids from Z4_WHEELS) and a mesh hook. `mesh: null` is the model's own wheel
-// (Generated/car.glb). A modelled design sets `mesh(wheel)` to a function
-// that returns an Object3D for one hub node (Wheel_FL, FR, RL, RR, glTF axes:
-// x forward, y up, z right, hub at the origin); Tools/car-look.js hangs it on
-// that node in place of the model's own parts and paints its Z4_FerricGrey /
-// Z4_FerricFold materials with the chosen finish. The Wheels lane adds the
-// real G29 designs here.
+// G29 wheel castings. Keep the stock id and the Garage's earned custom
+// finishes on the original car. The other castings use factory pairings.
 export const Z4_WHEEL_DESIGNS=[
- {id:'standard',name:'Standard',finishes:Z4_WHEELS.map(w=>w.id),mesh:null},
+ {id:'standard',name:'19″ 800 M Double-spoke',finishes:['ferric-grey','cerium-grey','jet-black','orbit-grey','reflex-silver','gold-bronze']},
+ {id:'772',name:'19″ 772 V-spoke',finishes:['ferric-grey']},
+ {id:'798m',name:'18″ 798 M Double-spoke',finishes:['ferric-grey','orbit-grey']},
+ {id:'799m',name:'19″ 799 M Double-spoke',finishes:['bicolour','jet-black']},
 ];

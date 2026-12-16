@@ -210,13 +210,17 @@ function batchMirrorGhost(scene){
  const ghost=scene.children.find(o=>o.isGroup&&o.children.some(c=>c.name==='Body')&&
   o.children.some(c=>c.name==='Wheel_FL'));
  if(!ghost)return;
- const parts=ghost.children.slice(),meshes=[];
+ const parts=ghost.children.slice(),meshes=[],rims=[];
+ // One low wheel batch per corner. Reserve enough for every casting so
+ // a later Garage choice can replace just those four ranges.
+ const capacity=3100*3;
+ const wheel=o=>o.parent.name.startsWith('Wheel_');
  let vertices=0,indices=0;
  ghost.traverse(o=>{
   if(!o.isMesh)return;
   meshes.push(o);
-  vertices+=o.geometry.attributes.position.count;
-  indices+=o.geometry.index?.count??0;
+  vertices+=wheel(o)?capacity:o.geometry.attributes.position.count;
+  indices+=wheel(o)?capacity:o.geometry.index?.count??0;
  });
  const material=meshes[0]?.material;
  if(!material?.isMeshBasicMaterial||!material.transparent||material.map||material.vertexColors||
@@ -229,7 +233,9 @@ function batchMirrorGhost(scene){
   const g=new T.BufferGeometry();
   g.setAttribute('position',mesh.geometry.attributes.position);
   g.setIndex(mesh.geometry.index);
-  const id=batch.addInstance(batch.addGeometry(g));
+  const room=wheel(mesh)?capacity:undefined;
+  const slot=batch.addGeometry(g,room,room),id=batch.addInstance(slot);
+  if(room)rims.push({mesh,slot,id,geometry:mesh.geometry});
   batch.setMatrixAt(id,local.multiplyMatrices(inverse,mesh.matrixWorld));
  }
  batch.visible=false;
@@ -239,6 +245,15 @@ function batchMirrorGhost(scene){
  scene.onBeforeRender=function(r,s,camera,target){
   before.call(this,r,s,camera,target);
   if(target&&!target.isWebGLCubeRenderTarget&&ghost.visible&&parts.every(p=>p.visible)){
+   inverse.copy(ghost.matrixWorld).invert();
+   for(const rim of rims){
+    const {mesh,slot,id}=rim;
+    if(mesh.geometry!==rim.geometry){
+     rim.geometry=mesh.geometry;
+     batch.setGeometryAt(slot,mesh.geometry);
+    }
+    batch.setMatrixAt(id,local.multiplyMatrices(inverse,mesh.matrixWorld));
+   }
    for(const p of parts)p.visible=false;
    batch.visible=swapped=true;
   }

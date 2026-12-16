@@ -1,7 +1,7 @@
 // Three browsers in one room against a local Worker: two choose the same
 // paint, one another. Every client must show the same three distinct cars:
-// the first Aegean driver keeps Aegean, the second drives the host's room
-// paint (keeping gold rims), the third keeps Crimson.
+// one of the two blue cars takes the room paint. Their three sets of rims
+// must still be independently identifiable on all clients.
 // Usage: node Tests/garage-rooms.mjs http://127.0.0.1:<port>  (see Tests/with-worker.mjs)
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
@@ -20,11 +20,13 @@ async function load(url,look){
 }
 // Body paint colours this page draws: its own car, and each rival copy's.
 const cars=p=>p.evaluate(()=>{
- const out={rivals:[]};
+ const out={rivals:[],wheels:[]};
  for(const o of window.__debug.scene.children){
   const body=o.getObjectByName?.('Body');if(!body)continue;
   let paint=null;body.traverse(m=>{if(m.isMesh&&(m.material.name==='Z4_CarbonBlack'||m.material.type==='MeshStandardMaterial'&&!m.material.name))paint??=m.material;});
   if(!paint)continue;
+  const hub=o.getObjectByName('Wheel_FL');
+  out.wheels.push(hub.children[0].geometry.name.split('/').slice(0,2).join('/'));
   if(o.getObjectByName('Steering'))out.own='#'+paint.color.getHexString();else if(o.visible!==false)out.rivals.push('#'+paint.color.getHexString());
  }
  out.rivals.sort();return out;});
@@ -39,7 +41,7 @@ try{
  await host.waitForSelector('#peer-copy:enabled');
  const code=await host.textContent('#peer-key');
  const guests=[];
- for(const [name,look] of [['Niki',{paint:'misano-blue',wheels:'gold-bronze'}],['Georgie',{paint:'san-francisco-red',calipers:'gold'}]]){
+ for(const [name,look] of [['Niki',{paint:'misano-blue',design:'799m',wheels:'jet-black'}],['Georgie',{paint:'san-francisco-red',design:'798m',wheels:'orbit-grey',calipers:'gold'}]]){
   const g=await load(base+'/play?room='+code+'#norender&debug',look);
   await g.fill('#peer-name',name);
   await g.click('#peer-join');
@@ -66,6 +68,7 @@ try{
  assert.equal(seen[1].own,niki,'Niki\'s own car shows the room paint too');
  for(let i=0;i<3;i++){
   const all=[seen[i].own,...seen[i].rivals].sort();
+  assert.deepEqual(seen[i].wheels.sort(),['798m/orbit-grey','799m/jet-black','standard/ferric-grey']);
   assert.equal(all.length,3,'each client draws three cars');
   assert.deepEqual(all,[seen[0].own,...seen[0].rivals].sort(),'same cars on every client');
  }

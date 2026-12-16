@@ -169,7 +169,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       for(const [mesh,mat] of meshes)mesh.material=on?(Array.isArray(mat)?mat.map(()=>ghost):ghost):mat;
     };
     const made=style&&entry.look?style.dress(car,entry.look):[];
-    return {car,paint,fade,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
+    const wheels=car.children.filter(o=>o.name.startsWith('Wheel_'));
+    return {car,paint,fade,wheels,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
   }
   function clean(){
     // No race, no horns: a horn held when the race ended or the driver left stops now.
@@ -323,6 +324,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       if(car.visible){
         car.position.set(b.x,b.z+.012,b.y);
         car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');
+        // Station already travels with every pose, including during a tow.
+        for(const hub of entry.wheels)hub.rotation.z=-b.s/.335;
       }
       const gap=Math.round(b.s-p.s);
       if(Math.abs(gap)<nearest){

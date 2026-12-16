@@ -1,11 +1,11 @@
 import {BufferAttribute} from 'three';
 
-// Keep the original vertices, paint, wheel transforms and dent attributes.
+// Keep the body vertices, paint and dent attributes. Wheels have authored LODs.
 // Only the triangle list changes. Generate each lighter list once, on demand.
 export function carDetail(car,quality){
  const parts=new Map();
  car.traverse(o=>{
-  if(!o.isMesh||!/^(Body_|Interior_|Wheel_.* finishes$)/.test(o.name))return;
+  if(!o.isMesh||!/^(Body_|Interior_)/.test(o.name))return;
   const g=o.geometry,p=g.attributes.position,n=g.attributes.normal;
   if(g.index?.count>=3000&&p.array instanceof Float32Array&&n?.array instanceof Float32Array&&
      !p.isInterleavedBufferAttribute&&!n.isInterleavedBufferAttribute&&!g.groups.length)

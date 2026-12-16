@@ -2,7 +2,7 @@
 // number plate, applied to the real car (Generated/car.glb) and to rival
 // copies in a room. Garage lane.
 //
-// Cost: the paint, finish, wheel and tint choices only change material
+// Cost: the paint, finish and tint choices only change material
 // values on materials the car already draws with. Every finish keeps a
 // clearcoat, so no choice compiles a new program. The calipers are vertex
 // colours on the body's existing blue part (no extra draw). A custom plate is
@@ -24,8 +24,17 @@ export const FINISHES=[
  {id:'matte',name:'Frozen'},
 ];
 const FINISH_OF={solid:'solid',metallic:'metallic',frozen:'matte'};
-// Rim colours (the spokes; the polished lip stays). Linear values.
+// The Wheels strip shows one chip per casting and finish, free choices first.
 export const WHEELS=Z4_WHEELS.map(w=>({...w,color:rgb(...w.rgb),swatch:w.hex}));
+export const WHEEL_OPTIONS=Z4_WHEEL_DESIGNS.flatMap(({id:design,name,finishes})=>
+ finishes.map((id,index)=>{
+  const finish=WHEELS.find(w=>w.id===id);
+  const custom=design==='standard'&&id!=='cerium-grey';
+  const detail=id==='bicolour'?'Jet Black Bicolour':finish.name;
+  const label=custom?'19″ 800 M · '+(index?'Custom '+detail:'Original'):name+' · '+detail;
+  return {...finish,design,name:label,order:index};
+ })).sort((a,b)=>a.order-b.order);
+const option=look=>WHEEL_OPTIONS.find(w=>w.design===look.design&&w.id===look.wheels);
 export const CALIPERS=Z4_CALIPERS.map(c=>({...c,color:rgb(...c.rgb),swatch:c.hex}));
 // Windscreen tint from outside. The driver's own view is unchanged (play.js
 // draws the glass at the same opacity from the seat whatever the tint).
@@ -79,7 +88,9 @@ export function cleanLook(look,rude){
  if(!look||typeof look!=='object')return out;
  for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===look[key]))out[key]=look[key];
  if(LIVERIES.some(x=>x.id===look.livery))out.livery=look.livery;
- if(Z4_WHEEL_DESIGNS.some(x=>x.id===look.design))out.design=look.design;
+ const design=Z4_WHEEL_DESIGNS.find(x=>x.id===look.design)??Z4_WHEEL_DESIGNS[0];
+ out.design=design.id;
+ if(!design.finishes.includes(out.wheels))out.wheels=design.finishes[0];
  for(const key of ['stripe','pin'])if(PAINTS.some(x=>x.id===look[key]))out[key]=look[key];
  out.plate=plateText(look.plate??'',rude)??'';
  // A BMW paint comes in its own finish.
@@ -254,17 +265,15 @@ export function caliperMask(geometry){
 // Returns {look, apply(look), dress(copy, look), wheels(handle)}.
 export function carLook(shell,{windscreen}={}){
  const body=shell.getObjectByName('Body');
- const paint=new Set(),rims=new Set(),stripes=liveryUniforms();
+ const paint=new Set(),stripes=liveryUniforms();
  shell.parent.traverse(o=>{
   if(!o.isMesh)return;
   for(const m of [o.material].flat()){
    if(m?.name==='Z4_CarbonBlack')paint.add(m);
-   if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold')rims.add(m);
   }
  });
  // After Tools/lamps.js set the paint's shader hook; damage and the title chain after this.
  for(const m of paint)liveryShader(m,stripes);
- const rimBase=new Map([...rims].map(m=>[m,{color:m.color.clone(),metal:m.metalness,rough:m.roughness}]));
  // Calipers: the body's own blue mesh gets its own material with vertex colours.
  let calipers=null;
  body.traverse(o=>{
@@ -280,24 +289,9 @@ export function carLook(shell,{windscreen}={}){
  });
  const plate=plateMesh();
  shell.add(plate);
- // Wheel designs (Tools/z4-paints.js Z4_WHEEL_DESIGNS): the model's own parts,
- // or a modelled design's mesh hung on each hub node, built once per design.
- const car=shell.parent?.parent??shell;
- const hubs=['FL','FR','RL','RR'].map(n=>car.getObjectByName('Wheel_'+n)).filter(Boolean);
- const own=new Map(hubs.map(h=>[h,[...h.children]])),built=new Map();
- function design(id){
-  const d=Z4_WHEEL_DESIGNS.find(x=>x.id===id)??Z4_WHEEL_DESIGNS[0];
-  for(const h of hubs){
-   for(const [key,obj] of built)if(key.startsWith(h.uuid))obj.visible=key===h.uuid+d.id;
-   if(!d.mesh){for(const c of own.get(h))if('garageWas' in c.userData){c.visible=c.userData.garageWas;delete c.userData.garageWas;}continue;}
-   const key=h.uuid+d.id;
-   if(!built.has(key)){const m=d.mesh(h);if(!m)continue;m.traverse(o=>{if(o.isMesh)for(const x of [o.material].flat())if(x?.name==='Z4_FerricGrey'||x?.name==='Z4_FerricFold')rims.add(x);});h.add(m);built.set(key,m);}
-   for(const c of own.get(h)){if(!('garageWas' in c.userData))c.userData.garageWas=c.visible;c.visible=false;}
-  }
- }
  let wheelBatch=null;
  const exterior={opacity:windscreen?.opacity??.32};
- const state={look:{...DEFAULT_LOOK},design:'standard'};
+ const state={look:{...DEFAULT_LOOK}};
 
  function paintCalipers(attribute,mask,blue,look){
   const c=find('calipers',look.calipers).color;
@@ -308,14 +302,7 @@ export function carLook(shell,{windscreen}={}){
   look=cleanLook(look);
   state.look=look;
   for(const m of paint)setPaint(m,look);
-  const w=find('wheels',look.wheels);
-  for(const m of rims){
-   const base=rimBase.get(m),fold=m.name==='Z4_FerricFold';
-   if(w.id==='ferric-grey'){m.color.copy(base.color);m.metalness=base.metal;m.roughness=base.rough;}
-   // The folded spoke edge catches more light than the face.
-   else{m.color.copy(w.color).multiplyScalar(fold?1.35:1);m.metalness=w.metal;m.roughness=w.rough;}
-  }
-  wheelBatch?.refresh();
+  wheelBatch?.refresh(option(look));
   // Damage (Tools/damage.js) gives the body its own geometry: read it now.
   if(calipers)paintCalipers(calipers.mesh.geometry.attributes.color,calipers.mask,calipers.blue,look);
   if(windscreen){
@@ -325,29 +312,21 @@ export function carLook(shell,{windscreen}={}){
   }
   plate.userData.set(look.plate);
   setLivery(stripes,look);
-  if(look.design!==state.design){state.design=look.design;design(look.design);}
   return look;
  }
  // A rival's copy (Tools/rooms.js; its body paint is made there): its own
  // rim colour and caliper colours. Returns what to dispose with the copy.
  function dress(copy,look){
   look=cleanLook(look);
-  const w=find('wheels',look.wheels),own=new Map(),made=[];
+  const made=[];
   copy.traverse(o=>{
    if(!o.isMesh)return;
-   const m=o.material;
-   if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold'){
-    if(!own.has(m)){
-     const c=m.clone();made.push(c);own.set(m,c);
-     if(w.id!=='ferric-grey'){c.color.copy(w.color).multiplyScalar(m.name==='Z4_FerricFold'?1.35:1);c.metalness=w.metal;c.roughness=w.rough;}
-    }
-    o.material=own.get(m);
-   }
    if(calipers&&(o.geometry===calipers.source||o.userData.garageCalipers)){
     if(!o.userData.garageCalipers){o.geometry=o.geometry.clone();o.userData.garageCalipers=true;made.push(o.geometry);}
     paintCalipers(o.geometry.attributes.color,calipers.mask,calipers.blue,look);
    }
   });
+  if(wheelBatch?.dress)made.push(wheelBatch.dress(copy,option(look)));
   return made;
  }
  // In a room the player's own car may have to drive the room paint instead.
@@ -357,8 +336,8 @@ export function carLook(shell,{windscreen}={}){
  }
  return {get look(){return state.look;},apply,dress,room,plate,
   get exteriorOpacity(){return exterior.opacity;},
-  // The batched wheels on Low and Potato (Tools/wheel-batch.js) re-read their colours.
-  set wheels(handle){wheelBatch=handle;handle?.refresh();}};
+  // Install after the pristine room and ghost copies have been made.
+  set wheels(handle){wheelBatch=handle;handle?.refresh(option(state.look));}};
 }
 
 // ---- Rooms (Tools/rooms.js, Tools/peer-room.js) -------------------------------

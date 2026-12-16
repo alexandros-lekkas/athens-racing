@@ -162,7 +162,8 @@ console.log('PASS door frustum trimming, crossed lens, damage invalidation and m
   const ghost=new T.Group(),material=new T.MeshBasicMaterial({transparent:true,opacity:.2,depthWrite:false});
   scene.add(ghost);
   const parts=['Body','Wheel_FL'].map((name,i)=>{
-    const part=new T.Mesh(new T.BoxGeometry(),material);
+    const mesh=new T.Mesh(new T.BoxGeometry(),material);
+    const part=i?new T.Group().add(mesh):mesh;
     part.name=name;part.position.x=i;
     ghost.add(part);
     return part;
@@ -173,6 +174,14 @@ console.log('PASS door frustum trimming, crossed lens, damage invalidation and m
   assert.equal(batch.getMatrixAt(1,new T.Matrix4()).elements[12],1);
   assert.equal(batch.material.opacity,.2);
   assert.equal(batch.material.depthWrite,false);
+  const rim=parts[1].children[0];
+  rim.geometry=new T.CylinderGeometry(1,1,.5,32);
+  parts[1].rotation.z=.5;ghost.updateMatrixWorld();
+  const mirror=new T.WebGLRenderTarget(384,96);
+  scene.onBeforeRender(renderer,scene,camera,mirror);
+  scene.onAfterRender(renderer,scene,camera);
+  assert.equal(batch.getGeometryRangeAt(1,{}).count,rim.geometry.index.count);
+  assert.ok(Math.abs(batch.getMatrixAt(1,new T.Matrix4()).elements[1]-Math.sin(.5))<1e-6);
   for(const target of [null,new T.WebGLCubeRenderTarget(16)]){
     scene.onBeforeRender(renderer,scene,camera,target);
     assert.ok(!batch.visible&&parts.every(p=>p.visible));
