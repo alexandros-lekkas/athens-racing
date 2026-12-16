@@ -68,7 +68,10 @@ try{
   await p.goto(base+'/play#debug&norender');
   await trial('countdown');
   await p.keyboard.press('Escape');await trial('paused');
-  await p.click('#trial-quit');await trial('menu');
+  // Menu from the pause asks before throwing the run away.
+  await p.click('#trial-quit');
+  if(await p.evaluate(()=>document.body.dataset.view==='confirm'))await p.click('#trial-erase');
+  await trial('menu');
   await p.waitForSelector('#trial-board-open:not([hidden])');
   await p.click('#trial-board-open');
   const race=p.locator('#trial-board-list .race');
