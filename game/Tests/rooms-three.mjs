@@ -120,7 +120,8 @@ try{
   // Results: C reports a time after a 300 m teleport, B retires.
   await C.evaluate(()=>window.__debug.game.rooms.finish(400.25));
   await B.evaluate(()=>window.__debug.game.rooms.room.retire());
-  await B.waitForFunction(()=>window.__debug.game.rooms.room.done,null,{timeout:20000});
+  // The crashed host keeps its seat for AWAY_MS (30 s) from the takeover before it counts as DNF.
+  await B.waitForFunction(()=>window.__debug.game.rooms.room.done,null,{timeout:45000});
   const done=await room(B);
   const georgie=done.players.find(p=>p.name==='Georgie');
   log('results',JSON.stringify(done.players.map(p=>[p.name,p.time,p.retired,p.flag,p.away])));
