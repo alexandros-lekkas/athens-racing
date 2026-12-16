@@ -75,6 +75,14 @@ try{
   await touch('Start',{...await point(button('handbrake')),id:3});const hand=await pad();await touch('End');
   assert(hand.handbrake&&hand.active,'handbrake held');
   assert.equal((await pad()).handbrake,false);
+  // The viewport changes under a held gas pedal (browser bars, rotation): the finger stays down
+  // and keeps working against the new layout.
+  await touch('Start',{...gas,id:1});await size(844,340);
+  const held=(await pad()).throttle;
+  await touch('Move',{...await point(button('ArrowUp')),id:1});const moved=(await pad()).throttle;
+  await touch('End');await size(844,390);
+  console.log('gas through a resize',held,moved);
+  assert(moved>0,'a held pedal survives a resize');
   // Gas and brake read apart at a glance: a red foot on the brake, opaque level fills.
   const look=await page.evaluate(()=>{const st=s=>getComputedStyle(document.querySelector(s));
    return {foot:st('#touch-drive .brake').boxShadow,gas:st('#touch-drive .gas .lvl').backgroundImage,brake:st('#touch-drive .brake .lvl').backgroundImage};});

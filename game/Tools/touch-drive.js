@@ -234,6 +234,7 @@ export function touchDrive(driver,trial){
 
   // Pedal under a finger: the nearer column, by height; a finger that slides away lets go.
   function pedalFinger(f,x,y){
+    f.x=x;f.y=y;
     f.which=pedalAt(x,y,pedalAbs,.3*u);
     const b=f.which&&pedalAbs[f.which];
     f.level=b?pedalLevel(y,b.y,b.y+b.h):0;
@@ -282,7 +283,7 @@ export function touchDrive(driver,trial){
     let f;
     if(c==='steer'){
       if(mode()==='wheel'){
-        const S=boxes.steer;f={kind:'wheel',cx:S.x+S.w/2,cy:S.y+S.h/2,acc:0};
+        const S=boxes.steer;f={kind:'wheel',cx:S.x+S.w/2,cy:S.y+S.h/2,acc:0,x,y};
         f.last=angleAt(x,y,f.cx,f.cy);
       }else f={kind:'slider',x0:x,y0:y,x,moved:true};
     }else if(c==='ArrowUp'||c==='ArrowDown'){f={kind:'pedal'};pedalFinger(f,x,y);}
@@ -298,6 +299,7 @@ export function touchDrive(driver,trial){
     const x=e.clientX,y=e.clientY;
     if(f.kind==='slider')f.x=x;
     else if(f.kind==='wheel'){
+      f.x=x;f.y=y;
       // Near the hub the angle is meaningless; hold it there.
       if(Math.hypot(x-f.cx,y-f.cy)>.18*rim){const a=angleAt(x,y,f.cx,f.cy);f.acc=clamp(f.acc+wrap180(a-f.last),-130,130);f.last=a;}
     }else if(f.kind==='pedal')pedalFinger(f,x,y);
@@ -317,7 +319,18 @@ export function touchDrive(driver,trial){
   for(const event of ['blur','pagehide'])addEventListener(event,clear);
   document.addEventListener('visibilitychange',clear);
   let resizing=0;
-  addEventListener('resize',()=>{clear();cancelAnimationFrame(resizing);resizing=requestAnimationFrame(layout);});
+  // A viewport change (rotation, browser bars) keeps the fingers still down: the layout is rebuilt
+  // and each pedal and wheel finger is read again against it. A finger the browser drops gets
+  // pointercancel, which lets go as usual.
+  function refit(){
+    for(const f of fingers.values()){
+      if(f.kind==='pedal')pedalFinger(f,f.x,f.y);
+      else if(f.kind==='wheel'){const S=boxes.steer;f.cx=S.x+S.w/2;f.cy=S.y+S.h/2;f.last=angleAt(f.x,f.y,f.cx,f.cy);}
+      else if(f.kind==='slider')f.moved=true;
+    }
+    update();
+  }
+  addEventListener('resize',()=>{cancelAnimationFrame(resizing);resizing=requestAnimationFrame(()=>{layout();refit();});});
   new MutationObserver(()=>{if(!['running','countdown'].includes(document.body.dataset.trial))clear();})
     .observe(document.body,{attributes:true,attributeFilter:['data-trial']});
   groups.utility.addEventListener('click',e=>{
