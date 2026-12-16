@@ -224,6 +224,9 @@ const blocks=[],models=[];
 const tyre=fs.readFileSync('Generated/tyre.rgba.gz');
 blocks.push(`<script type="application/octet-stream" id="tyre">${tyre.toString('base64')}</script>`);
 console.log('Tyre atlas:',tyre.length,'bytes gzipped');
+const carWorker=(await esbuild.build({entryPoints:['Tools/car-detail-worker.js'],bundle:true,write:false,minify:true,nodePaths:[depsDir]})).outputFiles[0].text;
+if(/<\/script/i.test(carWorker))throw new Error('car worker source contains </script');
+blocks.push(`<script type="text/plain" id="car-detail-worker">${carWorker}</script>`);
 for(const [i,file] of inputs.entries()){
  const raw=fs.statSync(file).size;
  const {bytes,note}=await compress(file,i===0?'road':'car');

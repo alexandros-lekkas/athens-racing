@@ -1,5 +1,6 @@
 // Exercise tier selection and live render budgets without a WebGL context.
 import assert from 'node:assert/strict';
+import {Worker} from 'node:worker_threads';
 import * as T from 'three';
 import {carDetail} from '../Tools/car-detail.js';
 import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
@@ -85,7 +86,23 @@ assert.equal(startupAntialias(),false);
 const detail=new T.Mesh(new T.SphereGeometry(1,96,64));
 detail.name='Interior_6';
 const full=detail.geometry.index;
+// Run the real browser worker entry against Node's message port.
+document.getElementById=()=>({textContent:''});
+globalThis.Worker=class extends Worker{
+ constructor(){
+  super(new URL('data:text/javascript,'+encodeURIComponent(`
+   import {parentPort} from 'node:worker_threads';
+   globalThis.self={postMessage:(data,transfer)=>parentPort.postMessage(data,transfer)};
+   await import('${new URL('../Tools/car-detail-worker.js',import.meta.url)}');
+   parentPort.on('message',data=>self.onmessage({data}));
+  `)));
+  this.on('message',data=>this.onmessage({data}));
+  this.on('error',e=>this.onerror(e));
+ }
+};
 await carDetail(detail,potato);
+delete globalThis.Worker;
+delete document.getElementById;
 const reduced=detail.geometry.index;
 assert.ok(reduced.count>0&&reduced.count<full.count/2);
 potato.set('high',{save:false});

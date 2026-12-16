@@ -11,24 +11,34 @@ export function carDetail(car,quality){
      !p.isInterleavedBufferAttribute&&!n.isInterleavedBufferAttribute&&!g.groups.length)
    parts.set(g,{full:g.index});
  });
- let started=false;
+ let preparing,ready=false;
+ async function simplify(){
+  if(!parts.size)return;
+  const code=document.getElementById('car-detail-worker').textContent;
+  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  let worker;
+  try{
+   worker=new Worker(url);
+   for(const [g,part] of parts){
+    // Copy one part per task. The originals are still bound by the renderer.
+    const {position,normal}=g.attributes;
+    const index=await new Promise((resolve,reject)=>{
+     worker.onmessage=({data})=>data.error?reject(new Error(data.error)):resolve(data.low);
+     worker.onerror=e=>reject(new Error(e.message));
+     worker.postMessage({index:part.full.array,position:position.array,normal:normal.array});
+    });
+    if(!index)break;
+    part.low=new BufferAttribute(index,1);
+   }
+  }finally{worker?.terminate();URL.revokeObjectURL(url);}
+ }
  async function apply(){
+  if(quality.tier==='potato'&&!ready)await (preparing??=simplify().catch(e=>{
+   // An unavailable simplifier leaves the original car drivable.
+   console.warn('Car detail:',e);
+  }).finally(()=>{ready=true;}));
   const light=quality.tier==='potato';
   for(const [g,part] of parts)g.setIndex(light&&part.low?part.low:part.full);
-  if(!light||started)return;
-  started=true;
-  const {MeshoptSimplifier:reduce}=await import('meshoptimizer/simplifier');
-  if(!reduce.supported)return;
-  await reduce.ready;
-  for(const [g,part] of parts){
-   const {position,normal}=g.attributes;
-   const [index]=reduce.simplifyWithAttributes(part.full.array,position.array,3,normal.array,3,
-    [.008,.008,.008],null,3*Math.floor(part.full.count/15),.006,['Permissive','Prune']);
-   part.low=new BufferAttribute(index,1);
-   if(quality.tier==='potato')g.setIndex(part.low);
-   // Yield between large parts when changing tiers from the pause screen.
-   if(part.full.count>30000)await new Promise(resolve=>setTimeout(resolve,0));
-  }
  }
  quality.onChange(apply);
  return apply();
