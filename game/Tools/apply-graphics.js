@@ -39,7 +39,7 @@ export function graphicsChanges({quality,trial,renderer,warm,probe,capture,draw}
   };
   try{
    const steps=compile?warm.presetSteps(probe):[];
-   total+=steps.length;
+   total+=steps.length+(compile?1:0);
    progress();
    await frame();
    await Promise.race([configure(frame),interrupted]);
@@ -54,19 +54,27 @@ export function graphicsChanges({quality,trial,renderer,warm,probe,capture,draw}
     check();
     done++;progress();
    }
-   if(compile)prepared.add(variant);
    for(let face=0;face<6;face++){
     await frame();
     capture(face);
+    done++;progress();
+   }
+   if(compile){
+    await warm.presetView(frame);
+    check();
+    prepared.add(variant);
     done++;progress();
    }
    await frame();
    draw();
    done++;progress();
    check();
-   // getError can drain the command queue. Never ask while a batch of
-   // shader links is in flight. The guard continues checking after draw.
-   if(gl.getError()===gl.OUT_OF_MEMORY)throw new Error('ran out of graphics memory');
+   // The guard checks the next three frames for a player change. Keep
+   // that synchronous query out of the first draw's task. Auto has no
+   // guard note, so check once on the next frame for an automatic drop.
+   // Restore the menu outside the display draw and its canvas resize.
+   if(!chosen||!box.hidden)await frame();
+   if(!chosen&&gl.getError()===gl.OUT_OF_MEMORY)throw new Error('ran out of graphics memory');
   }catch(e){
    if(active===job&&quality.tier===to){
     if(!chosen)quality.apply(from);

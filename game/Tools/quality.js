@@ -932,7 +932,10 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
  const before=scene.onBeforeRender;
  let suspended=false;
  scene.onBeforeRender=function(r,s,camera,target){
-  if(suspended)return before.call(this,r,s,camera,target);
+  if(!suspended)select(camera,target);
+  before.call(this,r,s,camera,target);
+ };
+ function select(camera,target){
   const offscreen=!!target;
   const limit=!target?limits.main:target.isWebGLCubeRenderTarget?limits.probe:limits.mirror;
   for(let i=0;i<cabin.length;i++)cabin[i].visible=!offscreen;
@@ -994,8 +997,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
     if(ddx*ddx+ddz*ddz>reach*reach)k.mesh.visible=false;
    }
   }
-  before.call(this,r,s,camera,target);
- };
+ }
  // mirrors.js temporarily substitutes merged horizon geometry during
  // target discovery. The road is hidden then, so Three never uploads it.
  // Observe it before guardGlass restores the original strip after the pass.
@@ -1121,7 +1123,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   this.needsUpdate=false;
  };
  return {
-  items,towns,floras,props,nets,cover,glow,canReuseIndex,
+  items,towns,floras,props,nets,cover,glow,canReuseIndex,select,
   // play.js passes the player car as the mover. daylight.capture
   // hides it in every cube face, but door mirrors can see its body.
   probeHidden:movers,
@@ -1966,6 +1968,41 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
     });
    }
    return steps;
+  },
+  // compileAsync links shaders but does not bind their vertex layouts.
+  // Cube faces miss the car and use linear-output programs for scenery.
+  // Prepare only the display bindings in the paused camera's frustum.
+  async presetView(frame){
+   const sample=new T.Scene(),meshes=[];
+   sample.matrixWorldAutoUpdate=false;
+   sample.environment=scene.environment;
+   sample.environmentIntensity=scene.environmentIntensity;
+   sample.fog=scene.fog;
+   await frame();
+   world.select(camera,null);
+   const frustum=new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   scene.traverseVisible(o=>{
+    if(o.isLight)sample.children.push(o);
+    if(o.isMesh&&o.layers.test(camera.layers)&&(!o.frustumCulled||frustum.intersectsObject(o)))meshes.push(o);
+   });
+   const lights=sample.children.length;
+   // The same r170 display-target path as finite.js. A normal offscreen
+   // target would prepare mirror programs and touch the wrong bindings.
+   const pixel=new T.WebGLRenderTarget(1,1,{colorSpace:renderer.outputColorSpace});
+   pixel.isXRRenderTarget=true;
+   try{
+    for(let i=0;i<meshes.length;i+=16){
+     await frame();
+     sample.children.length=lights;
+     sample.children.push(...meshes.slice(i,i+16));
+     const shadow=renderer.shadowMap,needs=shadow.needsUpdate;
+     const previous=renderer.getRenderTarget();
+     shadow.needsUpdate=false;
+     try{renderer.setRenderTarget(pixel);renderer.render(sample,camera);}
+     finally{renderer.setRenderTarget(previous);shadow.needsUpdate=needs;}
+    }
+   }finally{pixel.dispose();}
   },
   // Programs created on demand (not by the warmer) since `from` (a count).
   strangers(from=0){return (info.programs??[]).slice(from).filter(p=>!mine.has(p.id)).map(p=>p.name||p.cacheKey.slice(0,60));},
