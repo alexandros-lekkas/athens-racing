@@ -1,6 +1,7 @@
 import {capStartTier} from './device-class.js';
 import * as T from 'three';
 import {PROP_BANDS} from './props.js';
+import {recoverChange,guardChanges,failedTiers,show} from './change-guard.js';
 
 // Per-pass renderer accounting and the #stats overlay.
 // Passes are told apart by their render target: none is the main view,
@@ -428,6 +429,11 @@ function guessFromGpu(gpu,software,dpr){
 // megapixels: 1920×1080 is 2.07.
 export const RESOLUTIONS=['auto','360','480','540','720','900','1080','1440','native'];
 export const AUTO_PIXELS=2.1;
+// Any Resolution, Native included: at most about 1440p of a 16:9 screen's
+// worth of pixels (a 4x multisampled canvas is ~44 bytes a pixel, ~185 MB
+// here; a 16-inch Retina panel at native would be 7.7 MP, ~340 MB), and
+// never past what the GPU can bind as one buffer.
+export const MAX_PIXELS=4.2;
 function storedResolution(){
  try{const r=JSON.parse(localStorage.getItem(SETTINGS)??'null')?.resolution;return RESOLUTIONS.includes(String(r))?String(r):'auto';}catch{return 'auto';}
 }
@@ -456,7 +462,12 @@ export function startupAntialias(){
 export function qualityControl(renderer,software){
  const gpu=gpuName(renderer);
  const hash=tierName(new URLSearchParams(location.hash.slice(1)).get('quality'));
- const [guess,why]=guessTier(gpu,software);
+ // A change the page died in is undone before anything is read (Tools/change-guard.js).
+ const recovered=recoverChange();
+ let [guess,why]=guessTier(gpu,software);
+ // Auto never starts on a tier that failed on this browser.
+ const failed=failedTiers();
+ while(failed.includes(guess)&&AUTO.indexOf(guess)>0){guess=AUTO[AUTO.indexOf(guess)-1];why='a higher tier failed here before';}
  const [saved,source]=storedChoice();
  const preview=location.pathname==='/play/embed',phone=isPhone(globalThis.navigator);
  let tier=NAMES.includes(hash)?hash:saved??guess;
@@ -466,6 +477,8 @@ export function qualityControl(renderer,software){
  let world=null,resolution=storedResolution();
  if(RESOLUTIONS.includes(new URLSearchParams(location.hash.slice(1)).get('resolution')))resolution=new URLSearchParams(location.hash.slice(1)).get('resolution');
  const listeners=[];
+ // The largest renderbuffer and viewport the GPU takes (Infinity when unknown).
+ const maxBuffer=(()=>{try{const gl=renderer.getContext(),v=gl.getParameter(gl.MAX_VIEWPORT_DIMS),n=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),v?.[0]??Infinity,v?.[1]??Infinity);return n>0?n:Infinity;}catch{return Infinity;}})();
  // Warm-up: skip the first frames, then time one second. A median above
  // 22 ms drops one tier, once. Nothing new is compiled by the change.
  const warm=new Float32Array(240);
@@ -519,9 +532,10 @@ export function qualityControl(renderer,software){
    dispatchEvent(new Event('resize'));
   },
   pixelRatio(width,height){
+   const budget=Math.min(Math.sqrt(MAX_PIXELS*1e6/(width*height)),maxBuffer/width,maxBuffer/height);
    if(software&&resolution==='auto')return Math.min(devicePixelRatio,800/width,500/height);
-   if(resolution==='native')return devicePixelRatio;
-   if(resolution!=='auto')return Math.min(devicePixelRatio,Number(resolution)/height);
+   if(resolution==='native')return Math.min(devicePixelRatio,budget);
+   if(resolution!=='auto')return Math.min(devicePixelRatio,Number(resolution)/height,budget);
    const s=TIERS[tier];
    // Bound the long edge too, including portrait and ultrawide previews.
    const cap=tier==='potato'?Math.min(960/Math.max(width,height),540/Math.min(width,height)):control.auto720?Math.min(1280/Math.max(width,height),720/Math.min(width,height)):Infinity;
@@ -589,6 +603,8 @@ export function qualityControl(renderer,software){
  control.onChange(()=>governor.reset());
  document.body.dataset.quality=tier;
  window.quality=control;
+ if(renderer.domElement)control.guard=guardChanges({control,renderer});
+ show(recovered);
  return control;
 }
 
