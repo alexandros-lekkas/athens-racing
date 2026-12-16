@@ -235,12 +235,14 @@ function plateMesh(){
  const mesh=new T.Mesh(g,material);
  mesh.name='Garage plate';mesh.castShadow=false;mesh.receiveShadow=true;
  mesh.userData.mirror=false;
- // Without custom text it draws nothing: an empty draw range, which three skips
- // whatever `visible` says (the per-pass culling in Tools/quality.js sets the
- // cabin's visibility every frame).
+ // Three r170 submits even a zero-count draw. Hide the material too:
+ // the mirror pass resets mesh.visible every frame. Retain the empty
+ // range for copies that substitute their own material, such as ghosts.
+ material.visible=false;
  g.setDrawRange(0,0);
  let shown=null;
  mesh.userData.set=text=>{
+  material.visible=!!text;
   g.setDrawRange(0,text?12:0);
   if(!text||text===shown)return;
   shown=text;drawPlate(canvas.getContext('2d'),text,canvas.width,canvas.height);texture.needsUpdate=true;

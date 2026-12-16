@@ -73,6 +73,10 @@ for(const c of CALIPERS){style.apply({calipers:c.id});assert.ok(Math.abs(caliper
 for(const t of TINTS){style.apply({tint:t.id});assert.equal(style.exteriorOpacity,t.opacity);}
 style.apply({plate:'IKA 2026'});assert.equal(style.plate.geometry.drawRange.count,12);
 style.plate.visible=true;style.apply({plate:''});assert.equal(style.plate.geometry.drawRange.count,0,'no plate draw without custom text, whatever visible says');
+assert.equal(style.plate.material.visible,false,'skip render-list submission for the standard plate');
+style.apply({plate:'IKA 2026'});
+assert.equal(style.plate.material.visible,true,'restore even when the plate texture is already cached');
+assert.equal(style.plate.geometry.drawRange.count,12);
 // A rival copy gets its own calipers and rims, leaving the player's alone.
 style.apply({calipers:'red',design:'799m',wheels:'jet-black'});
 const copy=root.clone(true);
