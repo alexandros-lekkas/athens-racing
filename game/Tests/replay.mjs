@@ -132,6 +132,13 @@ try{
  });
  console.log(`recording: ${cost.us.toFixed(2)} µs a frame on the live car; ${(cost.bytes/1048576).toFixed(2)} MB buffer for ${(cost.frames/20/60).toFixed(1)} min`);
  assert.ok(cost.us<20,'recording under 20 µs a frame');
+ // The camera choice is kept in this browser across a reload.
+ await p.evaluate(()=>window.game.theatre.replay.setCamera('drone'));
+ assert.equal(await p.evaluate(()=>localStorage['vouliagmeni.replay.v1.camera']),'drone');
+ await p.reload();
+ await p.waitForFunction(()=>window.ok(),null,{polling:100});
+ assert.equal(await p.evaluate(()=>window.game.theatre.replay.camera),'drone','camera choice survives a reload');
+ assert.ok(await p.evaluate(()=>window.game.theatre.replay.has('last')),'the last run survives a reload');
  assert.deepEqual(errors,[],'no page errors');
  console.log('replay ok');
 }finally{await b.close();}
