@@ -48,12 +48,16 @@ export function monitorFrames(renderer,scene,overlay=false){
   p.passes++;p.calls+=info.calls-calls;p.triangles+=info.triangles-triangles;
  };
  const timer=passTimer(renderer,{get paused(){return paused;},mirrors:seen});
- let box=null;
+ let statsText=null,overlayVisible=false;
  if(overlay){
-  box=document.createElement('pre');
+  const box=document.createElement('pre');
   box.id='stats';
   box.style.cssText='position:fixed;left:8px;top:10px;z-index:7;margin:0;padding:6px 8px;background:#000a;color:#dfe;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';
+  statsText=box.appendChild(document.createTextNode(''));
   document.body.append(box);
+  // Hidden diagnostics still collect counters. Observe display changes
+  // without reading geometry or replacing children under body:has().
+  new IntersectionObserver(entries=>{overlayVisible=entries.at(-1).isIntersecting;}).observe(box);
  }
  const stats={
   // Call once at the start of each animation frame with the rAF timestamp.
@@ -67,7 +71,7 @@ export function monitorFrames(renderer,scene,overlay=false){
     run.frames++;run.total+=d;if(d>run.worst){run.worst=d;run.at=run.frames;}if(d>50)run.over50++;
    }
    lastTime=t;
-   if(box&&t-shown>250){shown=t;box.textContent=stats.text();}
+   if(overlayVisible&&t-shown>250){shown=t;statsText.data=stats.text();}
   },
   set shadowLight(name){shadowName=name;},
   // Background warm-up draws (quality.js warmer) are not counted as passes.

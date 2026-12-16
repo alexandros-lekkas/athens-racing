@@ -15,7 +15,7 @@ try{
  const cdp=await p.context().newCDPSession(p);
  await cdp.send('Performance.enable');
  const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
- await p.goto(pathToFileURL(process.argv[2]??'dist/index.html').href+'#quality=potato&m=1241&debug');
+ await p.goto(pathToFileURL(process.argv[2]??'dist/index.html').href+'#quality=potato&m=1241&debug&stats');
  await p.waitForFunction(()=>document.body.dataset.ready==='1');
  await p.keyboard.press('Enter');
  await p.waitForFunction(()=>document.body.dataset.trial==='running');
@@ -29,6 +29,17 @@ try{
   panel.classList.remove('watching');
   return matched;
  }));
+ // The bench keeps the counters running with the diagnostic overlay hidden.
+ await p.waitForFunction(()=>document.querySelector('#stats')?.textContent);
+ await p.addStyleTag({content:'#stats{display:none!important}'});
+ await p.waitForTimeout(350);
+ await p.evaluate(()=>{
+  window.statsWrites=0;
+  new MutationObserver(list=>{window.statsWrites+=list.length;}).observe(
+   document.querySelector('#stats'),{subtree:true,characterData:true,childList:true});
+ });
+ await p.waitForTimeout(600);
+ assert.equal(await p.evaluate(()=>window.statsWrites),0,'no hidden diagnostic writes');
  await p.keyboard.down('w');
  await p.waitForFunction(()=>Number(document.querySelector('aside b').textContent)>2);
  await p.evaluate(()=>{
@@ -48,6 +59,8 @@ try{
  const per=k=>(after[k]-before[k])/sample.frames;
  const styles=per('RecalcStyleCount'),layouts=per('LayoutCount');
  console.log({sample,styles,layouts});
+ await p.evaluate(()=>document.querySelector('#stats').style.setProperty('display','block','important'));
+ await p.waitForFunction(()=>window.statsWrites>0);
  assert.deepEqual(errors,[]);
  assert.notEqual(sample.start,sample.end);
  assert.ok(sample.ticks>=sample.frames*.9,'clock must advance at display precision');
