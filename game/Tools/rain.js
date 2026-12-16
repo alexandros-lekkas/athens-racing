@@ -14,7 +14,6 @@
 //
 //   const r = rain(scene, quality);
 //   r.update(dt, camera);        every frame, after the final camera is set
-//   r.warm(renderer, camera);    at load, so nothing compiles mid-run
 //
 // Potato draws nothing (count 0, mesh hidden); Low draws a quarter of High.
 import * as T from 'three';
@@ -25,6 +24,26 @@ const MAX = 6000;
 // The box: metres across, metres high (from 4 m below the eye).
 const BOX = 34, TALL = 20, BELOW = 4;
 const FALL = 8.5;
+
+// Keep the instanced mesh out of the route warmer on dry runs. One
+// display program is enough. Mirrors and probes never show drops.
+export function rainOnDemand(scene, quality, renderer) {
+  let drops, linking = false;
+  return {
+    update(dt, camera) {
+      if (!drops) {
+        if (!(night[WEATHER].z > 0) || !camera || quality.tier === 'potato') return;
+        drops = rain(scene, quality);
+        linking = true;
+        // Leave it hidden during linking. If the weather changes again the
+        // next update uses the current amount, not the one at link time.
+        const done = () => { linking = false; };
+        renderer.compileAsync(drops.mesh, camera, scene).then(done, done);
+      }
+      if (!linking) drops.update(dt, camera);
+    }
+  };
+}
 
 export function rain(scene, quality) {
   const geometry = new T.InstancedBufferGeometry();
@@ -200,12 +219,6 @@ export function rain(scene, quality) {
     if (fill) uniforms.sky.value.copy(fill.color).multiplyScalar(fill.intensity);
     uniforms.strength.value = .6 + .4*amount;
   }
-  function warm(renderer, camera) {
-    const visible = mesh.visible;
-    mesh.visible = true;
-    renderer.compile(mesh, camera, scene);
-    mesh.visible = visible;
-  }
-  return {mesh, update, warm, uniforms, get count() { return count; },
+  return {mesh, update, uniforms, get count() { return count; },
     cost: {drawCalls: 1, max: MAX, counts: COUNTS}};
 }

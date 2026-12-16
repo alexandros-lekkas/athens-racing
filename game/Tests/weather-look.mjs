@@ -13,7 +13,7 @@ import {air, deck, flash, wetGround, wetRoad, wetStreaks, wetSurface, wetUniform
 import {puddleZones} from '../Tools/wet-grip.js';
 import {Drive} from '../Tools/browser-drive.js';
 import fs from 'node:fs';
-import {rain, COUNTS} from '../Tools/rain.js';
+import {rain, rainOnDemand, COUNTS} from '../Tools/rain.js';
 
 // The sky, sea and collar edits all find their text, with the weather hooks in.
 {
@@ -165,4 +165,31 @@ import {rain, COUNTS} from '../Tools/rain.js';
   const body = air().split('vec3 wxSky(')[0];
   for (const f of ['gradientLit(', 'gradient(', 'horizon(', 'glow(', 'airlight(']) assert.ok(!body.includes(f), 'wxDeck must not call ' + f);
   console.log('PASS no recursion through the wrapped air');
+}
+
+// Dry starts and Potato never allocate or link a rain mesh. Switching back
+// to Clear during linking must not leave the previous selection visible.
+{
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera();
+  const quality = {tier: 'low'}, sky = weather({quality});
+  let resolve, links = 0;
+  const drops = rainOnDemand(scene, quality, {compileAsync(mesh, view, target) {
+    assert.equal(mesh.visible, false);
+    assert.equal(view, camera);
+    assert.equal(target, scene);
+    links++;
+    return new Promise(done => { resolve = done; });
+  }});
+  const choose = name => { sky.set(name); sky.update(.016); drops.update(.016, camera); };
+  choose('clear'); choose('overcast');
+  quality.tier = 'potato'; choose('rain');
+  assert.equal(scene.children.length, 0);
+  quality.tier = 'low'; choose('storm');
+  assert.equal(scene.children.length, 1);
+  choose('clear'); resolve(); await Promise.resolve(); choose('clear');
+  assert.equal(scene.children[0].visible, false);
+  choose('rain');
+  assert.equal(scene.children[0].visible, true);
+  assert.equal(links, 1);
+  console.log('PASS rain links once on first wet view above Potato');
 }

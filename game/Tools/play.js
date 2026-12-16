@@ -58,7 +58,7 @@ import {highOutput} from './high-output.js';
 import {weather} from './weather.js';
 // Weather lane: cloud, wet road, rain and sea (Tools/weather-look.js, Tools/rain.js).
 import {weatherLook} from './weather-look.js';
-import {rain} from './rain.js';
+import {rainOnDemand} from './rain.js';
 import {puddleZones} from './wet-grip.js';
 const $=s=>document.querySelector(s), V=T.Vector3;
 // The HUD's fixed elements, looked up once (again only if one was replaced).
@@ -749,7 +749,7 @@ async function play(){
  let lastMirror=-Infinity,lastSide=-Infinity,lastLights=0;
  const fx=effects(scene,{software}),follow=chaseCamera(camera,{world});
  // Weather lane: lightning in the deck, the sea state, falling rain.
- const weatherFx=weatherLook({weather:sky,atmosphere:updateSea.atmosphere,rain:rain(scene,quality),drive,puddleZones});
+ const weatherFx=weatherLook({weather:sky,atmosphere:updateSea.atmosphere,rain:rainOnDemand(scene,quality,renderer),drive,puddleZones});
  // Effects lane: the pad's rumble (Gamepad API; Chrome and Edge). dt 0 in menus and the pause stops it.
  const rumble=padRumble();
  // Move the mouse, drag, pinch, wheel or right stick to look around (Tools/look.js). Drags
@@ -768,7 +768,6 @@ async function play(){
  const sparkle=puffs(scene),wreck=debris(scene,world,{road,puffs:sparkle}),colliders=location.hash.includes('colliders')?colliderView(scene,world):null;
  wreck.warm(renderer,camera);
  warmEffects(renderer,scene,camera);
- weatherFx.rain.warm(renderer,camera);
  warmStreet(renderer,scene,camera);
  const patches=wheels.map(()=>new V());
  const spot=new V();
