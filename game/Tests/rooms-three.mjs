@@ -81,12 +81,14 @@ try{
   await C.evaluate(s0=>{const d=window.__debug.game.drive;d.autoHold=false;d.s=s0;d.offset=d.laneAt(s0);d.relativeYaw=0;d.speed=d.wheelSpeed=d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
   await C.waitForTimeout(1500);
   const before=await car(C);
-  // B starts 40 m back in the same lane and drives into C on the throttle.
-  await B.evaluate(s0=>{const d=window.__debug.game.drive;d.autoHold=false;d.s=s0-40;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=8;d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
+  // B starts 20 m back in the same lane at 10 m/s and drives into C on the throttle
+  // (close enough that it cannot drift out of the lane on its way).
+  await B.evaluate(s0=>{const d=window.__debug.game.drive;d.autoHold=false;d.s=s0-20;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=10;d.lateral=d.yawRate=0;d.world?.clearCar(d);},s0);
   await B.keyboard.down('w');
   await B.waitForFunction(()=>window.__debug.game.drive.impact?.material==='car',null,{timeout:20000}).catch(async e=>{
     const why=p=>p.evaluate(()=>{const r=window.__debug.game.rooms.room,d=window.__debug.game.drive;
-      return {state:document.body.dataset.trial,view:document.body.dataset.view,s:d.s,speed:d.speed,flags:r.flags,contact:r.contact,poses:[...r.poses.keys()].length,impact:d.impact?.material};});
+      const other=r.players.find(p=>p.name==='Georgie'&&p.id!==r.id),v=other&&window.__debug.game.rooms.debug.tracks.at(other.id,r.now());
+      return {offset:d.offset,seen:v&&{s:v.s,solid:v.solid,age:v.age,flags:v.flags},pair:other&&window.__debug.game.rooms.debug.contact.pairs.get(other.id).solid,state:document.body.dataset.trial,view:document.body.dataset.view,s:d.s,speed:d.speed,flags:r.flags,contact:r.contact,poses:[...r.poses.keys()].length,impact:d.impact?.material};});
     console.error('B',JSON.stringify(await why(B)),'C',JSON.stringify(await why(C)));throw e;});
   await B.keyboard.up('w');
   await B.waitForTimeout(1500);
