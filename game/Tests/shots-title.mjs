@@ -1,6 +1,7 @@
 // Title climb captures (.scratch/lanes/interface/climbs/title.md): the title menu, the loading
 // screen's hand-off to it, and the first-run keys strip during the first countdown.
 //   node Tests/shots-title.mjs <round> [page]   (default page: dist/index.html; npm run build first)
+// Set SHOT_PHONE_ONLY=1 to recheck just the touch layout.
 // Writes to .scratch/interface-shots/title-<round>/:
 //  - <size>-<day|night>-title (as opened, Start focused), -title-keys (focus moved right twice by the
 //    arrow keys), -title-pad (pad prompts), -title-hover (mouse on Settings), at 1920x1080 and 1366x768;
@@ -9,8 +10,10 @@
 //    animations at a tenth of their speed);
 //  - 1366x768-day-boot-load (mid-load), -boot-0..7 (the hand-off to the title, slowed to a tenth);
 //  - <size>-day-help-keys / -help-pad: the first-run keys strip in the first countdown;
-//  - 844x390-phone[-night]-title, -title-touch (a finger held on Settings), -title-back, -help.
+//  - 844x390-phone[-night]-title, -title-touch (Settings), -title-touch-start, -title-back, -help.
+//  - measure.json (bounds and input state), metrics.json (all stills and frames).
 // Medium preset, the scene drawn at 8 fps; --use-angle=gl on Windows (Georgie's PC).
+import {measure as uiMetrics} from './ui-metrics.mjs';
 import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -19,11 +22,11 @@ import {pathToFileURL} from 'node:url';
 const round=process.argv[2]||'r0',file=process.argv[3]||'dist/index.html';
 const out=path.join('.scratch/interface-shots','title-'+round);
 mkdirSync(out,{recursive:true});
-const win=process.platform==='win32';
+const win=process.platform==='win32',phoneOnly=process.env.SHOT_PHONE_ONLY==='1';
 const browser=await chromium.launch({args:win?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const url=hash=>pathToFileURL(path.resolve(file)).href+'#'+hash;
 const KEY='vouliagmeni.settings.v1',BEST='vouliagmeni.lomvarda.v1.10307';
-const errors=[],files=[],measure={};
+const errors=[],files=[],measure={},metrics={};
 const PHONE_UA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 
 async function context({w,h,light='day',touch=false,back=false}){
@@ -48,7 +51,16 @@ async function open(o){
 // A file: page has no leaderboard endpoint. Expose its tile without touching
 // the game's saved times, text, focus, or layout.
 const online=page=>page.evaluate(()=>document.getElementById('trial-board-open').hidden=false);
-const shot=async(page,name,q=84)=>{await page.waitForTimeout(700);const f=path.join(out,name+'.jpg');await page.screenshot({path:f,quality:q,timeout:180000});files.push(f);console.log('shot',name);};
+async function capture(page,name,quality){
+ const f=path.join(out,name+'.jpg');
+ // Include the footer (a sibling of the title), but exclude the driving HUD
+ // when measuring the first-countdown strip. Touch hides the entire strip.
+ const root=name.endsWith('-boot-load')?'#boot':name.includes('-help')?'#trial-help':'#trial';
+ metrics[name]=await uiMetrics(page,root);
+ await page.screenshot({path:f,quality,timeout:180000});
+ files.push(f);
+}
+const shot=async(page,name,q=84)=>{await page.waitForTimeout(700);await capture(page,name,q);console.log('shot',name);};
 const centre=(page,sel)=>page.evaluate(sel=>{const e=document.querySelector(sel);if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};},sel);
 const press=async(page,key,n=1)=>{for(let i=0;i<n;i++){await page.keyboard.press(key);await page.waitForTimeout(260);}};
 // Hold a simulated D-pad direction until the game polls it, then release. A generic
@@ -68,10 +80,11 @@ const boxes=page=>page.evaluate(()=>{const r=e=>{const b=e.getBoundingClientRect
   {const e=document.querySelector(s);if(e&&e.getClientRects().length)o[s]=r(e);}
  o.tiles=[...document.querySelectorAll('#trial-menu .tower .item')].filter(e=>e.getClientRects().length).map(e=>[e.id.replace('trial-',''),...r(e)]);
  o.focus=document.activeElement?.id||null;
- o.insets={};
+ o.insets={};o.labels={};
  for(const e of document.querySelectorAll('#trial-menu .tower .item:not([hidden])')){
   if(!e.getClientRects().length)continue;
   const label=e.querySelector('.lab'),b=e.getBoundingClientRect(),l=label.getBoundingClientRect();
+  o.labels[e.id]={bottom:Math.round(l.bottom),width:label.scrollWidth,filter:getComputedStyle(e).filter};
   o.insets[e.id]=[Math.round(l.left-b.left),Math.round(b.right-l.left-label.scrollWidth)];
  }
  if(o.tiles.length){
@@ -93,7 +106,7 @@ async function frames(page,name,act,n=8){
  const c=await page.context().newCDPSession(page);
  await c.send('Animation.enable');await c.send('Animation.setPlaybackRate',{playbackRate:.1});
  await act();
- for(let i=0;i<n;i++){const f=path.join(out,`${name}-${i}.jpg`);await page.screenshot({path:f,quality:80});files.push(f);}
+ for(let i=0;i<n;i++)await capture(page,`${name}-${i}`,80);
  await c.send('Animation.setPlaybackRate',{playbackRate:1});await page.waitForTimeout(600);await c.detach();
  console.log('frames',name);
 }
@@ -110,11 +123,15 @@ async function help(page,name,withPad){
  await page.waitForTimeout(900);
  await shot(page,name);
  measure[name]=await boxes(page);
+ if(!name.includes('phone')){
+  const [x,,width]=measure[name]['#trial-help']||[];
+  if(!(x>0&&Math.abs(2*x+width-page.viewportSize().width)<=2))errors.push(name+' guide missing or off centre');
+ }
 }
 
 try{
  // Loading and the hand-off, 1366x768 by day.
- {
+ if(!phoneOnly){
   const {c,page}=await context({w:1366,h:768});
   await page.goto(url('debug&quality=medium'),{waitUntil:'commit',timeout:240000});
   await page.waitForFunction(()=>+(document.getElementById('boot')?.getAttribute('aria-valuenow')||0)>=40,null,{timeout:400000}).catch(()=>{});
@@ -123,7 +140,7 @@ try{
   await frames(page,'1366x768-day-boot',()=>ready(page));
   await c.close();
  }
- for(const [w,h] of [[1366,768],[1920,1080]]){
+ for(const [w,h] of phoneOnly?[]:[[1366,768],[1920,1080]]){
   for(const light of ['day','night']){
    const tag=`${w}x${h}-${light}`;
    const {c,page}=await open({w,h,light});
@@ -149,6 +166,13 @@ try{
     await r.page.mouse.move(2,2);
     if(w===1366){await shot(r.page,tag+'-title-offline');measure[tag+'-title-offline']=await boxes(r.page);}
     await online(r.page);await shot(r.page,tag+'-title-back');measure[tag+'-title-back']=await boxes(r.page);
+    if(w===1366){
+     for(const id of ['stage-limanakia','daily','drift']){
+      if(!await r.page.evaluate(id=>window.__debug.game.useRun(id),id))throw Error('Unavailable run '+id);
+      const name=tag+'-title-'+id;
+      await shot(r.page,name);measure[name]=await boxes(r.page);
+     }
+    }
     await r.c.close();
    }
   }
@@ -157,11 +181,17 @@ try{
   const P='844x390-phone'+(light==='night'?'-night':'');
   const {c,page}=await open({w:844,h:390,touch:true,light});
   await shot(page,P+'-title');measure[P+'-title']=await boxes(page);
-  const p=await centre(page,'#trial-open');
-  if(p){const s=await page.context().newCDPSession(page);
+  const holds=light==='day'?['start','open']:['open'];
+  for(const id of holds){
+   const p=await centre(page,'#trial-'+id),name=P+'-title-touch'+(id==='start'?'-start':'');
+   const s=await page.context().newCDPSession(page);
    await s.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y}]});await page.waitForTimeout(350);
-   await shot(page,P+'-title-touch');measure[P+'-title-touch']=await boxes(page);
-   await s.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await page.waitForTimeout(300);}
+   await shot(page,name);measure[name]=await boxes(page);
+   if(measure[name].labels['trial-'+id].filter==='none')errors.push(name+' has no press feedback');
+   await s.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+   await s.detach();await page.waitForTimeout(300);
+   if(await page.locator('#trial-menu [data-held]').count())errors.push(name+' stayed held after cancel');
+  }
   if(light==='day'){
    await online(page);
    await shot(page,P+'-title-online');measure[P+'-title-online']=await boxes(page);
@@ -174,6 +204,19 @@ try{
 }finally{
  await browser.close();
 }
+writeFileSync(path.join(out,'metrics.json'),JSON.stringify(metrics,null,1));
 writeFileSync(path.join(out,'measure.json'),JSON.stringify(measure,null,1));
 console.log('files',files.length);console.log(files.map(f=>path.basename(f)).join('\n'));
-if(errors.length){console.log('page errors:',errors.length);process.exitCode=1;}
+for(const [name,state] of Object.entries(measure)){
+ if(!state.tiles.length)continue;
+ const [,x,y]=state.tiles[0];
+ if(Object.values(state.insets).some(([l,r])=>l<0||r<0))errors.push(name+' clipped a label');
+ if(name.includes('phone')){
+  const rows=new Set(state.tiles.map(t=>t[2]));
+  if(rows.size!==Math.ceil(state.tiles.length/2))errors.push(name+' has an unpaired tile');
+  continue;
+ }
+ if(state.tiles.some(t=>t[2]!==y)||state['#trial-prompts']?.[0]!==x||state['#trial-head h1']?.[0]!==x)
+  errors.push(name+' broke the heading, row or footer alignment');
+}
+if(errors.length){console.log('capture errors:',errors);process.exitCode=1;}

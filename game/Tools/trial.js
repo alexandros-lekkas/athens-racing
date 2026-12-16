@@ -1236,7 +1236,7 @@ export function trialMenu(course,onReset,hooks={}){
   game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();game.useRun(sector?'stage-'+spans[sector-1].id:'full');retry(true);};
 
   const GO='<i class="key go" data-button="A" data-k="A"></i>';
-  const word=(id,art,label,cls='',sub='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${sub?`<small class="sub">${sub}</small>`:''}${GO}</button>`;
+  const word=(id,art,label,cls='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${GO}</button>`;
   const plate=(id,art,label,extra='',cls='')=>`<button class="item act${cls}" id="trial-${id}">${ico(art)}<span>${label}</span>${extra}</button>`;
   const head=(art,title)=>`<div class="headbar"><span class="blk">${icon(art)}</span>${title}</div>`;
   const root=document.createElement('section');
@@ -1260,8 +1260,8 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-menu">
  <div id="trial-head"><h1></h1><div id="trial-event"></div></div>
  <nav class="tower sheet">
-  ${word('start','start','Start',' big','Time trial')}${word('online','multiplayer','Multiplayer')}${word('modes-open','menu','Modes')}
-  ${word('board-open','leaderboard','Leaderboard')}${word('runs-open','runs','Runs')}${word('open','settings','Settings')}${word('credits-open','credits','Credits')}
+  ${word('start','start','Start',' big')}${word('online','multiplayer','Multiplayer')}${word('modes-open','menu','Modes')}
+  ${word('board-open','leaderboard','Rankings')}${word('runs-open','runs','Runs')}${word('open','settings','Settings')}${word('credits-open','credits','Credits')}
  </nav>
 </div>
 <div class="screen dark" id="trial-rooms">${head('multiplayer','<h2>Multiplayer</h2>')}</div>
@@ -1421,9 +1421,6 @@ export function trialMenu(course,onReset,hooks={}){
   const home=course.reversed?{...REVERSE_RUN,from:course.start,to:course.finish}:COURSE_RUN;
   if(course.reversed)ghosts?.use?.(home);
   loadRun(home);
-  if(!touch)get('start').insertAdjacentHTML('beforeend',`<svg class="route" aria-hidden="true" preserveAspectRatio="xMaxYMid meet">
-    <polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/><circle fill="currentColor"/></svg>`);
-  renderHead();
   // Lane modes: drive the full course or a stage (Tools/modes.js runById).
   game.useRun=runId=>{
     const next=runById(runId);
@@ -1433,7 +1430,6 @@ export function trialMenu(course,onReset,hooks={}){
     session?.use?.(next);
     ghosts?.use?.(next);
     switchRun(next);
-    renderHead();
     if(visible()==='menu')renderTitle();
     return true;
   };
@@ -1804,35 +1800,18 @@ export function trialMenu(course,onReset,hooks={}){
         best:r.drift?null:t,points:r.drift?t:null,note:today.join(' · '),soon:false};
     });
   }
-  function renderHead(){
-    const stage=run.stage,km=`<b>${((run.to-run.from)/1000).toFixed(1)}</b> km`;
-    get('head').querySelector('h1').innerHTML=run.id==='daily'?'<span>Daily</span>':stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
-    const info=run.id==='daily'?[stage?STAGES[stage-1].name:'Full course',LIGHT_NAMES[run.light],km]
-      :[run.reversed?'Reverse':stage?`Stage <b>${stage}</b>`:null,km,'BMW Z4 M40i'];
-    get('event').innerHTML=info.filter(Boolean).join(' · ');
-    if(!touch)drawTitleRoute();
-  }
-  // Same north-up projection as the HUD map. Sample only when the event
-  // changes. The dot marks the grid, including on a reversed route.
-  function drawTitleRoute(){
-    const svg=get('start').querySelector('.route'),step=course.step??2;
-    const points=Array.from({length:161},(_,i)=>{
-      const [south,west]=course.points[Math.round((run.from+(run.to-run.from)*i/160)/step)];
-      return [-west,south];
-    });
-    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
-    const w=Math.max(...xs)-x,h=Math.max(...ys)-y,pad=Math.max(w/2,h)*.09;
-    svg.setAttribute('viewBox',[x-pad,y-pad,w+2*pad,h+2*pad].join(' '));
-    svg.firstElementChild.setAttribute('points',points.join(' '));
-    const start=svg.lastElementChild;
-    start.setAttribute('cx',xs[0]);start.setAttribute('cy',ys[0]);start.setAttribute('r',pad*.72);
-  }
   function renderTitle(){
-    // Start is always present, including offline and on touch. Stages have a
-    // single stamp, the full course has three, and drift stores points.
+    // Keep the event and its record together. A saved time must not change
+    // the Start tile or displace the daily's route and lighting.
+    const stage=run.stage,daily=run.id==='daily';
+    get('head').querySelector('h1').innerHTML=daily?'<span>Daily</span>':stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
+    const info=daily?[stage?STAGES[stage-1].name:'Full course',LIGHT_NAMES[run.light]]
+      :run.reversed?['Reverse']:stage?[`Stage <b>${stage}</b>`]:[];
     const record=best&&(run.drift?formatPoints(best[0]):formatTime(best.at(-1)));
-    get('start').querySelector('.sub').innerHTML=practice?'Practice · Not counted'
-      :record?`Best <b id="trial-best">${record}</b>`:run.drift?'Points':'Time trial';
+    if(!(touch&&daily&&(record||practice)))info.push(`<b>${((run.to-run.from)/1000).toFixed(1)}</b> km`);
+    if(practice)info.push('Practice · Not counted');
+    else if(record)info.push(`Best <b id="trial-best">${record}</b>`);
+    get('event').innerHTML=info.join(' · ');
     // Runs lists the full course: its sectors and its saved ghosts.
     get('runs-open').hidden=run!==COURSE_RUN||!history.length&&!best;
   }
@@ -1885,7 +1864,7 @@ export function trialMenu(course,onReset,hooks={}){
   function retry(quick=true,online=false){
     if(game.rooms?.active&&!online)return game.rooms.open();
     runWet=game.condition?.()==='wet';
-    if(online&&run!==home){session?.use?.(home);ghosts?.use?.(home);switchRun(home);renderHead();}
+    if(online&&run!==home){session?.use?.(home);ghosts?.use?.(home);switchRun(home);}
     game.motor?.start?.();
     onReset('run');
     timing.predicted=null;
@@ -2191,7 +2170,7 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('pausebtn',()=>{if(!visible())pause();});
   // Pointer focus follows hover so there is only ever one highlight.
-  pausePress(screens.paused);pausePress(screens.confirm);
+  pausePress(screens.menu);pausePress(screens.paused);pausePress(screens.confirm);
   glide(root); // interface.js: one gliding glass highlight per list
   root.addEventListener('pointermove',e=>{
     if(e.pointerType==='touch')return;
