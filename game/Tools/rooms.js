@@ -91,7 +91,7 @@ export function installRooms({trial,scene,exterior,T}){
   // Spectating, the podium, reactions and the horn (Tools/room-show.js).
   const show=roomShow({panel,trial,T,tracks,room:()=>room,cars:()=>cars,course,render:()=>render()});
   // Room clock at the last drawn frame, advanced per physics step for contact.
-  let clock=0;
+  let clock=0,carHits=0;
   const racing=()=>!!room?.round&&!room.spectator&&(trial.state==='running'||trial.state==='countdown'||trial.state==='paused');
   const contact=attachCarContact(drive,{
     enabled:()=>!!room?.contact&&racing()&&trial.state!=='paused',
@@ -112,6 +112,7 @@ export function installRooms({trial,scene,exterior,T}){
     hit(h,o){
       // Sound, shake and rumble come from the car's impact record. No time charge, no damage.
       const dv=Math.hypot(h.dvx,h.dvy);
+      if(h.speed>.5)carHits++;
       if((h.speed>.6||dv>.3)&&drive.world)drive.world.impact(drive,'car',dv,h.px,h.py,drive.pose().z+.45,'car');
     },
     send:(id,dvx,dvy)=>room?.sendHit(id,dvx,dvy)
@@ -329,6 +330,6 @@ export function installRooms({trial,scene,exterior,T}){
     get unranked(){return !!room?.round&&!!room.contact;},
     get room(){return room;},
     // Tests: the contact pairs and the remote car estimates.
-    debug:{contact,tracks,solidCar,get clock(){return clock;}},
+    debug:{contact,tracks,solidCar,get clock(){return clock;},get carHits(){return carHits;}},
     countdown:()=>room?.round?room.countdown():null,finish:time=>room?.round&&room.finish(time)};
 }

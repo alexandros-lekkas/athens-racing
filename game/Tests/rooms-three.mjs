@@ -96,7 +96,8 @@ try{
   log('contact B',hitB.speed.toFixed(2),'m/s at',hitB.s.toFixed(1),'· C moved',(hitC.s-before.s).toFixed(2),'m',hitC.impact);
   assert.ok(hitB.s<hitC.s-3,'B did not pass through C');
   assert.ok(hitB.speed<hitC.speed+6,'B lost speed in the hit');
-  assert.ok(hitC.s-before.s>.3&&hitC.impact==='car','C was pushed in its own browser');
+  const cHits=await C.evaluate(()=>window.__debug.game.rooms.debug.carHits);
+  assert.ok(hitC.s-before.s>.3&&cHits>0,`C was pushed in its own browser (${cHits} car hits there)`);
   await shot(B,'three-contact');
   for(const p of [A,B,C])await p.evaluate(()=>{window.net={lag:0,jitter:0,loss:0};});
   // The host tab dies without a goodbye.

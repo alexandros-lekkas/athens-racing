@@ -31,7 +31,7 @@ async function clip(page,name,ms,during){
   await cdp.send('Page.stopScreencast');await cdp.detach();
   if(!ffmpeg||!frames.length){log('no video',name,frames.length);return;}
   const file=join(out,name+'.webm');
-  const p=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r','25','-i','pipe:0','-y','-an','-c:v','libvpx','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',file]);
+  const p=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r','25','-i','pipe:0','-y','-an','-c:v','libvpx-vp9','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','realtime','-cpu-used','8','-row-mt','1',file]);
   p.stderr.on('data',d=>process.stderr.write(d));
   p.stdin.on('error',e=>log('encoder stopped',e.code));
   const done=new Promise(r=>p.on('close',r));
