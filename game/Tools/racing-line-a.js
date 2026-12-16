@@ -134,7 +134,9 @@ export function racingLineView(scene,host){
       E[0]=from;E[1]=step;E[2]=j0;E[3]=j1-j0;
 
       // Bed heights first (for the grade), then the ribbon.
-      for(let i=0;i<n;i++)Z[i]=world.frame(S[i],F).z;
+      // Heights from the route itself, as the car's own (browser-drive.js pose: chord.z),
+      // not the collision world's bed, which can sit elsewhere in the game.
+      for(let i=0;i<n;i++)Z[i]=drive.at(S[i]).z;
       let brakeFrom=-1,brakeTo=-1;
       for(let i=0;i<n;i++){
         const s=S[i],d=s-s0;

@@ -412,7 +412,9 @@ const SCENES={
       Object.assign(out,{parent:m.parent?.type,inScene:!!sc.getObjectById(m.id),visible:m.visible,matVisible:m.material.visible,opacity:m.material.opacity,
         transparent:m.material.transparent,depthTest:m.material.depthTest,draw:T.drawRange,count:T.attributes.position.count,layers:m.layers.mask,camLayers:cam.layers.mask,
         box:[b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z].map(v=>+v.toFixed(1)),car:[cam.position.x,cam.position.y,cam.position.z].map(v=>+v.toFixed(1)),
-        mat:m.material.type,renderOrder:m.renderOrder,frustumCulled:m.frustumCulled});
+        mat:m.material.type,renderOrder:m.renderOrder,frustumCulled:m.frustumCulled,
+        first:[0,1,2,30,31,32].map(i=>+T.attributes.position.array[i].toFixed(2)),carPos:(()=>{const p=__debug.drive.pose();return [p.x,p.z,p.y].map(v=>+v.toFixed(2));})(),
+        worldZ:+__debug.world.frame(__debug.drive.s+10,{}).z.toFixed(2),routeZ:+__debug.drive.at(__debug.drive.s+10).z.toFixed(2)});
       return out;
     });
     console.log('LINEDIAG',JSON.stringify(info));
