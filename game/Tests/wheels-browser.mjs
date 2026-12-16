@@ -39,7 +39,10 @@ async function measure(){
    const row=parts.get(o),before=this.info.render;
    const {calls,triangles}=before;
    draw.call(this,c,s,g,m,o,group);
-   if(row&&c===camera){row.calls+=before.calls-calls;row.tris+=before.triangles-triangles;}
+   // The start rehearsal uses this same camera for a 1px scissored draw.
+   if(row&&c===camera&&!this.getRenderTarget()&&!this.getScissorTest()){
+    row.calls+=before.calls-calls;row.tris+=before.triangles-triangles;
+   }
   };
   try{
    for(let i=0;i<20&&!byWheel.FL.calls;i++)await new Promise(requestAnimationFrame);
