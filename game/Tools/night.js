@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {night, SKY, glsl as nightGlsl} from './night-light.js';
 import {SIGNAL, STREET} from './course-street.js';
+// Weather lane: the cloud deck and grey air (Tools/weather-look.js).
+import {air as weatherAir, deck as weatherDeck} from './weather-look.js';
 
 // Blue hour and night (atmosphere lane). Tools/daylight.js merges these
 // presets into its cycle and calls the functions below; the sky and sea
@@ -64,7 +66,7 @@ export function setTwilight(light) {
 // The twilight sky as a function of the sine of elevation and of `facing`
 // (1 toward the sun or moon), the same arguments the sky shader's own
 // gradient takes, so the sea's reflections and the land's air follow it.
-const model = `
+const model = () => `
 vec3 twilight( float h, float facing ) {
   float e = max( h, 0. );
   vec3 color = mix( night[ ${S+2} ].rgb, night[ ${S+1} ].rgb, pow( smoothstep( 0., .75, e ), .6 ) );
@@ -78,14 +80,15 @@ vec3 twilightGlow( float r ) {
   return night[ ${S+1} ].w*.2*night[ ${S+3} ].rgb*exp( -5.*r )
     + night[ ${S} ].w*vec3( .62, .7, .86 )*( exp( -60.*r ) + .25*exp( -7.*r ) );
 }
+${weatherAir()}
 vec3 horizon( float facing ) {
-  return mix( horizonLit( facing ), twilight( 0., facing ), night[ ${S} ].x );
+  return wxSky( mix( horizonLit( facing ), twilight( 0., facing ), night[ ${S} ].x ), 0. );
 }
 vec3 gradient( float h, float facing ) {
-  return mix( gradientLit( h, facing ), twilight( h, facing ), night[ ${S} ].x );
+  return wxSky( mix( gradientLit( h, facing ), twilight( h, facing ), night[ ${S} ].x ), h );
 }
 vec3 glow( float r ) {
-  return mix( glowLit( r ), twilightGlow( r ), night[ ${S} ].x );
+  return wxGlow( mix( glowLit( r ), twilightGlow( r ), night[ ${S} ].x ) );
 }
 `;
 const WRAPPED = ['horizon','gradient','glow'];
@@ -100,7 +103,7 @@ export function twilightAtmosphere(glsl) {
     if (code === before) missed.push('atmosphere ' + name);
   }
   const prototypes = 'vec3 horizon( float facing );\nvec3 gradient( float h, float facing );\nvec3 glow( float r );\n';
-  return prototypes + code + model;
+  return prototypes + code + model();
 }
 
 // Edits to the sea, collar and sky shaders, each with the exact text it
@@ -133,7 +136,7 @@ const skyEdits = [
     `mix(mix(vec3(3.6,2.05,.82),vec3(5.,4.6,4.),daylight), night[ ${S+3} ].w*vec3(1.,.95,.86), ${dark})`],
   ['vec3 shade() {', 'vec3 shadeLit() {']
 ];
-const stars = `
+const stars = () => weatherDeck() + `
 float starHash( vec3 c ) { return fract( sin( dot( c, vec3( 127.1, 311.7, 74.7 ) ) )*43758.5453 ); }
 vec3 starField( vec3 d ) {
   if ( d.y < .02 ) return vec3( 0. );
@@ -164,7 +167,8 @@ vec3 shade() {
       color -= night[ ${S+3} ].w*vec3( 1., .95, .86 )*.32*maria*( 1. - smoothstep( .0105, .0125, r ) );
     }
   }
-  return color;
+  // Weather lane: under cover the cloud deck hides sun, moon and stars.
+  return wxCloud( color );
 }
 `;
 
@@ -197,7 +201,7 @@ export function patchSea(scene, atmosphere) {
       if (sky) {
         f = edit(f, skyEdits, 'sky');
         const at = f.lastIndexOf('void main()');
-        f = f.slice(0, at) + stars + f.slice(at);
+        f = f.slice(0, at) + stars() + f.slice(at);
       }
       shader.fragmentShader = f;
     };

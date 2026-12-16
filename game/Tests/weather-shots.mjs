@@ -56,7 +56,8 @@ try {
     await p.waitForFunction(() => document.body.dataset.ready === '1' && window.__debug?.game && window.benchmark, null, {polling: 250});
     await p.addStyleTag({content: '#stats,#bench,#trial{display:none!important}'});
     const info = await p.evaluate(() => ({gpu: window.quality?.gpu ?? '', tier: window.quality?.tier,
-      canvas: [window.__debug.renderer.domElement.width, window.__debug.renderer.domElement.height]}));
+      canvas: [window.__debug.renderer.domElement.width, window.__debug.renderer.domElement.height],
+      missed: window.__debug.scene.userData.lightCycle?.missed ?? []}));
     console.log(JSON.stringify({tier, ...info}));
     // Start the benchmark drive and wait out its warm-up hold.
     const drive = async (s, mode) => {
@@ -83,7 +84,29 @@ try {
         await wait(2500);
         const file = `${out}/${tier}-${s}-${light}-${weather}-${view}.jpg`;
         await p.screenshot({path: file, type: 'jpeg', quality: 82});
-        console.log('shot', file);
+        const rain = await p.evaluate(() => { const r = window.__debug.scene.getObjectByName('Rain'); return r ? [r.visible, r.geometry.instanceCount] : null; });
+        console.log('shot', file, 'rain', JSON.stringify(rain));
+        // --probe: the rain's state, then the rain drawn forty times stronger.
+        if (flag('probe') && (weather === 'rain' || weather === 'storm')) {
+          const state = await p.evaluate(() => {
+            const r = window.__debug.scene.getObjectByName('Rain'), u = r.material.uniforms;
+            const info = window.__debug.renderer.info;
+            const pick = k => u[k].value?.toArray ? u[k].value.toArray().map(v => +v.toFixed(3)) : u[k].value;
+            u.strength.value = 40;
+            return {visible: r.visible, count: r.geometry.instanceCount, max: r.geometry._maxInstanceCount, uniforms: ['drift','relative','shutter','pixels','sky','strength'].map(k => [k, pick(k)]),
+              programs: info.programs?.length, layers: r.layers.mask, parent: r.parent?.type, order: r.renderOrder};
+          });
+          console.log('probe', JSON.stringify(state));
+          await wait(200);
+          await p.screenshot({path: file.replace('.jpg', '-probe.jpg'), type: 'jpeg', quality: 82});
+        }
+        // A lightning flash held on, to judge how it lights the deck and land.
+        if (flag('flash') && weather === 'storm') {
+          await p.evaluate(() => { const w = window.__debug.weather; w.state.strike = {time: w.state.time, distance: 1200, seed: .37, brightness: 1}; w.state.hold = 1; });
+          await wait(300);
+          await p.screenshot({path: file.replace('.jpg', '-flash.jpg'), type: 'jpeg', quality: 82});
+          await p.evaluate(() => { window.__debug.weather.state.hold = null; });
+        }
       }
     }
 

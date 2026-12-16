@@ -1,4 +1,7 @@
 import {finishSurfaces} from './course-surface.js';
+// Weather lane: worn asphalt and gravel under a water film (Tools/weather-look.js).
+import {wetSurface} from './weather-look.js';
+const wetWorn=()=>wetSurface(.6,.34),wetGravel=()=>wetSurface(.7,.6);
 // The shared 256² red channel spans ~0.50–1.00. Sample in world metres
 // so adjacent strips meet without UV seams and mipmaps tame distant grit.
 const detail = `
@@ -69,14 +72,14 @@ export function surfaces(road,grain) {
       s.uniforms.aggregate={value:gravel?1:0};
       s.vertexShader='varying vec2 surfacePosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nsurfacePosition=(modelMatrix*vec4(position,1.)).xz;');
-      s.fragmentShader=`
+      s.fragmentShader=(gravel?wetGravel:wetWorn)().own+`
         uniform sampler2D grain;
         uniform float aggregate;
         varying vec2 surfacePosition;
         float groundNoise(vec2 uv){return texture2D(grain,uv).r*4.-3.;}
-      `+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+detail)
+      `+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+detail+(gravel?wetGravel:wetWorn)().colour)
         .replace('#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.045*dust-.08*repair,0.,1.);');
+          '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.045*dust-.08*repair,0.,1.);\n'+(gravel?wetGravel:wetWorn)().rough);
     };
   });
   // Procedural course: terrain, asphalt, paint, kerbs and retaining walls.

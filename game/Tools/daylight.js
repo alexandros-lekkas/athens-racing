@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
 import {weatherLight} from './weather.js';
+import {flash as weatherFlash, wetGround} from './weather-look.js';
 import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
 
 // Times of day, cycled by L in this order (sunrise, day, golden, dusk, night); play.js
@@ -177,6 +178,10 @@ vec3 finiteUnit(vec3 v) {
 
   // Headlamps, tail lamps, street lamps and shop spill (Tools/night-light.js).
   C.lights_fragment_end = nightShading + C.lights_fragment_end;
+  // Weather lane: a lightning strike lights the land (Tools/weather-look.js).
+  C.lights_fragment_end = weatherFlash() + C.lights_fragment_end;
+  // Weather lane: rain darkens the ground (Tools/weather-look.js).
+  C.lights_fragment_begin = wetGround() + C.lights_fragment_begin;
 
   // Two sun cascades. Directional shadow 0 is the sun itself, fitted
   // tightly around the car; shadow 1 is a dark light that only carries the

@@ -50,6 +50,8 @@ export function weatherLight(light, w) {
     chroma: mix(light.chroma, .15),
     tint: light.tint.map(v => mix(v, 1)),
     density: light.density*mix(1, w.fog),
+    // Visibility: the extinction shared by sky, sea and land (Tools/aegean.js).
+    haze: light.haze*mix(1, w.fog**1.5),
     // Lamps come on early under a dark sky; dipped beams in the rain.
     beams: Math.max(light.beams ?? 0, w.rain > 0 ? .5 : 0),
     exposure: light.exposure*mix(1, 1.15),
@@ -69,7 +71,9 @@ function flicker(age, seed) {
 
 export function weather({switchLight, quality, random = Math.random} = {}) {
   const state = {name: 'clear', preset: PRESETS.clear, flash: 0, time: 0, strike: null, next: 4 + 6*random()};
-  const reflections = () => quality?.tier === 'potato' ? 0 : 1;
+  // Potato draws no reflections; Low streaks only the first half of the
+  // lights in the block (Tools/weather-look.js wetStreaks).
+  const reflections = () => quality?.tier === 'potato' ? 0 : quality?.tier === 'low' ? .5 : 1;
   function write() {
     const w = state.preset;
     night[WEATHER].set(w.cover, w.wet, w.rain, w.sea);
@@ -95,6 +99,8 @@ export function weather({switchLight, quality, random = Math.random} = {}) {
     }
     const s = state.strike;
     state.flash = w.thunder && s ? s.brightness*flicker(state.time - s.time, s.seed) : 0;
+    // Review tools hold a flash (Tests/weather-shots.mjs --flash).
+    if (w.thunder && state.hold != null) state.flash = state.hold;
     write();
   }
   return {

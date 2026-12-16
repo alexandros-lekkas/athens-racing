@@ -2,6 +2,8 @@ import * as T from 'three';
 import terrain from '../Content/Terrain.json' with {type:'json'};
 import {FLORA,current} from './road-real.js';
 import {ground9600} from './map-9600.js';
+// Weather lane: the wet road, paint and kerbs (Tools/weather-look.js).
+import {wetHeader,wetRoad,wetRoughness,wetStreaks,wetUniforms,wetSurface} from './weather-look.js';
 
 // Ground and road surfaces for the procedural course.
 //
@@ -1027,24 +1029,29 @@ const roadFragment=`
 
 function installRoad(m){
   register(m,'asphalt',s=>{
+    Object.assign(s.uniforms,wetUniforms);
     // Both the course bed and the slice receive explicit shoulder widths.
     s.vertexShader='attribute vec4 lane;attribute vec2 roadSite;attribute float roadShoulder;\nvarying vec4 vLane;varying vec2 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
       s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vLane=lane;vRoadSite=roadSite;vShoulder=roadShoulder;vRoadP=(modelMatrix*vec4(transformed,1.)).xyz;`);
-    s.fragmentShader=header+'varying vec4 vLane;varying vec2 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
-      s.fragmentShader.replace('#include <roughnessmap_fragment>',roadFragment+'\n#include <roughnessmap_fragment>')
-        .replace('#include <metalnessmap_fragment>','roughnessFactor=clamp(roughnessFactor+rRough,.3,1.);\n#include <metalnessmap_fragment>')
+    s.fragmentShader=header+wetHeader+'varying vec4 vLane;varying vec2 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
+      s.fragmentShader.replace('#include <roughnessmap_fragment>',roadFragment+wetRoad()+'\n#include <roughnessmap_fragment>')
+        .replace('#include <metalnessmap_fragment>','roughnessFactor=clamp(roughnessFactor+rRough,.3,1.);\n'+wetRoughness+'#include <metalnessmap_fragment>')
+        .replace('#include <lights_fragment_end>',wetStreaks()+'#include <lights_fragment_end>')
         .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
           normal=sBump(normal,roadH,-vViewPosition);`);
   });
 }
+
+// Weather lane: paint and kerb stones under a water film.
+const wetPaint=()=>wetSurface(.8,.3),wetKerb=()=>wetSurface(.68,.42);
 
 // Worn, chipped paint: chips drop out, the rest picks up grime. 3 fetches.
 function installPaint(m){
   register(m,'paint',s=>{
     s.vertexShader='varying vec3 vPaintP;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvPaintP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=header+'varying vec3 vPaintP;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    s.fragmentShader=wetPaint().own+header+'varying vec3 vPaintP;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec2 pq=vPaintP.xz;
       vec4 pn=texture2D(surfaceNoise,pq*.21);
       vec4 pd=texture2D(surfaceDetail,pq*1.3);
@@ -1060,7 +1067,8 @@ function installPaint(m){
       // Worn paint thins over the dark binder rather than vanishing.
       float thin=max(smoothstep(.2,.9,worn)*.45+.35*rim,edge);
       diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.2*pn.g)*mix(vec3(1.),vec3(.93,.9,.84),pn.b),vec3(.09,.088,.085),thin*mix(.6+.4*pd.a,1.,edge));
-    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.18*(1.-pn.g),0.,1.);');
+      ${wetPaint().colour}
+    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.18*(1.-pn.g),0.,1.);\n'+wetPaint().rough);
   });
 }
 
@@ -1070,7 +1078,7 @@ function installKerb(m){
   register(m,'kerb',s=>{
     s.vertexShader='attribute vec2 kerb;varying vec2 vKerb;varying vec3 vKerbP;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvKerb=kerb;vKerbP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=header+'varying vec2 vKerb;varying vec3 vKerbP;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    s.fragmentShader=wetKerb().own+header+'varying vec2 vKerb;varying vec3 vKerbP;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       float ks=vKerb.x,kt=vKerb.y;
       float kb=sHash(vec2(floor(ks),3.7));
       vec4 kn=texture2D(surfaceNoise,vec2(ks*.37,kt*.5+vKerbP.y*.02));
@@ -1083,9 +1091,11 @@ function installKerb(m){
       kc=mix(kc,kc*vec3(.86,.74,.58),smoothstep(.6,.82,kn.b)*.6);
       kc*=1.-.25*(1.-smoothstep(.0,.03,kd.r))*smoothstep(.5,.7,kn.a);
       diffuseColor.rgb=kc;
+      ${wetKerb().colour}
       vec3 kfp=fwidth(vKerbP);
       vec2 kerbH=sGrad(-.004*sGroove(fract(ks+.5)-.5,.012)+.002*kd.g)*sFade(max(max(kfp.x,kfp.y),kfp.z),.05);
-    `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+wetKerb().rough)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       normal=sBump(normal,kerbH,-vViewPosition);`);
   });
 }

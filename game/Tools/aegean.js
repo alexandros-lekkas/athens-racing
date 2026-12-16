@@ -102,12 +102,22 @@ function seaGrid() {
   return grid;
 }
 
+// Weather lane: the sea state (night[WEATHER].w, shared by reference once
+// Tools/weather-look.js hands it over) scales the wind sea on the GPU and the
+// CPU alike, and lifts the crest limit offshore so bigger waves keep their tops.
+export const seaWeather = {value: new T.Vector4()};
+const SEA_GAIN = 1.4, SEA_LIFT = .55;
+export const seaScale = () => 1 + SEA_GAIN*seaWeather.value.w;
+
 // Crossing wind seas, roughly 23, 14, 8 and 5 metres. Frequency follows
 // deep-water dispersion sqrt(g*k). The second harmonic sharpens the peaks.
 const waves = `
   const vec4 kx = vec4(.202,-.237,.697,-.302);
   const vec4 kz = vec4(-.184,-.381,-.362,-1.221);
-  const vec4 amplitude = vec4(.23,.145,.095,.045);
+  // Weather lane: seaWeather = night[WEATHER] (cover, wet, rain, sea); the
+  // sea state raises the wind sea up to 2.4 times (seaScale on the CPU).
+  uniform vec4 seaWeather;
+  #define amplitude ( vec4(.23,.145,.095,.045)*( 1. + ${SEA_GAIN.toFixed(2)}*seaWeather.w ) )
   // Slow lateral refraction bends each wave front over several wavelengths.
   // Its derivative below keeps the reflection in step with the mesh.
   const vec4 bendX = vec4(.074,.12,-.103,.331);
@@ -888,7 +898,7 @@ export const seaSurface = `
     float floorLevel = .009 - mix(.16,.04,masks.y*(1.-smoothstep(2.,5.,d)))*max(d,0.);
     float gap = max(.035-abs(height-floorLevel),0.);
     height = max(height,floorLevel) + .25*gap*gap/.035;
-    float limit = .066 + .22*smoothstep(-.44,.28,d) + .33*smoothstep(.1,.65,d);
+    float limit = .066 + .22*smoothstep(-.44,.28,d) + .33*smoothstep(.1,.65,d) + ${SEA_LIFT.toFixed(2)}*seaWeather.w*smoothstep(1.,8.,d);
     height = min(height,limit) - .3*max(0.,-d-spacing)*(1.-smoothstep(48.,78.,range));
     float shelf = min(3.*spacing,29.);
     height = mix(height,.03,coarse*(1.-smoothstep(shelf,min(40.,5.*spacing+6.),d)));
@@ -927,7 +937,7 @@ export function seaLevel(sample,x,z,seconds,range=0) {
   for (let i=0;i<4;i++) {
     const cross=W.bendX[i]*x+W.bendZ[i]*z-t*W.cross[i];
     const c=Math.cos(W.kx[i]*x+W.kz[i]*z-t*W.omega[i]+W.bend[i]*Math.sin(cross));
-    sum+=W.amplitude[i]*(1-smooth(W.near[i],W.far[i],range))*(c+.105*(2*c*c-1));
+    sum+=W.amplitude[i]*seaScale()*(1-smooth(W.near[i],W.far[i],range))*(c+.105*(2*c*c-1));
   }
   const open=Math.max(smooth(mix(1.5,.5,rock),mix(34,9,rock),d),.35*smooth(.35,.8,rock)*smooth(0,1.5,d));
   let height=open*sum;
@@ -956,7 +966,7 @@ export function seaLevel(sample,x,z,seconds,range=0) {
   const coarse=Math.max(smooth(42,70+35*rock,range),.97*flat*smooth(23,40,range)), spacing=2+.00048*range*range;
   const floor=.009-mix(.16,.04,shallow*(1-smooth(2,5,d)))*Math.max(d,0), gap=Math.max(.035-Math.abs(height-floor),0);
   height=Math.max(height,floor)+.25*gap*gap/.035;
-  const limit=.066+.22*smooth(-.44,.28,d)+.33*smooth(.1,.65,d);
+  const limit=.066+.22*smooth(-.44,.28,d)+.33*smooth(.1,.65,d)+SEA_LIFT*seaWeather.value.w*smooth(1,8,d);
   height=Math.min(height,limit)-.3*Math.max(0,-d-spacing)*(1-smooth(48,78,range));
   height=mix(height,.03,coarse*(1-smooth(Math.min(3*spacing,29),Math.min(40,5*spacing+6),d)));
   return mix(height,.03,smooth(85,165,range));
@@ -1001,8 +1011,9 @@ const water = `
     vec3 reflection = reflect(d,normal);
     float edge = 1.-clamp(-dot(d,normal),0.,1.);
     vec3 blue = mix(vec3(.04,.33,.32),vec3(.008,.094,.16),smoothstep(0.,32.,shore));
+    blue = mix(blue,vec3(dot(blue,vec3(.2126,.7152,.0722))),clamp(.6*seaWeather.x + .3*seaWeather.w,0.,.85));
     vec3 surface = mix(blue*(1.+.22*ripple.x),gradient(max(0.,reflection.y),.5),.74*pow(edge,4.));
-    surface += .35*sunLight*pow(clamp(dot(reflection,solar),0.,1.),95.);
+    surface += .35*sunLight*pow(clamp(dot(reflection,solar),0.,1.),95.)*(1.-seaWeather.x);
     surface = mix(surface,litFoam(.75,normal),1.-smoothstep(0.,.65+.28*ripple.y,abs(shore)));
     return mix(airlight(d),surface*(1.-.62*seaDusk),clearAir(length(ray),cameraPosition.y,0.));
     #else
@@ -1022,7 +1033,7 @@ const water = `
     vec2 swell = slope(q*vec2(.44,.21) - vec2(.84,.13)*t);
     vec2 chop = slope((q + .42*swell)*vec2(2.3,.84) - vec2(2.1,-.43)*t);
     vec2 fine = slope(mat2(7.,2.,-4.,3.)*q - vec2(4.9,.74)*t);
-    float rough = 1. + .46*gust.x;
+    float rough = (1. + .46*gust.x)*(1. + .5*seaWeather.w);
     // Wind slicks and gusty patches hundreds of metres across break up the
     // repeating ripple maps and whitecaps when seen from above.
     float slick = smoothstep(.15,.85,.6*texture2D(wind,p*.0000081+vec2(.0000021,-.0000013)*t).g
@@ -1244,12 +1255,16 @@ const water = `
     vec3 tint = mix(vec3(.205,.293,.385),vec3(.49,.30,.205),facing);
     tint = mix(tint,vec3(.19,.418,.64),daylight);
     if (seaDusk > .5) tint = .82*skyReflection;
+    // Weather lane: under cloud the water loses its blue and turquoise.
+    float seaGrey = clamp(.6*seaWeather.x + .3*seaWeather.w,0.,.85);
+    deep = mix(deep,dot(deep,vec3(.2126,.7152,.0722))*vec3(.84,.98,1.04),seaGrey)*(1. - .25*seaWeather.w);
+    tint = mix(tint,vec3(dot(tint,vec3(.2126,.7152,.0722))),seaGrey);
     vec3 color = mix(deep,tint, .78*pow(grazing,4.));
     // Filter the blue fill too. A facet tilted below the horizon
     // otherwise loses all its fill while its neighbours still see sky.
     h = mix(h,eye,planeWeight);
     color += vec3(.025,.045,.057)*smoothstep(.04,.44,h)*(1. - .24*seaDusk);
-    color += body*glint*sunPath*(1.-foam);
+    color += body*glint*sunPath*(1.-foam)*(1.-seaWeather.x);
     // Keep the offshore water cooler than the haze above it.
     vec3 distant = mix(deep, skyReflection + (.6 - .3*seaDusk)*glow(r), mirror);
     if (seaDusk > .5) distant *= vec3(.87,.98,1.04);
@@ -1263,11 +1278,11 @@ const water = `
     // The moon is a smaller disc: its path is narrower and sparser.
     float glitter = min(2.4, .0095*sunPath*glare*facets/(4.*pow(steep,4.)*(max(-d.y,0.) + 1.5*sqrt(variance))));
     glitter *= solar.y > -.02 ? 1. : 0.;
-    distant += body*glitter;
+    distant += body*glitter*(1.-seaWeather.x);
     color = mix(color, distant, smoothstep(30.,260.,range));
 
     // Flecks of aerated water only where several crests run together.
-    float breakingSea = open*smoothstep(.29,.81,peak + .27*gust.y)*mix(.25,1.3,slick*slick);
+    float breakingSea = open*smoothstep(.29 - .3*seaWeather.w,.81 - .22*seaWeather.w,peak + .27*gust.y)*mix(.25,1.3,slick*slick)*(1. + 1.3*seaWeather.w);
     float fleck = breakingSea*smoothstep(.3,.75,.54*swell.y+.67*chop.x+.49*fine.y);
     vec3 white = litFoam(.82,n);
     color = mix(color,white,clamp(.03*breakingSea + .45*fleck,0.,1.));
@@ -1626,6 +1641,8 @@ export function aegean(scene, road, sun, course, given={}) {
     wind: {value: windTexture()},
     shoreMap: {value: given.shoreMap ?? shoreField(course,road)},
     seconds: {value: 0},
+    // Weather lane: the weather vector of the night block (Tools/weather-look.js).
+    seaWeather,
     // Until the light cycle reports a preset: the golden opening light.
     sunLight: {value: new T.Vector3(4.2,3.45,2.85)},
     skyLight: {value: new T.Vector3(.75,.72,.72)},
@@ -1731,9 +1748,13 @@ export function aegean(scene, road, sun, course, given={}) {
   // CPU at the current time, for placing and tests.
   update.sea = {
     glsl: seaSurface,
-    uniforms: {seconds: uniforms.seconds, shoreMap: uniforms.shoreMap},
+    uniforms: {seconds: uniforms.seconds, shoreMap: uniforms.shoreMap, seaWeather},
     level: (x,z,range=0) => seaLevel(field.sample,x,z,uniforms.seconds.value,range),
     normal: (x,z,range=0) => seaNormal(field.sample,x,z,uniforms.seconds.value,range)
   };
   return update;
 }
+
+// Weather lane: the shader texts, for Tests/weather-look.mjs to check that
+// the twilight and weather edits (Tools/night.js) still find their anchors.
+export const shaderText = {atmosphere, common, sky, water, lighting, collarFragment};
