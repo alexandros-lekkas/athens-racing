@@ -11,7 +11,7 @@ export function choosePaint(players,preferred){
 // none and ignore it. Only short strings under known keys are relayed.
 const LOOK_KEYS=['p','f','w','c','t','n','l','a','b','d'];
 export const lookOK=l=>l&&typeof l==='object'&&!Array.isArray(l)?
-  Object.fromEntries(LOOK_KEYS.filter(k=>typeof l[k]==='string'&&l[k].length<=12).map(k=>[k,l[k]])):undefined;
+  Object.fromEntries(LOOK_KEYS.filter(k=>typeof l[k]==='string'&&l[k].length<=24).map(k=>[k,l[k]])):undefined;
 export const codeOK = code => typeof code==='string' && /^[0-9A-F]{6}$/.test(code);
 export const nickname = name => String(name||'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,16)||'Driver';
 const uid = () => crypto.randomUUID();

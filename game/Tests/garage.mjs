@@ -86,7 +86,10 @@ assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true
 assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1',livery:'side'}),{p:'san-francisco-red',f:'metallic',w:'ferric-grey',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'alpine-white',b:'san-francisco-red',d:'standard'});
 assert.equal(readWire({l:'twin',a:'thundernight'}).livery,'twin');
 assert.deepEqual(lookOK({p:'thundernight',x:'evil',n:'A'.repeat(40),w:3}),{p:'thundernight'});
-assert.equal(lookOK('thundernight'),undefined);assert.equal(lookOK([1]),undefined);
+assert.equal(lookOK('thundernight'),undefined);
+// Every part id the palette uses survives the relay (the longest is 17 characters).
+for(const l of [wireLook({paint:'san-francisco-red',wheels:'reflex-silver',livery:'centre',stripe:'frozen-deep-green',pin:'skyscraper-grey'})])assert.deepEqual(lookOK(l),l);
+assert.ok(Z4_PAINTS.every(p=>p.id.length<=24));assert.equal(lookOK([1]),undefined);
 assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'black-sapphire');assert.equal(readWire({n:'μαλακ'},rude).plate,'');
 // Same paint: the earlier driver keeps it; the later one and anyone without a look drive their room paint.
 {
