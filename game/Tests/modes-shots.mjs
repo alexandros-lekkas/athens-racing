@@ -3,7 +3,7 @@
 // --drive, a full run's split banners and results with plausible times.
 // Usage (from game/, after npm run build):
 //   node Tests/modes-shots.mjs OUT [WxH] [--phone] [--drive] [--hash k=v&...]
-// Real GPU when available (--use-angle=d3d11 on Windows); 1600x900 by default.
+// Real GPU when available (--use-angle=gl on Windows); --menus stops after the mode screen; 1600x900 by default.
 import {chromium} from 'playwright';
 import {mkdirSync} from 'node:fs';
 const args=process.argv.slice(2);
@@ -41,6 +41,7 @@ await shot('title-records');
 await modes();await shot('modes-records');
 await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');await shot('modes-records-focus');
 await pad(true);await shot('modes-records-pad');await pad(false);
+if(args.includes('--menus')){await b.close();log('done menus');process.exit(errors.length?1:0);}
 // Choose Varkiza: the title for a stage, then its countdown and HUD.
 await p.evaluate(()=>document.querySelector('[data-run="stage-varkiza"]').click());
 await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
