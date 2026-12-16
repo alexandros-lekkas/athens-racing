@@ -8,7 +8,7 @@ const round=process.argv[2]||'r0',only=process.argv[3]?.split(',');
 const out='.scratch/feel/'+round;mkdirSync(out,{recursive:true});
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
 const gpu=process.env.GPU==='1'&&existsSync(chrome);
-const browser=await chromium.launch(gpu?{executablePath:chrome,args:['--ignore-gpu-blocklist','--enable-gpu-rasterization']}
+const browser=await chromium.launch(gpu?{executablePath:chrome,args:['--use-angle=gl','--ignore-gpu-blocklist','--enable-gpu-rasterization']}
   :{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 console.log('renderer',gpu?'chrome gpu':'swiftshader');
 const page_=process.env.PAGE||'dist/index.html';
