@@ -69,6 +69,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-keys .bump{width:auto;min-width:4.4rem;padding:0 .6rem;border-radius:1.5rem 1.5rem .5rem .5rem;font-size:1.6rem}
 #peer-keys .bump+.bump{margin-left:.4rem}
 #trial[data-input=pad] #peer-keys .gp{display:inline-flex;align-items:center}
+#peer-keys .gp .dpad{margin-right:.9rem}
 #peer-touch{display:none}
 #peer-keys .rk{display:inline-flex;align-items:center;gap:.5rem;margin-right:1.2rem}
 #peer-keys .rk svg{width:2.6rem;height:2.6rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
