@@ -4,7 +4,7 @@
 //   node Tests/rooms-show.mjs http://127.0.0.1:9652      (PROOF=<dir> saves screenshots)
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 const base=process.argv[2]||'http://127.0.0.1:9652';
 const proof=process.env.PROOF,quality=process.env.QUALITY||'low&resolution=480';
 // GPU=1 uses the installed Chrome on its own GPU (Georgie's PC); otherwise SwiftShader.
@@ -43,6 +43,31 @@ const shot=async(p,name)=>{if(proof){await p.waitForTimeout(400);await p.screens
 const dbg=(p,f,a)=>p.evaluate(f,a);
 const desk={viewport:{width:1920,height:1080}},laptop={viewport:{width:1366,height:768}};
 const phone={viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1};
+// Trace for the phone page: every frame's touch read, the controls each physics step got, the
+// car's road position and speed, car hits and the other cars as this browser sees them.
+function trace(){
+  const g=window.__debug.game,d=g.drive,r=g.rooms,tp=g.touchPad,list=window.__trace=[];
+  let cur=null;
+  const read=tp.read.bind(tp);
+  tp.read=function(now){
+    const o=read(now),room=r.room,clock=r.debug.clock;
+    if(cur&&list.length<60000)list.push(cur);
+    cur={t:Math.round(now),trial:document.body.dataset.trial,view:document.body.dataset.view,touch:o,s:+d.s.toFixed(2),off:+d.offset.toFixed(2),v:+d.speed.toFixed(2),
+      grid:room?.me?.grid,hits:r.debug.carHits,ghosting:r.debug.contact.ghosting,steps:0,throttle:0,brake:0,steer:0,handbrake:false,
+      others:room?.round?room.players.filter(p=>p.id!==room.id).map(p=>{const b=r.debug.tracks.at(p.id,clock);return {name:p.name,grid:p.grid,retired:!!p.retired,
+        s:b&&+b.s.toFixed(2),x:b&&+b.x.toFixed(2),y:b&&+b.y.toFixed(2),stale:b?.stale,solid:b&&r.debug.solidCar(p,b)};}):null};
+    return o;
+  };
+  const base=d.fixedStep;
+  d.fixedStep=function(c){
+    base.call(this,c);
+    if(!cur)return;
+    cur.steps++;cur.throttle=Math.max(cur.throttle,c.throttle||0);cur.brake=Math.max(cur.brake,c.brake||0);
+    if(Math.abs(c.steer||0)>Math.abs(cur.steer))cur.steer=c.steer;if(c.keySteer)cur.keySteer=c.keySteer;cur.handbrake||=!!c.handbrake;
+  };
+}
+const standing=p=>dbg(p,()=>{const g=window.__debug.game,r=g.rooms.room;return {name:r.me?.name,grid:r.me?.grid,s:+g.drive.s.toFixed(1),v:+g.drive.speed.toFixed(1),hits:g.rooms.debug.carHits};});
+let B;
 try{
   const A=await load(base+`/play#${quality}&debug`,'A',desk);
   await A.waitForSelector('body[data-trial=running]',{state:'attached'});
@@ -54,7 +79,8 @@ try{
   await A.click('#peer-mode');
   const code=await A.textContent('#peer-key');
   log('room',code);
-  const B=await load(base+`/play?room=${code}#${quality}&debug`,'B',phone);
+  B=await load(base+`/play?room=${code}#${quality}&debug`,'B',phone);
+  await dbg(B,trace);
   const C=await load(base+`/play?room=${code}#${quality}&debug`,'C',laptop);
   for(const [g,name] of [[B,'Niki'],[C,'Georgie']]){
     await dbg(g,()=>window.__debug.game.rooms.open());
@@ -70,6 +96,7 @@ try{
   await C.keyboard.down('w');
   await C.waitForTimeout(5000);
   // A and B retire from the room panel and watch C.
+  log('standings',JSON.stringify(await Promise.all([A,B,C].map(standing))));
   for(const p of [A,B]){
     await dbg(p,()=>window.__debug.game.rooms.open());
     await p.click('#peer-retire');
@@ -128,4 +155,12 @@ try{
   await B.waitForFunction(()=>!window.__debug.game.rooms.room.round,null,{timeout:20000});
   assert.deepEqual(errors,[]);
   console.log('PASS retire, watch, follow camera, reaction bubbles, horn, pad and touch prompts, final order, rematch');
+}catch(e){
+  if(B){
+    const dir='game/.scratch/rooms-show';mkdirSync(dir,{recursive:true});
+    const file=`${dir}/trace-${Date.now()}.json`;
+    writeFileSync(file,JSON.stringify(await B.evaluate(()=>window.__trace).catch(()=>null)));
+    console.error('phone trace saved to',file);
+  }
+  throw e;
 }finally{await browser.close();}
