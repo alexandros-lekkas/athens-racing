@@ -15,7 +15,7 @@ const send = (s,m) => {if(s?.readyState===1)s.send(JSON.stringify(m));};
 const STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 let ice=null;
 export function iceServers(){
-  ice??=fetch('/play/api/rooms/ice',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  ice??=fetch('/play/api/rooms/ice',{method:'POST',cache:'no-store'}).then(r=>r.ok?r.json():null)
     .then(j=>Array.isArray(j?.iceServers)&&j.iceServers.length?j.iceServers:STUN,()=>STUN)
     .then(list=>{setTimeout(()=>{ice=null;},10*60000);return list;});
   return ice;

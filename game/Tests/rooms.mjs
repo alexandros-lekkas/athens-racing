@@ -347,3 +347,13 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   assert.equal(h.count,0);
   console.log('PASS horns stop when the room race ends');
 }
+// Review nit 9: relay credentials only for a same-origin POST, as strict as the rooms socket.
+{
+  const u='https://athensracing.com/play/api/rooms/ice';
+  const env={RELAY:'coturn',TURN_SECRET:'s',TURN_URLS:'turn:t.example:3478'};
+  assert.equal((await worker.fetch(new Request(u,{headers:{'Sec-Fetch-Site':'same-origin'}}),env,{})).status,403,'no Origin, no credentials');
+  assert.equal((await worker.fetch(new Request(u,{method:'POST',headers:{Origin:'https://evil.example'}}),env,{})).status,403);
+  const ok=await worker.fetch(new Request(u,{method:'POST',headers:{Origin:'https://athensracing.com'}}),env,{});
+  assert.equal(ok.status,200);assert.equal((await ok.json()).relay,true);
+  console.log('PASS relay credentials need a same-origin POST');
+}
