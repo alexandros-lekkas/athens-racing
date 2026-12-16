@@ -74,6 +74,10 @@ try{
  assert.equal(JSON.parse(keysNow['athens.results.v1']).runs['stage-ribas'].count,1);
  // Retry repeats the stage; the menu keeps it chosen.
  await keys('r');assert.equal(await p.evaluate(()=>__debug.game.session.sector),3);
+ // The choice is a preference kept in this browser: a reload comes back to it.
+ await load();
+ assert.equal(await p.evaluate(()=>__debug.game.run().id),'stage-ribas','the chosen stage survives a reload');
+ assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('vouliagmeni.run.v1'))),'stage-ribas');
 
  // ---- The day's challenge and its light ----
  const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')??'{}').light);

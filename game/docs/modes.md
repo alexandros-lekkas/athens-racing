@@ -45,6 +45,8 @@ The full course keeps every key it had before, except the sector bests, which mo
 - `vouliagmeni.splits.v1.10307` holds the cumulative landmark splits of the best run.
 - `vouliagmeni.history.v1.10307` rows gain `splits`, the four landmark sector times.
 
+The chosen way to drive is kept in `vouliagmeni.run.v1` (a run id), so a reload comes back to it. The reverse course is a page of its own (`#reverse`) and is not remembered.
+
 Other runs use their store id, which is the run id or the daily's category:
 
 - `vouliagmeni.best.<store>.v1` holds `[time]`, or `[points]` for drift.

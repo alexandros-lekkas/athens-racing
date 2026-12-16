@@ -1428,6 +1428,8 @@ export function trialMenu(course,onReset,hooks={}){
   game.useRun=runId=>{
     const next=runById(runId);
     if(!next||game.rooms?.active)return false;
+    // The chosen way to drive is a preference: kept in this browser across reloads.
+    if(!course.reversed)write(RUN_KEY,next.id);
     session?.use?.(next);
     ghosts?.use?.(next);
     switchRun(next);
@@ -1436,6 +1438,7 @@ export function trialMenu(course,onReset,hooks={}){
     return true;
   };
   game.run=()=>run;
+  const RUN_KEY='vouliagmeni.run.v1';
   // The day's challenge brings its light; leaving it restores the player's.
   function switchRun(next){
     const lit=run.light;
@@ -1444,8 +1447,8 @@ export function trialMenu(course,onReset,hooks={}){
     else if(lit)game.light?.(settings.light);
   }
   // A mode chosen across a reload (#run=, from the reverse page) is chosen again.
-  {const want=params.get('run');
-   if(want){params.delete('run');globalThis.history.replaceState?.(null,'',location.pathname+location.search+(params.size?'#'+params.toString().replace(/=(?=&|$)/g,''):''));}
+  {const want=params.get('run')??read(RUN_KEY,v=>typeof v==='string');
+   if(params.has('run')){params.delete('run');globalThis.history.replaceState?.(null,'',location.pathname+location.search+(params.size?'#'+params.toString().replace(/=(?=&|$)/g,''):''));}
    if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
   // A stored target that does not parse is dropped (it would block nothing,
   // but it would show as an error the player never typed).
