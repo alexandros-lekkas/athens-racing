@@ -35,6 +35,19 @@ ${setter}
   return;
  }
  this.block = null;`);
+ // WebGLLights populates one directional shadow matrix array per light
+ // state. Its matrices stay fixed between the shadow pass and the end of
+ // that render. Keep custom matrix arrays on the normal upload path.
+ const matrices='function setValueM4Array( gl, v ) {';
+ once('directionalShadowMatrix: [],','directionalShadowMatrix: Object.assign([], { sharedShadowMatrices: true }),');
+ once(matrices,matrices+`
+ if ( v.sharedShadowMatrices ) {
+  if ( this.shadowPass === sharedPass && this.shadowSource === v ) return;
+  this.shadowPass = sharedPass;
+  this.shadowSource = v;
+ } else {
+  this.shadowSource = null;
+ }`);
  return source;
 }
 

@@ -27,3 +27,18 @@ draw.call(sky,gl,values);
 assert.equal(calls.length,5);
 assert.equal(calls.at(-1).at(-1),9);
 console.log('PASS per-program vec4 snapshots, changes, shorter active arrays and source swaps');
+
+// Switch programs, swap light states and simulate a custom uniform on a
+// shared program. Every new pass must see the latest in-place matrix.
+const matrixSetter=src.slice(src.indexOf('function setValueM4Array('),src.indexOf('// Array of integer / boolean',src.indexOf('function setValueM4Array(')));
+const matrix=new Function('flatten','let sharedPass = 0;'+matrixSetter+'\nreturn {draw:setValueM4Array,next:()=>sharedPass++}')(v=>v);
+const shadow=Object.assign([1],{sharedShadowMatrices:true}),other=Object.assign([2],{sharedShadowMatrices:true});
+const records=[],context={uniformMatrix4fv(a,t,v){records.push([a,v[0]]);}};
+const p={addr:1,size:1},q={addr:2,size:1};
+for(let i=0;i<125;i++)matrix.draw.call(i%2?p:q,context,shadow);
+assert.deepEqual(records,[[2,1],[1,1]]);
+shadow[0]=3;
+matrix.next();
+for(const v of [shadow,other,[4],[4],shadow])matrix.draw.call(p,context,v);
+assert.deepEqual(records.slice(2),[[1,3],[1,2],[1,4],[1,4],[1,3]]);
+console.log('PASS shadow matrices upload once per program, pass and light state');
