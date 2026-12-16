@@ -9,7 +9,8 @@
 import {Drive} from './browser-drive.js';
 import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';
 import {STEP, contactStep, contactPair, resetPair, solveField} from './car-contact.js';
-import {rivalCars, PAINTS} from './rival-cars.js';
+import {rivalCars} from './rival-cars.js';
+import {GRID, paintHex} from './z4-paints.js';
 
 const LENGTH = 4.33, HALF = .93, ROW = 8, LANE = 3.25;
 
@@ -41,7 +42,8 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
   const pairs = [];
   for (let i = 0; i < cars.length * cars.length; i++) pairs.push(contactPair());
   const fleet = rivalCars({scene, exterior, quality, T});
-  const paints = PAINTS.slice(0, n).map(c => parseInt(c.slice(1), 16));
+  // Real Z4 (G29) metallics (Tools/z4-paints.js); each car is named by its paint on the board.
+  const paints = GRID.slice(0, n).map(paintHex);
   const held = {throttle: 0, brake: 1, steer: 0, keySteer: 0, handbrake: false};
   const finish = new Float64Array(cars.length), lastS = new Float64Array(cars.length), lastClock = new Float64Array(cars.length);
   let acc = 0, live = false, done = false;
@@ -183,7 +185,7 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
     const html = o.map((i, k) => {
       const t = finish[i];
       const right = Number.isFinite(t) ? (k === 0 ? fmt(t) : '+' + (t - winner).toFixed(1)) : Math.round(course.finish - cars[i].s) + ' m';
-      return `<div class="${i === 0 ? 'me' : ''}" style="--paint:${i === 0 ? '#111' : PAINTS[(i - 1) % PAINTS.length]}"><span>${k + 1}</span><i></i>${i === 0 ? 'You' : 'Z4 ' + i}<em>${right}</em></div>`;
+      return `<div class="${i === 0 ? 'me' : ''}" style="--paint:${i === 0 ? '#111' : GRID[i - 1].hex}"><span>${k + 1}</span><i></i>${i === 0 ? 'You' : GRID[i - 1].name}<em>${right}</em></div>`;
     }).join('');
     if (board.innerHTML !== html) board.innerHTML = html;
   }

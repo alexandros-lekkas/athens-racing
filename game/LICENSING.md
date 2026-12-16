@@ -72,6 +72,10 @@ Licence texts for the listings are [CC0 1.0 Universal](https://creativecommons.o
 
 For acceptance check 7 (Ship), the local HTML built from `c28abfa` contained byte matches for all 39 manifest clips and all ten WOFF2 files, including three cluster weights. Neither retired tyre payload was present. The page included the full Three.js licence. The exact text of `meshoptimizer/LICENSE.md` and the three OFL files was absent from the HTML source. Verify how those notices travel with the page before release. The two Credits omissions above and the release review remain open.
 
+## Car paints · 16 December 2026
+
+`Tools/z4-paints.js` lists real BMW Z4 (G29) factory paint names: BMW Group press releases for the 2023 Z4 (Thundernight, Portimao Blue and Skyscraper Grey metallic; Frozen Grey metallic as a BMW Individual matt finish), BMW Ireland's Z4 Roadster brochure (Alpine White non-metallic, San Francisco Red metallic) and the 2018 launch range (Mineral White, Glacier Silver, Mediterranean Blue metallic). BMW publishes no colour values; the sRGB values are approximations from BMW's press photos, not BMW data. The names identify the paints a Z4 can be ordered in; no BMW assets are used.
+
 ## Review record
 
 No external release or commercial use has been cleared.

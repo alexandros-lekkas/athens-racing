@@ -1450,13 +1450,13 @@ async function play(){
  if(road.userData.relief?.ready)Promise.resolve(road.userData.relief.ready).then(()=>quality.world?.adopt?.(),()=>{});
  // rivals lane: debug fleet. #rivalcars=N parks N rival Z4s in two columns ahead of the grid (Tests/rival-cars.mjs).
  let debugFleet=null;
- if(params.has('rivalcars'))import('./rival-cars.js').then(async({rivalCars,PAINTS})=>{
+ if(params.has('rivalcars'))Promise.all([import('./rival-cars.js'),import('./z4-paints.js')]).then(async([{rivalCars},{GRID,paintHex}])=>{
   const fleet=rivalCars({scene,exterior,quality,T}),n=Math.min(fleet.max,Number(params.get('rivalcars'))||0);
   await fleet.ready;
   for(let i=0;i<n;i++){
    const s=course.start+12+8*(i>>1),u=drive.laneAt(s)-(i&1?3.5:0),f=drive.at(s),c=drive.axleChord(s);
    Object.assign(fleet.cars[i],{visible:true,x:f.x-Math.sin(f.yaw)*u,y:f.y+Math.cos(f.yaw)*u,z:c.z,yaw:f.yaw,pitch:c.pitch,roll:0,
-    steer:i?0:.3,spin:0,brake:i%2===1,color:parseInt(PAINTS[i%PAINTS.length].slice(1),16)});
+    steer:i?0:.3,spin:0,brake:i%2===1,color:paintHex(GRID[i%GRID.length])});
   }
   debugFleet=fleet;
   if(window.__debug)window.__fleet=fleet;
