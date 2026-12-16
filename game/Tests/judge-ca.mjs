@@ -46,6 +46,8 @@ const init=()=>{
   }
 };
 async function open(name,{width=1920,height=1080,touch=false,hash='',store={},pad=null}={}){
+  // SMALL=1 (software rendering on the shared server): 1280x720 and the low tier, so runs keep pace.
+  if(process.env.SMALL&&width===1920){width=1280;height=720;hash+='&quality=low';}
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:touch?2:1,hasTouch:touch,isMobile:touch,
     userAgent:touch?'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36':undefined});
   const page=await context.newPage();page.setDefaultTimeout(120000);
