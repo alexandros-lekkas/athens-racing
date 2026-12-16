@@ -59,9 +59,19 @@ try{
  assert.ok(!lists[0].some(x=>x.startsWith('Niki')&&x.endsWith('#1d3f8f')),'the second Misano Blue drives the room paint');
  await host.click('#peer-action');
  for(const p of [host,...guests])await p.waitForSelector('body[data-trial=running]',{state:'attached'});
- // Let poses arrive so rival copies exist.
- await host.keyboard.down('w');await guests[0].keyboard.down('w');await guests[1].keyboard.down('w');
- await host.waitForTimeout(6000);
+ // The three Z4s start at the same point. Identical inputs keep them
+ // within the 4.7 m overlap exclusion. Space them out by road distance
+ // and wait for both remote poses to be visible on each client.
+ for(const p of [host,guests[0]]){
+  const start=await p.evaluate(()=>window.__debug.drive.s);
+  await p.keyboard.down('w');
+  await p.waitForFunction(s=>window.__debug.drive.s>s+12,start,{timeout:45000});
+ }
+ await Promise.all([host,...guests].map(p=>p.waitForFunction(()=>{
+  const rivals=window.__debug.scene.children.filter(o=>o.visible&&!o.getObjectByName('Steering')&&
+   o.getObjectByName('Wheel_FL')?.children[0]?.material?.name==='Wheel finishes');
+  return rivals.length===2;
+ },null,{timeout:30000})));
  const seen=await Promise.all([host,...guests].map(cars));
  console.log(JSON.stringify(seen));
  const niki=lists[0].find(x=>x.startsWith('Niki')).split('=')[1];
