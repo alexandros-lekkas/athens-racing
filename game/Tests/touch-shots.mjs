@@ -19,7 +19,7 @@ const round=process.argv[2]||'r0',file=process.argv[3]||'dist/index.html';
 const out=path.join('.scratch/touch-shots',round);
 mkdirSync(out,{recursive:true});
 // The real GPU where there is one to use (Georgie's PC); software rendering elsewhere, which is slow.
-const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:null});
 const page=await context.newPage(),c=await context.newCDPSession(page);
 const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('page error:',e.message);});
