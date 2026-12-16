@@ -9,8 +9,10 @@ const out=process.argv[2]||'.scratch/garage-shots';mkdirSync(out,{recursive:true
 const only=process.argv.slice(3);
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
 const gpu=process.env.GPU==='1'&&existsSync(chrome);
-const b=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new','--ignore-gpu-blocklist','--enable-gpu']}:
- {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+// On Windows draw through ANGLE's GL backend: its Direct3D 11 default has no
+// parallel shader compile and stalls seconds a frame while warming up.
+const b=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new','--ignore-gpu-blocklist','--enable-gpu','--use-angle=gl']}:
+ process.platform==='win32'?{args:['--ignore-gpu-blocklist','--use-angle=gl']}:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const SIZES={desktop:[1920,1080],laptop:[1366,768],phone:[390,844]};
 // Each state: size, tier, setup (run in the page after load), optional storage.
 // A returning driver: a gold-medal best, recent runs, 60 km driven.
