@@ -1879,7 +1879,7 @@ export function trialMenu(course,onReset,hooks={}){
     lit=0;pending=true;
     get('lights').classList.add('off');
     setClock(0);
-    if(drift){clockMain.textContent='0';clockFrac.textContent='';get('gap').textContent='';}
+    if(drift){clockMain.data='0';clockFrac.data='';get('gap').textContent='';}
     get('fill').style.transform='scaleX(0)';
     for(let n=1;n<=SN;n++)get('seg'+n).setAttribute('class','seg');
     get('top').classList.toggle('solo',practice);
@@ -2328,13 +2328,15 @@ export function trialMenu(course,onReset,hooks={}){
   }
 
   // The clock: minutes and seconds large, the fraction smaller. Two text
-  // nodes, so the box never changes size as the digits run.
-  const clockMain=get('clock').querySelector('.m'),clockFrac=get('clock').querySelector('.f');
+  // nodes. Replacing a span's children each tick makes Blink re-evaluate
+  // :has() selectors on the HUD, trial and body, even on a solo run.
+  const clockMain=get('clock').querySelector('.m').firstChild;
+  const clockFrac=get('clock').querySelector('.f').firstChild;
   function setClock(t){
     const text=formatTime(t),dot=text.indexOf('.');
     const a=text.slice(0,dot),b=text.slice(dot);
-    if(clockMain.textContent!==a)clockMain.textContent=a;
-    clockFrac.textContent=b;
+    if(clockMain.data!==a)clockMain.data=a;
+    if(clockFrac.data!==b)clockFrac.data=b;
   }
 
   // ---- Simulation tick (not called while paused) -------------------------------------
@@ -2611,7 +2613,7 @@ export function trialMenu(course,onReset,hooks={}){
   let shownDrift='',lostFor=0,lastDt=0;
   function showDrift(){
     const text=formatPoints(drift.score);
-    if(clockMain.textContent!==text){clockMain.textContent=text;clockFrac.textContent='';}
+    if(clockMain.data!==text){clockMain.data=text;clockFrac.data='';}
     const live=get('gap'),open=drift.pending;
     if(drift.event==='lost')lostFor=1.2;
     else if(lostFor>0)lostFor-=lastDt;
