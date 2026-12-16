@@ -2,7 +2,9 @@
 //  1. it installs after the first visit and saves the game page and every file it names;
 //  2. with the network off, /play still loads and a solo run starts and drives;
 //  3. online, a changed page is served fresh, never the saved one (no stale build after a release);
-//  4. a missing static file is retried, answered 404 and not saved.
+//  4. a release whose new file is missing is not saved: the previous page and its files stay and
+//     still load offline (Tests/service-worker.mjs covers corrupt and partial files in node);
+//  5. a missing static file is retried, answered 404 and not saved.
 //   node Tests/offline.mjs   (npm run build first; uses port 9658)
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
@@ -63,8 +65,32 @@ try{
  await page.goto(base+'/play'+hash);
  assert.equal(await page.evaluate(()=>document.querySelector('meta[name=release-check]')?.content),'new','the new page, not the saved one');
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
+ const savedPage=()=>page.evaluate(async()=>(await (await (await caches.open('athens-pages-v1')).match('/play'))?.text())?.match(/name="release-check" content="(\w+)"/)?.[1]??null);
+ await page.waitForFunction(async()=>/name="release-check" content="new"/.test(await (await (await caches.open('athens-pages-v1')).match('/play'))?.text()),null,{timeout:60000,polling:500});
 
- // 4. A missing static file: retried, 404, not saved.
+ // 4. A broken release: the page names an app file that never arrives. Served online, never saved.
+ const app=[...named].find(f=>/\/app-/.test(f)),gone='/play/static/app-ffffffffffffffffffffffff.js';
+ fs.writeFileSync(page_,original.replace('<title>','<meta name="release-check" content="broken"><title>').replaceAll(app,gone));
+ await new Promise(r=>setTimeout(r,1500));
+ await page.goto('about:blank');
+ const quiet=errors.length;
+ await page.goto(base+'/play'+hash);
+ assert.equal(await page.evaluate(()=>document.querySelector('meta[name=release-check]')?.content),'broken');
+ // The page's own request and the save each retry the missing file for about 5 s.
+ for(let i=0;i<30&&await savedPage()==='new';i++)await page.waitForTimeout(500);
+ assert.equal(await savedPage(),'new','the broken release is not saved over the last good page');
+ const files=await page.evaluate(async()=>(await (await caches.open('athens-static-v1')).keys()).map(r=>new URL(r.url).pathname));
+ assert.deepEqual([...named].filter(f=>!files.includes(f)),[],'every file of the last good build is kept');
+ assert.ok(!files.includes(gone));
+ errors.splice(quiet); // the broken page itself fails without its app
+ fs.writeFileSync(page_,original);
+ await context.setOffline(true);
+ await page.goto(base+'/play'+hash.replace('swdelay=500','swdelay=99999'));
+ await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
+ assert.equal(await page.evaluate(()=>document.querySelector('meta[name=release-check]')?.content),'new','offline, the last good build loads');
+ await context.setOffline(false);
+
+ // 5. A missing static file: retried, 404, not saved.
  const missing=await page.evaluate(async()=>{const t=performance.now(),r=await fetch('/play/static/model-9-000000000000000000000000.bin');
   return {status:r.status,ms:Math.round(performance.now()-t),saved:!!await (await caches.open('athens-static-v1')).match('/play/static/model-9-000000000000000000000000.bin')};});
  assert.equal(missing.status,404);assert.ok(missing.ms>=4000,'retried before giving up ('+missing.ms+' ms)');assert.equal(missing.saved,false);
