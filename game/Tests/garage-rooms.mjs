@@ -84,7 +84,7 @@ try{
  assert.deepEqual([seen[0].own,...seen[0].rivals].map(id=>Z4_PAINTS.find(p=>p.id===id)?.hex).sort(),lists[0].map(x=>x.split('=')[1]).sort(),'each car is the colour beside its name');
  for(let i=0;i<3;i++){
   const all=[seen[i].own,...seen[i].rivals].sort();
-  assert.deepEqual(seen[i].wheels.sort(),['798m/orbit-grey','799m/jet-black','standard/ferric-grey']);
+  assert.deepEqual(seen[i].wheels.sort(),['798m/orbit-grey','799m/jet-black','standard/cerium-grey']);
   assert.equal(all.length,3,'each client draws three cars');
   assert.deepEqual(all,[seen[0].own,...seen[0].rivals].sort(),'same cars on every client');
  }
