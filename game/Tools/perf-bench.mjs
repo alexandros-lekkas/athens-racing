@@ -73,15 +73,15 @@ try{
   for(const [cam,mode] of [['chase',0],['cockpit',1]]){
    await p.evaluate(v=>window.game.mode(v),mode);
    await p.waitForTimeout(1500);
-   await p.evaluate(()=>{const B=window.__bench;Object.assign(B,{on:true,t:[],js:[],gc:0,alloc:0,last:0,prevHeap:0});window.perf.gpu?.start?.(90,{wholeFrame:true});});
+   await p.evaluate(()=>{const B=window.__bench;Object.assign(B,{on:true,t:[],js:[],gc:0,alloc:0,last:0,prevHeap:0});window.perf.gpu?.start?.(90);});
    await p.waitForTimeout(hold);
    const s=await p.evaluate(()=>{const B=window.__bench;B.on=false;const r=window.__debug.renderer;
-    let gpu=null;try{gpu=window.perf.gpu.summary()?.total?.mean??null;}catch{}
-    return {t:B.t,js:B.js,gc:B.gc,alloc:B.alloc,snap:window.perf.snapshot(),gpu,
+    let gpu=null,gpuPasses=null;try{const g=window.perf.gpu.summary();if(g.frames){gpu=g.total.mean;gpuPasses=Object.fromEntries(Object.entries(g.passes).map(([k,v])=>[k,+v.mean.toFixed(2)]));}}catch{}
+    return {t:B.t,js:B.js,gc:B.gc,alloc:B.alloc,snap:window.perf.snapshot(),gpu,gpuPasses,
      canvas:[r.domElement.width,r.domElement.height],info:{...r.info.memory}};});
    const passes=s.snap.passes,sum=k=>Object.values(passes).reduce((a,p)=>a+p[k],0);
    row.cams[cam]={frames:s.t.length,median:r1(q(s.t,.5)),p95:r1(q(s.t,.95)),jsMedian:r1(q(s.js,.5)),jsP95:r1(q(s.js,.95)),
-    gpu:r1(s.gpu),calls:sum('calls'),triangles:sum('triangles'),mainCalls:passes.main.calls,mainTris:passes.main.triangles,
+    gpu:r1(s.gpu),gpuPasses:s.gpuPasses,calls:sum('calls'),triangles:sum('triangles'),mainCalls:passes.main.calls,mainTris:passes.main.triangles,
     passes,programs:s.snap.programs,textures:s.snap.textures,geometries:s.snap.geometries,
     allocKBPerFrame:r1(s.alloc/1024/Math.max(1,s.t.length)),gcPerSec:r1(s.gc/(hold/1000)),canvas:s.canvas};
    if(opt.shots!=='0'){const shot=`${out}-${tier}-${spot}-${cam}.jpg`;await p.screenshot({path:shot,type:'jpeg',quality:72});}
@@ -90,6 +90,7 @@ try{
   const c=row.cams;
   console.log(`${tier.padEnd(7)}${spot.padEnd(7)} ready ${(ready/1000).toFixed(0)}s run ${(running/1000).toFixed(0)}s`+
    Object.entries(c).map(([k,v])=>`  ${k} ${v.median}/${v.p95} ms js ${v.jsMedian} gpu ${v.gpu} calls ${v.calls} tris ${(v.triangles/1e3).toFixed(0)}k prog ${v.programs} tex ${v.textures} alloc ${v.allocKBPerFrame}KB gc ${v.gcPerSec}/s ${v.canvas.join('x')}`).join(''));
+  for(const [k,v] of Object.entries(c))if(v.gpuPasses)console.log('   '+k+' gpu '+Object.entries(v.gpuPasses).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,ms])=>n+' '+ms).join(', '));
   if(errors.length)console.log('  errors: '+errors.slice(0,3).join(' | '));
   await ctx.close();
  }catch(e){console.log(tier+' '+spot+' failed: '+e.message.split('\n')[0]);results.push({tier,spot,failed:e.message.slice(0,300)});}
