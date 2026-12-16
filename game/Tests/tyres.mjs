@@ -41,7 +41,7 @@ async function garage(i){
    if(view==='front')hub.rotation.y=-.44;
    const [eye,aim,fov]=rear?[[-1.92,.155,1.35],[-1.30,.31,.90],51]:
     view==='inner'?[[-2.13,.135,-1.5],[-1.3,.3,-.9],42]:
-    wide?[[3.65,.75,4.16],[.55,.57,.72],32]:
+    wide?[[3.2,.93,-3.95],[.68,.6,-.78],31]:
     run?[[2.22,.39,2.12],[1.24,.36,.82],35]:
     [[1.95,.395,1.99],[1.28,.341,.866],36];
    c.position.copy(local(...eye));c.lookAt(local(...aim));c.fov=fov;c.updateProjectionMatrix();
@@ -130,7 +130,7 @@ async function drive(name){
     const target=speeds.shift();
     window.view=target===70?'wide':'road';window.snap=String(target);
     shots.push([target,speed,hub.rotation.z]);
-   }else if(video)window.view=frame<146?'rear':frame<211||frame>316?'road':'wide';
+   }else if(video)window.view=frame<158?'rear':frame<190||frame>316?'road':'wide';
    advance(clock+=video&&frame<188?5:40);
    if(frame%12===0)await new Promise(r=>setTimeout(r,1));
    if(problem)throw Error(problem);
