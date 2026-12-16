@@ -136,6 +136,8 @@ try{
   await shot(C,'three-results');
   // C reloads: the seat comes back and C watches the rest of the race.
   const cid=rc.id;
+  // What C sent while it raced: the reload clears the page, and a spectator sends no poses.
+  const cSizes=await C.evaluate(()=>window.poseSizes);
   await C.reload();
   await C.waitForSelector('body[data-ready="1"]',{state:'attached'});
   assert.equal(await C.inputValue('#peer-code'),code,'the saved seat fills the code');
@@ -153,8 +155,7 @@ try{
     ws.onmessage=e=>done(JSON.parse(e.data).message);
   }),code);
   assert.match(msg,/newer version/);
-  for(const [p,name] of [[B,'B'],[C,'C']]){
-    const sizes=await p.evaluate(()=>window.poseSizes);
+  for(const [sizes,name] of [[await B.evaluate(()=>window.poseSizes),'B'],[cSizes,'C']]){
     assert.ok(sizes.length&&sizes.every(n=>(n-4)%25===0),`25-byte poses from ${name}: ${sizes.length} sent, sizes ${[...new Set(sizes)].join(',')}`);
   }
   assert.deepEqual(errors.filter(e=>!e.startsWith('A:')),[]);
