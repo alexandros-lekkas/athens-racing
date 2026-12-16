@@ -49,7 +49,8 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     const run=tape.end(drive,drive.pose(),{ms:Math.round(time*1000),fees:Math.round((time-raw)*1000),date,practice:!!practice});
     if(!run||run.n<2)return;
     tapes.last=run;
-    for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=false;}
+    // Share only when the share card is installed (Tools/share-card.js sets api.share).
+    for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=id==='share'&&typeof api.share!=='function';}
     trial.refresh?.();
     if(record&&!practice)tapes.best=run;
     run.encoding=encodeTape(run);
@@ -295,7 +296,7 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
 
   // Photo mode plugs in here (Tools/photo-mode.js sets it).
   let photo=null;
-  return {
+  const api={
     tape,tapes,replay,record,finish,reset,tick,pose,wheel,view,camera,load,ghost,studio,T,drive,trial,jumped,mode,ghostFor,linkFor,race,pinShared,
     get active(){return replay.active||!!photo?.active;},
     get motionDt(){return dtScaled;},
@@ -305,4 +306,5 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     get audible(){return replay.active&&replay.playing&&replay.rate===1;},
     set photo(v){photo=v;},get photo(){return photo;},
   };
+  return api;
 }

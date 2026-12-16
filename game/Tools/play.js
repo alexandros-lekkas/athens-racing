@@ -1041,6 +1041,8 @@ async function play(){
      return blob;
     }}});
   stage.screen=replayScreen({trial,theatre:stage});
+  // Pause › Photo only when photo mode is installed (Tools/photo-mode.js sets stage.openPhoto).
+  document.getElementById('trial-pphoto').hidden=typeof stage.openPhoto!=='function';
   window.game.theatre=stage;
  }
  const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyS','KeyA','KeyD','Space','KeyQ','KeyE','KeyG','KeyX','KeyV'];
