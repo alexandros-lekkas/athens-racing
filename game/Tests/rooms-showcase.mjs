@@ -31,14 +31,15 @@ async function clip(page,name,ms,during){
   await cdp.send('Page.stopScreencast');await cdp.detach();
   if(!ffmpeg||!frames.length){log('no video',name,frames.length);return;}
   const file=join(out,name+'.webm');
-  const p=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r','25','-i','pipe:0','-y','-an','-c:v','vp8','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',file]);
+  const p=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r','25','-i','pipe:0','-y','-an','-c:v','libvpx','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',file]);
   p.stderr.on('data',d=>process.stderr.write(d));
+  p.stdin.on('error',e=>log('encoder stopped',e.code));
   const done=new Promise(r=>p.on('close',r));
   // A constant 25 frames a second: each tick shows the latest frame captured by then.
   let k=0;
-  for(let t=0;t<ms;t+=40){while(k+1<frames.length&&frames[k+1].t<=t)k++;if(!p.stdin.write(frames[k].data))await new Promise(r=>p.stdin.once('drain',r));}
+  for(let t=0;t<ms&&p.exitCode===null&&!p.stdin.destroyed;t+=40){while(k+1<frames.length&&frames[k+1].t<=t)k++;if(!p.stdin.write(frames[k].data))await new Promise(r=>{p.stdin.once('drain',r);p.once('close',r);});}
   p.stdin.end();await done;
-  log('video',name,(statSync(file).size/1e6).toFixed(1),'MB',frames.length,'frames');
+  if(existsSync(file))log('video',name,(statSync(file).size/1e6).toFixed(1),'MB',frames.length,'frames');else log('no video',name);
 }
 async function load(url,name){
   const context=await browser.newContext({viewport:size});

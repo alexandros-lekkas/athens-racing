@@ -332,7 +332,7 @@ export class PeerRoom {
       if(typeof m.secret==='string')this.secret=m.secret;
       if(m.round!==this.round)this.setRound(m.round,Number.isFinite(m.go)?m.go:null);
       else{
-        if(Number.isFinite(m.go))this.goAt=m.go;
+        if(Number.isFinite(m.go)){this.goAt=m.go;this.hooks.checks?.start?.(m.go);}
         if(this.warm&&this.goAt==null)peer.post({type:'warm',round:this.round});
         // A result the previous host never confirmed.
         const me=this.me;
@@ -380,6 +380,8 @@ export class PeerRoom {
     // A result the previous host never confirmed counts now.
     const me=this.me,r=this.result;
     if(me&&r&&r.round===this.round&&!me.time&&!me.retired){if(r.type==='finish')me.time=r.time;else me.retired=true;}
+    // The new host checks results from here on, timed from the race's start.
+    if(this.goAt!=null)this.hooks.checks?.start?.(this.goAt);
     this.poses.clear();this.change();
     this.publish(true);
   }
