@@ -323,8 +323,8 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial #trial-banner em.gh .mdi{display:contents}
 #trial #trial-banner em.gh{margin-left:1.64rem;font-size:3.5rem}
 /* A fixed plate: the chip lands in the same place at every line. */
-#trial #trial-banner{width:33rem}
-#trial #trial-banner small{font-size:2.6rem;color:#9fb0c3}
+#trial #trial-banner{width:37rem}
+#trial #trial-banner small{font-size:2.9rem;color:#c9d6e4}
 #trial #trial-banner b[data-vs]::after{font:700 1.95rem/1 var(--face);color:#dfe5ecb3;margin-top:.25rem}
 @media(max-width:1280px){#trial #trial-banner{width:24rem}}
 /* Runs: each sector column's best in purple. */
