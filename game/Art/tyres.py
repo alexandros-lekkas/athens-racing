@@ -148,6 +148,7 @@ def bake():
     data = np.stack([128+120*dx, 128+120*dy, 4*np.round(albedo/4),
                      np.round(rough*255)], axis=-1)
     raw = np.clip(data, 0, 255).astype('uint8').tobytes()
-    payload = gzip.compress(raw, compresslevel=9, mtime=0)
-    (Path(__file__).resolve().parent.parent/'Generated'/'tyre.rgba.gz').write_bytes(payload)
-    print('Tyre atlas:', len(raw), 'bytes, gzip', len(payload))
+    path = Path(__file__).resolve().parent.parent/'Generated'/'tyre.rgba.gz'
+    with gzip.GzipFile(str(path), 'wb', mtime=0) as stream:
+        stream.write(raw)
+    print('Tyre atlas:', len(raw), 'bytes, gzip', path.stat().st_size)
