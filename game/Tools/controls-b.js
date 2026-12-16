@@ -57,7 +57,7 @@ const gpOnly=(pad,word)=>`<span class="gp"><span class="pb">${pad}${word}</span>
 const kbOnly=(keys,word)=>`<span class="kb"><span class="pb">${keys}${word}</span></span>`;
 const dpadBar=`<svg class="dpad" viewBox="0 0 28 28" aria-hidden="true"><path fill="#697b92" d="M9 0H19V28H9Z"/><path fill="white" d="M0 7H28V21H0Z"/><path fill="#0c1015" d="M1 14l11-6v12zm26 0-11-6v12z"/></svg>`;
 // A key cap, drawn as a real key: light top, a darker lip below.
-const keycap=(code,cls='')=>code?`<i class="cb-cap${keyName(code).length>3?' w':''}${cls}">${esc(keyName(code))}</i>`:`<i class="cb-cap none${cls}"></i>`;
+const keycap=(code,cls='')=>code?`<i class="cb-cap${keyName(code).length>3?' w':''}${cls}">${esc(keyName(code))}</i>`:`<i class="cb-none${cls}">—</i>`;
 const ARM={12:'M9 0H19V9.5H9Z',13:'M9 18.5H19V28H9Z',14:'M0 9H9.5V19H0Z',15:'M18.5 9H28V19H18.5Z'};
 // A pad button as the pad has it: face buttons molded with the pad's own
 // legend (filled in by the host's labelButtons), bumpers, triggers, sticks,
@@ -111,7 +111,9 @@ const CSS=`
 #trial #trial-cb[data-device=pad] .cb-row:focus .s.sel .key{outline-offset:.2rem}
 #trial #trial-cb.listening .cb-row:not(.on),#trial #trial-cb.listening .cb-side,#trial #trial-cb.listening .cb-foot{opacity:.38}
 #trial #trial-cb .cb-row.flash{animation:cb-flash 1.6s ease-out both}
-@keyframes cb-flash{0%,30%{background:linear-gradient(100deg,transparent 1.1rem,var(--accent) 1.13rem 1.75rem,#ff3b2f33 1.78rem,transparent 70%)}100%{background:transparent}}
+/* Judges: red means focus only; a swapped row flashes neutral. */
+@keyframes cb-flash{0%,30%{background:linear-gradient(100deg,transparent 1.1rem,#e8eef5 1.13rem 1.75rem,#ffffff1f 1.78rem,transparent 70%)}100%{background:transparent}}
+#trial #trial-cb .cb-none{font:italic 800 2.6rem/1 var(--display);color:var(--mute);opacity:.6;font-style:normal}
 #trial #trial-cb .cb-listen{display:grid;place-items:center;height:3.5rem;padding:0 1.1rem;border:.2rem solid var(--accent);border-radius:.5rem;
  font:italic 800 1.9rem/1 var(--display);color:#fff;letter-spacing:.02em;white-space:nowrap;animation:cb-pulse 1s ease-in-out infinite alternate}
 @keyframes cb-pulse{from{box-shadow:0 0 0 0 #ff3b2f00}to{box-shadow:0 0 1.1rem .1rem #ff3b2f99}}
