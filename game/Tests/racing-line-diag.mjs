@@ -18,16 +18,22 @@ const init=()=>{
     }
   },300);
   for(const t of [window,document])t.addEventListener(t===window?'blur':'visibilitychange',e=>e.stopImmediatePropagation(),true);
-  const keyEvent=(code,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code,bubbles:true,cancelable:true}));
-  const held=new Set(),hold=(code,on)=>{if(on===held.has(code))return;on?held.add(code):held.delete(code);keyEvent(code,on);};
-  window.bot={on:false,speed:15,start(speed=15){Object.assign(this,{on:true,speed});tick();},stop(){this.on=false;for(const c of [...held])hold(c,false);}};
+  const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
+  window.pad={connected:true,mapping:'standard',index:0,id:'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',axes:[0,0,0,0],buttons,timestamp:0};
+  window.padOn=false;
+  const real=navigator.getGamepads?.bind(navigator);
+  navigator.getGamepads=()=>window.padOn?[window.pad]:real?real():[];
+  window.press=(i,v=1)=>{const b=window.pad.buttons[i];b.pressed=v>.5;b.value=v;};
+  window.bot={on:false,speed:15,start(speed=15){Object.assign(this,{on:true,speed});window.padOn=true;tick();},stop(){this.on=false;window.pad.axes[0]=0;window.press(7,0);window.press(6,0);}};
   function tick(){
     const b=window.bot;if(!b.on)return;requestAnimationFrame(tick);
-    const d=window.__debug?.drive;if(!d||document.body.dataset.trial!=='running')return;
+    const d=window.__debug?.drive;if(!d||document.body.dataset.trial!=='running'||document.body.dataset.view!=='drive')return;
     const p=d.pose(),look=Math.max(9,p.speed*.9),t=d.at(p.s+look),lane=d.laneAt?.(p.s+look)??4;
     const err=Math.atan2(t.y+Math.cos(t.yaw)*lane-p.y,t.x-Math.sin(t.yaw)*lane-p.x)-p.yaw;
     const e=Math.atan2(Math.sin(err),Math.cos(err));
-    hold('KeyW',p.speed<b.speed-1);hold('KeyS',p.speed>b.speed+3);hold('KeyD',e<-.04);hold('KeyA',e>.04);
+    const lock=Math.min(.55,Math.atan(12.5*2.47/(1+p.speed*p.speed)));
+    const steer=Math.max(-1,Math.min(1,Math.atan(2*2.47*Math.sin(e)/look)/lock));
+    window.pad.axes[0]=steer;window.press(7,p.speed<b.speed-1?1:0);window.press(6,p.speed>b.speed+3?1:0);
   }
 };
 const context=await browser.newContext({viewport:{width:1280,height:720}});
@@ -83,60 +89,55 @@ async function shot(name){
   return page.evaluate(async b64=>{
     const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();
     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
-    const d=x.getImageData(0,0,c.width,c.height).data;let magenta=0;
-    for(let i=0;i<d.length;i+=4)if(d[i]>180&&d[i+1]<90&&d[i+2]>180)magenta++;
-    return {magenta};
+    const d=x.getImageData(0,0,c.width,c.height).data;let magenta=0,tint=0;
+    for(let i=0;i<d.length;i+=4){if(d[i]>180&&d[i+1]<90&&d[i+2]>180)magenta++;if(d[i]-d[i+1]>40&&d[i+2]-d[i+1]>40)tint++;}
+    return {magenta,tint};
   },buf.toString('base64'));
 }
 
 await page.click('#trial-start');
 await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
 await page.evaluate(()=>window.bot.start(22));
-await page.waitForTimeout(9000);
-await reset();await page.waitForTimeout(2000);
+await page.waitForFunction(()=>__debug.drive.s-241>=400,null,{timeout:120000});
+await reset();await page.waitForTimeout(1500);
 console.log('STEP base',JSON.stringify(await info()));
 console.log('STEP base pixels',JSON.stringify(await shot('1-base')));
 
-// Magenta material, no depth test, drawn last, lifted 0.5 m.
-await page.evaluate(()=>{
-  const m=__debug.scene.getObjectByName('Racing line'),M=m.material.constructor;
-  window.__lineMat=m.material;
-  const mg=new M({color:0xff00ff,depthTest:false,depthWrite:false,side:2,toneMapped:false,fog:false});mg.name='Racing line magenta';
-  m.material=mg;m.renderOrder=1e6;m.position.y=.5;m.frustumCulled=false;
-});
-await reset();await page.waitForTimeout(2000);
-console.log('STEP magenta',JSON.stringify(await info()));
-console.log('STEP magenta pixels',JSON.stringify(await shot('2-magenta')));
-
-// A magenta card 12 m ahead of the car, 2 m up, facing back along the road.
-await page.evaluate(()=>{
-  const {scene,drive}=__debug,m=scene.getObjectByName('Racing line');
-  const G=m.geometry.constructor,A=m.geometry.attributes.position.constructor,Mesh=m.constructor;
-  const p=drive.pose(),a=drive.at(p.s+12),ux=Math.cos(a.yaw),uy=Math.sin(a.yaw);
-  const g=new G();const w=3,h=3,cx=a.x,cy=a.y,cz=a.z+2;
-  // Route (x,y,z) is scene (x,z,y); the card spans the road's cross direction.
-  const rx=-uy,ry=ux;
-  g.setAttribute('position',new A(new Float32Array([cx-rx*w,cz-h,cy-ry*w, cx+rx*w,cz-h,cy+ry*w, cx+rx*w,cz+h,cy+ry*w, cx-rx*w,cz+h,cy-ry*w]),3));
-  g.setIndex([0,1,2,0,2,3]);
-  const card=new Mesh(g,m.material.clone());card.name='Diag card';card.frustumCulled=false;card.renderOrder=1e6;
-  scene.add(card);window.__card=card;
-  const st=window.__probe;card.onBeforeRender=()=>{st.card=(st.card||0)+1;};
-});
-await reset();await page.waitForTimeout(1500);
-console.log('STEP card',JSON.stringify(await page.evaluate(()=>({...window.__probe}))));
-console.log('STEP card pixels',JSON.stringify(await shot('3-card')));
-await page.evaluate(()=>{__debug.scene.remove(window.__card);});
-
-// Back to the real material, one property at a time from the magenta one.
-const variants=[
-  ['real',`m.material=window.__lineMat;m.renderOrder=1;m.position.y=0;`],
+// From an unmistakable magenta ribbon (unlit, no depth test, drawn last,
+// 0.5 m up) put the real material's properties back one at a time.
+const ladder=[
+  ['m0-magenta',{}],
+  ['m1-vertexColors',{vertexColors:true}],
+  ['m2-transparent',{transparent:true}],
+  ['m3-depthTest',{depthTest:true}],
+  ['m4-noLift',{lift:0}],
+  ['m5-polygonOffset',{polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-40}],
+  ['m6-renderOrder1',{renderOrder:1}],
+  ['m7-fog',{fog:true}],
 ];
-for(const [name,code] of variants){
-  await page.evaluate(code=>{const m=__debug.scene.getObjectByName('Racing line');new Function('m',code)(m);},code);
-  await reset();await page.waitForTimeout(1500);
-  console.log('STEP '+name,JSON.stringify(await info()));
-  console.log('STEP '+name+' pixels',JSON.stringify(await shot('4-'+name)));
+let acc={};
+for(const [name,step] of ladder){
+  acc={...acc,...step};
+  await page.evaluate(acc=>{
+    const m=__debug.scene.getObjectByName('Racing line');
+    window.__lineMat??=m.material;
+    const {lift=.5,renderOrder=1e6,...props}=acc;
+    const mg=new (window.__lineMat.constructor)({color:0xff00ff,depthTest:false,depthWrite:false,side:2,toneMapped:false,fog:false,...props});
+    mg.name='Racing line diag';
+    m.material=mg;m.renderOrder=renderOrder;m.position.y=lift;m.updateMatrix();
+  },acc);
+  await reset();await page.waitForTimeout(1200);
+  const i=await info();
+  console.log('STEP '+name,JSON.stringify({probe:i.probe,draw:i.draw,mat:i.mat,speed:i.speed,s:await page.evaluate(()=>Math.round(__debug.drive.s))}));
+  console.log('STEP '+name+' pixels',JSON.stringify(await shot(name)));
 }
+await page.evaluate(()=>{const m=__debug.scene.getObjectByName('Racing line');m.material=window.__lineMat;m.renderOrder=1;m.position.y=0;m.updateMatrix();});
+await reset();await page.waitForTimeout(1200);
+console.log('STEP real',JSON.stringify(await info()));
+console.log('STEP real pixels',JSON.stringify(await shot('9-real')));
+await page.evaluate(()=>{const m=__debug.scene.getObjectByName('Racing line');m.layers.set(31);});
+await page.waitForTimeout(300);
+console.log('STEP hidden pixels',JSON.stringify(await shot('9-hidden')));
 await page.evaluate(()=>window.bot.stop());
 await browser.close();
 console.log(errors.length?'errors:\n'+errors.slice(0,20).join('\n'):'no page errors');
