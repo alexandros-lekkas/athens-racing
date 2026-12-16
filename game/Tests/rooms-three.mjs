@@ -153,9 +153,9 @@ try{
     ws.onmessage=e=>done(JSON.parse(e.data).message);
   }),code);
   assert.match(msg,/newer version/);
-  for(const p of [B,C]){
+  for(const [p,name] of [[B,'B'],[C,'C']]){
     const sizes=await p.evaluate(()=>window.poseSizes);
-    assert.ok(sizes.length&&sizes.every(n=>(n-4)%25===0),'25-byte poses');
+    assert.ok(sizes.length&&sizes.every(n=>(n-4)%25===0),`25-byte poses from ${name}: ${sizes.length} sent, sizes ${[...new Set(sizes)].join(',')}`);
   }
   assert.deepEqual(errors.filter(e=>!e.startsWith('A:')),[]);
   console.log(`PASS contact grid and ram under 120 ms lag and 10% loss, host crash recovered in ${recovered.toFixed(1)} s, clock kept, flagged result, retire, reload rejoin, version message`);
