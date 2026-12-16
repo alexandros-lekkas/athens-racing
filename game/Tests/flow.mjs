@@ -447,7 +447,10 @@ try{
  const pinned=()=>p.evaluate(()=>window.__debug.game.ghosts.pinned?.date);
  const quit=()=>keys('Escape','ArrowUp','Enter','ArrowDown','Enter');
  const older=JSON.parse(s[HISTORY])[0];
- await keys('ArrowDown','ArrowDown','ArrowDown','Enter');
+ // Garage adds a title entry and the leaderboard depends on the host.
+ const settingsIndex=await p.locator('#trial-open').evaluate(el=>
+  [...el.parentElement.querySelectorAll('.item:not([hidden])')].indexOf(el));
+ await keys(...Array(settingsIndex).fill('ArrowDown'),'Enter');
  const ghostRow=p.locator('#trial-settings [data-id=ghost]');
  const rowIndex=await ghostRow.evaluate(el=>[...el.parentElement.querySelectorAll('.row:not([hidden])')].indexOf(el));
  await keys(...Array(rowIndex).fill('ArrowDown'));
