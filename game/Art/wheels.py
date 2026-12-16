@@ -138,35 +138,13 @@ def hub(low):
 # Spoke stations (axial run from centre, inner and outer edges of the
 # turned land, depth, cast shoulder on each side). Each pair is reflected
 # in its own centreline. 772 and 799 straddle a bolt, 798 sits between.
-SECTIONS = {
-    # Splayed Y, a tight throat, bright tapered paddle at the rim.
-    '772': [(37, 22, 27, -16, 3, 3), (51, 20, 30, -13, 5, 3),
-            (65, 20, 32, -10, 6, 4), (96, 23, 38, -4, 9, 5),
-            (110, 25, 41, 1, 10, 4), (121, 28, 44, 4, 9, 4),
-            (145, 37, 54, 7, 8, 4), (199, 58, 77, 6, 7, 4),
-            (213, 61, 84, 5, 6, 4), (231, 62, 100, 4, 5, 3),
-            (251, 62, 114, 3, 4, 2)],
-    # High, narrow slot. The channel widens once, halfway up the fork.
-    '798': [(32, 1, 10, -17, 1, 5), (48, 3, 18, -12, 3, 7),
-            (66, 5, 25, -8, 5, 9), (94, 8, 31, -1, 7, 9),
-            (110, 10, 33, 3, 8, 9), (117, 13, 34, 5, 6, 9),
-            (125, 18, 35, 6, 5, 8), (161, 21, 40, 7, 6, 7),
-            (211, 25, 48, 5, 7, 5), (245, 26, 54, 3, 7, 4)],
-    # Five angular windows. Thin milled rails neck down abruptly just
-    # above the bolt, then run almost parallel to a bright square bridge.
-    '799': [(34, 19, 24, -14, 3, 3), (42, 18, 30, -12, 4, 3),
-            (55, 19, 33, -9, 4, 4), (92, 22, 39, -2, 5, 5),
-            (109, 23, 41, 2, 6, 6), (114, 29, 42, 3, 12, 6),
-            (125, 30, 43, 5, 11, 7), (185, 34, 49, 7, 8, 6),
-            (224, 36, 52, 5, 5, 5), (259, 37, 55, 4, 3, 4)],
-    # Distant silhouette only. Full-detail 800 M is already in car.glb.
-    '800': [(41, 3, 14, -15, 2, 6), (90, 10, 25, -9, 5, 17),
+# Distant silhouette only. Full-detail 800 M is already in car.glb.
+STOCK = [(41, 3, 14, -15, 2, 6), (90, 10, 25, -9, 5, 17),
             (155, 19, 39, 4, 6, 26), (179, 32, 60, 7, 9, 20),
             (200, 46, 66, 7, 9, 13), (255, 61, 77, 4, 10, 10)]
-}
 
 
-def face(style, low):
+def loft(style, low, stations):
     p = Part()
     lip = 245 if style == '798' else 258
     n = 40 if low else 100
@@ -198,7 +176,7 @@ def face(style, low):
                         vertex((lo+hi)/2, d+.45), vertex(hi, d),
                         vertex(hi+1.2, d-1.5), vertex(hi+right*.85, d-8),
                         vertex(hi+right, floor)]
-            profile = SECTIONS[style]
+            profile = stations
             if low:
                 profile = profile[::2] + [profile[-1]] if len(profile)%2 == 0 else profile[::2]
             rows = [section(station) for station in profile]
@@ -211,18 +189,31 @@ def face(style, low):
     return p
 
 
-for low in (False, True):
-    def emit(name, p):
-        obj = p.object(name + ('Low' if low else ''), None)
-        obj.data.calc_loop_triangles()
-        print(obj.name, len(obj.data.loop_triangles))
-    emit('Hub', hub(low))
-    for size in SIZES:
-        for axle, end in enumerate('FR'):
-            emit('Tyre'+size+end, tyre(size, axle, low))
-    for style in SECTIONS:
-        if low or style != '800':
-            emit('Face'+style, face(style, low))
+def face(style, low):
+    if style == '800':
+        return loft(style, low, STOCK)
+    module = __import__('rim_' + style)
+    return module.build(sys.modules[__name__], low)
 
-bpy.ops.export_scene.gltf(filepath=str(here.parent/'Generated'/'wheels.glb'), export_format='GLB',
-                          export_animations=False, export_normals=True, export_yup=True)
+
+def export():
+    for low in (False, True):
+        def emit(name, p):
+            obj = p.object(name + ('Low' if low else ''), None)
+            obj.data.calc_loop_triangles()
+            print(obj.name, len(obj.data.loop_triangles))
+        emit('Hub', hub(low))
+        for size in SIZES:
+            for axle, end in enumerate('FR'):
+                emit('Tyre'+size+end, tyre(size, axle, low))
+        for style in ('772', '798', '799', '800'):
+            if low or style != '800':
+                emit('Face'+style, face(style, low))
+
+    bpy.ops.export_scene.gltf(filepath=str(here.parent/'Generated'/'wheels.glb'), export_format='GLB',
+                              export_animations=False, export_normals=True, export_yup=True)
+
+
+
+if __name__ == '__main__':
+    export()
