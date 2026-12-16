@@ -379,9 +379,8 @@ export class PeerRoom {
     for(const p of this.players)if(p.id!==this.id&&!p.away){p.away=true;p.left=Date.now();}
     // A result the previous host never confirmed counts now.
     const me=this.me,r=this.result;
-    if(me&&r&&r.round===this.round&&!me.time&&!me.retired){if(r.type==='finish')me.time=r.time;else me.retired=true;}
-    // The new host checks results from here on, timed from the race's start.
     if(this.goAt!=null)this.hooks.checks?.start?.(this.goAt,this.now());
+    if(me&&r&&r.round===this.round&&!me.time&&!me.retired){if(r.type==='finish')this.finishPlayer(me,r.time);else this.retirePlayer(me);}
     this.poses.clear();this.change();
     this.publish(true);
   }

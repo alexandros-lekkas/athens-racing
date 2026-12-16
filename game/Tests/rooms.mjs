@@ -303,3 +303,17 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   assert.equal(sent.length,0,'a driver not in the room cannot push anyone');
   console.log('PASS hit reports need a racing reporter and a nearby car');
 }
+// Review finding 3: a new host's own unconfirmed result goes through the same checks.
+{
+  const checks=roomChecks({start:241,finish:10548});
+  const g=new PeerRoom('G',{...hooks,error(){},checks});
+  g.id='g';g.host='h';g.code='ABCDEF';g.live=true;g.round='r';g.goAt=g.now()-200000;
+  g.players=[{id:'h',paint:0,name:'H'},{id:'g',paint:1,name:'G'}];
+  g.publish=()=>{};g.lostAt=Date.now();g.lostHost='h';g.tried=new Set();
+  g.result={type:'finish',round:'r',time:1};
+  g.claim();
+  assert.equal(g.me.time,1);
+  assert.equal(g.me.flag,'fast','an impossible time from the new host is flagged');
+  g.close();
+  console.log('PASS a new host\'s own result is checked');
+}
