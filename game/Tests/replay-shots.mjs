@@ -63,7 +63,7 @@ async function replayStates({p,shot,touch,width,height},tape){
   // The recorded run (not the short drive to the results), from storage.
   await p.evaluate(([k,t])=>{localStorage.setItem(k,t);window.game.theatre.tapes.last=null;},[KEY,tape]);
   await p.evaluate(()=>window.game.theatre.screen.open());
-  await p.waitForFunction(()=>window.game.theatre.replay.active);
+  await p.waitForFunction(()=>window.game.theatre.replay.active,null,{polling:250});
   await p.evaluate(()=>advance(3));
   // After a few seconds of play without input the controls may recede; a
   // mouse move (a tap on phones) brings them back.
@@ -92,7 +92,7 @@ try{
   const rec=await context('record',960,540,false,null,'#debug&norender&m=10150');
   await rec.p.keyboard.press('Enter');
   await rec.p.evaluate(()=>autopilot(90,24));
-  await rec.p.waitForFunction(k=>localStorage[k],KEY);
+  await rec.p.waitForFunction(k=>localStorage[k],KEY,{polling:250});
   const tape=await rec.p.evaluate(k=>localStorage[k],KEY);
   await rec.ctx.close();
   console.log('tape',tape.length,'base64 chars');
