@@ -10,21 +10,33 @@
 //     steering smoothness, mistakes.
 //  4. Fields: 7 AI (skills .965..1) and a scripted player (the benchmark
 //     autopilot weaving ±1.5 m at 20 m/s) at the back of the grid; the
-//     slowest car on pole and a random grid over 5 seeds each, the slowest
-//     on pole again with the field refreshed once a 60 Hz frame (every
-//     other step, as the browser will), the quickest on pole once. Against
-//     settled decision 17: random grid rank correlation >= +0.7; slowest
-//     on pole >= 0, half the needed swaps, the fastest car up 3 places and
-//     4th or better; no car over 40% of its race within 1.2 s of the car
-//     ahead; passes a median of 6 s or less alongside. No car-to-car
-//     contact module here, so oriented-box overlaps count as would-be
-//     contacts.
-//  5. Racecraft: a slow weaving car to pass; a car stopped in the road; a
-//     car ahead that brakes to a stop (brake check); a car alongside
-//     drifting across (squeeze); recovery from a shove, a hit, spins,
-//     facing backwards, nose in the barrier.
-//  6. Rubber band (Medium at 0.95, 1.04 and 1.06), bad arguments, cost,
-//     allocation.
+//     slowest car on pole and a random grid over 5 seeds each, with the
+//     field refreshed every step and once a 60 Hz frame (every other step,
+//     as the browser will); the quickest on pole once. Against settled
+//     decision 17 (revised after AI round 3): random grid rank correlation
+//     >= +0.7; slowest on pole >= 0, half the needed swaps, the fastest car
+//     up 3 places and 4th or better, 80% of the pairs 2% or more apart put
+//     in order; no car 1.5% or more quicker than the car ahead within 1.2 s
+//     of it for over 60 s at a stretch, no stint in a train over 90 s;
+//     time within 1.2 s behind a slower car a mean of 20% of the race at
+//     most, 45% for any car (slowest on pole); passes (alongside: under a
+//     car length apart along the road) a median of 8 s, 90% inside 15 s,
+//     at most one abort per pass made. No car-to-car contact module here,
+//     so oriented-box overlaps count as would-be contacts.
+//     The field contract: the same field handed over as fresh objects
+//     every frame and sorted by position every step races as the plain
+//     one; a field run twice is the same race (determinism).
+//  5. Racecraft: a slow weaving car to pass; a car stopped in the road
+//     (where a median tapers, too, and one that cannot be passed: then
+//     debug.blocked); a car ahead that brakes to a stop (brake check); a
+//     car alongside drifting across (squeeze); recovery from a shove, a
+//     hit, spins, facing backwards, nose in the barrier. Player-facing
+//     (decision 17): a car 10% slower, holding its line or wandering
+//     ±0.75 m, passed within 15 s of catching it; squeezed while ahead the
+//     AI loses 2 m/s at most; a car cutting in ahead costs it 3 m/s at
+//     most, braking at 6 m/s² at most.
+//  6. Rubber band (Medium at 0.95, 1.04 and 1.06; none on Hard), bad
+//     arguments, cost, allocation.
 // Every check is collected and the test fails at the end listing all that
 // fell short.
 // Runs are spread over worker threads; each builds its own line.
@@ -128,38 +140,56 @@ function weaver(drive, cruise = 20, weave = 1.5) {
 }
 
 // A race: cars [{s, offset, skill, seed, player, cruise}] in grid order.
-function race({level, cars, limit = 900, untilAhead, frame = 1}) {
-  const field = cars.map(c => ({s: c.s, offset: c.offset, speed: 0, length: LEN, half: HALFW, player: !!c.player}));
+// The field as the race keeps it: refreshed every `frame` steps, as fresh
+// objects each refresh (`fresh`), sorted by position every step (`sorted`).
+function race({level, cars, limit = 900, untilAhead, frame = 1, fresh = false, sorted = false}) {
+  const field = cars.map((c, i) => ({id: i, s: c.s, offset: c.offset, speed: 0, length: LEN, half: HALFW, player: !!c.player}));
   const run = cars.map((c, k) => {
     const drive = courseDrive(Drive, course);
     drive.startS = c.s; drive.startOffset = c.offset; drive.reset();
     const ai = c.player ? null : new AIDriver(drive, line, {level, seed: c.seed, skill: c.skill});
     const others = field.filter((_, i) => i !== k);
-    return {...c, drive, ai, control: ai ? (rem, step) => ai.control(step, others) : weaver(drive, c.cruise), state: field[k],
-      events: 0, slow: 0, stuck: 0, time: null, pose: {}, steer2: 0, steps: 0, last: 0, train: 0};
+    return {...c, k, drive, ai, others, control: ai ? (rem, step) => ai.control(step, others) : weaver(drive, c.cruise),
+      events: 0, slow: 0, stuck: 0, time: null, pose: {}, steer2: 0, steps: 0, last: 0,
+      train: 0, stint: 0, stintMax: 0, behindSlow: 0, quick: 0, quickMax: 0, over: 0, overPass: 0};
   });
   for (let i = 0; i < 120; i++) for (const r of run) r.drive.tick(STEP, {brake: 1});
   for (const r of run) r.drive.timing = true;
-  const touching = new Map(), order = new Map(), hits = [], along = new Map(), alongside = [];
+  const touching = new Map(), order = new Map(), hits = [], along = new Map(), alongside = [], aborted = [];
   let clock = 0, active = run.length, passes = 0, steps = 0;
   while (active && clock < limit && !(untilAhead && run[0].drive.s > run[1].drive.s + untilAhead)) {
     clock += STEP;
     for (const r of run) {
       if (r.time !== null) continue;
       r.drive.tick(STEP, r.control);
-      if (r.ai) { const rate = (r.ai.out.steer - r.last) / STEP; r.last = r.ai.out.steer; r.steer2 += rate * rate; r.steps++; }
+      if (r.ai) {
+        const rate = (r.ai.out.steer - r.last) / STEP; r.last = r.ai.out.steer; r.steer2 += rate * rate; r.steps++;
+        // How far the body is over the centre line, passing and not.
+        const over = HALFW - r.drive.offset;
+        if (r.ai.debug.passing) r.overPass = Math.max(r.overPass, over); else r.over = Math.max(r.over, over);
+      }
       r.slow = r.drive.speed < 2 && clock > 2 ? r.slow + STEP : 0; r.stuck = Math.max(r.stuck, r.slow);
-      if (r.drive.s >= course.finish) { r.time = r.drive.clock; active--; r.state.s = -1e6; }
+      if (r.drive.s >= course.finish) { r.time = r.drive.clock; active--; field[r.k].s = -1e6; }
     }
-    // (The others' states as the race would keep them: every step, or once
-    // a 60 Hz frame.)
-    if (++steps % frame === 0) for (const r of run) if (r.time === null) { r.state.s = r.drive.s; r.state.offset = r.drive.offset; r.state.speed = r.drive.speed; }
-    // Trains: an AI within 1.2 s of the car ahead in its lane.
+    // (The others' states as the race would keep them.)
+    if (++steps % frame === 0) for (const r of run) if (r.time === null) {
+      let st = field[r.k];
+      if (fresh) { const copy = {...st}; for (const o of run) { const i = o.others.indexOf(st); if (i >= 0) o.others[i] = copy; } field[r.k] = st = copy; }
+      st.s = r.drive.s; st.offset = r.drive.offset; st.speed = r.drive.speed;
+    }
+    if (sorted) for (const r of run) r.others.sort((a, b) => b.s - a.s);
+    // Trains: an AI within 1.2 s of the car ahead in its lane; a stint is
+    // one unbroken spell of it. Behind a slower car (lower skill, or the
+    // player), and behind one 1.5% or more slower.
     for (const r of run) {
-      if (!r.ai || r.time !== null || r.drive.speed < 8) continue;
-      let best = Infinity;
-      for (const o of run) if (o !== r && o.time === null && o.drive.s > r.drive.s && Math.abs(o.drive.offset - r.drive.offset) < 1.9) best = Math.min(best, o.drive.s - r.drive.s);
-      if ((best - LEN) / r.drive.speed < 1.2) r.train += STEP;
+      if (!r.ai || r.time !== null) continue;
+      let best = Infinity, lead = null;
+      for (const o of run) if (o !== r && o.time === null && o.drive.s > r.drive.s && Math.abs(o.drive.offset - r.drive.offset) < 1.9 && o.drive.s - r.drive.s < best) { best = o.drive.s - r.drive.s; lead = o; }
+      if (r.drive.speed > 8 && (best - LEN) / r.drive.speed < 1.2) {
+        r.train += STEP; r.stint += STEP; r.stintMax = Math.max(r.stintMax, r.stint);
+        if (lead.player || lead.skill < r.skill) r.behindSlow += STEP;
+        if (lead.player || r.skill >= 1.015 * lead.skill) { r.quick += STEP; r.quickMax = Math.max(r.quickMax, r.quick); } else r.quick = 0;
+      } else r.stint = r.quick = 0;
     }
     for (let a = 0; a < run.length; a++) for (let b = a + 1; b < run.length; b++) {
       const A = run[a], B = run[b], key = a * 16 + b;
@@ -169,10 +199,11 @@ function race({level, cars, limit = 900, untilAhead, frame = 1}) {
         const was = order.get(key), now = A.drive.s - B.drive.s;
         if (was === undefined) order.set(key, Math.sign(now));
         else if (Math.abs(now) > LEN && Math.sign(now) !== was) { order.set(key, Math.sign(now)); passes++; }
-        // Time alongside (within a car length and 2 m) of each pass made.
-        const a = along.get(key);
-        if (Math.abs(now) < LEN + 2) { if (!a) along.set(key, {t0: clock, sign: Math.sign(now)}); }
-        else if (a) { if (Math.sign(now) !== a.sign) alongside.push(clock - a.t0); along.delete(key); }
+        // Alongside (under a car length apart along the road): how long,
+        // and whether the pair came out of it the other way round.
+        const x = along.get(key);
+        if (Math.abs(now) < LEN) { if (!x && clock > 3) along.set(key, {t0: clock, sign: Math.sign(now)}); }
+        else if (x) { (Math.sign(now) !== x.sign ? alongside : aborted).push(clock - x.t0); along.delete(key); }
       }
       if (Math.abs(A.drive.s - B.drive.s) > 6) { touching.set(key, false); continue; }
       const hit = overlap(pose(A.drive, A.pose), pose(B.drive, B.pose));
@@ -193,14 +224,18 @@ function race({level, cars, limit = 900, untilAhead, frame = 1}) {
   const n = ais.length;
   // Swaps: pairs out of skill order on the grid put right at the finish.
   const inversions = list => { let k = 0; list.forEach((x, i) => list.slice(i + 1).forEach(y => { if (x.skill < y.skill) k++; })); return k; };
+  // Pairs 2% or more apart in pace: finished in pace order?
+  let wide = 0, wideOk = 0;
+  for (const x of ais) for (const y of ais) if (x.skill >= 1.02 * y.skill) { wide++; if (done.indexOf(x) >= 0 && done.indexOf(x) < done.indexOf(y)) wideOk++; }
   const fastest = bySkill[0];
-  return {level, clock, passes, hits, rho: done.length === n ? 1 - 6 * d2 / (n * (n * n - 1)) : null, alongside,
-    inversions: [inversions(ais), inversions(done)], fastest: {grid: ais.indexOf(fastest) + 1, finish: done.indexOf(fastest) + 1},
+  return {level, clock, passes, hits, rho: done.length === n ? 1 - 6 * d2 / (n * (n * n - 1)) : null, alongside, aborted,
+    inversions: [inversions(ais), inversions(done)], wide: [wideOk, wide], fastest: {grid: ais.indexOf(fastest) + 1, finish: done.indexOf(fastest) + 1},
     cars: run.map(r => ({name: r.name, skill: r.skill, player: !!r.player, time: r.time, s: r.drive.s, events: r.events, stuck: r.stuck,
-      contacts: r.drive.contacts, steerRms: r.steps ? Math.sqrt(r.steer2 / r.steps) : 0, train: r.time ? r.train / r.time : 0}))};
+      contacts: r.drive.contacts, steerRms: r.steps ? Math.sqrt(r.steer2 / r.steps) : 0, train: r.time ? r.train / r.time : 0,
+      stint: r.stintMax, quick: r.quickMax, behindSlow: r.time ? r.behindSlow / r.time : 0, over: r.over, overPass: r.overPass}))};
 }
 const NAMES = ['red', 'blue', 'yellow', 'teal', 'purple', 'orange', 'white'];
-function grid({level, seed, order, frame = 1}) {
+function grid({level, seed, order, frame = 1, fresh, sorted, limit}) {
   // Two staggered columns 8 m apart on the right carriageway, the player
   // last. The slowest on pole: the field has to pass. Random: shuffled by
   // the seed.
@@ -211,7 +246,7 @@ function grid({level, seed, order, frame = 1}) {
     const s = course.start - 4 - 8 * k, offset = k % 2 ? Math.max(1.4, lane(s) - 3.25) : lane(s), rank = order === 'slow' ? k : order === 'random' ? ranks[k] : 6 - k;
     cars.push(k === 7 ? {s, offset, player: true, cruise: 20, name: 'player'} : {s, offset, seed: seed * 10 + rank, skill: .965 + .035 * rank / 6, name: NAMES[rank]});
   }
-  return {...race({level, cars, frame}), seed, order, frame};
+  return {...race({level, cars, frame, fresh, sorted, limit}), seed, order, frame, fresh: !!fresh, sorted: !!sorted};
 }
 // A weaving 20 m/s car 120 m up the road, to pass without touching.
 function slowCar({level}) {
@@ -220,23 +255,25 @@ function slowCar({level}) {
   return {level, passed: r.cars[0].s > r.cars[1].s + 60, clock: r.clock, events: r.cars[0].events, at: r.cars[1].s};
 }
 
-// A car stopped in the road at `at` (on the lane or the racing line), the
-// AI coming up from 300 m back: is it gone round, cleanly, in 40 s?
+// A car stopped in the road at `at` (on the lane, the racing line or mid
+// carriageway), the AI coming up from 300 m back: is it gone round,
+// cleanly, in 40 s? (When it cannot be, debug.blocked says so.)
 function stopped({level, at, where}) {
   const d = courseDrive(Drive, course);
   d.startS = at - 300; d.startOffset = d.laneAt(at - 300); d.reset();
   const ai = new AIDriver(d, line, {level, seed: 1});
-  const offset = where === 'lane' ? d.laneAt(at) : line.u[Math.round(at / 2)];
+  const offset = where === 'lane' ? d.laneAt(at) : where === 'mid' ? d.courseWidth(at) / 2 : line.u[Math.round(at / 2)];
   const car = {s: at, offset, speed: 0, length: LEN, half: HALFW, player: false}, me = {}, it = {};
   const pose0 = (() => { const t = courseDrive(Drive, course); t.startS = at; t.startOffset = offset; t.reset(); return pose(t, it); })();
   for (let i = 0; i < 120; i++) d.tick(STEP, {brake: 1});
-  let t = 0, overlapS = 0;
+  let t = 0, overlapS = 0, blocked = null;
   const c0 = d.contacts;
   while (t < 40 && d.s < at + 30) {
     d.tick(STEP, (rem, step) => ai.control(step, [car])); t += STEP;
     if (Math.abs(d.s - at) < 6 && overlap(pose(d, me), pose0)) overlapS += STEP;
+    if (blocked === null && ai.debug.blocked) blocked = t;
   }
-  return {level, at, where, passed: d.s >= at + 30, time: t, overlapS, contacts: d.contacts - c0};
+  return {level, at, where, passed: d.s >= at + 30, time: t, overlapS, contacts: d.contacts - c0, blocked};
 }
 
 // Two cars set down mid-course: `car`, an AI, and `other`, scripted.
@@ -293,6 +330,81 @@ function squeeze({level, dir}) {
     return drive({d: dP, offset: target, speed: t < 2 ? dA.speed : v});
   }}), dir};
 }
+// Player-facing (decision 17; placed as in the race judge's harness). A
+// car `frac` of the AI's own pace 30 m up the road, left of its lane,
+// holding its line or wandering ±amp m on a 6 s period: seconds from
+// catching it (first within 1.2 s) to the AI's tail clear of its nose.
+function slowPass({level, s0, amp, frac = .9}) {
+  const ref = new AIDriver(courseDrive(Drive, course), line, {level, seed: 1});
+  const dA = courseDrive(Drive, course), dP = courseDrive(Drive, course);
+  placed(dA, s0, dA.laneAt(s0), ref.speedAt(s0)); placed(dP, s0 + 30, dP.laneAt(s0 + 30) - 1.5, frac * ref.speedAt(s0 + 30));
+  const ai = new AIDriver(dA, line, {level, seed: 1});
+  const car = {id: 'slow', s: 0, offset: 0, speed: 0, length: LEN, half: HALFW, player: true}, field = [car], A = {}, B = {};
+  let t = 0, caught = null, passed = null, events = 0, was = false;
+  while (t < 90 && passed === null) {
+    car.s = dP.s; car.offset = dP.offset; car.speed = dP.speed;
+    const c = ai.control(STEP, field);
+    const lane = clamp(dP.laneAt(dP.s) - 1.5 + amp * Math.sin(2 * Math.PI * t / 6), 1.2, dP.courseWidth(dP.s) - 1.3);
+    dA.fixedStep(c); dP.fixedStep(drive({d: dP, offset: lane, speed: frac * ref.speedAt(dP.s + 10)})); t += STEP;
+    const gap = dP.s - dA.s;
+    if (caught === null && (gap - LEN) / Math.max(1, dA.speed) < 1.2) caught = t;
+    if (-gap > LEN) passed = t;
+    const hit = Math.abs(gap) < 6 && overlap(pose(dA, A), pose(dP, B)); if (hit && !was) events++; was = hit;
+  }
+  return {level, s0, amp, frac, held: passed === null ? null : passed - caught, events, contacts: dA.contacts};
+}
+
+// The first two long straights (700 m of open road) past 600 m at a level.
+function straights(level) {
+  const clear = line.profiles.get(level).clear, out = [];
+  for (let i = 300; i < line.n && out.length < 2; i++) if (clear[i] > 700) { out.push(i * 2 + 60); i += 600; }
+  return out;
+}
+
+// Squeeze and cut-in on a long straight (decision 17; after the race
+// judge's harness). Squeeze: a car alongside at the AI's pace drifts across
+// onto the AI's line at 1 m/s from 1.5 s, from the inside or the outside,
+// its nose `x` car lengths ahead of the AI's (negative: the AI ahead).
+// Cut-in: a car alongside 1.5 m/s quicker moves onto the AI's line at
+// 2 m/s once its tail is `x` m clear of the AI's nose, and settles 1.5 m/s
+// under the AI's pace. Speed the AI lost, its peak braking, overlaps.
+function craft({level, kind, side, x, at: S0}) {
+  const ref = new AIDriver(courseDrive(Drive, course), line, {level, seed: 1}), pace = s => ref.speedAt(s);
+  const vS = pace(S0), oS = ref.lineAt(S0), w = courseDrive(Drive, course).courseWidth(S0 + 100);
+  const oA = side === 'inner' ? clamp(oS, 3.6, w - 1.6) : clamp(oS, 1.2, w - 4.2), oP = side === 'inner' ? oA - 2.7 : oA + 2.7, toward = Math.sign(oA - oP);
+  const dA = courseDrive(Drive, course), dP = courseDrive(Drive, course);
+  placed(dA, S0, oA, vS); placed(dP, kind === 'squeeze' ? S0 + x * LEN : S0 - LEN, oP, kind === 'squeeze' ? vS : vS + 1.5);
+  const ai = new AIDriver(dA, line, {level, seed: 1});
+  const car = {id: 'player', s: 0, offset: 0, speed: 0, length: LEN, half: HALFW, player: true}, field = [car], A = {}, B = {};
+  let t = 0, target = oP, go = false, events = 0, was = false, vMin = vS, peak = 0, last = vS;
+  while (t < (kind === 'squeeze' ? 9 : 12)) {
+    car.s = dP.s; car.offset = dP.offset; car.speed = dP.speed;
+    const c = ai.control(STEP, field);
+    let speed = pace(dP.s + 10);
+    if (kind === 'squeeze') { if (t > 1.5) target += toward * Math.min(STEP, Math.abs(oA - target)); }
+    else {
+      if (!go && dP.s - dA.s - LEN > x) go = true;
+      if (go) target += toward * Math.min(2 * STEP, Math.abs(oA - target));
+      speed += go ? -1.5 : 1.5;
+    }
+    // (The scripted car is kept off the barrier: it does not crash.)
+    dA.fixedStep(c); dP.fixedStep(drive({d: dP, offset: clamp(target, -.5, dP.courseWidth(dP.s) - 1.3), speed})); t += STEP;
+    vMin = Math.min(vMin, dA.speed); peak = Math.max(peak, (last - dA.speed) / STEP); last = dA.speed;
+    const hit = Math.abs(dA.s - dP.s) < 6 && overlap(pose(dA, A), pose(dP, B)); if (hit && !was) events++; was = hit;
+  }
+  return {level, kind, side, x, at: S0, loss: vS - vMin, peak, events, contacts: dA.contacts};
+}
+
+// Determinism and the field contract: a Medium field (slowest on pole) for
+// 120 s as plain shared objects, again, then as fresh objects every frame
+// sorted by position every step: the cars end where they did.
+function contract({level = 'medium'}) {
+  const ends = r => r.cars.map(c => `${c.name}:${c.s.toFixed(3)}`).join(' ');
+  const a = grid({level, seed: 2, order: 'slow', limit: 120}), b = grid({level, seed: 2, order: 'slow', limit: 120});
+  const c = grid({level, seed: 2, order: 'slow', limit: 120, frame: 2, fresh: true, sorted: true}), d = grid({level, seed: 2, order: 'slow', limit: 120, frame: 2});
+  return {same: ends(a) === ends(b), contract: ends(c) === ends(d), a: ends(a), c: ends(c), d: ends(d), hits: [...c.hits, ...d.hits].filter(h => h.ai || h.byAI).length};
+}
+
 // Recovery: drive solo to `at`, upset the car, time how long until it is
 // pointing down the road on its line at speed (|yaw| < 0.12, within 0.6 m
 // of its target, over 8 m/s, held for a second).
@@ -322,7 +434,7 @@ function recover({level, kind, at}) {
   return {level, kind, at, back, contacts: d.contacts - c0};
 }
 
-const RUNS = {solo, grid, slowCar, stopped, brakeCheck, squeeze, recover};
+const RUNS = {solo, grid, slowCar, stopped, brakeCheck, squeeze, recover, slowPass, craft, contract};
 if (!isMainThread) {
   parentPort.on('message', ({id, fn, args}) => parentPort.postMessage({id, result: RUNS[fn](args)}));
 } else if (process.env.AI_DRIVER_ALLOC) {
@@ -373,15 +485,17 @@ async function main() {
   const e = measureEnvelope(Drive);
   e.full.forEach((a, i) => assert.ok(Math.abs(a - ENVELOPE.full[i]) <= .05 * ENVELOPE.full[i] + .05, `envelope ${i} m/s: ${a} vs ${ENVELOPE.full[i]}`));
   assert.ok(Math.abs(e.brake - ENVELOPE.brake) < .3, `braking ${e.brake}`);
-  const fresh = {...course}, t0 = performance.now(), built = racingLine(fresh, courseDrive(Drive, course)), lineMs = performance.now() - t0;
+  // (CPU time, not wall time: this server is shared.)
+  const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+  const fresh = {...course}, t0 = cpu(), built = racingLine(fresh, courseDrive(Drive, course)), lineMs = cpu() - t0;
   assert.ok(lineMs < 200, `racing line took ${lineMs} ms`);
   assert.equal(racingLine(fresh, courseDrive(Drive, course)), built, 'line is cached per course');
   for (let i = 0; i < line.n; i++) {
     assert.ok(line.u[i] >= line.lo[i] - 1e-4 && line.u[i] <= line.hi[i] + 1e-4, `line inside at ${i * 2} m`);
-    const median = course.points[Math.min(course.points.length - 1, i)][4] > 0;
+    const median = course.points[Math.min(course.points.length - 1, i)][4] > .3; // (a taper of 30 cm or less is kerbing)
     assert.ok(line.passLo[i] >= HALFW - 1 - 1e-6 && (!median || line.passLo[i] === line.lo[i]), `pass room at ${i * 2} m`);
   }
-  console.log(`Racing line ${fmt(lineMs, 0)} ms`);
+  console.log(`Racing line ${fmt(lineMs, 0)} ms CPU, with every level's speeds`);
 
   // Everything else on worker threads.
   const size = Math.max(2, Math.min(12, availableParallelism() - 1)), pool = [], waiting = new Map();
@@ -400,12 +514,17 @@ async function main() {
   const L = Object.keys(LEVELS);
   const jobs = {
     solo: Promise.all(L.flatMap(level => [1, 2, 3, 4, 5].map(seed => run('solo', {level, seed, record: seed === 1})))),
-    slow: Promise.all(L.flatMap(level => [1, 2, 3, 4, 5].map(seed => run('grid', {level, seed, order: 'slow'})))),
-    random: Promise.all(L.flatMap(level => [1, 2, 3, 4, 5].map(seed => run('grid', {level, seed, order: 'random'})))),
-    frame: Promise.all(L.flatMap(level => [1, 2, 3].map(seed => run('grid', {level, seed, order: 'slow', frame: 2})))),
+    slow: Promise.all(L.flatMap(level => [1, 2].flatMap(frame => [1, 2, 3, 4, 5].map(seed => run('grid', {level, seed, order: 'slow', frame}))))),
+    random: Promise.all(L.flatMap(level => [1, 2].flatMap(frame => [1, 2, 3, 4, 5].map(seed => run('grid', {level, seed, order: 'random', frame}))))),
     fast: Promise.all(L.map(level => run('grid', {level, seed: 1, order: 'fast'}))),
+    contract: run('contract', {}),
     slowCar: Promise.all(L.map(level => run('slowCar', {level}))),
-    stopped: Promise.all(['easy', 'hard'].flatMap(level => [2500, 3000, 6000, 7000, 8000].flatMap(at => ['lane', 'line'].map(where => run('stopped', {level, at, where}))))),
+    slowPass: Promise.all(L.flatMap(level => [1000, 3000, 5000, 7000].flatMap(s0 => [0, .75].map(amp => run('slowPass', {level, s0, amp}))))),
+    craft: Promise.all(L.flatMap(level => straights(level).flatMap(at => ['inner', 'outer'].flatMap(side => [
+      ...[.6, 0, -.3, -.6].map(x => run('craft', {level, kind: 'squeeze', side, x, at})),
+      ...[1, 4, 8].map(x => run('craft', {level, kind: 'cut', side, x, at}))])))),
+    stopped: Promise.all(['easy', 'hard'].flatMap(level => [...[2500, 3000, 6000, 7000, 8000].flatMap(at => ['lane', 'line'].map(where => ({at, where}))),
+      {at: 1000, where: 'mid'}, {at: 4500, where: 'mid'}, {at: 9500, where: 'mid'}].map(({at, where}) => run('stopped', {level, at, where})))),
     brake: Promise.all(L.flatMap(level => [8, 15, 25].map(gap => run('brakeCheck', {level, gap})))),
     squeeze: Promise.all(L.flatMap(level => [1, -1].map(dir => run('squeeze', {level, dir})))),
     recover: Promise.all(['easy', 'hard'].flatMap(level => Object.keys(UPSETS).flatMap(kind => [3000, 9000].map(at => run('recover', {level, kind, at}))))),
@@ -426,33 +545,52 @@ async function main() {
 
   // --- 4. Fields.
   console.log('\nFields: 7 AI (skills .965..1), the weaving player at the back');
-  const fields = [...R.slow, ...R.random, ...R.frame, ...R.fast];
+  const fields = [...R.slow, ...R.random, ...R.fast];
   for (const r of fields) {
     const ais = r.cars.filter(c => !c.player), order = r.cars.filter(c => c.time !== null).sort((a, b) => a.time - b.time);
     r.barrier = ais.reduce((a, c) => a + c.contacts, 0); r.steer = Math.max(...ais.map(c => c.steerRms)); r.stuck = Math.max(...r.cars.map(c => c.stuck));
-    r.train = Math.max(...ais.map(c => c.train));
+    r.train = Math.max(...ais.map(c => c.train)); r.over = Math.max(...ais.map(c => c.over)); r.overPass = Math.max(...ais.map(c => c.overPass));
     const name = {slow: 'slowest on pole', random: 'random grid', fast: 'fastest on pole'}[r.order] + (r.frame > 1 ? ' (60 Hz field)' : '');
-    console.log(`${r.level.padEnd(6)} ${name}, seed ${r.seed}: rho ${fmt(r.rho, 2).padStart(5)}, ${String(r.passes).padStart(2)} overtakes, fastest ${r.fastest.grid}->${r.fastest.finish}, train ${fmt(100 * r.train, 0)}%, barrier ${r.barrier}, steerRMS ${fmt(r.steer, 3)}, overlaps ${r.hits.length} (AI-AI ${r.hits.filter(h => h.ai).length}, AI's doing ${r.hits.filter(h => h.byAI).length})  ${order.map(c => c.player ? 'P' : c.name[0] + c.name[1]).join(' ')}`);
+    console.log(`${r.level.padEnd(6)} ${name}, seed ${r.seed}: rho ${fmt(r.rho, 2).padStart(5)}, ${String(r.passes).padStart(2)} overtakes, fastest ${r.fastest.grid}->${r.fastest.finish}, train ${fmt(100 * r.train, 0)}%, barrier ${r.barrier}, steerRMS ${fmt(r.steer, 3)}, over the centre line ${fmt(r.over, 2)} m (${fmt(r.overPass, 2)} m passing), overlaps ${r.hits.length} (AI-AI ${r.hits.filter(h => h.ai).length}, AI's doing ${r.hits.filter(h => h.byAI).length})  ${order.map(c => c.player ? 'P' : c.name[0] + c.name[1]).join(' ')}`);
     for (const h of r.hits) console.log(`       overlap ${h.pair} at ${h.s} m, ${h.clock} s, ${h.back} behind closing ${h.closing} m/s`);
   }
-  // Decision 17, per level: means over the seeds.
-  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, median = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
-  const D17 = Object.fromEntries(L.map(level => {
-    const slow = R.slow.filter(r => r.level === level), random = R.random.filter(r => r.level === level), all = [...slow, ...random];
-    return [level, {rhoRandom: mean(random.map(r => r.rho)), rhoSlow: mean(slow.map(r => r.rho)),
-      swaps: 1 - mean(slow.map(r => r.inversions[1])) / mean(slow.map(r => r.inversions[0])),
+  // Decision 17 (revised after AI round 3), per level and per way the
+  // field is refreshed (every step; once a 60 Hz frame).
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length, sum = a => a.reduce((x, y) => x + y, 0);
+  const quantile = (a, q) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(q * b.length))] : NaN; };
+  const D17 = {};
+  for (const frame of [1, 2]) for (const level of L) {
+    const slow = R.slow.filter(r => r.level === level && r.frame === frame), random = R.random.filter(r => r.level === level && r.frame === frame), all = [...slow, ...random];
+    const passes = all.flatMap(r => r.alongside), aborts = sum(all.map(r => r.aborted.length)), cars = slow.flatMap(r => r.cars.filter(c => !c.player));
+    D17[`${level} ${frame}`] = {level, frame, rhoRandom: mean(random.map(r => r.rho)), rhoSlow: mean(slow.map(r => r.rho)),
+      swaps: 1 - sum(slow.map(r => r.inversions[1])) / sum(slow.map(r => r.inversions[0])),
       gain: mean(slow.map(r => r.fastest.grid - r.fastest.finish)), place: mean(slow.map(r => r.fastest.finish)),
-      train: Math.max(...all.map(r => r.train)), alongside: median(all.flatMap(r => r.alongside)),
-      barrier: mean([...all, ...R.frame.filter(r => r.level === level)].map(r => r.barrier))}];
-  }));
-  console.log('\nDecision 17 (5 seeds each):');
-  for (const level of L) { const m = D17[level];
-    console.log(`${level.padEnd(6)} random rho ${fmt(m.rhoRandom, 2)} | slowest on pole: rho ${fmt(m.rhoSlow, 2)}, swaps ${fmt(100 * m.swaps, 0)}%, fastest +${fmt(m.gain, 1)} places to ${fmt(m.place, 1)} | longest in a train ${fmt(100 * m.train, 0)}% | passes ${fmt(m.alongside, 1)} s alongside (median) | barrier/race ${fmt(m.barrier, 1)}`); }
+      wide: sum(slow.map(r => r.wide[0])) / sum(slow.map(r => r.wide[1])),
+      quick: Math.max(...all.flatMap(r => r.cars.map(c => c.quick))), stint: Math.max(...all.flatMap(r => r.cars.map(c => c.stint))),
+      behindMean: mean(cars.map(c => c.behindSlow)), behindMax: Math.max(...cars.map(c => c.behindSlow)),
+      median: quantile(passes, .5), p90: quantile(passes, .9), passes: passes.length, aborts, barrier: mean(all.map(r => r.barrier))};
+  }
+  console.log('\nDecision 17 (5 seeds of each grid; field refreshed every step, then once a 60 Hz frame)');
+  console.log('level   field  rho random | slowest on pole: rho  swaps  fastest  pairs 2%+ | stint behind 1.5%+ slower, any | behind slower mean, max | alongside median, p90 (n), aborts | barrier/race');
+  for (const m of Object.values(D17)) console.log(`${m.level.padEnd(6)}  ${m.frame === 1 ? 'step ' : 'frame'}  ${fmt(m.rhoRandom, 2).padStart(5)}      |                  ${fmt(m.rhoSlow, 2).padStart(5)}  ${fmt(100 * m.swaps, 0).padStart(4)}%  +${fmt(m.gain, 1)} to ${fmt(m.place, 1)}  ${fmt(100 * m.wide, 0).padStart(4)}%     | ${fmt(m.quick, 0).padStart(4)} s, ${fmt(m.stint, 0).padStart(3)} s                  | ${fmt(100 * m.behindMean, 0).padStart(3)}%, ${fmt(100 * m.behindMax, 0).padStart(3)}%              | ${fmt(m.median, 1).padStart(5)} s, ${fmt(m.p90, 1).padStart(5)} s (${m.passes}), ${m.aborts}       | ${fmt(m.barrier, 1)}`);
+  {
+    const c = R.contract;
+    console.log(`Field contract: run twice ${c.same ? 'the same' : 'DIFFERENT'}; fresh objects each frame, sorted each step ${c.contract ? 'the same race' : 'a DIFFERENT race'} as the plain field (AI contact ${c.hits})`);
+    if (!c.contract) console.log(`  plain ${c.d}\n  fresh ${c.c}`);
+  }
 
   // --- 5. Racecraft.
   console.log('\nRacecraft');
   for (const r of R.slowCar) console.log(`${r.level}: a weaving 20 m/s car ${r.passed ? `passed by ${fmt(r.at, 0)} m, ${fmt(r.clock)} s` : 'NOT passed'}, overlaps ${r.events}`);
-  console.log('stopped car (passed in s / overlap s / contacts): ' + R.stopped.map(r => `${r.level} ${r.at} ${r.where}: ${r.passed ? fmt(r.time) : 'NOT'}/${fmt(r.overlapS, 2)}/${r.contacts}`).join(', '));
+  console.log('stopped car (passed in s / overlap s / contacts): ' + R.stopped.map(r => `${r.level} ${r.at} ${r.where}: ${r.passed ? fmt(r.time) : 'NOT'}/${fmt(r.overlapS, 2)}/${r.contacts}${r.blocked !== null ? ` blocked after ${fmt(r.blocked)} s` : ''}`).join(', '));
+  console.log('a car 10% slower (s from catching it to past it; overlaps), holding its line | wandering ±0.75 m:');
+  for (const level of L) { const rs = R.slowPass.filter(r => r.level === level), show = amp => rs.filter(r => r.amp === amp).map(r => `${r.held === null ? 'NOT' : fmt(r.held)}${r.events ? ` (${r.events})` : ''}`).join(' ');
+    console.log(`  ${level.padEnd(6)} ${show(0)} | ${show(.75)}`); }
+  for (const level of L) {
+    const rs = R.craft.filter(r => r.level === level), sq = rs.filter(r => r.kind === 'squeeze'), cut = rs.filter(r => r.kind === 'cut');
+    const by = f => { const x = sq.filter(f); return `lost ${fmt(Math.max(...x.map(r => r.loss)), 1)} m/s at most, ${x.filter(r => r.events).length}/${x.length} overlapped`; };
+    console.log(`  ${level.padEnd(6)} squeezed: ahead ${by(r => r.x < 0)}; level ${by(r => r.x === 0)}; behind ${by(r => r.x > 0)} | cut in on: lost ${fmt(Math.max(...cut.map(r => r.loss)), 1)} m/s, braking ${fmt(Math.max(...cut.map(r => r.peak)), 1)} m/s² at most, ${cut.filter(r => r.events).length}/${cut.length} overlapped`);
+  }
   console.log('brake check (gap m: overlap s / contacts): ' + R.brake.map(r => `${r.level} ${r.gap}: ${fmt(r.overlapS, 2)}/${r.contacts}`).join(', '));
   console.log('squeeze (from inside +1, outside -1: overlap s / barrier contacts / AI ahead): ' + R.squeeze.map(r => `${r.level} ${r.dir > 0 ? '+1' : '-1'}: ${fmt(r.overlapS, 2)}/${r.contacts}/${r.ahead ? 'ahead' : 'behind'}`).join(', '));
   console.log('recovery (s back on line at speed / barrier contacts): ' + R.recover.map(r => `${r.level} ${r.kind}@${r.at}: ${fmt(r.back)}/${r.contacts}`).join(', '));
@@ -528,19 +666,39 @@ async function main() {
       // anyone. (The scripted player drives blind and may hit an AI from behind.)
       check(r.hits.filter(h => h.ai || h.byAI).length === 0, `${which}: AI contact`);
       check(r.steer <= .3, `${which}: steering ${fmt(r.steer, 3)} in traffic (0.3)`);
+      // Decision 16: a pass may use 1 m over the centre line. (`passing` is
+      // 0 once alongside, and a car beside may be given room, so this is
+      // checked at any time.)
+      check(Math.max(r.overPass, r.over) <= 1, `${which}: ${fmt(Math.max(r.overPass, r.over), 2)} m over the centre line (1)`);
     }
-    // Decision 17, and the barrier.
-    const m = D17[level];
-    check(m.rhoRandom >= .7, `${level}: random grid rho ${fmt(m.rhoRandom, 2)} (+0.7)`);
-    check(m.rhoSlow >= 0, `${level}: slowest on pole rho ${fmt(m.rhoSlow, 2)} (0)`);
-    check(m.swaps >= .5, `${level}: ${fmt(100 * m.swaps, 0)}% of the needed swaps from slowest on pole (50%)`);
-    check(m.gain >= 3 && m.place <= 4, `${level}: fastest car +${fmt(m.gain, 1)} places to ${fmt(m.place, 1)} from the back of the AI grid (+3, 4th)`);
-    check(m.train <= .4, `${level}: a car ${fmt(100 * m.train, 0)}% of its race within 1.2 s of the car ahead (40%)`);
-    check(m.alongside <= 6, `${level}: passes ${fmt(m.alongside, 1)} s alongside, median (6 s)`);
-    check(m.barrier <= .5, `${level}: ${fmt(m.barrier, 1)} AI barrier contacts per race (0.5)`);
+    // Decision 17 (revised), field refreshed every step and once a frame;
+    // and the barrier.
+    for (const frame of [1, 2]) {
+      const m = D17[`${level} ${frame}`], which = `${level}${frame > 1 ? ' (60 Hz field)' : ''}`;
+      check(m.rhoRandom >= .7, `${which}: random grid rho ${fmt(m.rhoRandom, 2)} (+0.7)`);
+      check(m.rhoSlow >= 0, `${which}: slowest on pole rho ${fmt(m.rhoSlow, 2)} (0)`);
+      check(m.swaps >= .5, `${which}: ${fmt(100 * m.swaps, 0)}% of the needed swaps from slowest on pole (50%)`);
+      check(m.gain >= 3 && m.place <= 4, `${which}: fastest car +${fmt(m.gain, 1)} places to ${fmt(m.place, 1)} from the back of the AI grid (+3, 4th)`);
+      check(m.wide >= .8, `${which}: ${fmt(100 * m.wide, 0)}% of pairs 2%+ apart put in order from slowest on pole (80%)`);
+      check(m.quick <= 60, `${which}: a car 1.5%+ quicker ${fmt(m.quick, 0)} s on end within 1.2 s of the car ahead (60 s)`);
+      check(m.stint <= 90, `${which}: longest train stint ${fmt(m.stint, 0)} s (90 s)`);
+      check(m.behindMean <= .2 && m.behindMax <= .45, `${which}: behind a slower car ${fmt(100 * m.behindMean, 0)}% of the race on average, ${fmt(100 * m.behindMax, 0)}% at most (20%, 45%)`);
+      check(m.median <= 8 && m.p90 <= 15, `${which}: passes ${fmt(m.median, 1)} s alongside (median), ${fmt(m.p90, 1)} s (p90) (8 s, 15 s)`);
+      check(m.aborts <= m.passes, `${which}: ${m.aborts} aborted for ${m.passes} passes made (1 each)`);
+      check(m.barrier <= .5, `${which}: ${fmt(m.barrier, 1)} AI barrier contacts per race (0.5)`);
+    }
+    // Player-facing.
+    for (const r of R.slowPass.filter(r => r.level === level)) check(r.held !== null && r.held <= 15 && r.events === 0, `${level}: a car 10% slower at ${r.s0} m${r.amp ? ' wandering' : ''} ${r.held === null ? 'NOT passed' : `passed ${fmt(r.held)} s after catching it`}, ${r.events} overlaps (15 s, none)`);
+    for (const r of R.craft.filter(r => r.level === level)) {
+      if (r.kind === 'squeeze' && r.x < 0) check(r.loss <= 2, `${level}: squeezed ${-r.x} car ahead (${r.side}, ${r.at} m) it lost ${fmt(r.loss, 1)} m/s (2)`);
+      if (r.kind === 'cut') check(r.loss <= 3 && r.peak <= 6, `${level}: cut in on ${r.x} m ahead (${r.side}, ${r.at} m) it lost ${fmt(r.loss, 1)} m/s braking ${fmt(r.peak, 1)} m/s² (3, 6)`);
+      check(r.contacts === 0, `${level}: ${r.kind} ${r.side} ${r.x} at ${r.at} m: ${r.contacts} barrier contacts`);
+    }
     const slowCar = R.slowCar.find(r => r.level === level);
     check(slowCar.passed && slowCar.events === 0, `${level}: slow car not passed cleanly`);
-    for (const r of R.stopped.filter(r => r.level === level)) check(r.passed && r.overlapS === 0 && r.contacts === 0, `${level}: stopped car at ${r.at} (${r.where}) ${r.passed ? 'passed' : 'NOT passed'}, ${fmt(r.overlapS, 2)} s overlapped, ${r.contacts} contacts`);
+    // (At 9500 m the road is 3.8 m wide with a median: no way round, so
+    // the car must say it is blocked.)
+    for (const r of R.stopped.filter(r => r.level === level)) check((r.at === 9500 ? r.blocked !== null && r.blocked < 30 : r.passed) && r.overlapS === 0 && r.contacts === 0, `${level}: stopped car at ${r.at} (${r.where}) ${r.passed ? 'passed' : 'NOT passed'}${r.blocked !== null ? ', blocked' : ''}, ${fmt(r.overlapS, 2)} s overlapped, ${r.contacts} contacts`);
     for (const r of R.brake.filter(r => r.level === level)) check(r.events === 0 && r.contacts === 0, `${level}: brake check at ${r.gap} m`);
     for (const r of R.squeeze.filter(r => r.level === level)) check(r.overlapS < 1 && r.contacts === 0, `${level}: squeeze ${r.dir}: ${fmt(r.overlapS, 2)} s overlapped, ${r.contacts} contacts`);
   }
@@ -552,7 +710,8 @@ async function main() {
   // Bad arguments: pace and skill clamped, an unknown level refused,
   // garbled field entries ignored, the levels frozen.
   const probe = new AIDriver(courseDrive(Drive, course), line, {level: 'hard'});
-  probe.pace = 2; check(probe.pace === 1.06, 'pace clamps to 1.06'); probe.pace = 0; check(probe.pace === 1, 'pace 0 reads as 1');
+  const banded = new AIDriver(courseDrive(Drive, course), line, {level: 'medium'});
+  banded.pace = 2; check(banded.pace === 1.06, 'pace clamps to 1.06'); banded.pace = 0; check(banded.pace === 1, 'pace 0 reads as 1');
   check([[NaN, 1], [0, 1], [1.2, 1.05], [.5, .9], ['x', 1]].every(([skill, want]) => new AIDriver(courseDrive(Drive, course), line, {level: 'hard', skill}).skill === want), 'skill clamped to .9..1.05');
   check((() => { try { new AIDriver(courseDrive(Drive, course), line, {level: 'insane'}); return false; } catch { return true; } })(), 'unknown level throws');
   check(Object.isFrozen(LEVELS) && L.every(l => Object.isFrozen(LEVELS[l])), 'LEVELS frozen');
@@ -565,6 +724,9 @@ async function main() {
     check(bad === 0 && d.s > 3200, `garbled field: ${bad} bad inputs, ${fmt(d.s - 3000, 0)} m in 10 s`);
   }
   check(!LEVELS.hard.rubber && L.every(l => LEVELS[l].attack <= .03), 'no rubber band on Hard; attack at most 3%');
+  { const hard = new AIDriver(courseDrive(Drive, course), line, {level: 'hard'}); hard.pace = 1.05; check(hard.pace === 1, 'pace stays 1 where the level offers no rubber band'); }
+  check(R.contract.same, 'a field run twice is the same race');
+  check(R.contract.contract && R.contract.hits === 0, 'fresh objects every frame, sorted every step: the same race as the plain field, no AI contact');
   if (failed.length) {
     console.log(`\nShort (${failed.length}):\n  ` + failed.join('\n  '));
     assert.fail(`ai-driver: ${failed.length} checks short`);
