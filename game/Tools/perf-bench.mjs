@@ -1,6 +1,7 @@
 // Frame cost at fixed spots on a real GPU, per graphics preset and camera.
 //   node Tools/perf-bench.mjs [page=dist/index.html] [out=.scratch/perf/bench] [tiers=potato,low]
-//     [spots=start,hill,town] [throttle=4] [detail=1: GPU ms per draw, object / material] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
+//     [spots=start,hill,town] [throttle=4] [detail=1: GPU ms per draw, object / material]
+//     [profile=1: CDP sampling profile of the main thread over the hold, top self time by function] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
 // Each preset and spot is a fresh page (/play#quality=..&m=..), started, then measured standing
 // still in the chase and cockpit cameras. Frames are uncapped (no vsync, no frame-rate limit), so
 // the frame interval is what the frame costs. Per camera: frame interval median and p95, JS time
@@ -58,7 +59,9 @@ try{
   const p=await ctx.newPage();p.setDefaultTimeout(240000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(instrument);
-  if(opt.throttle){const c=await ctx.newCDPSession(p);await c.send('Emulation.setCPUThrottlingRate',{rate:+opt.throttle});}
+  const cdp=opt.throttle||opt.profile?await ctx.newCDPSession(p):null;
+  if(opt.throttle)await cdp.send('Emulation.setCPUThrottlingRate',{rate:+opt.throttle});
+  if(opt.profile){await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:200});}
   const t0=Date.now();
   // Content/Course.json: start 241, finish 10548 (metres along the route).
   const offset=SPOTS[spot]??+spot,m=Math.round(offset<0?10548+offset:241+offset);
@@ -74,7 +77,19 @@ try{
    await p.evaluate(v=>window.game.mode(v),mode);
    await p.waitForTimeout(1500);
    await p.evaluate(detail=>{const B=window.__bench;Object.assign(B,{on:true,t:[],js:[],gc:0,alloc:0,last:0,prevHeap:0});window.perf.gpu?.start?.(90,{detail});},opt.detail==='1');
+   if(opt.profile)await cdp.send('Profiler.start');
    await p.waitForTimeout(hold);
+   let top=null;
+   if(opt.profile){
+    const {profile}=await cdp.send('Profiler.stop');
+    // Self time per function (name, file, line), from sample counts and time deltas.
+    const byId=new Map(profile.nodes.map(n=>[n.id,n])),self=new Map();
+    const dts=profile.timeDeltas;let total=0;
+    profile.samples.forEach((id,i)=>{const n=byId.get(id),f=n.callFrame,k=(f.functionName||'(anon)')+' '+(f.url.split('/').pop()||f.url)+':'+(f.lineNumber+1);
+     const dt=(dts[i+1]??0)/1000;total+=dt;self.set(k,(self.get(k)??0)+dt);});
+    top=[...self].sort((a,b)=>b[1]-a[1]).slice(0,25).map(([k,ms])=>[k,+(ms/Math.max(1,hold/1000)).toFixed(2)]);
+    console.log('   '+cam+' JS self ms per second ('+(total/(hold/1000)).toFixed(0)+' sampled): '+top.slice(0,15).map(([k,ms])=>k+' '+ms).join(' | '));
+   }
    const s=await p.evaluate(()=>{const B=window.__bench;B.on=false;const r=window.__debug.renderer;
     let gpu=null,gpuPasses=null;try{const g=window.perf.gpu.summary();if(g.frames){gpu=g.total.mean;gpuPasses=Object.fromEntries(Object.entries(g.passes).map(([k,v])=>[k,+v.mean.toFixed(2)]));}}catch{}
     return {t:B.t,js:B.js,gc:B.gc,alloc:B.alloc,snap:window.perf.snapshot(),gpu,gpuPasses,
@@ -83,7 +98,7 @@ try{
    row.cams[cam]={frames:s.t.length,median:r1(q(s.t,.5)),p95:r1(q(s.t,.95)),jsMedian:r1(q(s.js,.5)),jsP95:r1(q(s.js,.95)),
     gpu:r1(s.gpu),gpuPasses:s.gpuPasses,calls:sum('calls'),triangles:sum('triangles'),mainCalls:passes.main.calls,mainTris:passes.main.triangles,
     passes,programs:s.snap.programs,textures:s.snap.textures,geometries:s.snap.geometries,
-    allocKBPerFrame:r1(s.alloc/1024/Math.max(1,s.t.length)),gcPerSec:r1(s.gc/(hold/1000)),canvas:s.canvas};
+    profile:top,allocKBPerFrame:r1(s.alloc/1024/Math.max(1,s.t.length)),gcPerSec:r1(s.gc/(hold/1000)),canvas:s.canvas};
    if(opt.shots!=='0'){const shot=`${out}-${tier}-${spot}-${cam}.jpg`;await p.addStyleTag({content:'#stats{display:none!important}'});await p.screenshot({path:shot,type:'jpeg',quality:72});}
   }
   results.push(row);
