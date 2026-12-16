@@ -110,7 +110,7 @@ function currentSaved(){
  try{return localStorage.getItem(STORE)??'auto';}catch{return 'auto';}
 }
 
-// One line at the top of the screen for a few seconds.
+// A non-interactive status, styled alongside the pause menu in tiles-pause.js.
 export function show(text){
  if(!text||typeof document==='undefined')return;
  // Wait for the first drawn frame so a note from the last visit is seen.
@@ -119,9 +119,20 @@ export function show(text){
  if(!box){
   box=document.createElement('div');
   box.id='change-note';box.setAttribute('role','status');
-  box.style.cssText='position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:31;padding:.55em 1em;background:#070b11d9;color:#fff;font:600 15px/1.2 "Inter",system-ui,sans-serif;letter-spacing:.02em;pointer-events:none;transition:opacity .4s';
+  box.style.cssText='position:fixed;z-index:31;pointer-events:none;color:white';
   document.body.append(box);
  }
+ // Pause has room for a single status row. Keep the full live announcement
+ // on the page so it also survives leaving pause before the notice expires.
+ const row=document.getElementById('trial-pause-note');
+ if(row){
+  const restored=Array.from(text.matchAll(/ · back to ([^·]+)/g),m=>m[1].trim());
+  const reason=restored.length===1&&text.includes('ran out of graphics memory')?'Memory full · ':'';
+  row.textContent=restored.length?reason+'Restored '+restored.join(' · '):text;
+ }
  box.textContent=text;box.style.opacity='1';
- clearTimeout(show.timer);show.timer=setTimeout(()=>{box.style.opacity='0';},5000);
+ clearTimeout(show.timer);show.timer=setTimeout(()=>{
+  box.style.opacity='0';
+  if(row)row.textContent='';
+ },5000);
 }
