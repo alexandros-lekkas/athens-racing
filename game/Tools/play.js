@@ -975,7 +975,9 @@ async function play(){
  },{
   // rivals lane: a race (#race) counts as practice: never the leaderboard, best, ghost, history or medals.
   practice:()=>location.hash.includes('m=')||params.has('race'),
-  finish:(time,record,walls,date,total)=>{ghost.complete(time,drive.pose(),record,walls,date);stage?.finish(total??time,date,record,false,time);},
+  // A stage, the daily, drift or the reverse course (lane modes) is not a whole forward run: its
+  // tape can be replayed but is neither the best replay nor a ghost to share (Tools/theatre.js).
+  finish:(time,record,walls,date,total)=>{ghost.complete(time,drive.pose(),record,walls,date);stage?.finish(total??time,date,record,trial.game.run?.()?.id!=='full',time);},
   replay:()=>stage?.screen?.open(),share:()=>stage?.share?.(),photo:from=>stage?.openPhoto?.(from),
   race:id=>stage?.race(id),ghost:ms=>stage?.ghostFor(ms),
   delta:(time,s)=>ghost.delta(time,s),
