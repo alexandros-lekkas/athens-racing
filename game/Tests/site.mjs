@@ -162,11 +162,12 @@ try {
         imageLoaded: img.complete && img.naturalWidth === 1200, fonts: [...document.fonts].filter(f => f.status === 'loaded').length,
         visible: getComputedStyle(play).visibility === 'visible' && getComputedStyle(play).opacity === '1',
         factSize: parseFloat(getComputedStyle(document.querySelector('p')).fontSize), headingSize: parseFloat(getComputedStyle(h1).fontSize),
-        // The front tyre's lowest point is at (684, 510) in the 1200x676 frame; find it on screen.
-        wheel: (() => {
+        // Landmarks in the 1200x676 frame, on screen: front tyre bottom (684, 510), grille centre (320, 318), bumper foot (400, 460).
+        frame: (() => {
           const r = img.getBoundingClientRect(), s = Math.max(r.width / 1200, r.height / 676);
           const [px, py] = getComputedStyle(img).objectPosition.split(' ').map(v => parseFloat(v) / 100);
-          return {x: r.left + (r.width - 1200 * s) * px + 684 * s, bottom: r.top + (r.height - 676 * s) * py + 510 * s};
+          const at = (x, y) => ({x: r.left + (r.width - 1200 * s) * px + x * s, y: r.top + (r.height - 676 * s) * py + y * s});
+          return {wheel: at(684, 510), grille: at(320, 318), bumper: at(400, 460)};
         })(),
       };
     });
@@ -208,7 +209,7 @@ try {
     check(focus.visible && focus.outline !== 'none' && focus.width >= 2, `focus ring ${JSON.stringify(focus)}`);
     if (where === '1366x768') await page.screenshot({path: join(shots, '1366x768-focus.jpg'), type: 'jpeg', quality: 82});
     const rect = r => [r.left, r.top, r.right - r.left, r.height].map(v => Math.round(v * 10) / 10).join(',');
-    console.log(`${failed ? 'checked' : 'pass'} ${where}: no scroll, Play x,y,w,h ${rect(state.play)}, heading ${state.headingSize.toFixed(1)}px at x ${state.h1.left.toFixed(1)} top ${state.h1.top.toFixed(1)}, fact ${state.factSize.toFixed(1)}px (${state.fact.top.toFixed(1)} to ${state.fact.bottom.toFixed(1)}), front wheel bottom ${state.wheel.bottom.toFixed(1)}, focus ring ${focus.width}px ${focus.outline}`);
+    console.log(`${failed ? 'checked' : 'pass'} ${where}: no scroll, Play x,y,w,h ${rect(state.play)}, heading ${state.headingSize.toFixed(1)}px at x ${state.h1.left.toFixed(1)} top ${state.h1.top.toFixed(1)}, fact ${state.factSize.toFixed(1)}px (${state.fact.top.toFixed(1)} to ${state.fact.bottom.toFixed(1)}), grille ${(100 * state.frame.grille.x / width).toFixed(0)}% across at y ${state.frame.grille.y.toFixed(0)}, bumper foot y ${state.frame.bumper.y.toFixed(0)}, front tyre bottom y ${state.frame.wheel.y.toFixed(0)}, focus ring ${focus.width}px ${focus.outline}`);
     await context.close();
   }
   // Without JavaScript the page is identical: nothing depends on it.
