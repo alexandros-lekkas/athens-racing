@@ -121,7 +121,7 @@ export function rain(scene, quality) {
         float fade = smoothstep( 1.2, 3.2, dist )*( 1. - smoothstep( .3*box.x, .5*box.x, length( rel.xz ) ) )
                    *( 1. - smoothstep( top - 5., top, rel.y ) );
         // Light on the drop: the sky's grey, the lamps, lightning.
-        vec3 light = sky*.55;
+        vec3 light = sky*.85;
         float d2;
         if ( night[ 0 ].w + night[ 3 ].w > 0. ) light += vec3( 1., .93, .82 )*beam( head, d2 )/d2*.045;
         if ( night[ 2 ].w > 0. ) for ( int i = 0; i < ${POINTS}; i ++ ) {
@@ -176,7 +176,7 @@ export function rain(scene, quality) {
   function update(dt, camera) {
     const amount = night[WEATHER].z;
     const tier = quality?.tier ?? 'high';
-    count = amount > 0 ? Math.round((COUNTS[tier] ?? COUNTS.high)*Math.min(1, .45 + .55*amount)) : 0;
+    count = amount > 0 ? Math.round((COUNTS[tier] ?? COUNTS.high)*Math.min(1, .3 + .7*amount)) : 0;
     mesh.visible = count > 0;
     if (!camera) return;
     camera.updateMatrixWorld();
@@ -199,7 +199,7 @@ export function rain(scene, quality) {
     // Grey from the sky fill: brighter by day, nearly nothing at night.
     fill ??= scene.children.find(o => o.isHemisphereLight);
     if (fill) uniforms.sky.value.copy(fill.color).multiplyScalar(fill.intensity);
-    uniforms.strength.value = .5 + .3*amount;
+    uniforms.strength.value = .6 + .4*amount;
   }
   function warm(renderer, camera) {
     const visible = mesh.visible;

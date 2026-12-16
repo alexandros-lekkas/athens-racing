@@ -225,8 +225,7 @@ export const wetRoughness = `
 // Reflections of lights on the wet road, added before the lights end. The
 // pools of Tools/night-light.js only light points within their reach; the
 // mirror image of a distant lamp lies near the viewer, far outside it. Here
-// every lamp, shop front and signal in the block, the car's tail lamps and
-// its headlamps are a point source seen through the road's GGX lobe with no
+// every lamp, shop front and signal in the block and the car's headlamps are a point source seen through the road's GGX lobe with no
 // reach limit: on a wet road at a low view that lobe is a streak under each
 // source. Inside a lamp's own pool its direct light already carries the
 // highlight, so only the rest is added. Potato (reflections 0) skips it all.
@@ -266,17 +265,8 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
   // their reflection is a smear under the lamp, not a sharp dot.
   PhysicalMaterial smear = material;
   smear.roughness = max( material.roughness, .42 );
-  if ( night[ 1 ].w > 0. ) {
-    // Two tail lamps, 0.62 m either side of the centre, shining back.
-    for ( int k = 0; k < 2; k ++ ) {
-      vec3 toLamp = night[ 3 ].xyz + side*( float( k )*1.24 - .62 ) - sP;
-      float d2 = max( dot( toLamp, toLamp ), .04 );
-      vec3 l = toLamp*inversesqrt( d2 );
-      float emit = pow( max( dot( l, forward ), 0. ), 1.5 );
-      vec3 lv = ( viewMatrix*vec4( l, 0. ) ).xyz;
-      sum += vec3( 1., .03, .015 )*night[ 1 ].w*.8*emit/( d2 + .3 )*saturate( dot( geometryNormal, lv ) )*BRDF_GGX( lv, geometryViewDir, geometryNormal, smear );
-    }
-  }
+  // No tail-lamp term: at the chase camera's height its lobe sat as two red
+  // blobs well behind the bumper, cut off from the lamps (look round 2).
   if ( night[ 0 ].w > 0. ) {
     // The headlamps, seen only from in front of the car (other views).
     for ( int k = 0; k < 2; k ++ ) {

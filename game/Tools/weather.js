@@ -24,7 +24,7 @@ export const PRESETS = {
   clear:    {name:'clear', cover:0, cloud:1, wet:0, rain:0, sea:0, puddles:0, fog:1, sun:1, thunder:0},
   overcast: {name:'overcast', cover:1, cloud:.82, wet:0, rain:0, sea:.35, puddles:0, fog:1.7, sun:.1, thunder:0},
   rain:     {name:'rain', cover:1, cloud:.6, wet:1, rain:.6, sea:.65, puddles:.7, fog:2.6, sun:.05, thunder:0},
-  storm:    {name:'storm', cover:1, cloud:.42, wet:1, rain:1, sea:1, puddles:1, fog:3.4, sun:.03, thunder:1},
+  storm:    {name:'storm', cover:1, cloud:.36, wet:1, rain:1, sea:1, puddles:1, fog:4.2, sun:.03, thunder:1},
 };
 
 export const conditionOf = name => (PRESETS[name]?.wet ?? 0) > 0 ? 'wet' : 'dry';

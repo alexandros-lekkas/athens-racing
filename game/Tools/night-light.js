@@ -153,7 +153,19 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       float shape = tint.w > 0. ? smoothstep( .32, .7, l.y )/max( l.y, .3 ) : 1.;
       nightLight.direction = ( viewMatrix*vec4( l, 0. ) ).xyz;
       nightLight.color = tint.rgb*pool.w*shape*reach/( d2 + 1.5 )*( abs( tint.w ) < 2. ? 1. : 1. - sheltered );
-      RE_Direct( nightLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      #ifdef WET_OWN
+        // Weather lane: on a wet road a lamp out of view (overhead, behind
+        // the eye) keeps its pool but leaves no mirror hot spot of its own.
+        PhysicalMaterial poolMaterial = material;
+        if ( night[ ${WEATHER} ].y > 0. ) {
+          vec3 poolView = ( viewMatrix*vec4( pool.xyz, 1. ) ).xyz;
+          float poolSeen = 1. - smoothstep( .45, .75, poolView.y/max( -poolView.z, .1 ) );
+          poolMaterial.roughness = mix( max( material.roughness, .55 ), material.roughness, poolSeen );
+        }
+        RE_Direct( nightLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, poolMaterial, reflectedLight );
+      #else
+        RE_Direct( nightLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      #endif
     }
   }
   reflectedLight.directDiffuse += nightDiffuse*BRDF_Lambert( material.diffuseColor );
