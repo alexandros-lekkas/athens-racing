@@ -33,11 +33,15 @@ async function clip(name,seconds,act){
   if(!ffmpeg||frames.length<2)return;
   // Hold each frame until the next one so the clip keeps real time.
   const fps=25,t1=frames[0].t,n=Math.min(Math.round((frames.at(-1).t-t1)*fps),seconds*fps);
-  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-i','pipe:0','-c:v','vp8','-b:v','2M','-qmin','0','-qmax','50','-crf','8','-deadline','realtime','-speed','8','-y',`${out}/${name}.webm`]);
+  // The arguments Playwright's own video recorder gives this ffmpeg build.
+  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-avoid_negative_ts','make_zero','-i','pipe:0','-y','-an','-r',String(fps),'-c:v','vp8','-qmin','0','-qmax','50','-crf','8','-deadline','realtime','-speed','8','-b:v','2M','-threads','1',`${out}/${name}.webm`]);
+  ff.stderr.on('data',d=>log('ffmpeg',String(d).trim()));
+  ff.stdin.on('error',e=>log('ffmpeg stdin',e.message));
   let k=0;
   for(let i=0;i<n;i++){
     const t=t1+i/fps;while(k+1<frames.length&&frames[k+1].t<=t)k++;
-    if(!ff.stdin.write(frames[k].data))await new Promise(r=>ff.stdin.once('drain',r));
+    if(ff.exitCode!=null)break;
+    if(!ff.stdin.write(frames[k].data))await new Promise(r=>{ff.stdin.once('drain',r);ff.once('close',r);});
   }
   ff.stdin.end();
   await new Promise(r=>ff.on('close',r));
