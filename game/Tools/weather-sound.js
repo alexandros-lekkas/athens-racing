@@ -165,8 +165,9 @@ const LOOPS = [
 export function thunderPlan(distance, seed) {
   const rnd = seeded(Math.floor(seed*1e9) + 1);
   const near = 1 - ramp(distance, 900, 3000);
-  // About -27 dBFS over the loudest second at 900 m, -33 at 2.5 km, -38 at 5 km.
-  const level = .44*Math.min(1, (900/distance)**.75);
+  // About -27 dBFS over the loudest second at 900 m, -33 at 2.5 km, -38 at
+  // 5 km, measured as the mono mix (Tests/weather-sound-levels.mjs).
+  const level = .66*Math.min(1, (900/distance)**.75);
   const length = 4 + 5*ramp(distance, 800, 6000) + 2*rnd();
   const curve = new Float32Array(96), rolls = [];
   for (let k = 0, n = 3 + Math.floor(4*rnd()); k < n; k++)

@@ -71,6 +71,10 @@ export function renderThunder(plan, beds, sampleRate = RATE) {
     const c = crackle(plan, sampleRate);
     for (let i = 0; i < c.length && i < n; i++) out[i] += plan.crack*(1 - Math.exp(-i/(.001*sampleRate)))*c[i];
   }
+  // The StereoPanner's equal-power law, heard as the mono mix (L+R)/2 that
+  // Tests/weather-sound-levels.mjs measures: -3 dB at the centre.
+  const x = (plan.pan + 1)*Math.PI/4, k = (Math.cos(x) + Math.sin(x))/2;
+  for (let i = 0; i < n; i++) out[i] *= k;
   return out;
 }
 
