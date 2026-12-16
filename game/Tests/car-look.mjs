@@ -47,7 +47,7 @@ for(const paintId of PAINTS)for(const finish of FINISHES)for(const livery of LIV
 style.apply({...DEFAULT_LOOK});
 assert.deepEqual(paint.color.toArray().map(v=>+v.toFixed(3)),[.006,.007,.009],'shipped black');
 assert.equal(paint.roughness,.5);assert.equal(paint.specularIntensity,.12);
-for(const w of WHEELS){style.apply({wheels:w.id});assert.ok(rim.material.color.equals(w.id==='ferric'?new T.Color().setRGB(.16,.15,.14):w.color));}
+for(const w of WHEELS){style.apply({wheels:w.id});assert.ok(rim.material.color.equals(w.id==='ferric-grey'?new T.Color().setRGB(.16,.15,.14):w.color));}
 assert.ok(refreshed>=WHEELS.length,'batched wheels re-read');
 const caliper=blueMesh.geometry.attributes.color,at=mask.indexOf(1),off=mask.indexOf(0);
 for(const c of CALIPERS){style.apply({calipers:c.id});assert.ok(Math.abs(caliper.getX(at)-c.color.r)<1e-6);assert.ok(Math.abs(caliper.getZ(off)-.47)<1e-6,'badges stay blue');}
@@ -55,9 +55,9 @@ for(const t of TINTS){style.apply({tint:t.id});assert.equal(style.exteriorOpacit
 style.apply({plate:'IKA 2026'});assert.equal(style.plate.geometry.drawRange.count,12);
 style.plate.visible=true;style.apply({plate:''});assert.equal(style.plate.geometry.drawRange.count,0,'no plate draw without custom text, whatever visible says');
 // A rival copy gets its own calipers and rims, leaving the player's alone.
-style.apply({calipers:'yellow',wheels:'gold'});
+style.apply({calipers:'gold',wheels:'gold-bronze'});
 const copy=root.clone(true);
-const made=style.dress(copy,{calipers:'red',wheels:'silver'});
+const made=style.dress(copy,{calipers:'red',wheels:'reflex-silver'});
 assert.ok(made.length>=2);
-assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='yellow').color.r)<1e-6,'player keeps yellow');
+assert.ok(Math.abs(caliper.getX(at)-CALIPERS.find(c=>c.id==='gold').color.r)<1e-6,'player keeps gold');
 console.log('car look: calipers, programs, wheels, tint, plate and rivals ok');

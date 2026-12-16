@@ -8,48 +8,25 @@
 // colours on the body's existing blue part (no extra draw). A custom plate is
 // one extra draw of four triangles, none while the plate is the model's own.
 import * as T from 'three';
+import {Z4_PAINTS,Z4_WHEELS,Z4_CALIPERS,Z4_WHEEL_DESIGNS} from './z4-paints.js';
+export {Z4_WHEEL_DESIGNS};
 
 const lin=hex=>new T.Color(hex);   // sRGB hex to linear working colour
 const rgb=(r,g,b)=>new T.Color().setRGB(r,g,b);  // already linear
 
-// Paints. `base` is the linear colour used for a solid finish; metallic and
-// matte derive their own from it. The first is the car as it ships.
-export const PAINTS=[
- {id:'obsidian',name:'Obsidian',base:rgb(.006,.007,.009),swatch:'#101216'},
- {id:'marble',name:'Marble',base:lin('#e6e5df'),swatch:'#e6e5df'},
- {id:'graphite',name:'Graphite',base:lin('#4c5157'),swatch:'#4c5157'},
- {id:'silver',name:'Silver',base:lin('#a8acb0'),swatch:'#a8acb0'},
- {id:'crimson',name:'Crimson',base:lin('#a8121a'),swatch:'#a8121a'},
- {id:'aegean',name:'Aegean',base:lin('#1b5aa3'),swatch:'#1b5aa3'},
- {id:'olive',name:'Olive',base:lin('#5a623a'),swatch:'#5a623a'},
- {id:'saffron',name:'Saffron',base:lin('#e0a01c'),swatch:'#e0a01c'},
- {id:'ionian',name:'Ionian',base:lin('#0f7a78'),swatch:'#0f7a78'},
- {id:'terracotta',name:'Terracotta',base:lin('#b2532f'),swatch:'#b2532f'},
- {id:'amethyst',name:'Amethyst',base:lin('#4a2a78'),swatch:'#4a2a78'},
- {id:'lime',name:'Lime',base:lin('#93bf2a'),swatch:'#93bf2a'},
-];
+// Paints, rims and calipers come from the shared BMW Z4 (G29) palette
+// (Tools/z4-paints.js). `base` is the linear colour. Each paint has its own
+// factory finish; FINISHES stays so stored looks and the room wire keep a field.
+export const PAINTS=Z4_PAINTS.map(p=>({...p,base:p.id==='black-sapphire'?rgb(.006,.007,.009):lin(p.hex),swatch:p.hex}));
 export const FINISHES=[
  {id:'solid',name:'Solid'},
  {id:'metallic',name:'Metallic'},
- {id:'matte',name:'Matte'},
+ {id:'matte',name:'Frozen'},
 ];
+const FINISH_OF={solid:'solid',metallic:'metallic',frozen:'matte'};
 // Rim colours (the spokes; the polished lip stays). Linear values.
-export const WHEELS=[
- {id:'ferric',name:'Ferric grey',color:rgb(.16,.15,.14),metal:.55,rough:.4,swatch:'#6f6c68'},
- {id:'black',name:'Gloss black',color:rgb(.012,.013,.016),metal:.35,rough:.22,swatch:'#16171a'},
- {id:'silver',name:'Silver',color:rgb(.6,.61,.63),metal:.85,rough:.28,swatch:'#c9cbcd'},
- {id:'bronze',name:'Bronze',color:rgb(.3,.19,.085),metal:.8,rough:.34,swatch:'#8f6a3e'},
- {id:'white',name:'White',color:rgb(.72,.72,.7),metal:.1,rough:.32,swatch:'#e3e3df'},
- {id:'gold',name:'Gold',color:rgb(.56,.4,.12),metal:.9,rough:.26,swatch:'#c4a45c'},
-];
-export const CALIPERS=[
- {id:'blue',name:'Blue',color:rgb(.012,.113,.47),swatch:'#1d5db6'},
- {id:'black',name:'Black',color:rgb(.012,.013,.016),swatch:'#16171a'},
- {id:'red',name:'Red',color:rgb(.46,.012,.014),swatch:'#b81c20'},
- {id:'yellow',name:'Yellow',color:rgb(.78,.47,.012),swatch:'#e5b41c'},
- {id:'silver',name:'Silver',color:rgb(.42,.43,.45),swatch:'#aeb0b4'},
- {id:'green',name:'Green',color:rgb(.03,.26,.07),swatch:'#2f8c49'},
-];
+export const WHEELS=Z4_WHEELS.map(w=>({...w,color:rgb(...w.rgb),swatch:w.hex}));
+export const CALIPERS=Z4_CALIPERS.map(c=>({...c,color:rgb(...c.rgb),swatch:c.hex}));
 // Windscreen tint from outside. The driver's own view is unchanged (play.js
 // draws the glass at the same opacity from the seat whatever the tint).
 export const TINTS=[
@@ -66,7 +43,7 @@ export const LIVERIES=[
  {id:'twin',name:'Twin stripes'},
  {id:'centre',name:'Centre stripe'},
 ];
-export const DEFAULT_LOOK=Object.freeze({paint:'obsidian',finish:'solid',wheels:'ferric',calipers:'blue',tint:'clear',plate:'',livery:'none',stripe:'marble',pin:'crimson'});
+export const DEFAULT_LOOK=Object.freeze({paint:'black-sapphire',finish:'metallic',wheels:'ferric-grey',calipers:'blue',tint:'clear',plate:'',livery:'none',stripe:'alpine-white',pin:'san-francisco-red',design:'standard'});
 
 // ---- Number plate ---------------------------------------------------------------
 // Greek plates use only the letters Greek and Latin share. Accept Greek or
@@ -102,8 +79,11 @@ export function cleanLook(look,rude){
  if(!look||typeof look!=='object')return out;
  for(const [key,list] of Object.entries(PARTS))if(list.some(x=>x.id===look[key]))out[key]=look[key];
  if(LIVERIES.some(x=>x.id===look.livery))out.livery=look.livery;
+ if(Z4_WHEEL_DESIGNS.some(x=>x.id===look.design))out.design=look.design;
  for(const key of ['stripe','pin'])if(PAINTS.some(x=>x.id===look[key]))out[key]=look[key];
  out.plate=plateText(look.plate??'',rude)??'';
+ // A BMW paint comes in its own finish.
+ out.finish=FINISH_OF[(PAINTS.find(p=>p.id===out.paint)??PAINTS[0]).finish];
  return out;
 }
 const find=(key,id)=>PARTS[key].find(x=>x.id===id)??PARTS[key][0];
@@ -158,15 +138,19 @@ export const paintOf=look=>find('paint',look?.paint);
 // The body's finish for a paint: colour, metalness, roughness, clearcoat,
 // clearcoat roughness, specular intensity, probe reflection.
 function paintValues(look){
- const p=paintOf(look),finish=look?.finish??'solid',black=p.id==='obsidian';
+ const p=paintOf(look),finish=FINISH_OF[p.finish],black=p.id==='black-sapphire';
  const c=p.base.clone();
  if(finish==='metallic'){
   // A metal base takes its colour from the reflection; keep it a little darker.
-  return {color:c.multiplyScalar(black?1.6:.78),metal:black?.5:.62,rough:black?.38:.34,coat:1,coatRough:.04,spec:.5,env:1.1};
+  // Black Sapphire keeps the shipped car's tuning (play.js, Z4 review 1):
+  // its sparkle reads through the clearcoat, a metal base turns it grey.
+  if(black)return {color:c,metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05};
+  return {color:c.multiplyScalar(.78),metal:.62,rough:.34,coat:1,coatRough:.04,spec:.5,env:1.1};
  }
  if(finish==='matte'){
   // No gloss: a rough base and a token coat that keeps the same programs.
-  return {color:c.multiplyScalar(black?2.2:.92),metal:0,rough:.62,coat:.001,coatRough:1,spec:.3,env:.55};
+  // Frozen: BMW Individual's matt metallic, a satin sheen with no gloss coat.
+  return {color:c.multiplyScalar(.95),metal:.35,rough:.58,coat:.001,coatRough:1,spec:.35,env:.6};
  }
  // Solid. Black matches the shipped car exactly (play.js, Z4 review 1).
  return black?{color:c,metal:0,rough:.5,coat:1,coatRough:.045,spec:.12,env:1.05}:
@@ -292,9 +276,24 @@ export function carLook(shell,{windscreen}={}){
  });
  const plate=plateMesh();
  shell.add(plate);
+ // Wheel designs (Tools/z4-paints.js Z4_WHEEL_DESIGNS): the model's own parts,
+ // or a modelled design's mesh hung on each hub node, built once per design.
+ const car=shell.parent?.parent??shell;
+ const hubs=['FL','FR','RL','RR'].map(n=>car.getObjectByName('Wheel_'+n)).filter(Boolean);
+ const own=new Map(hubs.map(h=>[h,[...h.children]])),built=new Map();
+ function design(id){
+  const d=Z4_WHEEL_DESIGNS.find(x=>x.id===id)??Z4_WHEEL_DESIGNS[0];
+  for(const h of hubs){
+   for(const [key,obj] of built)if(key.startsWith(h.uuid))obj.visible=key===h.uuid+d.id;
+   if(!d.mesh){for(const c of own.get(h))if('garageWas' in c.userData){c.visible=c.userData.garageWas;delete c.userData.garageWas;}continue;}
+   const key=h.uuid+d.id;
+   if(!built.has(key)){const m=d.mesh(h);if(!m)continue;m.traverse(o=>{if(o.isMesh)for(const x of [o.material].flat())if(x?.name==='Z4_FerricGrey'||x?.name==='Z4_FerricFold')rims.add(x);});h.add(m);built.set(key,m);}
+   for(const c of own.get(h)){if(!('garageWas' in c.userData))c.userData.garageWas=c.visible;c.visible=false;}
+  }
+ }
  let wheelBatch=null;
  const exterior={opacity:windscreen?.opacity??.32};
- const state={look:{...DEFAULT_LOOK}};
+ const state={look:{...DEFAULT_LOOK},design:'standard'};
 
  function paintCalipers(attribute,mask,blue,look){
   const c=find('calipers',look.calipers).color;
@@ -308,7 +307,7 @@ export function carLook(shell,{windscreen}={}){
   const w=find('wheels',look.wheels);
   for(const m of rims){
    const base=rimBase.get(m),fold=m.name==='Z4_FerricFold';
-   if(w.id==='ferric'){m.color.copy(base.color);m.metalness=base.metal;m.roughness=base.rough;}
+   if(w.id==='ferric-grey'){m.color.copy(base.color);m.metalness=base.metal;m.roughness=base.rough;}
    // The folded spoke edge catches more light than the face.
    else{m.color.copy(w.color).multiplyScalar(fold?1.35:1);m.metalness=w.metal;m.roughness=w.rough;}
   }
@@ -322,6 +321,7 @@ export function carLook(shell,{windscreen}={}){
   }
   plate.userData.set(look.plate);
   setLivery(stripes,look);
+  if(look.design!==state.design){state.design=look.design;design(look.design);}
   return look;
  }
  // A rival's copy (Tools/rooms.js; its body paint is made there): its own
@@ -335,7 +335,7 @@ export function carLook(shell,{windscreen}={}){
    if(m?.name==='Z4_FerricGrey'||m?.name==='Z4_FerricFold'){
     if(!own.has(m)){
      const c=m.clone();made.push(c);own.set(m,c);
-     if(w.id!=='ferric'){c.color.copy(w.color).multiplyScalar(m.name==='Z4_FerricFold'?1.35:1);c.metalness=w.metal;c.roughness=w.rough;}
+     if(w.id!=='ferric-grey'){c.color.copy(w.color).multiplyScalar(m.name==='Z4_FerricFold'?1.35:1);c.metalness=w.metal;c.roughness=w.rough;}
     }
     o.material=own.get(m);
    }
@@ -361,11 +361,11 @@ export function carLook(shell,{windscreen}={}){
 // A look on the wire: part ids only, about 90 bytes of JSON.
 export function wireLook(look){
  const l=cleanLook(look);
- return {p:l.paint,f:l.finish,w:l.wheels,c:l.calipers,t:l.tint,n:l.plate,l:l.livery,a:l.stripe,b:l.pin};
+ return {p:l.paint,f:l.finish,w:l.wheels,c:l.calipers,t:l.tint,n:l.plate,l:l.livery,a:l.stripe,b:l.pin,d:l.design};
 }
 export function readWire(w,rude){
  if(!w||typeof w!=='object'||Array.isArray(w))return null;
- return cleanLook({paint:w.p,finish:w.f,wheels:w.w,calipers:w.c,tint:w.t,plate:typeof w.n==='string'?w.n:'',livery:w.l,stripe:w.a,pin:w.b},rude);
+ return cleanLook({paint:w.p,finish:w.f,wheels:w.w,calipers:w.c,tint:w.t,plate:typeof w.n==='string'?w.n:'',livery:w.l,stripe:w.a,pin:w.b,design:w.d},rude);
 }
 // Each driver's car in a room, by id. Roster order (the host, then drivers
 // in the order they joined) decides: a driver who sent no look, or whose
@@ -384,7 +384,7 @@ export function roomLooks(players,palette,rude){
 // Paint a body material for a room entry: the driver's own paint and finish,
 // or the room paint as a gloss solid.
 export function paintRoom(material,entry){
- setPaint(material,entry.own?entry.look:{paint:'marble',finish:'solid'});
+ setPaint(material,entry.own?entry.look:{paint:'alpine-white'});
  if(!entry.own)material.color.set(entry.swatch);
  // A rival's livery: its own uniforms on its own paint material.
  if(!material.userData.livery){material.userData.livery=liveryUniforms();liveryShader(material,material.userData.livery);}

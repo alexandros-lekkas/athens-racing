@@ -30,7 +30,7 @@ const cars=p=>p.evaluate(()=>{
  out.rivals.sort();return out;});
 const swatches=p=>p.locator('#peer-drivers div').evaluateAll(rows=>rows.map(r=>r.textContent.replace(/(Host|Ready|Waiting|Racing).*$/,'').trim()+'='+r.style.getPropertyValue('--paint')).sort());
 try{
- const host=await load(base+'/play#norender&debug',{paint:'aegean',finish:'metallic'});
+ const host=await load(base+'/play#norender&debug',{paint:'misano-blue'});
  await host.waitForSelector('body[data-trial=running]',{state:'attached'});
  await host.keyboard.press('Escape');
  await host.click('#trial-online-pause');
@@ -39,7 +39,7 @@ try{
  await host.waitForSelector('#peer-copy:enabled');
  const code=await host.textContent('#peer-key');
  const guests=[];
- for(const [name,look] of [['Niki',{paint:'aegean',wheels:'gold'}],['Georgie',{paint:'crimson',calipers:'yellow'}]]){
+ for(const [name,look] of [['Niki',{paint:'misano-blue',wheels:'gold-bronze'}],['Georgie',{paint:'san-francisco-red',calipers:'gold'}]]){
   const g=await load(base+'/play?room='+code+'#norender&debug',look);
   await g.fill('#peer-name',name);
   await g.click('#peer-join');
@@ -52,9 +52,9 @@ try{
  console.log(lists[0]);
  for(const l of lists)assert.deepEqual(l,lists[0],'every client lists the same colours');
  assert.equal(new Set(lists[0].map(x=>x.split('=')[1])).size,3,'three distinct colours');
- assert.ok(lists[0].some(x=>x==='Alex (you)=#1b5aa3'||x.startsWith('Alex')&&x.endsWith('#1b5aa3')),'host keeps Aegean');
- assert.ok(lists[0].some(x=>x.startsWith('Georgie')&&x.endsWith('#a8121a')),'Crimson kept');
- assert.ok(!lists[0].some(x=>x.startsWith('Niki')&&x.endsWith('#1b5aa3')),'the second Aegean drives the room paint');
+ assert.ok(lists[0].some(x=>x==='Alex (you)=#1b5aa3'||x.startsWith('Alex')&&x.endsWith('#1d3f8f')),'host keeps Misano Blue');
+ assert.ok(lists[0].some(x=>x.startsWith('Georgie')&&x.endsWith('#9c1520')),'San Francisco Red kept');
+ assert.ok(!lists[0].some(x=>x.startsWith('Niki')&&x.endsWith('#1d3f8f')),'the second Misano Blue drives the room paint');
  await host.click('#peer-action');
  for(const p of [host,...guests])await p.waitForSelector('body[data-trial=running]',{state:'attached'});
  // Let poses arrive so rival copies exist.

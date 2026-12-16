@@ -18,7 +18,7 @@ const SIZES={desktop:[1920,1080],laptop:[1366,768],phone:[390,844]};
 // A returning driver: a gold-medal best, recent runs, 60 km driven.
 const veteran={'vouliagmeni.lomvarda.v1.10307':JSON.stringify([105,215,331.4]),
  'vouliagmeni.history.v1.10307':JSON.stringify([{time:420.5,date:1,impacts:3,hits:6},{time:331.4,date:2,impacts:0,hits:0},{time:352,date:3,impacts:0,hits:0}]),
- 'athens.profile.v1':JSON.stringify({v:1,seeded:true,totals:{distance:61200,runs:6,clean:3},best:331.4,medals:{bronze:1,silver:1,gold:1},seen:['first','bronze','clean3','km50','silver','gold'],look:{paint:'aegean',finish:'metallic',wheels:'black',calipers:'yellow',tint:'light',plate:'IKA 2026'}}),
+ 'athens.profile.v1':JSON.stringify({v:1,seeded:true,totals:{distance:61200,runs:6,clean:3},best:331.4,medals:{bronze:1,silver:1,gold:1},seen:['first','bronze','clean3','km50','silver','gold'],look:{paint:'misano-blue',wheels:'jet-black',calipers:'red',tint:'light',plate:'IKA 2026'}}),
  'vouliagmeni.name.v1':'Alexandros'};
 const open=()=>window.__debug.game.garage.open();
 const pad=()=>{window.__debug.game.garage.open();document.querySelector('#trial').dataset.input='pad';};

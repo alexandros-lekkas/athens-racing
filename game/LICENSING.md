@@ -79,3 +79,7 @@ For acceptance check 7 (Ship), the local HTML built from `c28abfa` contained byt
 ## Review record
 
 No external release or commercial use has been cleared.
+
+## BMW Z4 (G29) paint names and colours
+
+`Tools/z4-paints.js` names the car's paints as BMW does and approximates each colour in sRGB by eye; no BMW images or colour data files are used. Names and codes checked on 16 December 2026 against BMW Group PressClub: "The updated BMW Z4" (Thundernight, Portimao Blue and Skyscraper Grey metallic new for the roadster), the BMW Ireland Z4 brochure as indexed (Alpine White non-metallic, San Francisco Red metallic, Frozen Grey II metallic), and a paint retailer's 2025 Z4 code list (Black Sapphire 475, Skyscraper Grey C4W, Thundernight C56, Portimao Blue C31, Frozen Grey II C37, Frozen Deep Green C7L, Alpine White 300). Mineral White, Glacier Silver and Misano Blue are from the 2018 launch line-up and were not re-checked against a BMW document (the brochure did not load); their codes are left blank. Rim finish names (Jet Black, Orbit Grey, Ferric Grey, Cerium Grey, Reflex Silver, Gold Bronze) are BMW's light-alloy wheel finishes and are not all offered on the Z4.

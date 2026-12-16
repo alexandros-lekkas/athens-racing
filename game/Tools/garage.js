@@ -28,7 +28,6 @@ const glyph=(n,cls='ic')=>svg(GLYPH[n],cls);
 // it has a layout.
 const CATS=[
  {key:'paint',label:'Paint',list:PAINTS},
- {key:'finish',label:'Finish',list:FINISHES},
  {key:'livery',label:'Livery',list:LIVERIES},
  {key:'stripe',label:'Stripe',list:PAINTS,sub:true},
  {key:'pin',label:'Pinstripe',list:PAINTS,sub:true},

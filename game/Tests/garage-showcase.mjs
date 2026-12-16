@@ -10,7 +10,7 @@ const b=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-bl
 // A driver who has earned everything, so every part can be shown.
 const profile=JSON.stringify({v:1,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,
  medals:{bronze:1,silver:1,gold:1,author:1},seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],
- look:{paint:'crimson',finish:'metallic',wheels:'black',calipers:'yellow',tint:'light',plate:'IKA 2026',livery:'none',stripe:'marble',pin:'obsidian'}});
+ look:{paint:'san-francisco-red',wheels:'jet-black',calipers:'blue',tint:'light',plate:'IKA 2026',livery:'none',stripe:'alpine-white',pin:'black-sapphire'}});
 const results=[];
 async function scene(name,hash,fn){
  const ctx=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});

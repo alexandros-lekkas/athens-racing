@@ -9,7 +9,7 @@ export function choosePaint(players,preferred){
 // Garage lane: a driver's chosen look rides along in the join message and the
 // roster (part ids, Tools/car-look.js wireLook). Optional: older clients send
 // none and ignore it. Only short strings under known keys are relayed.
-const LOOK_KEYS=['p','f','w','c','t','n','l','a','b'];
+const LOOK_KEYS=['p','f','w','c','t','n','l','a','b','d'];
 export const lookOK=l=>l&&typeof l==='object'&&!Array.isArray(l)?
   Object.fromEntries(LOOK_KEYS.filter(k=>typeof l[k]==='string'&&l[k].length<=12).map(k=>[k,l[k]])):undefined;
 export const codeOK = code => typeof code==='string' && /^[0-9A-F]{6}$/.test(code);

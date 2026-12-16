@@ -4,6 +4,7 @@ import {remoteCars} from './remote-cars.js';
 import {roomChecks} from './room-checks.js';
 import {roomShow} from './room-show.js';
 import {roomLooks,paintRoom,wireLook} from './car-look.js';
+import {ROOM_PAINTS} from './z4-paints.js';
 import {rude} from './leaderboard/worker.js';
 
 // Garage lane: `look` (Tools/car-look.js carLook) dresses rival copies and
@@ -135,7 +136,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const body=new Set(),trim=new Map();
   // Each driver's car by id: their own look, or the host's distinct paint (Tools/car-look.js roomLooks).
   let looks=new Map();
-  const lookOf=p=>looks.get(p.id)??{look:null,swatch:PAINTS[p.paint],own:false};
+  const lookOf=p=>looks.get(p.id)??{look:null,swatch:ROOM_PAINTS[p.paint],own:false};
   const signature=p=>{const e=lookOf(p);return p.paint+(e.own?'':'r')+JSON.stringify(e.look);};
   exterior.traverse(o=>{
     if(!o.isMesh)return;
@@ -144,7 +145,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   });
   function rival(player){
     const car=exterior.clone(true),entry=lookOf(player);
-    const paint=new T.MeshStandardMaterial({color:PAINTS[player.paint],roughness:.32,metalness:.12});
+    const paint=new T.MeshStandardMaterial({color:ROOM_PAINTS[player.paint],roughness:.32,metalness:.12});
     if(entry.look)paintRoom(paint,entry);
     function material(source){
       if(body.has(source))return paint;
@@ -173,7 +174,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   function clean(){
     // No race, no horns: a horn held when the race ended or the driver left stops now.
     if(!room?.round)show.silence();
-    looks=room?roomLooks(room.players,PAINTS,rude):new Map();
+    looks=room?roomLooks(room.players,ROOM_PAINTS,rude):new Map();
     for(const [id,entry] of cars)if(!room?.round||!room.players.some(p=>p.id===id&&signature(p)===entry.sig)){
       scene.remove(entry.car);entry.dispose();cars.delete(id);
     }

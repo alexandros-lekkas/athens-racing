@@ -27,15 +27,15 @@ export const medalFor=t=>Number.isFinite(t)?[...TIERS].sort((a,b)=>a.time-b.time
 // The goals, in the order the garage lists them. Each unlocks the parts in
 // `gives` ([part, id]). `value(p)` is progress towards `target`.
 export const GOALS=[
- {id:'first',name:'Finish a run',target:1,value:p=>p.totals.runs,gives:[['paint','aegean'],['calipers','red']]},
- {id:'bronze',name:'Bronze medal',target:1,value:p=>+!!p.medals.bronze,gives:[['finish','metallic'],['paint','olive']]},
- {id:'clean3',name:'3 clean runs',target:3,value:p=>p.totals.clean,gives:[['calipers','yellow'],['wheels','black']]},
- {id:'km50',name:'Drive 50 km',target:50000,unit:'km',value:p=>p.totals.distance,gives:[['paint','ionian'],['wheels','white'],['livery','twin']]},
- {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','saffron'],['wheels','bronze'],['livery','centre']]},
- {id:'clean10',name:'10 clean runs',target:10,value:p=>p.totals.clean,gives:[['calipers','green'],['wheels','silver']]},
- {id:'km200',name:'Drive 200 km',target:200000,unit:'km',value:p=>p.totals.distance,gives:[['paint','terracotta'],['calipers','silver']]},
- {id:'gold',name:'Gold medal',target:1,value:p=>+!!p.medals.gold,gives:[['finish','matte'],['paint','amethyst']]},
- {id:'author',name:'Author medal',target:1,value:p=>+!!p.medals.author,gives:[['paint','lime'],['wheels','gold']]},
+ {id:'first',name:'Finish a run',target:1,value:p=>p.totals.runs,gives:[['paint','misano-blue'],['calipers','red']]},
+ {id:'bronze',name:'Bronze medal',target:1,value:p=>+!!p.medals.bronze,gives:[['paint','glacier-silver'],['paint','skyscraper-grey']]},
+ {id:'clean3',name:'3 clean runs',target:3,value:p=>p.totals.clean,gives:[['calipers','black'],['wheels','jet-black']]},
+ {id:'km50',name:'Drive 50 km',target:50000,unit:'km',value:p=>p.totals.distance,gives:[['paint','portimao-blue'],['wheels','orbit-grey'],['livery','twin']]},
+ {id:'silver',name:'Silver medal',target:1,value:p=>+!!p.medals.silver,gives:[['paint','thundernight'],['wheels','gold-bronze'],['livery','centre']]},
+ {id:'clean10',name:'10 clean runs',target:10,value:p=>p.totals.clean,gives:[['calipers','gold'],['wheels','reflex-silver']]},
+ {id:'km200',name:'Drive 200 km',target:200000,unit:'km',value:p=>p.totals.distance,gives:[['paint','mineral-white'],['wheels','cerium-grey']]},
+ {id:'gold',name:'Gold medal',target:1,value:p=>+!!p.medals.gold,gives:[['paint','frozen-grey']]},
+ {id:'author',name:'Author medal',target:1,value:p=>+!!p.medals.author,gives:[['paint','frozen-deep-green']]},
 ];
 // Everything not given by a goal is free from the start.
 const EARNED=new Map(GOALS.flatMap(g=>g.gives.map(([part,id])=>[part+':'+id,g])));
@@ -126,7 +126,7 @@ export function driverProfile(store,{rude}={}){
   setLook(look){
    const next=cleanLook(look,rude);
    for(const key of [...Object.keys(PARTS),'livery','stripe','pin'])if(!api.unlocked(key,next[key]))next[key]=DEFAULT_LOOK[key];
-   p.look=next;save(true);return next;
+   p.look=cleanLook(next,rude);save(true);return p.look;   // again, so a fallen-back paint brings its own finish
   },
   // Metres driven, any mode. Saved at most every ten seconds (and on finish and page hide).
   drive(metres){if(metres>0&&Number.isFinite(metres)){p.totals.distance+=metres;save();}},
@@ -163,5 +163,6 @@ export function driverProfile(store,{rude}={}){
  globalThis.addEventListener?.('pagehide',()=>api.flush());
  // A stored look with a part not yet earned (an edited file) drives the default part.
  for(const key of [...Object.keys(PARTS),'livery','stripe','pin'])if(!api.unlocked(key,p.look[key]))p.look[key]=DEFAULT_LOOK[key];
+ p.look=cleanLook(p.look,rude);
  return api;
 }
