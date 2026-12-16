@@ -98,13 +98,13 @@ def bake():
 
     cuts = np.maximum.reduce([
         slot(67, 137, 0, 13, 22, 4.8, 2.2),
-        slot(84, 128, 17, 10, 12, 1.2, .65),
+        slot(82, 130, 17, 9, 11, 1.65, .85),
         slot(-76, -133, 11, -8, -21, 5, 2.2),
         slot(-96, -122, 25, -6, -11, 1.7, .8),
         slot(-69, -40, 13, 13, 8, 4.2, 1.1),
         slot(-32, -49, 5, -8, 3, 1.7, .8),
-        slot(-22, 8, 20, 18, 13, 3.2, .8),
-        slot(61, 33, 1, -16, 10, 3.7, 1),
+        slot(-22, 9, 24, 21, 14, 3.8, 1.1),
+        slot(61, 33, 6, -19, 12, 4, 1),
         slot(25, 40, 9, 8, 4, 1.2, .6)])
     channels = np.maximum.reduce([clip((span/2+.6-abs(y-d))/2.2) for d, span in CHANNELS])
     flank = abs(y)
@@ -118,7 +118,7 @@ def bake():
             rect = np.ix_(np.where(abs(y[:, 0]-top)<30)[0],
                           np.where(abs(x-left)<26)[0])
             for path in LETTERS.get(char, '').split('|'):
-                points = [(left+(a+.17*b)*scale, top+b*scale)
+                points = [(left+(a+.17*b)*scale, top+(12-b)*scale)
                           for a, b in (map(int, p.split(',')) for p in path.split())]
                 for (a, b), (c, d) in zip(points, points[1:]):
                     u, v = x[rect[1]]-a, y[rect[0], 0]-b
@@ -135,17 +135,17 @@ def bake():
     # Raised hash marks in the gaps between legends.
     hashes = clip((11-abs(y-161))*.8)*clip((42-abs(x-610))*.5)
     hashes = hashes*clip(1.6-abs((x+.6*y)%5-2.5))
-    height = -.98*cuts + .46*rings + .83*text + .36*hashes
+    height = -1.2*cuts + .42*rings + .63*text + .28*hashes
     dx = (np.roll(height, 1, axis=1)-np.roll(height, -1, axis=1))*(cols/(2*LENGTH))
     dy = -np.gradient(height, 400/rows, axis=0)
     # B is rubber reflectance in linear light, A is perceptual roughness.
     # Quantise the fine scuffing to keep the gzip block small.
     dust = np.sin(.45*y+np.sin(x*2*pi/LENGTH))*.023 + np.sin(2.1*y)*.018
     grain = np.random.RandomState(71).randn(rows, cols)
-    albedo = (92+51*crown)*(1+dust+.038*grain)
-    albedo *= (1-.85*channels)*(1-.78*cuts)*(1+.27*text+.13*rings+.12*hashes)
-    rough = .59+.21*crown+.06*cuts+.08*channels-.09*text
-    data = np.stack([128+120*dx, 128+120*dy, 4*np.round(albedo/4),
+    albedo = (105+55*crown)*(1+dust+.038*grain)
+    albedo *= (1-.85*channels)*(1-.78*cuts)*(1+.47*text+.16*rings+.11*hashes)
+    rough = .62+.17*crown+.06*cuts+.08*channels-.09*text
+    data = np.stack([128+120*dx, 128+120*dy, 6*np.round(albedo/6),
                      np.round(rough*255)], axis=-1)
     raw = np.clip(data, 0, 255).astype('uint8').tobytes()
     path = Path(__file__).resolve().parent.parent/'Generated'/'tyre.rgba.gz'

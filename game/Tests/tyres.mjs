@@ -38,7 +38,8 @@ async function garage(i){
    const rear=view==='rear',run=view==='road',wide=view==='wide';
    const yaw=hub.rotation.y;
    if(view==='front')hub.rotation.y=-.44;
-   const [eye,aim,fov]=rear?[[-2.17,.165,1.61],[-1.31,.307,.882],38]:
+   const [eye,aim,fov]=rear?[[-1.92,.155,1.35],[-1.30,.31,.90],51]:
+    view==='inner'?[[-2.13,.135,-1.5],[-1.3,.3,-.9],42]:
     wide?[[3.65,.75,4.16],[.55,.57,.72],32]:
     run?[[2.22,.39,2.12],[1.24,.36,.82],35]:
     [[1.95,.395,1.99],[1.28,.341,.866],36];
@@ -61,7 +62,7 @@ async function garage(i){
   await p.waitForFunction(()=>!window.snap);
   return p.evaluate(v=>tyreFrames[v],view);
  };
- for(const view of ['front','rear','side'])file(w.design+'-'+view,await still(view));
+ for(const view of ['front','rear','side','inner'])file(w.design+'-'+view,await still(view));
  if(i===3){
   await p.evaluate(()=>quality.set('potato'));await p.waitForTimeout(1200);
   file('potato',await still('front'));
