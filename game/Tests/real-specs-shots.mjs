@@ -72,22 +72,41 @@ try{
   await sheet.screenshot({path:join(out,pre+'garage-sheet.jpg'),type:'jpeg',quality:86,fullPage:true});log('shot',pre+'garage-sheet');
  }
  if(what==='grid'){
-  const p=await load(page0+'#debug&race=medium&field=7&chase',{paint:'black-sapphire'},'grid');
+  // The race grid of seven (#race): from the player's car at the back as the lights go out.
+  let p=await load(page0+'#debug&race=medium&field=7&chase',{paint:'black-sapphire'},'grid');
   await p.waitForTimeout(4000);
   await p.keyboard.press('Enter');
   await p.waitForFunction(()=>document.body.dataset.trial==='countdown',null,{polling:100});
-  await p.waitForTimeout(2500);
+  await p.waitForFunction(()=>document.querySelector('#trial-lights:not(.off)'),null,{timeout:120000,polling:100}).catch(()=>{});
+  await p.waitForTimeout(1500);
+  await shot(p,pre+'grid-1-race-start');
   console.log(JSON.stringify(await bodies(p)));
-  await shot(p,pre+'grid-1-countdown');
-  // Turn the player's car round in front of the grid: the chase camera sees all seven nose on.
-  await p.evaluate(()=>{const d=window.__debug.drive;d.s=window.course.start+9;d.offset=d.laneAt(d.s)-1.5;d.relativeYaw=Math.PI;});
+  await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{polling:50,timeout:120000});
+  await p.waitForTimeout(1200);
+  await shot(p,pre+'grid-2-race-away');
+  await p.context().close();
+  // The same instanced cars (#rivalcars: the race's renderer and GRID paints),
+  // parked nose on to the player's car, then spread 20-250 m up the road.
+  p=await load(page0+'#debug&chase&gate=1&rivalcars=7',{paint:'black-sapphire'},'fleet');
+  await p.waitForFunction(()=>window.__fleet,null,{polling:200});
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>document.body.dataset.trial==='running'||document.body.dataset.trial==='countdown',null,{polling:100});
+  const park=gaps=>p.evaluate(gaps=>{
+   const {drive}=window.__debug,fleet=window.__fleet,s0=drive.s;
+   gaps.forEach(([ahead,lane,turn],i)=>{
+    const s=s0+ahead,f=drive.at(s),c=drive.axleChord(s),u=drive.laneAt(s)+lane;
+    Object.assign(fleet.cars[i],{visible:true,x:f.x-Math.sin(f.yaw)*u,y:f.y+Math.cos(f.yaw)*u,z:c.z,yaw:f.yaw+turn,pitch:turn?-c.pitch:c.pitch,roll:0,steer:0,spin:0,brake:false,lod:-1});
+   });
+   return fleet.cars.filter(c=>c.visible).map(c=>c.paint);
+  },gaps);
+  const R=Math.PI;
+  console.log('fleet near',JSON.stringify(await park([[9,-1.6,R],[9,1.9,R],[15,-3.4,R],[15,0,R],[15,3.4,R],[22,-1.6,R],[22,1.9,R]])));
   await p.waitForTimeout(2500);
-  await shot(p,pre+'grid-2-front');
-  await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{polling:100,timeout:120000});
-  await p.evaluate(()=>{const d=window.__debug.drive;d.s=window.course.start-60;d.offset=d.laneAt(d.s);d.relativeYaw=0;d.speed=d.wheelSpeed=0;});
-  await p.waitForTimeout(6000);
-  await shot(p,pre+'grid-3-pack');
-  console.log(JSON.stringify(await bodies(p)));
+  await shot(p,pre+'grid-3-nose-on');
+  console.log('fleet far',JSON.stringify(await park([[20,-1.5,0],[38,1.5,0],[60,-1.5,0],[90,1.5,0],[130,-1.5,0],[180,1.5,0],[250,-1.5,0]])));
+  await p.waitForTimeout(2500);
+  await shot(p,pre+'grid-4-distance');
+  console.log(JSON.stringify(await p.evaluate(()=>window.__fleet.info)));
  }
  if(what==='room'){
   const q=`#debug&chase&quality=${tier}`;
