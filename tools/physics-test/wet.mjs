@@ -218,7 +218,11 @@ function laneChange(weather,stability){
     }
   }
   const hash=createHash('sha256').update(Buffer.from(new Float64Array(out.map(Number)).buffer)).digest('hex').slice(0,16);
-  assert.equal(hash,'591edf972f6b75b7','dry drives bit for bit as at 316bbd6a');
+  // Recorded on Linux x64 (box and CI). Other platforms' libm rounds a few
+  // transcendental results differently and the 45 s trace amplifies the last
+  // bit, so there the hash is only printed; Clear-vs-none below still holds.
+  if(process.platform==='linux'&&process.arch==='x64')assert.equal(hash,'591edf972f6b75b7','dry drives bit for bit as at 316bbd6a');
+  else console.log('dry trace hash on '+process.platform+'-'+process.arch+': '+hash+' (golden recorded on linux-x64)');
 }
 // Clear and Overcast drive exactly as no weather at all, with and without
 // the contact world.

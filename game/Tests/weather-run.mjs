@@ -55,8 +55,13 @@ try {
   const rows = await p.evaluate(() => [...document.querySelectorAll('#trial-settings [data-id]')].map(e => e.dataset.id));
   assert.equal(rows[rows.indexOf('light') + 1], 'weather', rows.join());
   assert.equal(await p.locator('#trial-settings [data-id="weather"] [data-step]').count(), 4);
+  // The Weather and Time of day settings live in the browser's settings store and survive a reload.
+  await p.evaluate(() => { const k = 'vouliagmeni.settings.v1', s = JSON.parse(localStorage.getItem(k) ?? '{}'); localStorage.setItem(k, JSON.stringify({...s, weather: 'overcast', light: 'sunrise'})); });
+  await p.goto('file://' + process.cwd() + '/' + page + '#debug&norender');
+  await p.waitForFunction(() => document.body.dataset.ready === '1', null, {timeout: 120000});
+  await p.waitForFunction(() => __debug.game.weatherName() === 'overcast' && __debug.game.lightName() === 'sunrise', null, {timeout: 20000});
   assert.deepEqual(errors, []);
-  console.log('PASS wet runs keep their own best; dry records and the Weather row');
+  console.log('PASS wet runs keep their own best; dry records, the Weather row, settings kept over a reload');
 } finally {
   await b.close();
 }

@@ -42,6 +42,8 @@ const store = new Map();
 const storage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v)};
 storage.setItem('vouliagmeni.settings.v1', JSON.stringify({weather: 'storm'}));
 assert.equal(loadSettings(storage).weather, 'storm');
+storage.setItem('vouliagmeni.settings.v1', '{not json');
+assert.equal(loadSettings(storage).weather, 'clear', 'corrupt stored settings fall back');
 storage.setItem('vouliagmeni.settings.v1', JSON.stringify({weather: 'snow'}));
 assert.equal(loadSettings(storage).weather, 'clear');
 const s = {...DEFAULTS};
