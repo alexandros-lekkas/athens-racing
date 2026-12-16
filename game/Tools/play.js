@@ -1270,7 +1270,7 @@ async function play(){
   // Effects lane: the contact world's boundary kind (rail, wall, seawall, bank) picks sparks, dust or earth.
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
-  rumble.update(p,replay.active?0:motionDt); // no rumble through the finish replay
+  rumble.update(p,replay.active||staged?0:motionDt); // no rumble through the finish replay or a full replay
   lineView.update(p,motionDt,state);
   const clock=runClock();
   if(trial.state==='running'&&clock>=0)ghost.record(clock,p);
