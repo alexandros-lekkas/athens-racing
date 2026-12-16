@@ -26,7 +26,8 @@ const HORN_RANGE=160; // metres at which a remote horn fades out
 // Styles. Units follow Tools/trial.js (1rem = 16 px at 1080p); touch screens get pixel floors.
 const GLASS='linear-gradient(165deg,#314459ee,#132233ed 27%,#070d16ec 75%)',RIM='inset 0 .22rem #e8f6ffb0,inset 0 -.3rem #03080feb';
 const CSS=`
-#trial #trial-rooms.watching{background:none}
+#trial #trial-rooms.watching,html[data-touch] #trial #trial-rooms.watching{background:none;overflow:hidden}
+html #trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;padding:0}
 #trial #trial-rooms.watching::before,#trial #trial-rooms.watching>:not(.room-body){display:none!important}
 #trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;padding:0}
 #trial #trial-rooms.watching .room-body>:not(#peer-spectate){display:none!important}
@@ -49,7 +50,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-tower .on b{background:var(--ink);color:#fff}
 #peer-tower .on .v{color:var(--ink)}
 #peer-tower .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent);z-index:1}
-#peer-tower .out{opacity:.6}
+#peer-tower .out>*{opacity:.6}
 /* The watched driver: a lower-third strap with the car ahead. */
 #peer-strap{position:absolute;left:0;bottom:7rem;height:6.6rem;display:flex;align-items:center;gap:1.8rem;padding-right:3.6rem;
  background:${GLASS};box-shadow:${RIM};clip-path:polygon(0 0,100% 0,calc(100% - 1.16rem) 100%,0 100%)}
@@ -67,6 +68,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-keys .cap{background:#d8e3ef}
 #peer-keys .bump{width:auto;min-width:4.4rem;padding:0 .6rem;border-radius:1.5rem 1.5rem .5rem .5rem;font-size:1.6rem}
 #peer-keys .bump+.bump{margin-left:.4rem}
+#trial[data-input=pad] #peer-keys .gp{display:inline-flex;align-items:center}
 #peer-touch{display:none}
 /* Reaction and horn bubbles over the other cars, and your own reaction's confirmation. */
 #peer-bubbles{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -96,7 +98,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-podium .r2 b,#peer-podium .r3 b{font-size:4.6rem;color:#fff}
 #peer-podium .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent)}
 #peer-podium .mine{background:#243347ed}
-#peer-podium .out{opacity:.55}
+#peer-podium .out>:not(.x){opacity:.5}
 #peer-podium .flagged{display:inline-block;width:2rem;height:2rem;border-radius:50%;background:#ffcc99}
 #peer-podium .flagged::before{content:"?";display:block;color:#101929;font:800 1.5rem/2rem var(--face);text-align:center;font-style:normal}
 /* Phones and narrow windows: pixel floors, the order trimmed to what matters, thumb-sized buttons. */
@@ -220,12 +222,17 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
   function place(cam){
     const r=room();
     if(!r?.round||!bubbles.childElementCount)return;
+    // Over the 3D view only: a menu or the room list hides the marks (watching keeps them).
+    bubbles.hidden=!!trial.view&&!watching;
+    if(bubbles.hidden)return;
+    cam.updateMatrixWorld();
     const now=performance.now()/1000;
     for(const el of bubbles.children){
       const id=el.dataset.id,entry=cars().get(id),b=r&&tracks.at(id,r.now());
       const shown=entry?.car.visible&&b&&(el.classList.contains('honk')?el.dataset.on==='1':reactions.get(id)?.until>now);
       if(!shown){el.hidden=true;continue;}
       screen.set(b.x,b.z+1.75,b.y).project(cam);
+      // (cam.updateMatrixWorld above: the camera moved this frame and has not been drawn yet.)
       const far=Math.hypot(cam.position.x-b.x,cam.position.z-b.y);
       el.hidden=screen.z>1||Math.abs(screen.x)>1.1||Math.abs(screen.y)>1.1||far>220;
       if(el.hidden)continue;
