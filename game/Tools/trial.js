@@ -3071,7 +3071,12 @@ export function trialMenu(course,onReset,hooks={}){
     });
     ready.observe(document.body,{attributes:true,attributeFilter:['data-ready']});
   }
-  return {performanceFrame,get state(){return state;},get remaining(){return remaining;},get view(){return visible();},
+  return {performanceFrame,pauseForGraphics:autoPause,
+    graphicsReady(){
+      if(state==='paused'&&overlay==='settings')leave();
+      if(visible()&&!root.contains(document.activeElement))focusOn(actions[0]);
+    },
+    get state(){return state;},get remaining(){return remaining;},get view(){return visible();},
     // Start lights for the gantry: 1 to 5 red, -1 green, 0 off.
     get lights(){
       if(state==='countdown'||state==='paused'&&prior==='countdown')return pending?0:lightCount();

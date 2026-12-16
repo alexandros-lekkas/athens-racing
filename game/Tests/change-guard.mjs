@@ -105,3 +105,43 @@ assert.equal(q.resolution,'auto');
 assert.equal(saved().resolution,'auto');
 assert.equal(notes.at(-1),'1440p lost the graphics context · back to Auto resolution');
 console.log('PASS undo on lost context and OUT_OF_MEMORY, recovery after a dead page, failed tiers skipped by Auto, pixel budget');
+
+// Fast switches must never flash the overlay. A job still in progress at
+// the ordinary eight-second deadline keeps its rollback note.
+const {graphicsChanges}=await import('../Tools/apply-graphics.js');
+storage.clear();
+({q,canvas}=start());
+const menu={},bar={style:{}},counter={},draws=[];
+let linking=false;
+let shown=0;
+const overlay={querySelector:s=>s==='i'?bar:counter,set hidden(v){if(!v)shown++;}};
+document.getElementById=id=>id==='trial'?menu:id==='applying-graphics'?overlay:null;
+const gl={OUT_OF_MEMORY:0x505,getError:()=>0,isContextLost:()=>false};
+q.attach({frame(){}});
+graphicsChanges({quality:q,warm:{presetSteps:()=>[()=>{linking=true;return new Promise(()=>{});}]},trial:{pauseForGraphics(){},graphicsReady(){}},
+ renderer:{domElement:canvas,getContext:()=>gl,initRenderTarget(){}},
+ capture:i=>draws.push(i),draw:()=>draws.push('draw')});
+const change=q.set('medium');
+assert.ok(q.changing&&menu.inert);
+timers.findLast(([,ms])=>ms===SETTLE)[0]();
+assert.ok(storage.has('vouliagmeni.change'));
+for(let i=0;i<100&&q.changing;i++){runFrames();await Promise.resolve();}
+assert.equal(q.changing,false);
+await change;
+assert.equal(menu.inert,false);
+assert.equal(shown,0);
+assert.equal(counter.textContent,'9 / 9');
+assert.deepEqual(draws,[0,1,2,3,4,5,'draw']);
+console.log('PASS quick graphics changes stay hidden and the guard covers preparation');
+
+timers.findLast(([,ms])=>ms===SETTLE)[0]();
+const lost=q.set('potato');
+for(let i=0;i<60&&!linking;i++){runFrames();await Promise.resolve();}
+assert.ok(linking);
+assert.ok(lose(canvas));
+await lost;
+assert.equal(q.tier,'medium');
+assert.equal(q.changing,false);
+assert.equal(menu.inert,false);
+assert.equal(draws.length,7);
+console.log('PASS a lost context interrupts an outstanding shader link');

@@ -63,13 +63,17 @@ export function guardChanges({control,renderer,say=show}){
   const was=open[c.kind];
   open[c.kind]={...c,from:was?.from??c.from,saved:was?was.saved:c.saved,at:performance.now()};
   write(NOTE,open);
-  clearTimeout(timer);timer=setTimeout(settle,SETTLE);
+  applied();
+ }
+ function applied(){
+  if(!Object.keys(open).length)return;
+  clearTimeout(timer);timer=setTimeout(()=>{if(!control.changing)settle();},SETTLE);
   // The new buffers are allocated on the next frames; ask the driver once each.
   checks=3;requestAnimationFrame(check);
  }
  function settle(){clearTimeout(timer);open={};write(NOTE,null);}
  function check(){
-  if(!Object.keys(open).length||--checks<0)return;
+  if(control.changing||!Object.keys(open).length||--checks<0)return;
   if(gl.getError?.()===gl.OUT_OF_MEMORY)return undo('ran out of graphics memory');
   requestAnimationFrame(check);
  }
@@ -85,11 +89,11 @@ export function guardChanges({control,renderer,say=show}){
   }
   say(list.map(c=>line(c,how)).join(' · '));
  }
- control.onChange((s,name,chosen)=>{
+ function tierChanged(name,chosen){
   if(!name||name===tier)return;
   if(chosen)begin({kind:'tier',from:tier,to:name,saved});
   tier=name;saved=currentSaved();
- });
+ }
  addEventListener('resize',()=>{
   if(control.resolution===resolution)return;
   begin({kind:'resolution',from:resolution,to:control.resolution});
@@ -98,7 +102,7 @@ export function guardChanges({control,renderer,say=show}){
  // Ordinary reloads and navigation are not crashes.
  addEventListener('pagehide',settle);
  canvas.addEventListener('webglcontextlost',e=>{if(!Object.keys(open).length)return;e.preventDefault();undo('lost the graphics context');});
- return {get open(){return open;},undo};
+ return {get open(){return open;},undo,tierChanged,applied};
 }
 function currentSaved(){
  const s=read(SETTINGS,null);

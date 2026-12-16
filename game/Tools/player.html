@@ -247,6 +247,14 @@ new MutationObserver(()=>{mixed=true;report('state',{state:document.body.dataset
 if(!perfUrl)try{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');report('start',{buildId,gpu:x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'unknown',size:innerWidth+'x'+innerHeight,dpr:devicePixelRatio,cores:navigator.hardwareConcurrency,mem:navigator.deviceMemory});}catch(e){}
 })();
 </script><header><progress max="500" value="0"></progress></header><style>
+#applying-graphics:not([hidden]){position:fixed;inset:0;z-index:25;background:#070b1199;display:grid;place-items:center}
+#applying-graphics div{width:min(16em,72vw);font-size:clamp(16px,1em,22px);letter-spacing:.02em}
+#applying-graphics span{float:right;color:#fffc;font:600 1em "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#applying-graphics b{display:block;margin-top:.8em;height:4px;background:#ffffff30}
+#applying-graphics i{display:block;height:100%;background:var(--accent);transform-origin:left}
+body:has(#applying-graphics:not([hidden])) #trial{visibility:hidden}
+/* Settings offsets the chase camera to leave room for the panel. */
+body:has(#applying-graphics:not([hidden]))>canvas{transition:none!important;transform:none!important}
 #boot{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#070b11;pointer-events:none}
 body[data-ready] #boot{opacity:0}
 body[data-ready][data-gate] #boot{opacity:1}
@@ -261,6 +269,7 @@ body[data-ready][data-gate] #boot{opacity:1}
 #load-pct{min-width:2.6em;color:#fff;font:600 1em/1 "Barlow Condensed","Inter",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.03em;text-align:right}
 @media (prefers-reduced-motion:reduce){#load-bar span{display:none}}
 </style>
+<div id="applying-graphics" hidden role="status"><div><span></span>Applying graphics<b><i></i></b></div></div>
 <div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="load">
 <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z" fill="#fff"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z" fill="#ff3b2f"/></svg>
 <div id="load-stage">Opening the page</div>

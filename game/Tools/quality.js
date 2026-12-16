@@ -356,8 +356,8 @@ export function passTimer(renderer,{paused,mirrors}){
 //    and small things shorter on each step;
 //  - sea grid stride 2 / 2 / 3; tyre smoke 400 / 250 / 100.
 // High is the top preset (owner, 16 December: Ultra removed, "high looks
-// fantastic"). Every tier uses the same soft-shadow filter and the same
-// programs, so switching tier never recompiles a shader.
+// fantastic"). Low through High share shader keys. Potato changes the
+// shadow defines and the sea shader, so it needs a separate warm-up.
 const MIRROR={view:450,town:450,dressing:250,small:120,ghost:80,flora:120};
 const PROBE={view:2000,town:900,dressing:400,small:150,ghost:0,flora:250};
 export const TIERS={
@@ -478,7 +478,7 @@ export function qualityControl(renderer,software){
  let reason=NAMES.includes(hash)?'#quality':saved?source:why;
  // Only an automatic choice is revised by the warm-up.
  let auto=!NAMES.includes(hash)&&!saved;
- let world=null,resolution=storedResolution();
+ let world=null,resolution=storedResolution(),pendingDrop=null;
  if(RESOLUTIONS.includes(new URLSearchParams(location.hash.slice(1)).get('resolution')))resolution=new URLSearchParams(location.hash.slice(1)).get('resolution');
  const listeners=[];
  // The largest renderbuffer and viewport the GPU takes (Infinity when unknown).
@@ -502,22 +502,33 @@ export function qualityControl(renderer,software){
    if(!NAMES.includes(name))throw new Error('quality must be auto, '+NAMES.join(', '));
    if(save)try{localStorage.setItem(STORE,name);}catch{}
    auto=false;warmCount=warm.length;reason=save?'saved setting':'set';
-   control.apply(name,true);
+   return control.apply(name,true);
   },
   // Forget a saved choice and return to the start-up guess.
   reset(){
    try{localStorage.removeItem(STORE);}catch{}
    if(auto)return;
    auto=true;reason=why;settled=false;dropped=0;
-   control.apply(guess,true);
+   return control.apply(guess,true);
   },
   onChange(f){listeners.push(f);},
   // chosen: the player's change (set, reset), not Auto's own drop.
-  apply(name,chosen=false){
+  apply(name,chosen=false,automatic=false){
+   if(chosen)pendingDrop=null;
+   // Auto can decide to drop while driving. Defer actual GPU work until
+   // the next pause or menu, without unexpectedly stopping a run.
+   if(automatic&&control.transition&&['running','countdown'].includes(document.body.dataset.trial)){
+    pendingDrop=name;return;
+   }
    if(name===tier&&document.body.dataset.quality===name)return;
+   const from=tier;
    tier=name;
    document.body.dataset.quality=name;
-   for(const f of listeners)f(TIERS[name],name,chosen);
+   control.guard?.tierChanged(name,chosen);
+   const configure=frame=>Promise.all(listeners.map(f=>f(TIERS[name],name,chosen,frame)));
+   if((chosen||automatic)&&control.transition&&document.body.dataset.ready)
+    return control.transition(from,name,configure,chosen);
+   return configure();
   },
   // Resolution (Settings › Resolution; owner, 13 December): the render
   // buffer's height, the CSS size unchanged. 'auto' (the default) keeps the
@@ -550,6 +561,11 @@ export function qualityControl(renderer,software){
   get governor(){return governor;},
   // Once per animation frame, outside any render pass.
   frame(t){
+   if(pendingDrop&&!['running','countdown'].includes(document.body.dataset.trial)){
+    const next=pendingDrop;pendingDrop=null;
+    control.apply(next,false,true);
+    return;
+   }
    if(world)world.frame();
    governor.frame(t);
    if(auto&&lastT&&warmCount<warm.length){
@@ -563,7 +579,7 @@ export function qualityControl(renderer,software){
       const i=AUTO.indexOf(tier);
       if(median>22&&i>0){
        reason=`warm-up median ${median.toFixed(1)} ms on ${tier}`;
-       control.apply(AUTO[i-1]);
+       control.apply(AUTO[i-1],false,true);
       }
      }
     }
@@ -584,7 +600,7 @@ export function qualityControl(renderer,software){
  function sustained(t){
   const doc=globalThis.document;
   const dt=lastT?t-lastT:0;
-  if(!auto||settled||software||doc?.body?.dataset.trial!=='running'||doc.hidden||!(dt>0&&dt<250)){heldCount=0;return;}
+  if(!auto||pendingDrop||settled||software||doc?.body?.dataset.trial!=='running'||doc.hidden||!(dt>0&&dt<250)){heldCount=0;return;}
   held[heldCount++]=dt;
   if(heldCount<held.length)return;
   heldCount=0;
@@ -601,7 +617,7 @@ export function qualityControl(renderer,software){
   if(i<=0){settled=true;return;}
   reason=`median ${median.toFixed(1)} ms while driving on ${tier}`;
   dropped=median;droppedAt=t;
-  control.apply(AUTO[i-1]);
+  control.apply(AUTO[i-1],false,true);
   try{globalThis.report?.('quality',{tier:AUTO[i-1],from:AUTO[i],median:+median.toFixed(1),why:'sustained'});}catch{}
  }
  const governor=resolutionGovernor(()=>resolution==='auto'&&!software&&!control.auto720);
@@ -852,13 +868,19 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   samples.set(mesh,values);
   return values;
  }
- function thin(keep){
+ async function thin(keep,frame){
+  let start=performance.now();
   if(keep===density)return;
+  // Mark incomplete while yielding. Rollback must restore partially
+  // updated chunks too if a context is lost between slices.
+  const previous=density;
+  density=null;
   for(const {lod} of floras)for(const {mesh} of lod.chunks){
+   if(frame&&performance.now()-start>4){await frame();start=performance.now();}
    const values=samples.get(mesh)??densitySamples(mesh);
    for(let i=0;i<values.length;i++){
     const v=values[i];
-    if((v<density)!==(v<keep))mesh.setVisibleAt(i,v<keep);
+    if(v>=0&&(previous===null?mesh.getVisibleAt(i):v<previous)!==(v<keep))mesh.setVisibleAt(i,v<keep);
    }
   }
   density=keep;
@@ -867,7 +889,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
  const base=new WeakMap();
  let settings=control.settings,pending=true,sizedCount=0,mainSea=null;
  const limits={main:null,mirror:null,probe:null};
- function configure(s){
+ function configure(s,frame){
   settings=s;
   limits.main={view:s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:s.flora.limit??Infinity};
   limits.mirror=s.mirror;limits.probe=s.probeCull;
@@ -882,14 +904,15 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   const cycle=scene.userData.lightCycle;
   if(cycle?.probe)cycle.probe.every=s.probeEvery;
   scaleBands();
-  thin(s.flora.density);
+  const plants=thin(s.flora.density,frame);
   // Props switch to their far band out to the tier's reach for small things.
   if(props.length){PROP_BANDS.far=Math.min(900,s.small);for(const l of props)l.last.set(Infinity,0,0);}
   for(const m of smoke)m.userData.particles=s.particles;
   pending=true;
+  return plants;
  }
  configure(settings);
- control.onChange(s=>configure(s));
+ control.onChange((s,name,chosen,frame)=>configure(s,frame));
  // Smoke: draw at most the tier's share of the live particles.
  for(const m of smoke){
   const before=m.onBeforeRender;
@@ -1890,6 +1913,60 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    Promise.resolve(promise).then(settle,settle);
   },
   get jobs(){return jobs;},
+  // Only crossing the Potato boundary changes program keys. Compile one
+  // representative of each material/layout for the screen, mirrors and
+  // environment-free cube faces. The regular route queue remains valid.
+  presetSteps(probe){
+   const steps=[];
+   if(control.settings.dynamicShadows!==false)steps.push(async frame=>{
+    const first=info.programs.length;
+    await shadowJobs(probe).done;
+    await reflect(first,frame);
+   });
+   async function reflect(first,frame){
+    // Three defers uniform/attribute reflection to first use. Read it
+    // only after linking, in small slices, before the first real draw.
+    let start=performance.now();
+    for(const program of info.programs.slice(first)){
+     while(!program.isReady())await frame();
+     program.getUniforms();
+     if(performance.now()-start>4){await frame();start=performance.now();}
+    }
+   }
+   for(const variant of [2,1,0]){
+    const seen=new Set(),list=[];
+    for(const u of units){
+     if(variant&&(u.object.userData.mirror===false||u.up.some(o=>o.userData.mirror===false)))continue;
+     if(variant===2&&world.probeHidden.some(o=>o===u.object||u.up.includes(o)))continue;
+     for(const m of u.compileMeshes??u.meshes){
+      const key=[Array.isArray(m.material)?m.material.map(x=>x.id).join():m.material.id,
+       m.type,!!m.isBatchedMesh,!!m._colorsTexture,!!m.isInstancedMesh,!!m.instanceColor,
+       !!m.isSkinnedMesh,!!m.geometry.attributes.color,!!m.geometry.attributes.tangent].join('/');
+      if(!seen.has(key)){seen.add(key);list.push(m);}
+     }
+    }
+    steps.push(async frame=>{
+     const first=info.programs.length;
+     let start=performance.now();
+     const waits=[];
+     for(let i=0;i<list.length;i+=6){
+      const batch=list.slice(i,i+6),env=scene.environment;
+      const root={traverse(f){for(const m of batch)f(m);},traverseVisible(){}};
+      // The cube is already allocated and linear, just like the mirror
+      // target. Leave mirrors unallocated until cockpit actually uses them.
+      renderer.setRenderTarget(variant?probe:null);
+      scene.environment=variant===2?null:environment();
+      try{waits.push(renderer.compileAsync(root,camera,scene));}
+      finally{renderer.setRenderTarget(null);scene.environment=env;}
+      if(waits.length>=8)await waits.shift();
+      if(performance.now()-start>4){await frame();start=performance.now();}
+     }
+     await Promise.all(waits);
+     await reflect(first,frame);
+    });
+   }
+   return steps;
+  },
   // Programs created on demand (not by the warmer) since `from` (a count).
   strangers(from=0){return (info.programs??[]).slice(from).filter(p=>!mine.has(p.id)).map(p=>p.name||p.cacheKey.slice(0,60));},
   get done(){return done;},
@@ -2108,7 +2185,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  // Three draws depth with an empty scene (no fog, no environment) but the
  // real scene's lights.
  const bare={isScene:true,fog:null,environment:null,traverseVisible:f=>scene.traverseVisible(f)};
- function shadowJobs(){
+ function shadowJobs(offscreen=target){
   const stand=[],seen=new Set();
   scene.traverse(o=>{
    if(!o.isMesh||!o.castShadow||!o.customDepthMaterial)return;
@@ -2123,7 +2200,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   const groups=new Map();
   for(const x of stand){if(!groups.has(x.D))groups.set(x.D,[]);groups.get(x.D).push(x);}
   const waits=[];
-  renderer.setRenderTarget(target);
+  renderer.setRenderTarget(offscreen);
   try{
    // One depth material takes one state per compile call.
    for(const list of groups.values())for(const x of list){

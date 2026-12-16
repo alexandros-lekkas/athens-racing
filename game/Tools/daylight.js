@@ -372,10 +372,18 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   // drawn. 0 turns the rolling refresh off.
   const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0};
   next.probe = probe;
-  next.capture = (cube, position, car) => {
+  next.capture = (cube, position, car, face = null) => {
     if (!Number.isFinite(position.lengthSq())) return false;
     const target = cube.renderTarget;
-    if (!scene.environment) {
+    // A paused preset change uses the rolling path with no environment
+    // bound, so each face matches a full capture without a six-draw task.
+    if (face === 0) {
+      probe.at.copy(position);
+      cube.position.copy(position).y += 3;
+      cube.updateMatrixWorld();
+      probe.face = 0;
+    }
+    if (!scene.environment && face === null) {
       car.visible = false;
       cube.position.copy(position).y += 3;
       cube.update(renderer, scene);
@@ -405,6 +413,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     if (probe.face++ === 5) {
       probe.face = -1;
       target.texture.needsPMREMUpdate = true;
+      if (face !== null) scene.environment = target.texture;
       probe.captures++;
     }
     return false;

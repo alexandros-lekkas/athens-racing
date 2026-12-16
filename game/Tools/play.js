@@ -1,3 +1,4 @@
+import {graphicsChanges} from './apply-graphics.js';
 import {carDetail} from './car-detail.js';
 import {installRooms} from './rooms.js';
 import {touchDrive} from "./touch-drive.js";
@@ -400,6 +401,8 @@ async function play(){
  if(location.hash.includes('norender'))renderer.render=()=>{};
  const software=/swiftshader|llvmpipe/i.test(gpuName(renderer));
  const quality=qualityControl(renderer,software);
+ // Capture before the menu's own keyboard handlers, including Resume.
+ addEventListener('keydown',e=>{if(quality.changing){e.preventDefault();e.stopImmediatePropagation();}},true);
  const updateOutput=highOutput(renderer,quality);
  // Share one map between the mirror passes and all six probe faces.
  renderer.shadowMap.autoUpdate=false;
@@ -603,7 +606,7 @@ async function play(){
  // Weather lane: Clear, Overcast, Rain, Storm (Tools/weather.js).
  sky=weather({switchLight,quality});
  shadows(quality.settings);
- quality.onChange(s=>{shadows(s);resize();});
+ quality.onChange((s,name,chosen,frame)=>{shadows(s);if(!frame)resize();});
  let isDay=false;
  function toggleLight(){isDay=switchLight().day;}
  profile.step('materials and light');
@@ -1134,6 +1137,7 @@ async function play(){
  // time here so a slow draw can be distinguished from a scheduling gap.
  let previousCallbackMs;
  function animate(t){
+  if(quality.changing){last=t;requestAnimationFrame(animate);return;}
   const start=performance.now();
   animateFrame(t);
   previousCallbackMs=performance.now()-start;
@@ -1152,7 +1156,8 @@ async function play(){
    inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight);
   stats.frame(t);
   quality.frame(t);
-  if(!bench)trial.performanceFrame(t,quality,renderer.domElement.height);
+  if(!quality.changing&&!bench)trial.performanceFrame(t,quality,renderer.domElement.height);
+  if(quality.changing){last=t;requestAnimationFrame(animate);return;}
   if(settle&&performance.now()>=settle)resize();
   const elapsed=last?t-last:0;last=t;
   grid.note(elapsed);
@@ -1507,6 +1512,20 @@ async function play(){
   warmer({renderer,scene,camera,road,course,control:quality,lights:switchLight,environment:()=>probe.texture,target:view,stats,world:quality.world,
    refresh:()=>{probeDue=true;},cockpit:()=>mode===1});
  stats.warm=warm;
+ if(!norender)graphicsChanges({quality,trial,renderer,warm,probe,
+  capture(face){
+   if(!face){probeDue=false;renderer.shadowMap.needsUpdate=true;}
+   switchLight.capture(cube,car.position,car,face);
+  },
+  draw(){
+   resize();
+   switchLight.update(camera,car,false);
+   renderer.shadowMap.needsUpdate=true;
+   ordered.frame(performance.now());
+   renderer.render(scene,camera);
+   lastMirror=lastSide=-Infinity;
+  }
+ });
  // Load times for Tests/load.mjs and the server log, all from navigation
  // start: the page's bytes in (navigation timing), the title drawn, the
  // scene playable (everything within 1 km of the grid compiled and

@@ -173,6 +173,18 @@ assert.equal(fixed.tier,'high','a chosen tier is never changed');
 const helped=start('Apple M4 Pro');clock=1000;
 for(const [ms,frame] of [[3000,16],[14000,25],[6000,19],[16000,30]])for(const end=clock+ms;clock<end;clock+=frame)helped.frame(clock);
 assert.equal(helped.tier,'low','a drop that helped allows the next');
+// The interactive game queues that decision until a safe stop.
+const interactive=start('Apple M4 Pro');
+let changes=0;
+interactive.transition=()=>{changes++;};
+document.body.dataset.ready='1';
+for(let t=1000;t<30000;t+=25)interactive.frame(t);
+assert.equal(interactive.tier,'high');
+assert.equal(changes,0);
+document.body.dataset.trial='paused';
+interactive.frame(30000);
+assert.equal(interactive.tier,'medium');
+assert.equal(changes,1);
 document.body.dataset.trial='';
 delete globalThis.report;
 // Render budgets (Tools/perf-budgets.js): Potato's are below Low's, and a run over one fails.
