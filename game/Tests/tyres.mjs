@@ -4,6 +4,7 @@ import {chromium} from 'playwright';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {autopilot} from '../Tools/lap.js';
 import {WHEEL_OPTIONS} from '../Tools/car-look.js';
 const out=process.argv[2]??'.scratch/tyres',road=process.argv.includes('--road');
 mkdirSync(out,{recursive:true});
@@ -95,6 +96,7 @@ async function drive(name){
   };
  });
  await p.waitForFunction(()=>window.advance!==undefined,null,{polling:50});
+ await p.addScriptTag({content:'window.pilot='+autopilot.toString()});
  await p.keyboard.down('w');
  const result=await p.evaluate(async video=>{
   const {drive,scene}=window.__debug;
@@ -113,19 +115,28 @@ async function drive(name){
     encoder.encode(f,{keyFrame:frame%75===0});f.close();
    };
   }
+  // Steer down the boulevard with the existing lap controller, keeping
+  // the real throttle, suspension and spin. W alone runs into the median.
+  const pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],
+   buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  const getPads=navigator.getGamepads;
+  navigator.getGamepads=()=>[pad];
   const speeds=[70,118];
   for(;frame<(video?375:280);frame++){
+   const {steer}=pilot(drive);
+   pad.axes[0]=Math.sign(steer)*(.12+.88*Math.min(1,Math.abs(steer)));
    const speed=drive.speed*3.6;
    if(speed>=speeds[0]){
     const target=speeds.shift();
     window.view=target===70?'wide':'road';window.snap=String(target);
     shots.push([target,speed,hub.rotation.z]);
-   }else if(video)window.view=frame<211||frame>316?'road':'wide';
+   }else if(video)window.view=frame<146?'rear':frame<211||frame>316?'road':'wide';
    advance(clock+=video&&frame<188?5:40);
    if(frame%12===0)await new Promise(r=>setTimeout(r,1));
    if(problem)throw Error(problem);
    if(!video&&!speeds.length)break;
   }
+  navigator.getGamepads=getPads;
   window.record=null;
   if(video){await encoder.flush();encoder.close();}
   return {shots,chunks,near:tyreFrames['70'],fast:tyreFrames['118'],tier:quality.tier};
