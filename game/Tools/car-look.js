@@ -94,6 +94,9 @@ const find=(key,id)=>PARTS[key].find(x=>x.id===id)??PARTS[key][0];
 // sill height and the wheel arches break it. layout.x: 0 none, 1 side,
 // 2 twin, 3 centre. One uniform branch when there is none.
 export function liveryShader(material,uniforms){
+ // Wrap once: the material keeps its uniforms, so a later caller (paintRoom) reuses them.
+ if(material.userData.livery)return material.userData.livery;
+ material.userData.livery=uniforms;
  const compile=material.onBeforeCompile,key=material.customProgramCacheKey;
  material.onBeforeCompile=function(shader,renderer){
   compile?.call(this,shader,renderer);
@@ -125,6 +128,7 @@ export function liveryShader(material,uniforms){
  };
  material.customProgramCacheKey=function(){return (key?key.call(this):'')+'|livery';};
  material.needsUpdate=true;
+ return uniforms;
 }
 function setLivery(uniforms,look){
  uniforms.liveryLayout.value.x=Math.max(0,LIVERIES.findIndex(x=>x.id===look.livery));
@@ -349,7 +353,7 @@ export function carLook(shell,{windscreen}={}){
  // In a room the player's own car may have to drive the room paint instead.
  function room(entry){
   if(entry&&!entry.own)for(const m of paint)paintRoom(m,entry);
-  else for(const m of paint)setPaint(m,state.look);
+  else{for(const m of paint)setPaint(m,state.look);setLivery(stripes,state.look);}
  }
  return {get look(){return state.look;},apply,dress,room,plate,
   get exteriorOpacity(){return exterior.opacity;},
@@ -387,6 +391,5 @@ export function paintRoom(material,entry){
  setPaint(material,entry.own?entry.look:{paint:'alpine-white'});
  if(!entry.own)material.color.set(entry.swatch);
  // A rival's livery: its own uniforms on its own paint material.
- if(!material.userData.livery){material.userData.livery=liveryUniforms();liveryShader(material,material.userData.livery);}
- setLivery(material.userData.livery,entry.look??DEFAULT_LOOK);
+ setLivery(liveryShader(material,material.userData.livery??liveryUniforms()),entry.look??DEFAULT_LOOK);
 }

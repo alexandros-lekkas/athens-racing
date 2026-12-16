@@ -40,10 +40,29 @@ const paint=paintMesh.material;
 const key=()=>[paint.customProgramCacheKey(),paint.clearcoat>0,paint.vertexColors,!!paint.map,paint.transparent].join();
 const k0=key();
 let refreshed=0;style.wheels={refresh(){refreshed++;}};
-for(const paintId of PAINTS)for(const finish of FINISHES)for(const livery of LIVERIES){
- style.apply({paint:paintId.id,finish:finish.id,livery:livery.id});
- assert.equal(key(),k0,paintId.id+' '+finish.id+' '+livery.id);
+// Each paint brings its own finish (solid, metallic, frozen): every paint
+// with every livery covers all three finishes.
+const seen=new Set();
+for(const paintId of PAINTS)for(const livery of LIVERIES){
+ style.apply({paint:paintId.id,livery:livery.id});
+ seen.add(style.look.finish);
+ assert.equal(key(),k0,paintId.id+' '+livery.id);
 }
+assert.deepEqual([...seen].sort(),FINISHES.map(f=>f.id).sort(),'all three finishes applied');
+// The livery hook wraps the paint once, also after a room's fallback paint
+// (a guest sharing an earlier driver's paint) and a return to the garage.
+const compiled=()=>{const sh={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};paint.onBeforeCompile(sh);return sh;};
+const once=sh=>sh.fragmentShader.split('uniform vec3 liveryLayout').length-1;
+assert.equal(once(compiled()),1);
+style.room({own:false,swatch:'#9c1520',look:{...DEFAULT_LOOK,livery:'twin'}});
+style.room(null);
+style.room({own:false,swatch:'#2c63b5',look:DEFAULT_LOOK});
+style.room(null);
+style.apply({livery:'centre'});
+const sh=compiled();
+assert.equal(once(sh),1,'livery declared once after rooms');
+assert.equal(sh.uniforms.liveryLayout.value.x,3,'the garage livery is live again');
+assert.equal(key(),k0,'one program after rooms');
 style.apply({...DEFAULT_LOOK});
 assert.deepEqual(paint.color.toArray().map(v=>+v.toFixed(3)),[.006,.007,.009],'shipped black');
 assert.equal(paint.roughness,.5);assert.equal(paint.specularIntensity,.12);
