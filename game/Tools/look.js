@@ -430,6 +430,13 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
   // cannot queue a full turn even if the pointer then stops at the edge.
   let anchorX=0,anchorY=0,fromX=0,fromY=0;
   let width=0,height=0,focused=true,absoluteX=false,absoluteY=false,moved=false;
+  // Reading clientHeight after the clock and HUD writes forces synchronous
+  // layout. One CSS-size sample per resize serves pointer, cockpit and chase.
+  let resized=true;
+  const invalidateSize=()=>{resized=true;};
+  addEventListener('resize',invalidateSize);
+  const sizes=globalThis.ResizeObserver&&new ResizeObserver(invalidateSize);
+  sizes?.observe(element);
   function anchor(){
     anchorX=mouseX;anchorY=mouseY;
     absoluteX=absoluteY=moved=false;
@@ -810,7 +817,10 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
     }
     // A resize changes the mapping under a stationary mouse. Keep the old
     // target (including any edge extension) until a deliberate move.
-    const W=Math.max(1,element.clientWidth||innerWidth),H=Math.max(1,element.clientHeight||innerHeight);
+    const measure=resized||!sizes;
+    const W=measure?Math.max(1,element.clientWidth||innerWidth):width;
+    const H=measure?Math.max(1,element.clientHeight||innerHeight):height;
+    resized=false;
     if(W!==width||H!==height){
       width=W;height=H;
       anchor();
@@ -871,7 +881,6 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
       }catch{}
       if(stickX||stickY)lastInput=clock;
     }
-    const h=Math.max(1,element.clientHeight||innerHeight);
     if(wheel||pinch!==1){
       zoomTarget=clamp(zoomTarget*Math.exp(wheel*.0012)*pinch,LOOK.distance[0]/6.64,LOOK.distance[1]/6.64);
       wheel=0;pinch=1;
@@ -879,6 +888,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
     }
     if(dt>0)damp(zoomState,0,zoomTarget,10,dt);
     pointer(dt,c);
+    const h=height;
     if(c.mode===1&&muted){headState.fill(0);headYaw=headPitch=lookYaw=lookPitch=0;dx=dy=lx=ly=0;return;}
     if(c.mode===1){
       // Locked: the head stays where the mouse left it, and eases back 1.5 s after it stops while driving.
@@ -927,7 +937,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
   function chase(camera,car,yaw,dt){
     if(ctx.mode!==0){free=holding=false;return;}
     if(carRef&&boxFrames<3){boxFrames++;measureCar();}
-    const h=Math.max(1,element.clientHeight||innerHeight);
+    const h=height||1;
     const active=!muted&&(dragId!=null||!!(stickX||stickY)||dx||dy||lx||ly);
     read(camera,car,yaw,G);
     // Taking the camera, or taking it back during a return, starts from what is on screen.
