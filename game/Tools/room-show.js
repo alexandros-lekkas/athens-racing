@@ -32,7 +32,7 @@ html #trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:aut
 #trial #trial-rooms.watching::before,#trial #trial-rooms.watching>:not(.room-body){display:none!important}
 #trial #trial-rooms.watching .room-body{position:absolute;inset:0;width:auto;padding:0}
 #trial #trial-rooms.watching .room-body>:not(#peer-spectate){display:none!important}
-body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
+#trial-rooms.watching ~ #trial-prompts{display:none!important}
 #trial .chip{display:block;flex:none;width:2.4rem;height:1.55rem;background:var(--paint);transform:skew(-12deg)}
 #trial-rooms svg.fin{width:1.9rem;height:1.9rem;fill:none;stroke:currentColor;stroke-width:1.6}
 #trial-rooms .tag{display:inline-flex;align-items:center;margin-left:.8rem;height:2.6rem;padding:0 1rem;background:${GLASS};box-shadow:${RIM};
