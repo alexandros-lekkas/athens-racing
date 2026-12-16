@@ -1073,7 +1073,6 @@ const ICONS={
   sunset:'<path d="M6 16.600a5.600 5.600 0 0 1 11.200 0z"/><path d="M1 17.600h22v2.400H1zM5.500 21.300h13v1.900h-13z"/><path d="M18.800 1.500l1.300 3.300 3.300 1.300-3.300 1.300-1.300 3.300-1.300-3.300-3.300-1.300 3.300-1.300z"/>',
   moon:'<path d="M14.500 2.200a10 10 0 1 0 7.400 15.600A8.600 8.600 0 0 1 14.500 2.200z"/><path d="M19 3.200l.9 2.200 2.200.9-2.200.9-.9 2.200-.9-2.200-2.200-.9 2.200-.9z"/>',
   resolution:`<path d="M2.5 4h19v16h-19zM7 11V8.5h3M17 13v2.5h-3" ${LINE} stroke-width="2.5"/>`,
-  target:`<circle cx="12" cy="12" r="6.800" ${LINE} stroke-width="2.500"/><circle cx="12" cy="12" r="2.300"/><path d="M10.800 0h2.400v5.200h-2.400zM10.800 18.800h2.400V24h-2.400zM0 10.800h5.200v2.400H0zM18.800 10.800H24v2.400h-5.200z"/>`,
   bench:'<path d="M2.600 13h5v8.400h-5zM9.500 8h5v13.400h-5zM16.400 2.600h5v18.800h-5z"/>',
   keyboard:`<rect x="1.5" y="5" width="21" height="14" ${LINE} stroke-width="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8" stroke="currentColor" stroke-width="2"/>`,
   controls:`<path d="M6 5H18L22.5 17 20 20 15.5 15H8.5L4 20 1.5 17Z M6 10H10M8 8V12" ${LINE} stroke-width="2.5"/><circle cx="15.5" cy="10" r="1.9"/>`,
