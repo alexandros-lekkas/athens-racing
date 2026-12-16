@@ -36,7 +36,8 @@ const gpu = flag('gpu');
 const chrome = process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const browser = await chromium.launch(gpu ? {
   executablePath: chrome, headless: true,
-  args: ['--headless=new', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+  // ANGLE's default Direct3D 11 backend on Windows compiles shaders serially (5-23 s frames while warming); GL does not.
+  args: ['--headless=new', '--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu', '--disable-gpu-vsync', '--disable-frame-rate-limit',
     '--enable-webgl-draft-extensions', '--enable-privileged-webgl-extensions', '--no-sandbox'],
 } : {executablePath: process.env.CHROMIUM, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox']});
 
