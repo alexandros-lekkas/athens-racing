@@ -10,8 +10,8 @@ The names and rules come only from `boardRules(category, now)` in [Tools/modes.j
 | --- | --- | --- |
 | `stage-<id>` (`limanakia`, `varkiza`, `ribas`, `lomvarda`) | time | ms, lower is better |
 | `reverse` | time | ms, lower is better |
-| `daily-YYYY-MM-DD` (UTC yesterday, today or tomorrow only) | time | ms, lower is better |
-| `drift-<stage id>` | points | points, higher is better |
+| `daily-YYYY-MM-DD` (UTC yesterday or today only) | time | ms, lower is better |
+| `drift-lomvarda` | points | points, higher is better |
 
 Times run from the stage length at 55 m/s up to 20 minutes. Points run from 1 to 5,000,000.
 
@@ -35,7 +35,7 @@ The client is [Tools/scoreboard.js](../Tools/scoreboard.js). `offer({category, v
 
 ## Storage and cleanup
 
-Each category keeps its best 2,000 rows. A category is pruned when the day's 50th, 100th and so on post lands in it. At the first post of each UTC day, daily boards more than 3 days old are deleted. `scores` is never touched by any of this.
+Each category keeps its best 2,000 rows. When the day's 50th, 100th and so on post is a category post, every category over the cap is cut back. Full-length categories (`reverse`, a full-course daily) keep the original board's floor (85% of gold). At the first post of each UTC day, daily boards more than 3 days old are deleted. `scores` is never touched by any of this.
 
 ## Migration
 

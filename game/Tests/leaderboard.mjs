@@ -172,7 +172,7 @@ async function categories(){
     headers:{origin,'content-type':'application/json','cf-connecting-ip':ip,'sec-fetch-site':'same-origin'},body:JSON.stringify(body)}));
   const split=ms=>{const a=Math.round(ms/3),b=Math.round(ms/3);return [a,b,ms-a-b];};
   const full=(name,ms)=>({name,ms,sectors:split(ms),device:'keyboard',build:'r1'});
-  const stage='stage-limanakia',drift='drift-varkiza',min=boardRules(stage,now).min;
+  const stage='stage-limanakia',drift='drift-lomvarda',min=boardRules(stage,now).min;
   const entry=(category,name,value,extra={})=>({category,name,value,device:'keyboard',build:'r1',...extra});
   let ip=0;const fresh=()=>'198.18.0.'+(++ip);   // a new client per post unless the limits are the point
   const count=(sql,...a)=>DB.sql.prepare(sql).get(...a).n;
@@ -248,9 +248,9 @@ async function categories(){
   assert.equal(r.data.improved,true);assert.equal(r.data.rank,1);
   r=await get('?category='+drift+'&value=10000');assert.equal(r.data.rank,3);
   assert.equal(DB.sql.prepare('SELECT detail FROM board WHERE category=? AND name_key=?').get(drift,'bea').detail,null);
-  // Every way to drive has its own board, the reverse course and each drift stage included.
+  // Every way to drive has its own board, the reverse course and drift included.
   for(const c of ['reverse','stage-ribas','drift-lomvarda',daily(dayOf(now)).category])assert.equal((await post(entry(c,'Dee',c.startsWith('drift')?500:600000),fresh())).status,200,c);
-  assert.equal((await get('?category=drift-lomvarda')).data.top.length,1);
+  assert.equal((await get('?category=drift-lomvarda')).data.top.length,4,'Alex, Bea, Cy and Dee');
   // Cached per category: a second GET costs no D1 call; categories never share a list.
   cache.store.clear();
   await get('?category='+stage);let calls=DB.calls;await get('?category='+stage);
@@ -263,13 +263,13 @@ async function categories(){
   assert.deepEqual((await get('?ms=332000')).data,before.rank);
   assert.deepEqual(DB.sql.prepare('SELECT * FROM scores ORDER BY id').all(),before.rows);
 
-  // Daily boards: yesterday, today and tomorrow (UTC) only.
-  for(const d of [-1,0,1]){
+  // Daily boards: yesterday and today (UTC) only.
+  for(const d of [-1,0]){
     const c='daily-'+dayOf(now+d*864e5);
     assert.ok(boardRules(c,now),c);
     assert.equal((await get('?category='+c)).status,200,c);
   }
-  for(const d of [-2,2,-30]){
+  for(const d of [-2,1,2,-30]){
     const c='daily-'+dayOf(now+d*864e5);
     assert.equal(boardRules(c,now),null,c);
     assert.deepEqual((await post(entry(c,'Alex',600000),fresh())).data,{error:'category'},c);
@@ -310,16 +310,13 @@ async function categories(){
   assert.deepEqual(DB.sql.prepare("SELECT DISTINCT category FROM board WHERE category LIKE 'daily-%' ORDER BY category").all().map(r=>r.category),[3,2,1,0].map(keep));
   assert.equal(count('SELECT COUNT(*) n FROM board WHERE category NOT LIKE ?','daily-%'),stages+1,'stage and drift rows stay');
   assert.deepEqual(DB.sql.prepare('SELECT * FROM scores ORDER BY id').all(),scores,'the full board is not touched');
-  // Each category keeps its best 2,000 rows, pruned on the day's 50th post when it lands there.
+  // Each category keeps its best 2,000 rows: a category post on the day's 50th cuts every category.
   DB.sql.exec('BEGIN');for(let i=0;i<2100;i++)insert.run('stage-ribas','Bulk'+i,'bulk'+i,100000+i);for(let i=0;i<2100;i++)insert.run(drift,'Bulk'+i,'bulk'+i,100+i);DB.sql.exec('COMMIT');
   DB.sql.prepare('UPDATE budget SET writes=? WHERE day=?').run((LIMITS.pruneEvery-1)*LIMITS.writeCost,dayOf(now));
   assert.equal((await post(entry('stage-ribas','Fiftieth',99000),fresh())).status,200);
   assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?','stage-ribas'),BOARD.maxRows);
   assert.equal(DB.sql.prepare('SELECT MAX(value) m FROM board WHERE category=?').get('stage-ribas').m<102100,true,'the slowest went');
-  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',drift),2100+4,'other categories wait for their own post');
-  DB.sql.prepare('UPDATE budget SET writes=? WHERE day=?').run((2*LIMITS.pruneEvery-1)*LIMITS.writeCost,dayOf(now));
-  assert.equal((await post(entry(drift,'Hundredth',99),fresh())).status,200);
-  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',drift),BOARD.maxRows);
+  assert.equal(count('SELECT COUNT(*) n FROM board WHERE category=?',drift),BOARD.maxRows,'the other categories are cut on the same tick');
   assert.equal(DB.sql.prepare('SELECT MIN(value) m FROM board WHERE category=?').get(drift).m>=104,true,'for points, the lowest went');
 
   // Without the `board` table (production before the migration) the full board

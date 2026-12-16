@@ -8,6 +8,8 @@
 //   5375  Varkiza's signalised crossroads, where the dual carriageway starts
 //   7600  the end of the Ribas median, past the Ribas junction and beach club
 // Four sectors of 2.1 to 3.0 km, about 70 to 100 s each at medal pace.
+import {TIERS} from './settings.js';
+
 export const SECTORS=[
   {id:'limanakia',name:'Limanakia',to:2750},
   {id:'varkiza',name:'Varkiza',to:5375},
@@ -63,7 +65,10 @@ export const LIGHTS=['day','golden','dusk','night'];
 
 // Best and worst plausible times by distance, for the Worker's checks:
 // faster than 55 m/s (198 km/h) average or slower than 20 minutes is refused.
-const timeRule=length=>({kind:'time',min:Math.round(length/55*1000),max:20*60*1000});
+// A run over the whole course keeps the original board's floor (85% of the
+// gold time, Tools/leaderboard/worker.js LIMITS.floorMs).
+const fullFloor=Math.round(TIERS.find(t=>t.id==='gold').time*1000*.85);
+const timeRule=length=>({kind:'time',min:Math.max(Math.round(length/55*1000),length>=COURSE.finish-COURSE.start?fullFloor:0),max:20*60*1000});
 const pointsRule={kind:'points',min:1,max:5_000_000};
 
 // UTC calendar day as YYYY-MM-DD.
@@ -90,18 +95,19 @@ export function runLength(run){
 }
 
 // The board rules for a category, or null for an unknown one. `now` bounds
-// daily boards to yesterday, today and tomorrow (UTC), so every time zone can
-// post its own day and nothing else.
+// daily boards to UTC today and yesterday (a page left open over midnight):
+// the draw is public, so a later day could be played early.
 export function boardRules(category,now=Date.now()){
   if(typeof category!=='string'||category.length>40)return null;
   // The full course keeps its own board (no category).
   const length=category==='full'?null:runLength(category);
   if(length)return {...timeRule(length),category};
   let m=/^drift-([a-z]+)$/.exec(category);
-  if(m)return STAGES.some(s=>s.id===m[1])?{...pointsRule,category}:null;
+  // Drift runs only on Lomvarda.
+  if(m)return m[1]==='lomvarda'?{...pointsRule,category}:null;
   m=/^daily-(\d{4}-\d{2}-\d{2})$/.exec(category);
   if(m){
-    const days=[-1,0,1].map(d=>dayOf(now+d*864e5));
+    const days=[-1,0].map(d=>dayOf(now+d*864e5));
     if(!days.includes(m[1]))return null;
     return {...timeRule(runLength(daily(m[1]).run)),category};
   }

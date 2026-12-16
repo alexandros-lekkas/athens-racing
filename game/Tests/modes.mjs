@@ -55,8 +55,11 @@ assert.equal(boardRules('full',now),null,'the full course keeps its own board');
 assert.equal(boardRules('stage-varkiza',now).kind,'time');
 assert.equal(boardRules('drift-lomvarda',now).kind,'points');
 assert.equal(boardRules('drift-nowhere',now),null);
-assert.ok(boardRules('daily-2026-12-14',now)&&boardRules('daily-2026-12-16',now));
-assert.equal(boardRules('daily-2026-12-13',now),null,'only yesterday, today and tomorrow');
+assert.ok(boardRules('daily-2026-12-14',now)&&boardRules('daily-2026-12-15',now));
+assert.equal(boardRules('daily-2026-12-16',now),null,'tomorrow cannot be played early');
+assert.equal(boardRules('daily-2026-12-13',now),null,'only yesterday and today');
+assert.equal(boardRules('reverse',now).min,284750,'a full-length board keeps the original floor');
+assert.equal(boardRules('drift-varkiza',now),null,'drift runs only on Lomvarda');
 assert.deepEqual(daily('2026-12-15'),daily('2026-12-15'),'the draw is the same for everyone');
 const draws=new Set(),lights=new Set();
 for(let d=0;d<60;d++){const x=daily(dayOf(now+d*864e5));draws.add(x.run);lights.add(x.light);}

@@ -275,6 +275,9 @@ const better=rules=>rules.kind==='points'?'>':'<';
 const order=rules=>rules.kind==='points'?'value DESC,id':'value,id';
 const boardTop=rules=>`SELECT name,device,value FROM board WHERE category=? ORDER BY ${order(rules)} LIMIT ?`;
 const boardRank=(rules,than='?')=>`SELECT COUNT(*) AS n FROM (SELECT 1 FROM board WHERE category=? AND value${better(rules)}${than} LIMIT ?)`;
+// Time boards keep their fastest rows, points boards (drift-*) their highest.
+const BOARD_PRUNE=[["NOT LIKE 'drift-%'",'value,id'],["LIKE 'drift-%'",'value DESC,id']].map(([kind,by])=>
+  `DELETE FROM board WHERE id IN (SELECT id FROM (SELECT id,ROW_NUMBER() OVER (PARTITION BY category ORDER BY ${by}) AS n FROM board WHERE category ${kind}) WHERE n>?)`);
 const boardKey=(url,rules)=>new Request(url.origin+'/play/api/scores?top&category='+encodeURIComponent(rules.category));
 
 function checkDetail(detail,rules,value){
@@ -337,8 +340,9 @@ async function boardPost(s){
     db.prepare(`INSERT INTO board(category,name,name_key,device,value,detail,build,created) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(category,name_key,device) DO UPDATE SET name=excluded.name,value=excluded.value,detail=excluded.detail,build=excluded.build,created=excluded.created
       WHERE excluded.value${better(rules)}board.value`).bind(e.category,e.name,e.key,e.device,e.value,e.detail,e.build,now)];
-  if(posts%LIMITS.pruneEvery===0)steps.push(db.prepare(`DELETE FROM board WHERE id IN
-    (SELECT id FROM board WHERE category=? ORDER BY ${order(rules)} LIMIT -1 OFFSET ?)`).bind(e.category,BOARD.maxRows));
+  // On the prune tick every category is cut to its cap, not only the one posted to,
+  // so a board whose posts never land on a tick still stays bounded.
+  if(posts%LIMITS.pruneEvery===0)steps.push(...BOARD_PRUNE.map(q=>db.prepare(q).bind(BOARD.maxRows)));
   const results=await db.batch([...steps,
     db.prepare(mine.slice(1,-1)).bind(e.category,e.key,e.device),
     db.prepare(boardRank(rules,mine)).bind(e.category,e.category,e.key,e.device,LIMITS.rankScan),
