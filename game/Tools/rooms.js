@@ -321,5 +321,7 @@ export function installRooms({trial,scene,exterior,T}){
     // Contact changes lap times: such runs stay off the public leaderboard and the local best.
     get unranked(){return !!room?.round&&!!room.contact;},
     get room(){return room;},
+    // Tests: the contact pairs and the remote car estimates.
+    debug:{contact,tracks,solidCar,get clock(){return clock;}},
     countdown:()=>room?.round?room.countdown():null,finish:time=>room?.round&&room.finish(time)};
 }
