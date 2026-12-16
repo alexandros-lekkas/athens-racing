@@ -710,6 +710,8 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
  background:linear-gradient(154deg,#91b6dc44,transparent 39%),linear-gradient(110deg,#08101bf7,#0f2030df 70%,#273c519a);
  box-shadow:inset 0 .14rem #d3ecffa3;mask-image:linear-gradient(black 88%,transparent);
  backdrop-filter:blur(.48rem);animation:trial-in .16s var(--out) both}
+/* The mode screen lists six runs and Back: its glass reaches the last row. */
+#trial #trial-modes .wedge{height:55.5rem}
 /* A small floating pane. Keep the refractive treatment off the running HUD. */
 #trial #trial-pause .wedge{
  left:1.65rem;top:2rem;width:42rem;height:41.15rem;clip-path:none;mask-image:none;border-radius:3rem;
