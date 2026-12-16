@@ -50,7 +50,7 @@ try{
  await p.evaluate(()=>document.querySelector('#trial-modes-open').click());
  await p.evaluate(()=>advance(.3));
  const list=await p.evaluate(()=>[...document.querySelectorAll('#trial-modes [data-run]')].map(e=>e.dataset.run));
- assert.deepEqual(list,['full','stage-limanakia','stage-varkiza','stage-ribas','stage-lomvarda','daily','reverse','drift'],'the mode screen lists every way to drive');
+ assert.deepEqual(list,['full','stage-limanakia','stage-varkiza','stage-ribas','stage-lomvarda','daily'],'the mode screen lists the verified ways to drive');
  assert.equal(await p.evaluate(()=>document.activeElement.dataset.run),'full','focus starts on the chosen run');
  await keys('ArrowDown','ArrowDown','ArrowDown','Enter');
  assert.equal(await p.evaluate(()=>__debug.game.run().id),'stage-ribas','Enter starts the focused stage');

@@ -24,15 +24,7 @@
 // Choosing an entry starts that run at once (Tools/trial.js).
 // Desktop sizes are rem (one rem is 1/120 of the window width); `touchCss`
 // is the phone layer (px, unlayered, Tools/trial.js touchCss conventions).
-import {modeSelect as a} from './mode-select-a.js';
-import {modeSelect as b} from './mode-select-b.js';
-import {modeSelect as c} from './mode-select-c.js';
-// Comparing the competing designs (hill climb, round 1): #modesui=a|b|c.
 export function modeSelect(kit){
-  const pick=new URLSearchParams(globalThis.location?.hash.slice(1)).get('modesui');
-  return ({a,b,c}[pick]??tower)(kit);
-}
-function tower(kit){
   const {head,back,word}=kit;
   // Baseline: the pause menu's tower, one slab per run (the old Practice screen).
   const html=`<i class="wedge"></i><i class="stripe"></i>

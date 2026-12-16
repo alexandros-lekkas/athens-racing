@@ -1753,7 +1753,10 @@ export function trialMenu(course,onReset,hooks={}){
   // What the mode screen lists (Tools/mode-select.js contract): the full
   // course, its stages, the day's challenge, the reverse course and drift.
   function modeEntries(){
-    const list=[...RUNS.filter(r=>!r.drift),dailyRun(),{...REVERSE_RUN,from:0,to:10307},...RUNS.filter(r=>r.drift)];
+    // Reverse and Drift stay off the list until they have been verified in a
+    // browser: #extra-modes shows them (the reverse page itself is #reverse).
+    const extra=params.has('extra-modes')||course.reversed;
+    const list=[...RUNS.filter(r=>!r.drift),dailyRun(),...(extra?[{...REVERSE_RUN,from:0,to:10307},...RUNS.filter(r=>r.drift)]:[])];
     return list.map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
       const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+(course.forwardCourse?.id??id):`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));

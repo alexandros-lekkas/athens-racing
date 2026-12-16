@@ -2,6 +2,8 @@
 
 Choose **Modes** on the title. Picking an entry starts it.
 
+Reverse and Drift are built and unit-tested but have not passed a full browser run yet, so they are off the list by default. Open the game with `#extra-modes` to list them (`#reverse` opens the reverse course directly).
+
 | Entry | Road | Start | Board |
 | --- | --- | --- | --- |
 | Vouliagmeni Coast | 241 to 10548 m, 10.3 km | grid | the original board |
