@@ -116,7 +116,7 @@ const css=`
 /* The carousel: the focused choice sits centred above the dock. */
 #trial #trial-garage .gx-strip{position:absolute;left:0;right:0;bottom:11.2rem;height:12.6rem;display:block;background:none;cursor:default;clip-path:none}
 #trial-garage .gx-rail{position:absolute;left:0;right:0;top:0;height:9.6rem;overflow:hidden;
- mask-image:linear-gradient(90deg,transparent 6%,#000 27%,#000 73%,transparent 94%)}
+ mask-image:linear-gradient(90deg,transparent 3%,#000 14%,#000 86%,transparent 97%)}
 #trial-garage .gx-track{position:absolute;left:50%;top:0;height:100%;display:flex;align-items:center;gap:1.5rem;transition:transform .24s var(--out)}
 #trial-garage .gx-chip{position:relative;flex:none;width:6.6rem;height:6.6rem;display:grid;place-items:center;cursor:pointer;opacity:.8;transition:transform .16s var(--out),opacity .16s}
 #trial-garage .gx-chip.cur{opacity:1;transform:scale(1.2)}
@@ -252,6 +252,8 @@ html[data-touch] #trial-garage .gx-plate input::placeholder{font-size:26px}
 html[data-touch] #trial #trial-garage .gx-dock{display:flex;left:0;right:0;width:auto;transform:none;bottom:calc(8px + env(safe-area-inset-bottom));height:48px;min-height:0;padding:0 6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;clip-path:none;touch-action:pan-x}
 html[data-touch] #trial-garage .gx-tab{display:flex;flex:none;padding:0 6.5px;font:italic 800 15px/1 var(--display)}
 html[data-touch] #trial-garage .gx-tab.sub{padding:0 5px;font-size:13px;gap:3px}
+/* A phone's dock has no room to rest the stripe colours: they appear with a layout. */
+html[data-touch] #trial-garage .gx-tab.off{display:none}
 html[data-touch] #trial-garage .gx-tab.sub::before{content:"";display:block;width:8px;height:8px}
 html[data-touch] #trial-garage .gx-tab.on::after{content:"";display:block;left:6px;right:6px;height:3px}
 html[data-touch] #trial #trial-gxgoals{display:block;padding:0;overflow:auto;touch-action:pan-y;background:#060b14e6}
