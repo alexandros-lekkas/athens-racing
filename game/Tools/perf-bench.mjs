@@ -1,6 +1,6 @@
 // Frame cost at fixed spots on a real GPU, per graphics preset and camera.
 //   node Tools/perf-bench.mjs [page=dist/index.html] [out=.scratch/perf/bench] [tiers=potato,low]
-//     [spots=start,hill,town] [throttle=4] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
+//     [spots=start,hill,town] [throttle=4] [detail=1: GPU ms per draw, object / material] [width=1440] [height=900] [scale=2] [shots=1] [hold=3000]
 // Each preset and spot is a fresh page (/play#quality=..&m=..), started, then measured standing
 // still in the chase and cockpit cameras. Frames are uncapped (no vsync, no frame-rate limit), so
 // the frame interval is what the frame costs. Per camera: frame interval median and p95, JS time
@@ -73,7 +73,7 @@ try{
   for(const [cam,mode] of [['chase',0],['cockpit',1]]){
    await p.evaluate(v=>window.game.mode(v),mode);
    await p.waitForTimeout(1500);
-   await p.evaluate(()=>{const B=window.__bench;Object.assign(B,{on:true,t:[],js:[],gc:0,alloc:0,last:0,prevHeap:0});window.perf.gpu?.start?.(90);});
+   await p.evaluate(detail=>{const B=window.__bench;Object.assign(B,{on:true,t:[],js:[],gc:0,alloc:0,last:0,prevHeap:0});window.perf.gpu?.start?.(90,{detail});},opt.detail==='1');
    await p.waitForTimeout(hold);
    const s=await p.evaluate(()=>{const B=window.__bench;B.on=false;const r=window.__debug.renderer;
     let gpu=null,gpuPasses=null;try{const g=window.perf.gpu.summary();if(g.frames){gpu=g.total.mean;gpuPasses=Object.fromEntries(Object.entries(g.passes).map(([k,v])=>[k,+v.mean.toFixed(2)]));}}catch{}
@@ -90,7 +90,7 @@ try{
   const c=row.cams;
   console.log(`${tier.padEnd(7)}${spot.padEnd(7)} ready ${(ready/1000).toFixed(0)}s run ${(running/1000).toFixed(0)}s`+
    Object.entries(c).map(([k,v])=>`  ${k} ${v.median}/${v.p95} ms js ${v.jsMedian} gpu ${v.gpu} calls ${v.calls} tris ${(v.triangles/1e3).toFixed(0)}k prog ${v.programs} tex ${v.textures} alloc ${v.allocKBPerFrame}KB gc ${v.gcPerSec}/s ${v.canvas.join('x')}`).join(''));
-  for(const [k,v] of Object.entries(c))if(v.gpuPasses)console.log('   '+k+' gpu '+Object.entries(v.gpuPasses).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([n,ms])=>n+' '+ms).join(', '));
+  for(const [k,v] of Object.entries(c))if(v.gpuPasses)console.log('   '+k+' gpu '+Object.entries(v.gpuPasses).sort((a,b)=>b[1]-a[1]).slice(0,opt.detail==='1'?25:8).map(([n,ms])=>n+' '+ms).join(', '));
   if(errors.length)console.log('  errors: '+errors.slice(0,3).join(' | '));
   await ctx.close();
  }catch(e){console.log(tier+' '+spot+' failed: '+e.message.split('\n')[0]);results.push({tier,spot,failed:e.message.slice(0,300)});}
