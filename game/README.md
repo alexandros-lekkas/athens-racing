@@ -28,7 +28,7 @@ If the host leaves or its tab closes, the first connected driver after it in the
 
 After finishing or choosing Retire, Watch race follows the drivers still racing. Switch with ← → (pad LB RB, touch arrows). The final order with gaps appears when everyone is done. Press 1 to 4 (pad d-pad while watching) for a quick reaction, and N (pad B) for the horn.
 
-Each driver races the Z4 they set up in the Garage: the join message and the roster carry its paint, finish, wheels, calipers, tint, plate and livery as part ids. The host also assigns each driver a distinct paint. A driver whose paint an earlier driver already has, or whose browser sends no look, drives that host paint instead, so every car in a room is a different colour and every client shows the same cars. The colour appears beside the driver in the room and on the nearest-rival gap.
+Each driver races the Z4 they set up in the Garage: the join message and the roster carry its paint, finish, wheels, calipers, tint, plate and livery as part ids. The host also assigns each driver a distinct paint. A driver whose paint an earlier driver already has, or whose browser sends no look, drives that host paint if available or the first unused room paint, so every car in a room is a different colour and every client shows the same cars. The colour appears beside the driver in the room and on the nearest-rival gap.
 
 ## Garage
 

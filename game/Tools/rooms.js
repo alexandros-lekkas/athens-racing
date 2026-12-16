@@ -137,7 +137,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   // Each driver's car by id: their own look, or the host's distinct paint (Tools/car-look.js roomLooks).
   let looks=new Map();
   const lookOf=p=>looks.get(p.id)??{look:null,swatch:ROOM_PAINTS[p.paint],own:false};
-  const signature=p=>{const e=lookOf(p);return p.paint+(e.own?'':'r')+JSON.stringify(e.look);};
+  const signature=p=>{const e=lookOf(p);return e.swatch+(e.own?'':'r')+JSON.stringify(e.look);};
   exterior.traverse(o=>{
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=false;

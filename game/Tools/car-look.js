@@ -353,15 +353,27 @@ export function readWire(w,rude){
 }
 // Each driver's car in a room, by id. Roster order (the host, then drivers
 // in the order they joined) decides: a driver who sent no look, or whose
-// paint an earlier driver already has, drives the host's distinct room paint
-// (`palette[player.paint]`) with their own wheels, calipers and plate.
+// paint an earlier driver already has, drives an unused room paint
+// with their own wheels, calipers and plate.
 // Every client computes the same answer from the same roster.
 export function roomLooks(players,palette,rude){
  const taken=new Set(),out=new Map();
  for(const p of players){
   const l=readWire(p.look,rude);
-  if(l&&!taken.has(l.paint)){taken.add(l.paint);out.set(p.id,{look:l,swatch:paintOf(l).swatch,own:true});}
-  else out.set(p.id,{look:l??{...DEFAULT_LOOK},swatch:palette[p.paint],own:false});
+  const swatch=l&&paintOf(l).swatch,own=!!l&&!taken.has(swatch);
+  if(own)taken.add(swatch);
+  out.set(p.id,{look:l??{...DEFAULT_LOOK},swatch:own?swatch:palette[p.paint],own});
+ }
+ // Room slots are distinct from one another, but can coincide with a
+ // driver's chosen BMW paint. Keep every non-conflicting slot first.
+ const conflicts=[];
+ for(const e of out.values())if(!e.own){
+  if(taken.has(e.swatch))conflicts.push(e);
+  else taken.add(e.swatch);
+ }
+ for(const e of conflicts){
+  e.swatch=palette.find(c=>!taken.has(c));
+  taken.add(e.swatch);
  }
  return out;
 }

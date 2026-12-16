@@ -104,6 +104,20 @@ assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'black-sapphire');as
  // Every client gets the same answer; when the first leaves, the second keeps their own paint.
  assert.deepEqual([...roomLooks(players.slice(1),ROOM,rude)].map(([id,e])=>[id,e.own]),[['g',true],['o',false],['c',true]]);
 }
+// A duplicate's assigned slot can be the next driver's chosen paint.
+// Exercise every slot in a full room, including both chosen colours.
+for(let slot=0;slot<ROOM.length;slot++){
+ const players=ROOM.map((_,i)=>({id:i,paint:(i+slot)%ROOM.length}));
+ players[0].look=wireLook({paint:'misano-blue'});
+ players[1].look=wireLook({paint:'misano-blue',design:'799m',wheels:'jet-black'});
+ players[2].look=wireLook({paint:'san-francisco-red',design:'798m',wheels:'orbit-grey'});
+ const r=roomLooks(players,ROOM,rude);
+ assert.equal(new Set([...r.values()].map(e=>e.swatch)).size,8);
+ assert.equal(r.get(0).swatch,'#1d3f8f');
+ assert.equal(r.get(2).swatch,'#9c1520');
+ assert.equal(r.get(1).look.design,'799m');
+ assert.equal(r.get(1).look.wheels,'jet-black');
+}
 // The palette: BMW names, unique ids, the room's eight paints distinct.
 assert.equal(new Set(Z4_PAINTS.map(p=>p.id)).size,Z4_PAINTS.length);
 assert.equal(new Set(ROOM).size,8);
