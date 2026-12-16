@@ -62,7 +62,7 @@ export const WET={
   // grows with the pedal and the cornering load, and DSC OFF still slides.
   // The road's cornering demand counts up to `ceiling` of the rears' grip,
   // so the hold never becomes a speed limit near the limit.
-  over:1.5, ceiling:.8,
+  over:1.5, overOff:2.5, ceiling:.8,
   // Placement. A sag (a knot no higher than any within `reach` m), where
   // the road turns less than 1/`radius` per metre over ±`straight` m and no
   // bend is tighter than `bend` m radius from `behind` m back to `ahead` m on
@@ -199,7 +199,9 @@ export function kickLimit(car){
   const bend=wrap(car.at(car.s+2).yaw-car.at(car.s-2).yaw)/4;
   // The rears' share of the load, more as the car accelerates.
   const share=(Z4.cgFront+tune.height*Math.max(0,car.accel||0)/WET.G)/Z4.wheelbase, peak=tune.rearGrip*mu*WET.G, ay=Math.min(WET.ceiling*peak,car.speed*car.speed*Math.abs(bend));
-  return WET.over*share*tune.driveGrip*Math.sqrt(peak*peak-ay*ay);
+  // DSC Off (traction 0) lets the rears spin up on a launch or a downshift; TRACTION and On keep the ramp.
+  const t=Math.min(1,Math.max(0,car.traction??1)), over=WET.overOff+(WET.over-WET.overOff)*t;
+  return over*share*tune.driveGrip*Math.sqrt(peak*peak-ay*ay);
 }
 
 // The car's puddles, built once per course, weather preset and road edges.

@@ -108,7 +108,7 @@ export const flash = () => { slots(); return `
 if ( night[ ${W1} ].z > 0. ) {
   vec3 flashNormal = ( vec4( geometryNormal, 0. )*viewMatrix ).xyz;
   float flashSky = .45 + .55*max( flashNormal.y, 0. );
-  reflectedLight.indirectDiffuse += night[ ${W1} ].z*.07*flashSky*vec3( .8, .86, 1. )*BRDF_Lambert( material.diffuseColor );
+  reflectedLight.indirectDiffuse += night[ ${W1} ].z*.2*flashSky*vec3( .8, .86, 1. )*BRDF_Lambert( material.diffuseColor );
 }
 #endif
 `; };
@@ -123,7 +123,7 @@ export const wetGround = () => { slots(); return `
 if ( night[ ${W} ].y > 0. ) {
   // Runs before lights_fragment_begin declares its normal: use the view normal.
   float wetUp = ( vec4( normal, 0. )*viewMatrix ).y;
-  material.diffuseColor *= 1. - .26*night[ ${W} ].y*smoothstep( .2, .85, wetUp );
+  material.diffuseColor *= 1. - .34*night[ ${W} ].y*smoothstep( .2, .85, wetUp );
 }
 #endif
 `; };
@@ -206,7 +206,7 @@ export const wetRoad = () => { slots(); return `
     float rut = wheel*( .3 + .7*worn ), kerbside = 1. - smoothstep( .1, .75 + .3*midR.y, edgeIn );
     float film = max( max( rut, kerbside ), smoothstep( .3, .7, midR.x ) );
     wetPool *= 1. - inG;
-    rc *= mix( 1., .5 + .14*chipStone - .06*film, wetRoad );
+    rc *= mix( 1., .42 + .14*chipStone - .06*film, wetRoad );
     rc = mix( rc, rc*.72, wetPool );
     // Derivatives stay outside any per-pixel branch.
     vec2 rings = sGrad( wetRings( rq, wetTime ) );

@@ -389,8 +389,8 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const stop=Math.max(pedal*u<0 ? brakeDemand(Math.abs(pedal)) : 0,emergency,holdStop);
     // Weather lane: braking on a wet road, the load shift is taken against
     // its grip to the power `wetTurnIn` (a handling tune: braking into a
-    // wet bend turns the car in as in the dry). Dry, or accelerating: as is.
-    const transfer=tune.height/wheelbase*car.accel/(G*Math.pow(car.wet?.mu??1,car.accel<0 ? tune.wetTurnIn : 0));
+    // wet bend turns the car in as in the dry). Dry, lifting or accelerating: as is.
+    const transfer=tune.height/wheelbase*car.accel/(G*Math.pow(car.wet?.mu??1,braking&&car.accel<0 ? tune.wetTurnIn : 0));
     // Aerodynamic lift (Z4.lift200, in kg at 200 km/h) unloads each axle with v².
     const aero=u*u/(200/3.6)**2*G/Z4.mass;
     const frontLoad=clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[0], rearLoad=G*lift-clamp(rear/wheelbase-transfer,.15,.85)*G*lift-aero*Z4.lift200[1];

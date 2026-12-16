@@ -171,12 +171,12 @@ export function thunderPlan(distance, seed) {
   const length = 4 + 5*ramp(distance, 800, 6000) + 2*rnd();
   const curve = new Float32Array(96), rolls = [];
   for (let k = 0, n = 3 + Math.floor(4*rnd()); k < n; k++)
-    rolls.push([k ? .55*length*rnd() : .1*rnd(), .25 + .8*rnd(), k ? .35 + .65*rnd() : 1]);
+    rolls.push([k ? .55*length*rnd() : .1*rnd(), .25 + .8*rnd(), k ? .35 + .65*rnd() : .7]);
   const attack = .01 + .5*(1 - near), tail = length/(3 + 2*near);
   let peak = 0;
   for (let i = 0; i < curve.length; i++) {
     const t = i/(curve.length - 1)*length;
-    let y = .35*Math.exp(-t/tail);
+    let y = .5*Math.exp(-t/tail);
     for (const [t0, width, a] of rolls) y += a*Math.exp(-(((t - t0)/width)**2))*Math.exp(-t/(1.6*tail));
     curve[i] = y*ramp(t, 0, attack)*(1 - ramp(t, .72*length, length));
     peak = Math.max(peak, curve[i]);
