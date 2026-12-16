@@ -60,7 +60,7 @@ export function orientGuard(trial){
     kind=s.kind;
     el.querySelector('.phone').toggleAttribute('hidden',!s.rotate);
     el.querySelector('.full').hidden=!s.full;
-    el.querySelector('.stay').textContent=s.kind==='portrait'?'Play upright':'Play here';
+    el.querySelector('.stay').textContent='Play here';
     el.classList.toggle('tiny',innerHeight<260);
     // A solo run waits behind the prompt; a race room's clock does not stop.
     if(['running','countdown'].includes(trial.state)&&!trial.game.rooms?.active)document.getElementById('trial-pausebtn')?.click();

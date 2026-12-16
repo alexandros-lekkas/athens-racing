@@ -72,6 +72,12 @@ try{
   await touch('Start',{...await point(button('handbrake')),id:3});const hand=await pad();await touch('End');
   assert(hand.handbrake&&hand.active,'handbrake held');
   assert.equal((await pad()).handbrake,false);
+  // Gas and brake read apart at a glance: a red foot on the brake, opaque level fills.
+  const look=await page.evaluate(()=>{const st=s=>getComputedStyle(document.querySelector(s));
+   return {foot:st('#touch-drive .brake').boxShadow,gas:st('#touch-drive .gas .lvl').backgroundImage,brake:st('#touch-drive .brake .lvl').backgroundImage};});
+  assert.match(look.foot,/rgb\(255, 59, 47\)/,'brake foot');
+  assert.match(look.gas,/rgba\(255, 255, 255, 0\.94/,'solid gas fill');
+  assert.match(look.brake,/rgba\(255, 59, 47, 0\.96/,'solid brake fill');
  }
  await tap(button('recover'));await wait(400);
  console.log('recovery',await state());

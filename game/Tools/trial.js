@@ -919,6 +919,8 @@ html[data-touch] #trial{--history-label:14px;-webkit-text-size-adjust:100%}
 .screen .big{grid-column:1/-1;background:var(--accent);font-size:26px;min-height:54px}
 .screen .item:active{background:white;color:var(--ink)}
 .screen :is(.acts,.back){position:sticky;bottom:0;z-index:1}
+/* Mobile lane: rows scroll under a solid footer band, never visibly under its buttons. */
+.screen .acts{box-shadow:0 -8px 0 #070b11;background:#070b11}
 .screen :is(.act,.back){background:#283646}
 #trial-confirm .tower{grid-template-columns:1fr}
 #trial :is(#trial-menu,#trial-results){background:linear-gradient(90deg,#040811cf,transparent 85%),linear-gradient(0deg,#030711ae,transparent 68%)}

@@ -69,11 +69,13 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive .arrows button+button{left:calc(var(--u)*1.18)}
 
 /* Pedals: ribbed rubber pads that fill from the bottom with the level. */
-#touch-drive .pedal{border-radius:12px 12px 17px 17px;overflow:hidden}
+#touch-drive .pedal{border-radius:12px 12px 17px 17px;overflow:hidden;--glass:#070b11b8}
+/* The brake keeps a red foot after the first countdown has named it. */
+#touch-drive .brake{box-shadow:0 2px 8px #0005,inset 0 1px 0 #ffffff2e,inset 0 -4px 0 #ff3b2f}
 #touch-drive .pedal::before{content:"";position:absolute;inset:13% 17% 15%;border-radius:5px;background:repeating-linear-gradient(0deg,#ffffff3d 0 3px,transparent 3px 10px)}
 #touch-drive .pedal .lvl{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(100%);border-top:2px solid #fff;
- background:linear-gradient(#ffffffa8,#ffffff38);will-change:transform}
-#touch-drive .brake .lvl{border-top-color:#ff8f86;background:linear-gradient(#ff3b2fd9,#ff3b2f5c)}
+ background:linear-gradient(#fffffff0,#ffffffc8);will-change:transform}
+#touch-drive .brake .lvl{border-top-color:#ffd2ce;background:linear-gradient(#ff3b2ff5,#ff3b2fd0)}
 #touch-drive .hand{border-radius:12px}
 #touch-drive .hand svg{width:auto;height:72%;aspect-ratio:1}
 #touch-drive .utility button{width:44px;height:44px;border-radius:50%;top:0;left:0}
