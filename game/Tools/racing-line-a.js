@@ -25,8 +25,12 @@
 // with the car (fade, colour, braking zone) is uniforms. Off: the material is
 // invisible, so nothing is drawn or updated.
 //
-// Why the first build never showed (fix/racing-line): its vertex colours
-// carried no alpha into the blend; see the commit that introduced this file.
+// Why the first build "never showed" (fix/racing-line, Tests/racing-line-diag.mjs
+// on the RTX 3060 Ti): it was drawn every frame, but as a pale chalk at half
+// cover with no edge it only lifted the asphalt from grey 95 to 133, read as
+// wear beside the white centre line; and its red came 170-200 m ahead, inside
+// the distance fade. Hence saturated hues, more cover, a feathered edge, and
+// amber well before the red.
 import * as T from 'three';
 
 const STEP=2;               // m between stations
