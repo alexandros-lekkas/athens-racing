@@ -17,6 +17,8 @@ export const REACTION_ICONS=[
 ];
 // A trumpet horn with its flare, not a loudspeaker (which reads as volume).
 export const HORN_ICON='<path d="M3 11.2v1.6h3.2l1.2 1.4H11L20 19V5l-9 4.8H7.4l-1.2 1.4zM11 9.8v4.4M20.5 9.5c1 .7 1 4.3 0 5"/>';
+// Seconds a spectator stays on a driver who has just finished before moving to one still racing.
+const FINISH_HOLD=3;
 const svg=(path,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 // A chequered flag for drivers who have finished.
 const FLAG_ICON='<path d="M5 21V4" stroke-width="2"/><path d="M5 4h14v9H5z" fill="none"/><path d="M5 4h3.5v3H5zM12 4h3.5v3H12zM8.5 7H12v3H8.5zM15.5 7H19v3h-3.5zM5 10h3.5v3H5zM12 10h3.5v3H12z" fill="currentColor" stroke="none"/>';
@@ -168,7 +170,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
   const own=document.createElement('div');
   own.id='peer-own';own.className='bubble';own.hidden=true;
   document.body.append(bubbles,own);
-  let watching=null,position=null,init=false,hornKey=false,hornTouch=false,hornButton=null;
+  let watching=null,doneAt=null,position=null,init=false,hornKey=false,hornTouch=false,hornButton=null;
   const reactions=new Map(); // id -> {r, until}
   const eye=new T.Vector3(),aim=new T.Vector3(),screen=new T.Vector3();
 
@@ -191,7 +193,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
     const list=racers();
     if(!list.length)return;
     watching=id&&list.some(p=>p.id===id)?id:watching&&list.some(p=>p.id===watching)?watching:list[0].id;
-    init=false;
+    init=false;doneAt=null;
     panel.classList.add('watching');
     trial.roomOpen();
     render();
@@ -206,13 +208,19 @@ export function roomShow({panel,trial,T,tracks,room,cars,course,swatch=p=>PAINTS
     if(!list.length)return stop();
     const i=list.findIndex(p=>p.id===watching);
     watching=list[((i<0?0:i+dir)%list.length+list.length)%list.length].id;
-    init=false;render();
+    init=false;doneAt=null;render();
   }
   function camera(cam,dt){
     const r=room();
     if(watching&&r?.round){
-      const b=tracks.at(watching,r.now());
-      if(!b||b.stale&&!racers().some(p=>p.id===watching)){step(1);return;}
+      const b=tracks.at(watching,r.now()),list=racers(),still=list.some(p=>p.id===watching);
+      // The watched driver stopped racing: someone who retired or left is left at once for the
+      // leader of the rest; a finisher after FINISH_HOLD s, seen over the line. Never for nobody.
+      const now=performance.now();
+      if(still)doneAt=null;else doneAt??=now;
+      const p=still?null:r.players.find(p=>p.id===watching);
+      const over=!still&&list.length>0&&(!p||!p.time||now-doneAt>=FINISH_HOLD*1000);
+      if(!b||b.stale&&!still||over){step(1);return;}
       // A chase view of their car: behind, above, looking a little ahead.
       const c=Math.cos(b.yaw),s=Math.sin(b.yaw);
       eye.set(b.x-c*6.2,b.z+2.1,b.y-s*6.2);

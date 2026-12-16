@@ -103,9 +103,14 @@ try{
     await p.waitForSelector('#peer-watch:visible');
     await p.click('#peer-watch');
     await p.waitForSelector('#peer-spectate:not([hidden])',{state:'attached'});
+    // A first watches the leader of B and C. In a contact room that can be B: on the shuffled
+    // grid C may start right behind B's parked car and shove it up the road at the launch.
+    if(p===A)log('A first watches',await dbg(A,()=>document.querySelector('#peer-strap .nm').textContent));
   }
   assert.ok(await dbg(A,()=>window.__debug.game.rooms.room.players.find(p=>p.name==='Alexandros').retired),'retired');
-  const watched=await dbg(A,()=>document.querySelector('#peer-strap .nm').textContent);
+  // Once B's retirement reaches A, A moves on to C, the only driver still racing.
+  const watched=await A.waitForFunction(()=>document.querySelector('#peer-strap .nm').textContent==='Georgie',null,{timeout:10000})
+    .then(()=>'Georgie',()=>dbg(A,()=>document.querySelector('#peer-strap .nm').textContent));
   assert.equal(watched,'Georgie','A watches the only driver still racing');
   // The camera follows C: A's camera is within 12 m of C's car.
   const cPos=await dbg(C,()=>{const q=window.__debug.game.drive.pose();return {x:q.x,y:q.y};});
