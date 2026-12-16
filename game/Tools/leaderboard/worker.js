@@ -99,6 +99,17 @@ async function hash(text){return hex(await crypto.subtle.digest('SHA-256',new Te
 const TOP=`SELECT s.name,s.device,s.ms,g.id AS ghost FROM scores s
   LEFT JOIN ghosts g ON g.id=s.ghost AND g.ms=s.ms AND g.verdict='ok' ORDER BY s.ms,s.id LIMIT ?`;
 const rows=top=>top.results.map(({ghost,...r})=>ghost?{...r,ghost}:r);
+// A database without ghosts.sql (no ghosts table or scores.ghost column) gets
+// the board as before: the first failure switches this Worker to the old
+// statements, so the scores API never goes down over the migration's order.
+const TOP_OLD='SELECT name,device,ms FROM scores ORDER BY ms,id LIMIT ?';
+let legacy=false;
+const missing=e=>/no such (table|column)|has no column/i.test(e?.message??'');
+async function batch(db,make){
+  try{return await db.batch(make());}
+  catch(e){if(legacy||!missing(e))throw e;legacy=true;console.error('scores: ghosts not migrated, serving the board without them');return db.batch(make());}
+}
+const topSql=()=>legacy?TOP_OLD:TOP;
 const RANK='SELECT COUNT(*) AS n FROM (SELECT 1 FROM scores WHERE ms<? LIMIT ?)';
 const rankFrom=row=>row&&row.n<LIMITS.rankScan?row.n+1:null;
 
@@ -157,8 +168,8 @@ async function api(request,env,ctx,url){
   async function cachedTop(){
     const hit=await cache?.match(topKey);
     if(hit)return hit.json();
-    const [top,budget]=await db.batch([
-      db.prepare(TOP).bind(LIMITS.top),
+    const [top,budget]=await batch(db,()=>[
+      db.prepare(topSql()).bind(LIMITS.top),
       db.prepare('SELECT writes FROM budget WHERE day=?').bind(day)]);
     const data={top:rows(top),open:(budget.results[0]?.writes??0)<LIMITS.dailyWrites};
     if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));
@@ -199,19 +210,24 @@ async function api(request,env,ctx,url){
   if(seen&&(seen.day_count>=LIMITS.perDay||seen.minute===minute&&seen.minute_count>=LIMITS.perMinute))return busy(429);
 
   const posts=Math.floor(writes/LIMITS.writeCost)+1;
-  const steps=[
+  const steps=()=>[
     db.prepare(`INSERT INTO limits(client,day,minute,minute_count,day_count) VALUES(?,?,?,1,1)
       ON CONFLICT(client,day) DO UPDATE SET minute_count=CASE WHEN minute=excluded.minute THEN minute_count+1 ELSE 1 END,minute=excluded.minute,day_count=day_count+1`).bind(client,day,minute),
     db.prepare('INSERT INTO budget(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+excluded.writes').bind(day,LIMITS.writeCost),
+    // A faster time without a ghost keeps the row's ghost id (the top list shows
+    // it only while its time matches, so it simply stops showing).
+    legacy?db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created
+      WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now):
     db.prepare(`INSERT INTO scores(name,name_key,device,ms,sectors,build,created,ghost) VALUES(?,?,?,?,?,?,?,?)
-      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created,ghost=excluded.ghost
+      ON CONFLICT(name_key,device) DO UPDATE SET name=excluded.name,ms=excluded.ms,sectors=excluded.sectors,build=excluded.build,created=excluded.created,ghost=COALESCE(excluded.ghost,scores.ghost)
       WHERE excluded.ms<scores.ms`).bind(r.name,r.key,r.device,r.ms,JSON.stringify(r.sectors),r.build,now,r.ghost),
+    ...(posts%LIMITS.pruneEvery===0?[db.prepare(PRUNE).bind(LIMITS.maxRows)]:[]),
   ];
-  if(posts%LIMITS.pruneEvery===0)steps.push(db.prepare(PRUNE).bind(LIMITS.maxRows));
-  const results=await db.batch([...steps,
+  const results=await batch(db,()=>[...steps(),
     db.prepare('SELECT ms FROM scores WHERE name_key=? AND device=?').bind(r.key,r.device),
     db.prepare(RANK.replace('ms<?','ms<(SELECT ms FROM scores WHERE name_key=? AND device=?)')).bind(r.key,r.device,LIMITS.rankScan),
-    db.prepare(TOP).bind(LIMITS.top)]);
+    db.prepare(topSql()).bind(LIMITS.top)]);
   const [best,rank,top]=results.slice(-3);
   const data={top:rows(top),open:writes+LIMITS.writeCost<LIMITS.dailyWrites};
   if(cache)later(cache.put(topKey,json(data,200,'public, max-age='+LIMITS.cacheSeconds)));

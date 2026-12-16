@@ -240,13 +240,14 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   assert.equal(checkRun({name:'Al',ms,sectors:split(ms),device:'pad',ghost:'x'}).value.ghost,null);
   assert.equal(checkRun({name:'Al',ms,sectors:split(ms),device:'pad',ghost:first}).value.ghost,first);
   assert.equal(checkRun({name:'Al',ms,sectors:split(ms),device:'pad'}).value.ghost,null);
-  // A slower run keeps the best's ghost; a faster one replaces it (or clears it).
+  // A slower run keeps the best's ghost; a faster one replaces it. A faster one
+  // without a ghost keeps the stored id, which stops showing (its time no longer matches).
   await score('Early',ms+5000,newGhostId());
   assert.equal((await top()).find(x=>x.name==='Early').ghost,early);
   now+=60000;
   r=await score('Early',ms-1000);
   assert.equal(r.data.top.find(x=>x.name==='Early').ghost,undefined);
-  assert.equal(DB.sql.prepare("SELECT ghost FROM scores WHERE name='Early'").get().ghost,null);
+  assert.equal(DB.sql.prepare("SELECT ghost FROM scores WHERE name='Early'").get().ghost,early,'the stored id is kept');
   r=await score('Named',ms,first);
   assert.equal(r.data.top.find(x=>x.name==='Named').ghost,first);
 
@@ -300,5 +301,43 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   assert.equal(count(),GHOST.maxRows+1,'3,000 and the named one');
   assert.equal(count(`SELECT COUNT(*) n FROM ghosts WHERE id='${oldest}'`),1,'the named one stays');
   assert.equal(count(`SELECT COUNT(*) n FROM ghosts WHERE id='bulk${String(GHOST.maxRows+198).padStart(18,'0')}'`),0,'the oldest went');
+}
+// A database that never ran ghosts.sql: the board works as before.
+{
+  const DB=fakeD1();
+  DB.sql.exec('DROP TABLE ghosts');DB.sql.exec('ALTER TABLE scores DROP COLUMN ghost');
+  const origin='https://athensracing.com',env={DB,NOW:()=>Date.UTC(2026,11,16,10)};
+  const post=await worker.fetch(new Request(origin+'/play/api/scores',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.9','sec-fetch-site':'same-origin'},
+    body:JSON.stringify({name:'Legacy',ms:330000,sectors:[110000,110000,110000],device:'keyboard',ghost:newGhostId()})}),env,{});
+  assert.equal(post.status,200,'posting works without the migration');
+  const got=await worker.fetch(new Request(origin+'/play/api/scores'),env,{});
+  assert.equal(got.status,200);
+  assert.deepEqual((await got.json()).top.map(r=>r.name),['Legacy'],'the board without ghosts');
+}
+// A real hitch: one drawn frame of 0.9 s at 30 m/s, which the recorder marks
+// CUT, is a legitimate run.
+{
+  const d={...road,s:COURSE.start,offset:2,clock:0,speed:0,lateral:0,wallPenalty:0,recoverPenalty:0,penaltyDue:0};
+  const tape=new Tape();
+  tape.begin(d,{course:'',start:COURSE.start,finishAt:COURSE.finish});
+  let t=0,hitched=false,prevS=d.s,prevClock=0;
+  for(;;){
+    let dt=1/60;
+    if(!hitched&&t>100){dt=.9;hitched=true;}
+    t+=dt;d.speed=Math.min(30,d.speed+6*dt);d.s+=d.speed*dt;d.clock+=dt;
+    if(d.s>=COURSE.finish){
+      const official=prevClock+(d.clock-prevClock)*(COURSE.finish-prevS)/(d.s-prevS);
+      const run=await decodeTape(await encodeTape(tape.end(d,pose(d),{ms:Math.round(official*1000),practice:false})));
+      assert.ok([...run.ch[CH.flags]].some(f=>f&CUT),'the hitch is marked');
+      assert.deepEqual(plausible(run,{floorMs:LIMITS.floorMs}),{verdict:'ok',reasons:[]},'a hitch is not a teleport');
+      // Placed far off the road: off-road.
+      const off={...run,ch:run.ch.map(a=>a.slice())};off.ch[CH.offset][100]=1e6;
+      assert.ok(plausible(off,{floorMs:LIMITS.floorMs}).reasons.includes('off-road'));
+      const high={...run,ch:run.ch.map(a=>a.slice())};high.ch[CH.z][100]=500000;
+      assert.ok(plausible(high,{floorMs:LIMITS.floorMs}).reasons.includes('off-road'));
+      break;
+    }
+    tape.frame(d,pose(d),0,.8);prevS=d.s;prevClock=d.clock;
+  }
 }
 console.log('ghost-store: PASS');

@@ -273,9 +273,12 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
   const ghost=run=>ghostSamples(run,drive);
   // The leaderboard post names this run's ghost and uploads it alongside; the
   // post never waits for it. Only the run just finished, at exactly that time.
+  // Do Not Track or Global Privacy Control: no upload with the score, and the
+  // score names no ghost. (A Share the player presses is their own choice.)
+  const optedOut=()=>{try{return navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true;}catch{return false;}};
   function ghostFor(ms){
     const run=tapes.last;
-    if(!run||run.meta.practice||run.meta.ms!==ms)return null;
+    if(!run||run.meta.practice||run.meta.ms!==ms||optedOut())return null;
     if(!run.ghostId){
       run.ghostId=newGhostId();
       run.uploaded=(run.encoding??Promise.resolve(run.bytes)).then(bytes=>uploadGhost(bytes,run.ghostId));

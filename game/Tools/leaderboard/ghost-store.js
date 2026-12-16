@@ -66,7 +66,14 @@ export const CHECK={
   // car's speed. One sample may gain no more than that, plus 1 m. A recover
   // or tow (CUT) only ever moves the car back; 5 m more covers the car's own
   // motion in the frame of the jump.
+  // A hitch the recorder marks CUT (one drawn frame moving the car more than
+  // max(8, 0.5|v|+4) m, replay-tape.js) puts the whole frame's travel on one
+  // sample and repeats it on the samples the frame spanned: the step may cover
+  // that many samples' worth of travel.
   stepFactor:2,stepSlack:1,cutSlack:5,
+  // Where the car can be: off the road's centreline (verges, the coast, the
+  // water) and above or below the road's height (a fall into the sea).
+  offsetM:80,heightM:80,
   // Over the whole run the forward station gain (outside jumps) stays within
   // 1.2 x the distance the car's velocity covers, plus 100 m: cutting the
   // inside of bends gains a few per cent, never a fifth.
@@ -104,6 +111,9 @@ export function plausible(tape,{floorMs=0,course=COURSE,check=CHECK}={}){
   const lastV=Math.abs(V[n-1])/100;
   if(!(s(n-1)>=finish-R.finishM-lastV*R.finishLagS))reasons.add('distance');
 
+  // On or near the road: lateral offset and height relative to it.
+  const O=tape.ch[CH.offset],Z=tape.ch[CH.z];
+  for(let i=0;i<n;i++)if(Math.abs(O[i])/100>R.offsetM||Math.abs(Z[i])/1000>R.heightM){reasons.add('off-road');break;}
   // Per sample: speed, station steps, the clock.
   const jump=new Uint8Array(n);
   let forward=0,travelled=0,reverse=0,gate=-1;
@@ -111,14 +121,21 @@ export function plausible(tape,{floorMs=0,course=COURSE,check=CHECK}={}){
   if(C[0]<-R.clockSlackMs)reasons.add('time');
   for(let i=1;i<n;i++){
     if(Math.abs(V[i])/100>R.topSpeed)reasons.add('speed');
-    const cut=F[i]&CUT,step=s(i)-s(i-1),bound=R.stepFactor*Math.max(mag(i),mag(i-1))*dt+R.stepSlack;
+    const cut=F[i]&CUT,step=s(i)-s(i-1);
+    // On a forward jump, the samples after it that repeat its station are the
+    // time the hitch took.
+    let span=1;
+    if(cut&&step>0)while(i+span<n&&Math.abs(S[i+span]-S[i+span-1])<=1&&span<200)span++;
+    const bound=R.stepFactor*Math.max(mag(i),mag(i-1),cut?mag(Math.min(n-1,i+span)):0)*dt*span+R.stepSlack;
     if(step>bound+(cut?R.cutSlack:0))reasons.add('teleport');
     if(cut||step<-bound)jump[i]=1;
     else{
       if(step>0)forward+=step;else reverse-=step;
       travelled+=(mag(i)+mag(i-1))/2*dt;
     }
-    if(C[i]<C[i-1]-R.clockSlackMs||C[i]<i*dt*1000-R.clockSlackMs)reasons.add('time');
+    // The tape's last sample is the line itself, taken up to one interval
+    // before its place on the 20 Hz grid (replay-tape.js end()).
+    if(C[i]<C[i-1]-R.clockSlackMs||C[i]<(i===n-1?i-1:i)*dt*1000-R.clockSlackMs)reasons.add('time');
     if(gate<0&&s(i-1)<finish&&s(i)>=finish)gate=i;
   }
   if(forward>R.rateFactor*travelled+R.rateSlack)reasons.add('speed');

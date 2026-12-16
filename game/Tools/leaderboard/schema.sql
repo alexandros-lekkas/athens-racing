@@ -4,8 +4,10 @@
 -- The leaderboard stores the chosen name and the run only. No IP address is stored: `limits`
 -- keys on a hash of the address with a salt that changes every UTC day and is
 -- deleted the day after.
--- Existing databases (made before ghosts) need Tools/leaderboard/ghosts.sql once:
+-- Existing databases (made before ghosts) need Tools/leaderboard/ghosts.sql
+-- (safe to re-run) and ghosts-column.sql (once):
 --   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts.sql
+--   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts-column.sql
 
 -- One row per name and device class: that name's best time on it.
 CREATE TABLE IF NOT EXISTS scores(

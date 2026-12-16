@@ -1,8 +1,9 @@
 -- Ghosts (Tools/leaderboard/ghost-store.js), for a database made before them.
--- Run once, before deploying the Worker that reads them:
+-- Before deploying the Worker that reads them (it falls back to the old board
+-- without them, but shows no ghosts until both files have run):
 --   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts.sql
--- Additive. A database made from the current schema.sql already has all of
--- this; there the ALTER (last) fails with "duplicate column" and changes nothing.
+--   npx wrangler d1 execute vouliagmeni-leaderboard --remote --file Tools/leaderboard/ghosts-column.sql
+-- This file only creates what is missing, so it is safe to run again.
 CREATE TABLE IF NOT EXISTS ghosts(
   id TEXT PRIMARY KEY,
   created INTEGER NOT NULL,
@@ -21,4 +22,3 @@ CREATE TABLE IF NOT EXISTS ghost_limits(
   PRIMARY KEY(client, day)
 );
 CREATE TABLE IF NOT EXISTS ghost_budget(day TEXT PRIMARY KEY, writes INTEGER NOT NULL);
-ALTER TABLE scores ADD COLUMN ghost TEXT;
