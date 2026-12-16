@@ -398,7 +398,7 @@ const SCENES={
   // Racing line diagnosis: is the setting on, the mesh drawn near the car, and
   // does the road ahead change colour with the line on versus hidden?
   async linediag(){
-   for(const v of ['lift','nodepth']){
+   for(const v of ['plain']){
     const g=await open('linediag-'+v,{width:1280,height:720,hash:'&quality=high&chase'+(v==='lift'?'&linelift=0.3':'&linedepth=0'),store:{'vouliagmeni.settings.v1':{line:'on',light:'day'},'vouliagmeni.lesson.v1':'1'}});
     await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
     await g.page.evaluate(()=>window.bot.start('pad',20));

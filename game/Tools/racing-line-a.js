@@ -75,7 +75,7 @@ export function racingLineView(scene,host){
   // Kept out of the mirrors and the reflection probe (Tools/quality.js
   // cullWorld shows it in the main pass only); its draw is switched by the
   // material, not by visible, which cullWorld owns.
-  mesh.userData.mirror=false;
+  // Not userData.mirror=false: the main pass never drew it with that flag (feel lane wrap-up).
   mesh.userData.cull=false;
   mesh.visible=false;
   scene.add(mesh);
