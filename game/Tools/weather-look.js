@@ -308,6 +308,9 @@ export function weatherLook({weather, atmosphere, rain, drive, puddleZones}) {
     // The tyres' puddles for this weather (Tools/wet-grip.js), once a change.
     if (weather?.preset !== preset) {
       preset = weather?.preset;
+      // The road shader reads all three uniforms inside its wetRoad > 0
+      // branch. Keep the clock advancing but skip dry WebGL uploads.
+      for (const uniform of Object.values(wetUniforms)) uniform.needsUpdate = !!preset?.wet;
       setPuddles(drive && puddleZones && preset?.wet ? puddleZones(drive, preset) : []);
     }
     const s = weather?.state?.strike;

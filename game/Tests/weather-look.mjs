@@ -115,7 +115,12 @@ import {rain, rainOnDemand, COUNTS} from '../Tools/rain.js';
   sky.set('overcast');
   look.update(0, null);
   assert.ok([...depth].every(d => d === 0), 'no standing water when dry');
-  console.log('PASS puddles follow the grip zones');
+  for (const name of ['clear', 'rain', 'storm', 'overcast']) {
+    sky.set(name);
+    look.update(.016, null);
+    for (const uniform of Object.values(wetUniforms)) assert.equal(uniform.needsUpdate, !!PRESETS[name].wet);
+  }
+  console.log('PASS puddles follow the grip zones and only upload in wet weather');
 }
 
 // Rain: one draw, nothing on Potato, a reduced count on Low, none in Clear.
