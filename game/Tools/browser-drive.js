@@ -303,9 +303,12 @@ export class Drive {
       const clearance = this.courseWidth ? this.courseWidth(this.s)-.94 : 6.74 + median(this.s) - .94;
       const contact = Math.abs(this.offset) >= clearance;
       if (contact) {
+        // rivals lane: a shove from another car into the barrier (race.js carShoveFresh) is not a wall hit.
+        const waived = this.carShoveFresh ? [this.contacts, this.penaltyDue, this.wallPenalty, this.wallTime] : null;
         if (!this.onEdge) this.contacts++;
         this.offset = Math.sign(this.offset)*clearance;
         this.relativeYaw = edgeContact(this,Math.sign(this.offset),this.relativeYaw,step);
+        if (waived) [this.contacts, this.penaltyDue, this.wallPenalty, this.wallTime] = waived;
       }
       this.onEdge = contact;
     }

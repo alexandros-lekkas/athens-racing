@@ -8,7 +8,7 @@
 // as practice, and this module relabels the results.
 import {Drive} from './browser-drive.js';
 import {courseDrive, racingLine, AIDriver, LEVELS} from './ai-driver.js';
-import {STEP, contactStep, contactPair, resetPair, solveField} from './car-contact.js';
+import {STEP, WAIVE, contactStep, currentStep, contactPair, resetPair, solveField} from './car-contact.js';
 import {rivalCars} from './rival-cars.js';
 import {GRID, paintHex} from './z4-paints.js';
 
@@ -116,6 +116,9 @@ export function installRace({course, drive, scene, exterior, quality, T, hud}){
       if (over) drive.finished = true;
       solveField(cars, pairs);
       drive.finished = was;
+      // A barrier episode that starts within WAIVE steps of a car's shove is the shove's, not a wall hit (contact.js, browser-drive.js).
+      const now = currentStep();
+      for (const d of cars) d.carShoveFresh = d.carShoveStep > 0 && now - d.carShoveStep <= WAIVE;
       sync();
       for (let i = 0; i < cars.length; i++) stamp(i);
     }

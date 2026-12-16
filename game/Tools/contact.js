@@ -1049,7 +1049,7 @@ export class ContactWorld{
         const f=this.frame(car.s);
         this.impact(car,'wall',Math.abs(along)*1.02,f.x,f.y,f.z+.4);
         const fy=Math.atan2(f.ty,f.tx),ux=-Math.sign(along)*f.tx,uy=-Math.sign(along)*f.ty;
-        if(Math.abs(along)>HARD){car.contacts=(car.contacts||0)+1;this.scoreEdge(car,side);}
+        if(Math.abs(along)>HARD&&!car.carShoveFresh){car.contacts=(car.contacts||0)+1;this.scoreEdge(car,side);} // rivals lane: a car's shove is not a wall hit
         this.hardHit(car,Math.abs(along),wx,wy,ux,uy,Math.cos(fy+car.relativeYaw),Math.sin(fy+car.relativeYaw),'wall',f.x,f.y,true);
         side-=2;continue;   // this side again, from there
       }
@@ -1076,6 +1076,8 @@ export class ContactWorld{
       const E=end?END_FACE:EDGES[kind];
       const fresh=!car.onEdge;
       const v0=Math.hypot(car.speed,car.lateral);
+      // rivals lane: an edge episode another car's shove started (race.js marks carShoveFresh within car-contact's WAIVE) costs no hit, fee or engine cut.
+      const waived=car.carShoveFresh?[car.contacts,car.hits,car.penaltyDue,car.wallPenalty,car.wallTime]:null;
       const dv=this.solid(car,rx,ry,nx,ny,E.e,E.mu,cy,sy,dt);
       // Out along the across-road direction (the deepest corner exactly onto the face).
       if(!end)car.offset-=side*worst;
@@ -1085,6 +1087,7 @@ export class ContactWorld{
       if(fresh&&dv>HARD)this.scoreEdge(car,side);
       this.hardHit(car,dv,wx,wy,nx,ny,cy,sy,E.name,px,py,fresh);
       this.edgeCharge(car,v0);
+      if(waived)[car.contacts,car.hits,car.penaltyDue,car.wallPenalty,car.wallTime]=waived; // rivals lane
       // The rail gives: a dent in it (and the boundary there) for a hard hit.
       if(fresh&&kind===1&&dv>3)this.railDent(k,wi,clamp(.038*dv,.08,.58),px,py,f.z,-nx,-ny);
       // A scrape mark on a wall or a rail where the body slides along it.
