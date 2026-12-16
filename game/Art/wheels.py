@@ -13,6 +13,7 @@ import bpy
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
 from roadster import TAU, Part, finish, line
+import tyres
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rubber = finish('Tire', (.012, .013, .015), 0, .64)
@@ -70,34 +71,9 @@ def tyre(size, axle, low):
         profile = [(bead+6, back), (radius-20, inside+4), (radius, inside+25),
                    (radius, outside-25), (radius-12, outside-4),
                    (radius-35, outside), (bead+18, -1), (bead+8, -4)]
+        lathe(part, rubber, profile, 36)
     else:
-        profile = [(bead+6, back), (bead+42, inside), (radius-17, inside+4),
-                   (radius-6, inside+11), (radius-1, inside+22)]
-        for k in (-.29, -.09, .09, .29):
-            d = mid + width*k
-            profile += [(radius, d-5), (radius-6, d-3), (radius-6, d+3), (radius, d+5)]
-        # Tuck the bead behind the cut flange. A straight continuation
-        # of the bulge would obscure the turned lip almost entirely.
-        profile += [(radius-1, outside-24), (radius-4, outside-15),
-                    (radius-10, outside-8), (radius-18, outside-3),
-                    (radius-31, outside-1), (radius-45, outside),
-                    (bead+27, outside-2), (bead+21, 5), (bead+18, -1), (bead+8, -4)]
-        for r, d in [(bead+31, outside-2), (radius-38, outside-.4)]:
-            lathe(part, rubber, [(r+2, d), (r, d+1.5), (r-1, d)], 72)
-        # Mould the size into the sidewall between the two raised ribs.
-        strokes = {'2':'789654123', '5':'98745632', '3':'7896321 56', '4':'7456 93',
-                   '0':'789632147', 'R':'1478965 53', '1':'852', '9':'4569874 63',
-                   '/':'159', '7':'9875 52', '8':'789632147 46'}
-        text = '%d/%d R%s' % (width, aspect, size[:2])
-        for i, char in enumerate(text):
-            for stroke in strokes.get(char, '').split():
-                pts = []
-                for k in stroke:
-                    v, u = divmod(int(k)-1, 3)
-                    a = pi/2 + .048*(i-len(text)/2) + (u-1)*.014
-                    pts.append(point(a, bead+43+5*(v-1), outside-.2))
-                part.tube(rubber, pts, .95e-3, 4)
-    lathe(part, rubber, profile, 36 if low else 80)
+        tyres.casing(sys.modules[__name__], part, bead, radius, width, mid)
     return part
 
 
@@ -175,6 +151,8 @@ def export():
     for low in (False, True):
         def emit(name, p):
             obj = p.object(name + ('Low' if low else ''), None)
+            if hasattr(p, 'mould'):
+                tyres.unwrap(obj.data, p.mould)
             obj.data.calc_loop_triangles()
             print(obj.name, len(obj.data.loop_triangles))
         emit('Hub', hub(low))
@@ -191,3 +169,4 @@ def export():
 
 if __name__ == '__main__':
     export()
+    tyres.bake()
