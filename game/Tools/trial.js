@@ -283,9 +283,12 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial.shutter>*{opacity:0!important;transition:none!important}
 /* ---- Driving HUD: a broadcast overlay and a steering-wheel dash. Plain 92% ink plates, no blur: type holds 4.5:1 over sky or trees. ---- */
 #trial-hud{position:absolute;inset:1rem}
+/* The desktop inset fixes the HUD's dimensions. Allow shadows all the way
+   to the viewport edge. The touch layout has an auto bottom and overflows. */
+html:not([data-touch]) #trial-hud{contain:layout paint style;overflow-clip-margin:1rem}
 #trial-top{position:absolute;left:50%;top:0;width:25rem;height:12.6rem;margin-left:-12.5rem;transition:transform var(--slow) var(--out),opacity var(--slow) var(--out)}
 #trial-top>svg{position:absolute;left:0;top:0;width:25rem;height:12.6rem}
-#trial-clock{position:absolute;left:0;right:0;top:1.05rem;text-align:center;font:italic 800 5.2rem/1 var(--display);letter-spacing:.01em;white-space:nowrap}
+#trial-clock{position:absolute;height:1em;left:0;right:0;top:1.05rem;text-align:center;font:italic 800 5.2rem/1 var(--display);letter-spacing:.01em;white-space:nowrap}
 #trial-clock .f{font-size:.77em;color:#edf4fc}
 #trial-gap{position:absolute;left:50%;top:8.75rem;width:10rem;margin-left:-5rem;height:3.7rem;font:italic 800 3.5rem/3.7rem var(--display);text-align:center;color:#fff;white-space:nowrap}
 #trial-gap.ahead{color:var(--ahead)}#trial-gap.behind{color:var(--behind)}
