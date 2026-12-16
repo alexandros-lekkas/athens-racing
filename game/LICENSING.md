@@ -19,13 +19,21 @@ The page embeds subsets of Inter (© The Inter Project Authors), Barlow Condense
 
 The instrument cluster uses a subset of Saira Semi Condensed (© The Saira Project Authors). The subset is named “Cluster Semi Condensed” because “Saira” is a Reserved Font Name. See `Tools/fonts/ClusterSemiCondensed-*.woff2` and [the Saira licence](Tools/fonts/SairaSemiCondensed-OFL.txt).
 
+### Interface face
+
+Chakra Petch, the interface's face (the tile menus), fetched on 16 December 2026 from google/fonts at commit `99c71a0`, SIL Open Font Licence 1.1. Its licence declares no Reserved Font Name, so the subset keeps its name. The subset covers Basic Latin, Latin-1 and the game's symbols, has its hinting dropped, and is stored as WOFF2; the page registers it as “Tile Chakra” through the FontFace API (`Tools/fonts/tile-faces.js`).
+
+| Face | Copyright | Source | Weights | Files |
+| --- | --- | --- | --- | --- |
+| Chakra Petch | © 2018 The Chakra Petch Project Authors | [ofl/chakrapetch](https://github.com/google/fonts/tree/99c71a05dd6b9e1224bd42d3ecef52ad91f72f65/ofl/chakrapetch) Medium, SemiBold, Bold | 500, 600, 700 | `Tools/fonts/TileChakra-*.woff2`, [licence](Tools/fonts/ChakraPetch-OFL.txt) |
+
 ## Browser credits
 
 Open **Credits** from the title menu in [Tools/trial.js](Tools/trial.js). Settings has no Credits button. The five current rows cover the following sources.
 
 - Map data © OpenStreetMap contributors, Open Database Licence (ODbL) 1.0, https://www.openstreetmap.org/copyright.
 - Elevation: EU-DEM v1.1. "Produced using Copernicus data and information funded by the European Union: EU-DEM layers."
-- Type: Inter (© The Inter Project Authors) and Barlow Condensed (© The Barlow Project Authors), SIL Open Font Licence 1.1.
+- Type: Chakra Petch (© The Chakra Petch Project Authors), Inter (© The Inter Project Authors) and Barlow Condensed (© The Barlow Project Authors), SIL Open Font Licence 1.1.
 - Engine: Three.js (© three.js authors, MIT) and the meshoptimizer decoder (© Arseny Kapoulkine, MIT), both bundled into the page.
 - The car and coast are modelled for this game. The car approximates a BMW Z4 M40i and uses no manufacturer assets.
 

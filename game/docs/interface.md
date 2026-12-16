@@ -1,0 +1,104 @@
+# Interface language: tiles with cockpit
+
+The menus are solid tiles (the owner chose "tiles with cockpit", 16 December 2026, in red): near-black
+tiles with a thin light border and a small radius, Chakra Petch in uppercase with wide tracking, the
+Cluster instrument face for numerals, an icon on every tile, and the game's red as the one accent. One
+focused item per screen fills red. Nothing moves on hover, focus or press: state changes are fades of
+about 140 ms, instant under reduced motion.
+
+Code:
+- `Tools/interface.js`: tokens, components, and the restyle of the classes in `Tools/trial.js`
+  (title, pause, practice, confirm and the low-FPS offer, prompts, key caps).
+- `Tools/settings-groups.js`: the Settings structure (groups as tab tiles, one row anatomy, controls).
+- `Tools/tiles-screens.js`: results, leaderboard, runs, credits, controls, multiplayer room.
+- `Tools/tiles-hud.js`: the in-race HUD chips.
+- `Tools/ui-icons.js`: the icon set (`UI_ICONS`, `uiIcon()`); trial.js's `icon()` uses it first.
+- `Tools/ui-sound.js`: synthesised interface sounds on the game's UI bus (move, select, back, toggle, tab).
+- `Tools/fonts/tile-faces.js`: registers "Tile Chakra".
+Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT_LITE=1` for a short set).
+
+## Tokens (on `html`)
+
+| Token | Use |
+|---|---|
+| `--t-red`, `--t-red-hi`, `--t-red-fill`, `--t-red-lo`, `--t-red-glow` | the accent: on dark (5.2:1), lighter step, focused fill gradient (white text 4.5 to 5.8:1), glow |
+| `--t-ui`, `--t-num`, `--t-numw` | interface face, numerals face and weight |
+| `--t-disp`, `--t-dsz`, `--t-case`, `--t-dls` | display (course name, screen titles) |
+| `--t-tf`, `--t-tsz`, `--t-tls`, `--t-uls`, `--t-kcase` | tile labels, tracking, prompt case |
+| `--t-tile`, `--t-tb`, `--t-tfg`, `--t-r` | tile fill, border, text, radius |
+| `--t-icon`, `--t-on`, `--t-onfg`, `--t-onicon`, `--t-onb`, `--t-onsh` | icon colour; focused fill, text, icon, border, glow |
+| `--t-panel`, `--t-panel-filter`, `--t-panel-flat`, `.t-panel` | panels over the scene: a light tint on a real backdrop blur (no full-screen darkening); Potato and Low get the flat tint and no blur. Limit blur to the panels. |
+| `--t-line` | list hairlines |
+| `--t-kbg`, `--t-kfg`, `--t-kb`, `--t-kr` | key caps and pad buttons |
+| `--t-segbg`, `--t-segfg`, `--t-sr`, `--t-swr`, `--t-knob` | segmented control, switch, slider |
+| `--t-hud`, `--t-hr` | HUD chips |
+| `--t-scrim`, `--t-scrim2`, `--t-scrim3` | screen grading: title, panel screens (a light vignette only), left column |
+| `--t-s1` … `--t-s6` | the spacing scale (.4, .8, 1.2, 1.6, 2.4, 4.8 rem): every padding, gap and margin uses one of these; 4.8 rem is the screen margin |
+| `--t-d`, `--t-ease` | the fade (0 under reduced motion) |
+| `--t-good`, `--t-bad` | the only semantic colours: faster or better, slower or worse (sector splits, gaps), muted |
+| `--t-author`, `--t-gold`, `--t-silver`, `--t-bronze` | medal metals, on the medal disc only; the medal's name stays white |
+
+## Components
+
+- **Tile**: `.tower .item` (and `.tile`). Icon `.ico` top left, label `.lab`, optional secondary line
+  `.sub` (`word(id, icon, label, cls, sub)` in trial.js).
+- **Primary tile**: `.item.big` (Start, Resume, Retry): larger, same treatment otherwise.
+- **Row of tiles** (title) and **column of tiles** (pause, practice, confirm): DOM order is the focus order.
+- **Focused item**: `:focus` fills with `--t-on`, white text and icon, red border and glow. One per screen.
+- **Plate**: `.act` (Back, actions): a tile in a row.
+- **Settings**: tab tiles (`.tabs button`) beside one panel (`.glass`) of rows: label left, control right;
+  segmented control, stepper, slider, switch in the accent; the focused row's label in red.
+- **Key cap** `.cap` and **pad button** `.key`: bordered dark keys with red text.
+- **Prompt bar** `#trial-prompts`: small tracked uppercase at the bottom left.
+
+## Rules
+
+- No `transform` on hover, focus or press, anywhere.
+- No blur in the HUD; Potato and Low never blur.
+- UI modules never call `requestAnimationFrame`: the game owns the frame loop, and `Tests/flow.mjs`
+  drives it by hand through a stubbed `requestAnimationFrame`. Use transitions, a style read or `setTimeout`.
+
+## Icons
+
+One bespoke family in `Tools/ui-icons.js`, drawn for this game. A new icon follows these rules or does not ship.
+
+- **Grid**: 24 x 24, live area 2..22. A circle is at most r 9 (an 18 square reads as heavy as an 18 circle
+  only once it loses its corners, so squares take chamfers). Centre optically: a shape heavy at the bottom sits
+  half a unit high.
+- **Solids first**: an icon is one or two solid silhouettes. Detail is cut out of a solid (`cut()`, evenodd),
+  never drawn on top in the same colour (it would vanish). Each solid is a skeleton traced with a 1 unit
+  round-joined stroke, so edges sit 0.5 outside the coordinates and cut-outs shrink 0.5 a side.
+- **Gaps and counters**: a cut-out, or the gap between two solids, is at least 1.5 units once traced (1.25 px
+  at 20 px). Anything thinner fills in at 16 px: leave it out.
+- **Corners**: square corners are cut at 45 degrees, as Chakra Petch cuts its letters (`box(x, y, w, h, c)`:
+  2 on large shapes, 1-1.5 on small). Round things from the car stay true circles: tyres, wheels, dials, lenses.
+- **One line weight**: 2 units, butt caps, mitred joins, for marks that can only be lines (sound waves, tracks,
+  dial ticks, the racing line, rings). Check and close are 3. Gamepad face glyphs are the one exception (1.25).
+- **Motorsport first**: when a concept allows, draw the thing from the car or the circuit: the chequered flag,
+  the podium, the stopwatch, the flat-bottomed wheel, the gear gate, the dash warning lamps (DSC car with skid
+  marks, brake and handbrake lamps in brackets), the tyre, the sector bar, the tyre wall, the cone.
+- **Restraint**: fewest parts that carry the meaning; no decoration; nothing that vanishes at 20 px. Read
+  every new icon at 16 and 20 px on the dark tile and on the red focus fill (white) before it ships.
+- **Colour**: `currentColor` only. No opacity except the faded parts of the sector bars.
+- **Naming**: tiles and actions by what they do (`start`, `restart`, `ghost`); setting rows `set-<setting id>`
+  (picked up by `ROW_ICON`); option chips `opt-<setting id>-<value>` (`OPT_ICON`); camera modes `cam-<mode>`.
+  A second name for the same drawing goes in `SAME`, not a copy. trial.js's `icon()` reads this set first, so
+  a name drawn here replaces trial.js's own table.
+- **Check**: `node Tests/icon-sheet.mjs <out-dir> --resvg <dir>` writes the contact sheet (every icon at
+  16, 20, 24 and 40 px on #121317 and on #e5261c, 1x and @2x); its last page lists names trial.js still
+  draws itself.
+
+## Screens from other lanes
+
+Screens built from `.screen`, `.tower .item`, `.act`, `.headbar`, `.cap`, `.key` and `#trial-prompts`
+inherit the look. Hand-written slabs need replacing with the components above: `clip-path` parallelograms,
+`skew`, italic condensed labels (`var(--display)` at 800-900 italic), `background:var(--accent)` focus
+fills, and transforms on focus.
+
+## Cleanliness (owner: "cleaner, but the styling is there")
+
+The look is frozen. Every screen is measured with `Tests/ui-metrics.mjs` (`measure(page, root)`): visible drawn
+elements, distinct font sizes, spacing values, border styles, control heights, left edges, and the share of
+controls aligned to another control's edge. Fewer is better; spacing comes only from `--t-s1`…`--t-s6`; one
+component per job (one stepper, one option row, one focus, one key cap); one left edge for heading, content and
+footer; nothing wraps or is cut off.

@@ -10,6 +10,8 @@
 //
 // pose needs {s, speed} (course metres, m/s). Every env field is optional.
 
+import {uiSound, names as tiles} from './ui-sound.js';
+
 const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 const ease = (x, a, b) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
 const approach = (x, y, dt, tau) => x + (y - x) * -Math.expm1(-dt / tau);
@@ -541,9 +543,15 @@ export function ambience(getContext, {seed = 20261212, solo = null, output = nul
     st.first = false;
   }
 
+  // ui-sound.js hook: its sounds replace the tones above for move and select.
+  let menu = null;
+
   return {
     update,
     ui(name) {
+      // ---- ui-sound.js hook: tile menu sounds (move, select, back, toggle,
+      // tab) on the same UI bus, so Volume and Sound apply. ----
+      if (tiles.has(name)) { if (on('ui') && context()) (menu ||= uiSound(c, g.ui)).play(name); return; }
       if (!sounds[name] || !on('ui') || !context()) return;
       sounds[name](c.currentTime + .01);
     },
