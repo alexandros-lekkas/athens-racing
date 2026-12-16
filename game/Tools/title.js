@@ -53,13 +53,20 @@ export function titleScene(shell){
  });
  for(const material of paint)skyStrip(material,light);
 
+ // The desktop row reserves space under the car. The phone grid sits beside it.
+ const touch=document.documentElement.hasAttribute('data-touch');
  const up=new Vector3(0,1,0),point=new Vector3();
  return function presentTitle(camera,car,active,look,daylight,view){
   if(!active){light.value.setScalar(0);return;}
   light.value.fromArray(sky[daylight]??sky.golden);
-  if(look.free||camera.aspect<1.48||camera.aspect>2)return;
+  if(look.free)return;
   const {clip,zoom}=look.angles;
   if(Math.abs(zoom-1)>.001)return;
+
+  // Tilt the lens after pointer-follow so the bumper clears Start in both
+  // front and side views. trial.frame restores the orbit on the next draw.
+  if(view==='menu'&&!touch)camera.rotateX(-.064);
+  if(camera.aspect<1.48||camera.aspect>2)return;
 
   // Aim after obstruction avoidance. A cut from the wide table can leave
   // the eye closer to the car until the collision spring eases back out.
