@@ -28,7 +28,11 @@ If the host leaves or its tab closes, the first connected driver after it in the
 
 After finishing or choosing Retire, Watch race follows the drivers still racing. Switch with ← → (pad LB RB, touch arrows). The final order with gaps appears when everyone is done. Press 1 to 4 (pad d-pad while watching) for a quick reaction, and N (pad B) for the horn.
 
-The host randomly assigns each driver a distinct Z4 paint. The colour appears beside the driver in the room and on the nearest-rival gap. Leaving restores the original black paint.
+Each driver races the Z4 they set up in the Garage: the join message and the roster carry its paint, finish, wheels, calipers, tint, plate and livery as part ids. The host also assigns each driver a distinct paint. A driver whose paint an earlier driver already has, or whose browser sends no look, drives that host paint instead, so every car in a room is a different colour and every client shows the same cars. The colour appears beside the driver in the room and on the nearest-rival gap.
+
+## Garage
+
+Garage on the title screen shows the driver's own Z4 on the grid, turning on a turntable (drag, the right stick or a swipe). Paint, finish, livery, wheels, calipers, windscreen tint and a Greek-style plate apply to the real car at once without new shaders ([Tools/car-look.js](Tools/car-look.js)). The driver card shows the leaderboard name, best time, medals, distance, runs and clean runs; goals (Y or G) unlock further parts. The profile is one versioned local entry, `athens.profile.v1` ([Tools/profile.js](Tools/profile.js)). Other modes can report results through `trial.onRun` or `profile.record`.
 
 Up to eight browsers run their own cars and clocks. The host distributes positions up to 20 times per second over unordered WebRTC data channels. A reliable channel carries the roster, countdown, reactions and self-reported results. The nearest rival's gap is measured along the road. A peer cannot post scores on your behalf through the room protocol. The host flags, but keeps, a result faster than the Z4 can cover the course, one that skipped part of the course, or one shorter than the time the host saw the car moving.
 
