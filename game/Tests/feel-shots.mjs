@@ -324,7 +324,8 @@ const SCENES={
     console.log('ffmpeg',ffmpeg);
     const feature=async(name,options,run,length=17)=>{
       const g=await open('sc-'+name,{width:1280,height:720,hash:'&quality=high',video:raw,...options,store:{'vouliagmeni.lesson.v1':'1',...options.store}});
-      const begin=(Date.now()-g.opened)/1000;
+      let begin=(Date.now()-g.opened)/1000;
+      g.mark=()=>{begin=(Date.now()-g.opened)/1000;};
       const shoot=async(n,d=300)=>{await g.page.waitForTimeout(d);await g.page.screenshot({path:`${dir}/${name}-${n}.jpg`,quality:86});console.log('showcase',name,n);};
       try{await run(g,shoot);}catch(e){errors.push('showcase '+name+': '+e.message.split('\n')[0]);}
       const video=g.page.video();await g.context.close();
@@ -332,6 +333,22 @@ const SCENES={
       if(ffmpeg)try{execFileSync(ffmpeg,['-y','-ss',String(Math.max(0,begin)),'-i',src,'-t',String(length),'-c:v','libvpx','-b:v','2500k','-an',dst],{stdio:'ignore'});}catch(e){errors.push('trim '+name+': '+e.message.split('\n')[0]);renameSync(src,dst);}
       else renameSync(src,dst);
     };
+    // The racing line (owner's priority): chase view, actually driving, day and night:
+    // a straight at 30 m/s, the braking zone before the tight bend, through the bend.
+    for(const light of ['day','night'])await feature(light==='day'?'racing-line':'racing-line-night',{store:{'vouliagmeni.settings.v1':{line:'on',light}},hash:'&quality=high&chase'},async(g,shoot)=>{
+      await g.page.click('#trial-start');await g.until(()=>document.body.dataset.trial==='running');
+      await g.page.evaluate(()=>window.bot.start('pad',26));
+      const at=m=>g.until(m=>__debug.drive.s-241>=m,m,120000);
+      await at(860);g.mark();
+      await g.page.evaluate(()=>{window.bot.speed=31;});
+      await at(1000);const st=await g.state();console.log('line',light,JSON.stringify(st));
+      if(st.trial!=='running')errors.push('racing line: not running at 1000 m');
+      await shoot(light==='day'?1:'night-1',0);
+      await at(1110);await shoot(light==='day'?2:'night-2',0);
+      await g.page.evaluate(()=>{window.bot.speed=17;});
+      await at(1200);await shoot(light==='day'?3:'night-3',0);
+      await g.page.waitForTimeout(4000);await g.page.evaluate(()=>window.bot.stop());
+    },16);
     // The first-run lesson, from the grid: gas, steer.
     await feature('lesson',{hash:'&quality=high&lesson',store:{'vouliagmeni.lesson.v1':''}},async(g,shoot)=>{
       await g.page.evaluate(()=>localStorage.removeItem('vouliagmeni.lesson.v1'));
