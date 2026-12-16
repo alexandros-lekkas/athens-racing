@@ -2,7 +2,7 @@
 // stretch of road driven in real time by the pad-stub autopilot, the results
 // with Replay, then the replay with real keys (cameras, slow motion, scrub,
 // pause). 1280x720, High graphics. The clip comes from the page's screencast,
-// encoded with Playwright's own ffmpeg (VP8 .webm, 25 fps), as in
+// encoded with Playwright's own ffmpeg (VP9 .webm, 25 fps: its only video encoder), as in
 // Tests/modes-showcase.mjs on the modes lane.
 // Usage (from game/, Windows with a GPU): node Tests/replay-showcase.mjs OUT [page]
 import {chromium} from 'playwright';
@@ -32,7 +32,7 @@ async function clip(name,seconds,act){
   log('clip',name,frames.length,'frames');
   if(!ffmpeg||frames.length<2)return;
   const fps=25,t1=frames[0].t,n=Math.min(Math.round((frames.at(-1).t-t1)*fps),seconds*fps);
-  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r',String(fps),'-i','pipe:0','-y','-an','-c:v','vp8','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',`${out}/${name}.webm`]);
+  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r',String(fps),'-i','pipe:0','-y','-an','-c:v','libvpx-vp9','-b:v','2M','-deadline','realtime','-cpu-used','8','-row-mt','1',`${out}/${name}.webm`]);
   ff.stderr.on('data',d=>process.stderr.write(d));ff.stdin.on('error',e=>console.log('ffmpeg pipe',e.message));
   let k=0;
   for(let i=0;i<n;i++){

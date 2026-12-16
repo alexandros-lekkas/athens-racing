@@ -168,7 +168,7 @@ async function showcase(out,id){
     if(ffmpeg&&frames.length>1){
       const {spawn}=await import('node:child_process');
       const fps=25,t1=frames[0].t,n=Math.min(Math.round((frames.at(-1).t-t1)*fps),15*fps);
-      const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r',String(fps),'-i','pipe:0','-y','-an','-c:v','vp8','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',`${out}/ghost.webm`]);
+      const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r',String(fps),'-i','pipe:0','-y','-an','-c:v','libvpx-vp9','-b:v','2M','-deadline','realtime','-cpu-used','8','-row-mt','1',`${out}/ghost.webm`]);
       ff.stderr.on('data',d=>process.stderr.write(d));ff.stdin.on('error',e=>console.log('ffmpeg pipe',e.message));
       let k=0;
       for(let i=0;i<n;i++){const t=t1+i/fps;while(k+1<frames.length&&frames[k+1].t<=t)k++;if(!ff.stdin.write(frames[k].data))await new Promise(r=>ff.stdin.once('drain',r));}
