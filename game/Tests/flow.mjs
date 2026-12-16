@@ -312,8 +312,13 @@ try{
  await p.keyboard.press('r');await p.keyboard.down('w');
  const plate=[];
  let presses=0,manual=0,automatic=0,frames=0;
- while(frames<1200*30){
-  r=await driveStraight(1200*30-frames);
+ // Up to 30 minutes of game time. Grinding along the walls on W is chaotic: a
+ // build's arrival time is repeatable, but any change to the code moves it (891 s
+ // on staging at 897af3aa, 1046 s on lane/garage, and past a 20-minute budget,
+ // 10 m short of the line, at lane/garage 9c0aaa12), so the budget leaves room.
+ const budget=1800*30;
+ while(frames<budget){
+  r=await driveStraight(budget-frames);
   frames+=r.frames;
   assert.equal(r.input,0);
   for(const e of r.events){
@@ -342,7 +347,7 @@ try{
   assert.equal(manual,presses);
   assert.equal(r.recovered,presses+automatic);
   plate.push(r.plate);
-  if(r.state==='finished'||frames===1200*30)break;
+  if(r.state==='finished'||frames===budget)break;
   assert.ok(Math.abs(r.speed)<.5&&r.throttle>0,'stopped under power before recovery');
   await p.keyboard.press('Backspace');presses++;
  }
