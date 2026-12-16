@@ -41,11 +41,11 @@ try{
  await click('#trial-online');
  assert.equal(await view(),'trial-rooms','the room opens');
  await key('Escape');assert.equal(await view(),'trial-menu');
- // Settings › Controls › Buttons: feel's screen, stacked through addScreen.
+ // Settings › Buttons: feel's screen, stacked through addScreen.
  await click('#trial-open');
  assert.equal(await view(),'trial-settings');
- await click('#trial-settings [data-page=controls]');
- assert.ok(await shown('#trial-controls')&&await shown('#trial-lesson'),'Buttons and Lesson on the Controls page');
+ // Settings is one screen of groups (Tools/settings-groups.js): Buttons and Lesson sit in the Controls panel.
+ assert.ok(await shown('#trial-controls')&&await shown('#trial-lesson'),'Buttons and Lesson in Settings');
  await click('#trial-controls');
  assert.equal(await view(),'trial-cb','the Controls screen opens');
  assert.ok(await p.evaluate(()=>document.querySelectorAll('#trial-cb .cb-row').length>0),'with its rows');

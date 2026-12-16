@@ -1,15 +1,24 @@
 import {frameWindow,lowerGraphics} from './slow-frames.js';
+import {interfaceCss,glide} from './interface.js';
+import {tilesScreensCss} from './tiles-screens.js';
+import {tilesHudCss,installTach} from './tiles-hud.js';
+import {tilesTitleCss} from './tiles-title.js';
+import {tilesPauseCss,offerDial,pausePress} from './tiles-pause.js';
+import {tilesLanesCss} from './tiles-lanes.js';
+import {UI_ICONS} from './ui-icons.js';
 import {connectedPad,controllerReader,padLabels,buttonName} from './gamepad.js';
 import {bindings,keysFor,padButton} from './bindings.js';
 import {titlePose,finishPose} from './title.js';
 import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,REVERSE as REVERSE_RUN,RUNS,STAGES,runById,dailyRun} from './modes.js';
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
+import {panelHtml as setupPanelHtml,optIcons} from './race-setup.js';
 import {recordResult,currentStreak} from './results.js';
 import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
-import {SETTINGS,PAGES,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
+import {SETTINGS,TIERS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
+import {controlHtml,settingsCss,gridHtml,arrangeGrid,panelStep,settingHint} from './settings-groups.js';
 import {createLesson} from './lesson.js';
 
 const MINUS='−';
@@ -1155,11 +1164,10 @@ ICONS.share=`<path d="M12 1.200 18.200 7.400h-4.300v7.800h-3.800V7.400H5.800z"/>
 export function addIcon(name,svg){ICONS[name]=svg;}
 const CHOICES={stability:{1:'steady',0.5:'slip',0:'free'},light:{sunrise:'sunrise',day:'sun',golden:'lowsun',dusk:'sunset',night:'moon'},
   weather:{clear:'clear',overcast:'cloud',rain:'rain',storm:'storm'}};
-const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]??''}</svg>`;
+const icon=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${UI_ICONS[n]??ICONS[n]??''}</svg>`;
 const ico=n=>`<i class="ico">${icon(n)}</i>`;
 // The Athens Racing mark (favicon.svg at the repo root): a bold italic A with the brand's red crossbar.
 const A_PATH='<path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z"/>';
-const MARK='<svg viewBox="6 7 49 50" aria-hidden="true"><path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z" fill="#fff"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z" fill="var(--accent)"/></svg>';
 // A medal: a notched disc struck with the mark. The small one is flat in the
 // medal's colour (--m); the big one on the results is machined, with the
 // event engraved round its rim and the rays of the strike behind it.
@@ -1184,52 +1192,55 @@ function struck(id){
 // The pad's buttons and the keyboard's keys in the prompt bar. The letters are
 // drawn by CSS from data-k, so they never join a control's text.
 // The active axis is solid white. Cut the chevrons in ink, even at 360p.
+// The d-pad as the key caps are drawn (Tools/interface.js): a dark cross with a thin light
+// border, the arms of the axis in use marked in red.
 const dpad=axis=>`<svg class="dpad" data-axis="${axis}" viewBox="0 0 28 28" aria-hidden="true">
  <g transform="rotate(${axis==='v'?90:0} 14 14)">
-  <path fill="#697b92" d="M9 0H19V28H9Z"/>
-  <path fill="white" d="M0 7H28V21H0Z"/>
-  <path fill="#0c1015" d="M1 14l11-6v12zm26 0-11-6v12z"/>
+  <path d="M10 1.5h8a1 1 0 0 1 1 1V9h6.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H19v6.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V19H2.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H9V2.5a1 1 0 0 1 1-1z" fill="#141418" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+  <path fill="var(--t-red,#ff3b2f)" d="M3.5 14l5-4v8zm21 0-5-4v8z"/>
  </g></svg>`;
 const pb=(pad,keys,word)=>`<span class="pb"><span class="gp">${pad}</span><span class="kb">${keys}</span>${word}</span>`;
 const btn=k=>`<i class="key" data-button="${k}" data-k="${k}"></i>`,cap=k=>`<i class="cap" data-k="${k}"></i>`;
 const vertical=pb(dpad('v'),cap('↑ ↓'),'Navigate'),horizontal=pb(dpad('h'),cap('← →'),'Navigate');
-const back=pb(btn('B'),cap('Esc'),'Back'),adjust=pb(dpad('h'),cap('← →'),'Change')+vertical;
+const back=pb(btn('B'),cap('Esc'),'Back'),changeValue=pb(dpad('h'),cap('← →'),'Change');
+const adjust=changeValue+vertical+pb('<span class="shoulders"></span>',cap('Q E'),'Group');
 const PROMPTS={
   menu:pb(btn('A'),cap('Enter'),'Select')+horizontal,
-  settings:adjust,
+  settings:adjust+back,
+  controller:changeValue+vertical,
   navigate:vertical,
-  history:pb(btn('A'),cap('Enter'),'Select')+horizontal,
-  back:'',
+  history:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
+  back,
   confirm:pb(btn('A'),cap('Enter'),'Select')+pb(btn('B'),cap('Esc'),'Back'),
-  paused:pb(btn('A'),cap('Enter'),'Select')+vertical,
+  paused:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
   finished:pb(btn('A'),cap('Enter'),'Select')+horizontal,
-  actions:pb(btn('A'),cap('Enter'),'Select')+vertical,
-  volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>',
-  muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>',
-  goal:pb(dpad('h'),cap('← →'),'Seconds')+'<span class="gp"><span class="pb"><i class="bumpers">LB −10s　RB +10s</i></span></span>'+pb(btn('A'),cap('Enter'),'Set'),
-  race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical,
+  actions:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
+  rooms:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
+  volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>'+back,
+  muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>'+back,
+  goal:pb(dpad('h'),cap('← →'),'Seconds')+pb(btn('A'),cap('Enter'),'Set')+back,
+  race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical+back,
+  setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
+  modeList:pb(btn('A'),cap('Enter'),'Setup')+vertical+back, // lane modes: a run in the list opens its setup
+  modeStart:pb(btn('A'),cap('Enter'),'Start')+vertical+back, // lane modes: the setup's Start
 };
-// The clock's housing (25 x 12.6 rem, ten units to the rem): hung from the top
-// edge, a red edge along the top, sides at 10 degrees; inside it the course as
-// a bar in three sectors, each taking its sector's colour as it is finished,
-// with the ghost's marker under it; below, the plate for the gap.
+// Clock and split markers share the same axis at every HUD size.
 const trackStart=27,trackWidth=196;
 const trackX=fraction=>(trackStart+trackWidth*fraction).toFixed(2);
 function topSvg(fractions){
-  const x0=trackStart,x1=x0+trackWidth,y=65,w=trackWidth,gap=3,edges=[0,...fractions,1],n=edges.length-1;
-  const seg=i=>{const a=x0+w*edges[i]+(i?gap/2:0),b=x0+w*edges[i+1]-(i<n-1?gap/2:0);return `<rect class="seg" id="trial-seg${i+1}" x="${f1(a)}" y="${y}" width="${f1(b-a)}" height="10"/>`;};
-  return `<svg viewBox="0 0 250 126" aria-hidden="true"><defs><linearGradient id="glass-clock" x2="0" y2="1"><stop stop-color="#485f78" stop-opacity=".95"/><stop offset=".19" stop-color="#1b2b3d" stop-opacity=".92"/><stop offset=".58" stop-color="#0d1724" stop-opacity=".91"/><stop offset="1" stop-color="#070b10" stop-opacity=".89"/></linearGradient><pattern id="trial-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-55)"><rect width="6" height="6" fill="#161c25"/><rect width="2.2" height="6" fill="#33404f"/></pattern></defs>
-<path class="house" d="M0 0H250L235.37 83H14.63Z"/><path class="edge" d="M0 0H250L249.12 5H.88Z"/>
-<path d="M1 1H249" stroke="#fff" stroke-opacity=".66" stroke-width="2"/><path d="M15 82H235" stroke="#03060b" stroke-width="3"/>
-<g id="trial-line"><rect class="track" x="${x0}" y="${y}" width="${w}" height="10"/><rect id="trial-fill" x="${x0}" y="${y}" width="${w}" height="10"/>${Array.from({length:n},(_,i)=>seg(i)).join('')}
-${fractions.map(f=>`<rect class="tick k" x="${f1(x0+w*f-gap/2)}" y="${y-4}" width="${gap}" height="13"/>`).join('')}
-<rect class="tick" x="${x1}" y="${y-4}" width="3" height="13"/><path id="trial-position" d="M-7 ${y-2}h14v14h-14z"/><path id="trial-ghostmark" d="M0 ${y+10}l7 7h-14z" hidden/></g>
-<g class="plate"><path d="M45 82H219L211 126H37Z" fill="#0c1015" fill-opacity=".72"/><path class="tab" stroke="#0c1015" stroke-width="2" d="M${f1(42+37*SLANT)} 87H${f1(208+37*SLANT)}L208 124H42Z"/><path class="tab wide" d="M${f1(13+37*SLANT)} 85H${f1(237+37*SLANT)}L237 125H13Z"/></g></svg>`;
+  const edges=[0,...fractions,1];
+  const segments=edges.slice(1).map((end,i)=>
+    `<rect class="seg" id="trial-seg${i+1}" x="${trackX(edges[i])}" width="${f1((end-edges[i])*trackWidth)}"/>`);
+  return `<svg viewBox="0 0 250 80" aria-hidden="true"><g id="trial-line">
+<rect class="track" x="${trackStart}" width="${trackWidth}"/><rect id="trial-fill" x="${trackStart}" width="${trackWidth}"/>
+${segments.join('')}${fractions.map(f=>`<rect class="tick k" x="${+trackX(f)-2}" width="4"/>`).join('')}
+${fractions.map(f=>`<path class="gate" d="M${trackX(f)} 53v14"/>`).join('')}
+<path id="trial-position" d="M-3 54h6v12l-3 3-3-3z"/><path id="trial-ghostmark" d="M0 66l5 6h-10z" hidden/></g></svg>`;
 }
-// The count: the numeral on a leaning ink plate with a red foot.
 function countSvg(){
-  const h=250,k=SLANT;
-  return `<svg viewBox="0 0 340 250" aria-hidden="true"><path class="plate" d="M${f1(60+h*k)} 0H${f1(280+h*k)}L280 ${h}H60Z" transform="translate(-22 0)"/><path class="bar" d="M${f1(60+22*k)} 228H${f1(280+22*k)}L280 250H60Z" transform="translate(-22 0)"/><text x="166" y="196" text-anchor="middle">3</text></svg>`;
+  const lamps=Array.from({length:5},(_,i)=>`<circle cx="${98+i*36}" cy="221" r="12"/>`);
+  return `<svg viewBox="0 0 340 250" aria-hidden="true"><text x="170" y="183" text-anchor="middle">3</text>
+    <rect x="73" y="199" width="194" height="44" rx="12" fill="var(--t-hud)"/><g>${lamps.join('')}</g></svg>`;
 }
 
 // hooks.finish(rawTime, record, walls, date) receives each full run.
@@ -1282,9 +1293,12 @@ export function trialMenu(course,onReset,hooks={}){
 
   const session=game.session,ghosts=game.ghosts;
   const ghostRow={id:'ghost',label:'Ghost',get values(){return ghostChoices();}};
-  let setup=false,asked=settings.padReady,settingsPage=null,rescueReady=false,keyCapture=null;
+  let setup=false,asked=settings.padReady,rescueReady=false,keyCapture=null;
   const runAids=new Set();
-  const rows=[...SETTINGS.filter(r=>!r.hidden&&!r.page),ghostRow,...SETTINGS.filter(r=>!r.hidden&&r.page)];
+  // M stores a mute flag, the inverse of the old hidden Sound row.
+  const rows=SETTINGS.filter(r=>!r.hidden||r.id==='mute')
+    .map(r=>r.id==='mute'?{...r,label:'Mute',format:v=>v?'On':'Off'}:r);
+  rows.push(ghostRow);
   function ghostChoices(){
     return ghosts.row.options.filter(label=>
       (label!=='Best'||ghosts.best)&&(label!=='Last'||ghosts.recent[0]));
@@ -1298,7 +1312,7 @@ export function trialMenu(course,onReset,hooks={}){
   game.practice=sector=>{if(game.rooms?.active)return game.rooms.open();game.useRun(sector?'stage-'+spans[sector-1].id:'full');retry(true);};
 
   const GO='<i class="key go" data-button="A" data-k="A"></i>';
-  const word=(id,art,label,cls='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${GO}</button>`;
+  const word=(id,art,label,cls='',sub='')=>`<button class="item${cls}" id="trial-${id}">${art?ico(art):''}<span class="lab">${label}</span>${sub?`<small class="sub">${sub}</small>`:''}${GO}</button>`;
   const plate=(id,art,label,extra='',cls='')=>`<button class="item act${cls}" id="trial-${id}">${ico(art)}<span>${label}</span>${extra}</button>`;
   const head=(art,title)=>`<div class="headbar"><span class="blk">${icon(art)}</span>${title}</div>`;
   const root=document.createElement('section');
@@ -1308,31 +1322,32 @@ export function trialMenu(course,onReset,hooks={}){
   const touch=document.documentElement.hasAttribute('data-touch');
   // Lane modes: the mode-select screen's design (Tools/mode-select.js).
   const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,shortTime,medalDisc:m=>disc(m),touch});
-  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}</style>
+  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}${interfaceCss}${tilesTitleCss}${tilesPauseCss}${settingsCss}${tilesScreensCss}${tilesHudCss}${tilesLanesCss}</style>
 <div id="trial-hud">
- <div id="trial-top">${topSvg(fractions)}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
+ <div id="trial-top">${topSvg(fractions)}<svg class="watch" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${UI_ICONS.runs}</svg><div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
  <div id="trial-hold" role="status" aria-atomic="true"></div>
  <div id="trial-pen" class="off">${icon('wall')}<span></span></div>
  <div id="trial-banner" class="off"></div>
  <button id="trial-rescue" tabindex="-1" hidden></button>
- <button id="trial-pausebtn" tabindex="-1" aria-label="Pause">II</button>
+ <button id="trial-pausebtn" tabindex="-1" aria-label="Pause"></button>
 </div>
 <div id="trial-lights" class="off">${countSvg()}</div>
 <div id="trial-dim" hidden></div>
 <div class="screen" id="trial-menu">
- <div id="trial-brand">${MARK}ATHENS RACING</div>
- <div id="trial-head"><h1><span>Vouliagmeni</span> <span>Coast</span></h1><div id="trial-event">Time trial<i> · </i>10.3 km<i> · </i>BMW Z4 M40i</div></div>
+ <div id="trial-head"><h1></h1><div id="trial-event"></div></div>
  <nav class="tower sheet">
-  ${word('start','start','Start',' big')}${word('online','flag','Multiplayer')}${word('runs-open','runs','Runs')}${word('board-open','rank','Leaderboard')}${word('open','settings','Settings')}${word('modes-open','flag','Modes')}${word('credits-open','credits','Credits')}
+  ${word('start','start','Start',' big','Time trial')}${word('online','multiplayer','Multiplayer')}${word('modes-open','menu','Modes')}
+  ${word('board-open','leaderboard','Leaderboard')}${word('runs-open','runs','Runs')}${word('open','settings','Settings')}${word('credits-open','credits','Credits')}
  </nav>
- <div class="facts" id="trial-facts"></div></div>
-<div class="screen dark" id="trial-rooms">${head('flag','<h2>Multiplayer</h2>')}</div>
+</div>
+<div class="screen dark" id="trial-rooms">${head('multiplayer','<h2>Multiplayer</h2>')}</div>
 <div class="screen" id="trial-modes">${modeUi.html}</div>
-<div class="screen" id="trial-pause"><i class="wedge"></i><i class="stripe"></i>
+<div class="screen" id="trial-pause"><div class="t-panel pause-panel">
  ${head('pause','<h2>Paused</h2>')}
- <nav class="tower sheet" data-tower="13,43,5,6,.45,2,1.3">
-  ${word('resume','start','Resume',' big')}${word('restart','retry','Restart')}${word('psettings','settings','Settings')}${word('online-pause','flag','Multiplayer')}${word('skip-lesson','right','Skip lesson')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
- </nav></div>
+ <nav class="tower">
+  ${word('resume','resume','Resume',' big')}${word('restart','restart','Restart')}${word('psettings','settings','Settings')}${word('online-pause','multiplayer','Multiplayer')}${word('skip-lesson','right','Skip lesson')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
+ </nav>
+ <div id="trial-pause-note" aria-hidden="true"></div></div></div>
 <div class="screen" id="trial-results">
  <div class="bar"><div id="trial-time"></div><div id="trial-verdict"></div></div>
  <div id="trial-table"></div>
@@ -1343,23 +1358,18 @@ export function trialMenu(course,onReset,hooks={}){
   <div id="trial-target-box" hidden><span>Target</span><b id="trial-target-diff"></b></div>
   <div id="trial-rank-box"><span>Rank</span><b id="trial-rank"></b></div></div>
  <ol class="board" id="trial-board" hidden></ol>
- <div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send">${icon('rank')}<span>Post</span></button></div>
- <div class="actions sheet"><button class="item big" id="trial-retry">${ico('retry')}<span>Retry</span></button><button class="item" id="trial-replay" hidden>${ico('replay')}<span>Replay</span></button><button class="item" id="trial-photo">${ico('photo')}<span>Photo</span></button><button class="item" id="trial-share" hidden>${ico('share')}<span>Share</span></button><button class="item" id="trial-menu-button">${ico('menu')}<span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false">${ico('runs')}<span>Details</span></button></div>
+ <div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send">${icon('send')}<span>Post</span></button></div>
+ <div class="actions sheet"><button class="item big" id="trial-retry">${ico('restart')}<span>Retry</span></button><button class="item" id="trial-replay" hidden>${ico('replay')}<span>Replay</span></button><button class="item" id="trial-photo">${ico('photo')}<span>Photo</span></button><button class="item" id="trial-share" hidden>${ico('share')}<span>Share</span></button><button class="item" id="trial-menu-button">${ico('menu')}<span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false">${ico('runs')}<span>Details</span></button></div>
 </div>
-<div class="screen dark" id="trial-settings" style="--rows:${rows.length+1}">
- ${head('settings','<h2>Settings</h2>')}
- <div class="list sheet">
- ${rows.filter(r=>!r.page).map(settingRow).join('')}
- <label class="item field" id="trial-goal"><span class="id">${ico('target')}<span class="n">Target</span></span><span class="value"><i class="ar" data-adjust="-1">${icon('left')}</i><input aria-label="Target time" id="trial-target" placeholder="none" autocomplete="off" spellcheck="false" maxlength="10" inputmode="decimal"><i class="ar" data-adjust="1">${icon('right')}</i></span><span class="body"></span></label>
- ${PAGES.map(pg=>`<button class="item row link" data-page="${pg.id}"><span class="id">${ico(pg.icon)}<span class="n">${pg.label}</span></span><span class="body"><span class="opts"><i class="ar next">${icon('right')}</i></span></span></button>`).join('')}
- ${rows.filter(r=>r.page).map(settingRow).join('')}
- </div>
+<div class="screen dark grouped grid" id="trial-settings"><div class="glass">
+ <div class="top">${head('settings','<h2>Settings</h2>')}<div class="acts sheet"><button class="item act" id="trial-back">${icon('back')}${back}</button></div></div>
+ ${gridHtml(rows,touch)}
  <div id="trial-pad-preview" hidden></div>
- <div class="acts sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button>${plate('controls','controls','Buttons')}${plate('lesson','start','Lesson')}<button class="item act" id="trial-back">${back}</button></div>
-</div>
-<div class="screen" id="trial-confirm"><i class="wedge"></i><i class="stripe"></i>
+ <div class="acts done sheet"><button class="item act" id="trial-pad-done" hidden>${pb(btn('A'),cap('Enter'),'Done')}</button></div>
+</div></div>
+<div class="screen" id="trial-confirm"><div class="t-panel pause-panel">
  ${head('warn','<h2 id="trial-ask"></h2>')}
- <nav class="tower sheet" data-tower="13,53,5,6,.45,2,1.3">${word('cancel','back','Cancel')}<button class="item" id="trial-erase"></button></nav>
+ <nav class="tower">${word('cancel','back','Cancel',' big')}<button class="item" id="trial-erase"></button></nav></div>
 </div>
 <div class="screen dark" id="trial-keys-screen">
  ${head('controls','<h2>Controls</h2>')}
@@ -1374,7 +1384,7 @@ export function trialMenu(course,onReset,hooks={}){
  <div class="acts sheet foot"><button class="item act" id="trial-runs-back">${back}</button>${plate('reset','reset','Reset best time','<b class="num" id="trial-reset-best"></b>')}</div>
 </div>
 <div class="screen dark" id="trial-board-screen">
- ${head('rank','<h2>Leaderboard</h2>')}
+ ${head('leaderboard','<h2>Leaderboard</h2>')}
  <ol class="board sheet" id="trial-board-list"></ol>
  <button class="item act back" id="trial-board-back">${back}</button>
 </div>
@@ -1383,7 +1393,7 @@ export function trialMenu(course,onReset,hooks={}){
  <dl id="trial-credit-list" class="sheet">
   <dt>Map data</dt><dd>© OpenStreetMap contributors, under the Open Database Licence (ODbL) 1.0.<br><span class="link">openstreetmap.org/copyright</span></dd>
   <dt>Elevation</dt><dd>EU-DEM v1.1. Produced using Copernicus data and information funded by the European Union: EU-DEM layers.</dd>
-  <dt>Type</dt><dd>Inter, © The Inter Project Authors. Barlow Condensed, © The Barlow Project Authors. Cluster Semi Condensed (from Saira Semi Condensed), © The Saira Project Authors. SIL Open Font Licence 1.1.</dd>
+  <dt>Type</dt><dd>Chakra Petch, © The Chakra Petch Project Authors. Inter, © The Inter Project Authors. Barlow Condensed, © The Barlow Project Authors. Cluster Semi Condensed (from Saira Semi Condensed), © The Saira Project Authors. SIL Open Font Licence 1.1.</dd>
   <dt>Engine</dt><dd>Three.js, © three.js authors, MIT licence. meshoptimizer, © Arseny Kapoulkine, MIT licence.</dd>
   <dt>Sound</dt><dd>Freesound (CC0 1.0) · editboy23, orlandorizo, peqdavid5, blaukreuz, audible-edge, OBXJohn, kyles, bsumusictech, FunWithSound, EwanPenman11, craigsmith, deerlord, colorsCrimsonTears, apinasaundi, emainta, Kinoton, LewisEmmott5, sengjinn.</dd>
   <dt>Car and coast</dt><dd>Modelled for this game. The car is an approximation of a BMW Z4 M40i; no manufacturer assets are used.</dd>
@@ -1395,8 +1405,12 @@ export function trialMenu(course,onReset,hooks={}){
 <div id="trial-help" hidden></div>`;
   document.body.append(root);
   const get=id=>root.querySelector('#trial-'+id);
+  // Desktop Settings: Back is the Esc / B prompt in the footer (Tools/interface.js); touch keeps the tile.
+  if(!touch)for(const id of ['back','board-back','credits-back','keys-back','runs-back'])get(id).hidden=true;
+  // A click on the footer's Back prompt does what Esc does.
+  get('prompts').addEventListener('click',e=>{const pb=e.target.closest('.pb');if(pb&&/back$/i.test(pb.textContent.trim()))dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));});
   // The game's own speed readout and the map join the HUD layer.
-  const map=touch?null:minimap(course,fractions);
+  const map=touch?null:minimap(course,fractions,true);
   if(map)get('hud').append(map.element);
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   // Rooms race the forward course.
@@ -1405,6 +1419,29 @@ export function trialMenu(course,onReset,hooks={}){
   const target=get('target');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
+  // All panels stay visible. Focus and the one-line hint follow the actual row.
+  const groupKey='vouliagmeni.settingsGroup';
+  function firstRow(){
+    const visible='.list>.item:not([hidden]):not([data-off])';
+    let group;
+    if(!setup&&!touch)try{group=store?.getItem(groupKey);}catch{}
+    return [...screens.settings.querySelectorAll(visible)].find(row=>row.dataset.group===group)??screens.settings.querySelector(visible);
+  }
+  function showGroup(direction){
+    const next=panelStep(screens.settings,current(),direction);
+    if(next&&next!==current()){sound('tab');focusOn(next);}
+  }
+  screens.settings.addEventListener('focusin',e=>{
+    const item=e.target.closest('.item');
+    updateHint(item);
+    if(!item?.dataset.group||setup)return;
+    screens.settings.dataset.group=item.dataset.group;
+    if(!touch)try{store?.setItem(groupKey,item.dataset.group);}catch{}
+    if(touch)item.scrollIntoView({block:'nearest'});
+  });
+  screens.settings.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch')e.target.closest('button.item')?.focus({preventScroll:true});
+  });
   layoutRows();
   // Screens other modules add, all through addScreen(name, spec) below
   // (Tools/replay-screen.js, Tools/garage.js): name -> spec.
@@ -1413,7 +1450,7 @@ export function trialMenu(course,onReset,hooks={}){
     root.querySelector('#trial-prompts').before(element);element.hidden=true;
     screens[name]=element;defaults[name]=focus;added[name]=spec;
     if(entry){
-      const button=document.createElement('div');button.innerHTML=word(entry.id,entry.art,entry.label);
+      const button=document.createElement('div');button.innerHTML=word(entry.id,entry.art??(UI_ICONS[name]?name:null),entry.label);
       const el=button.firstElementChild,after=get(entry.after);
       if(entry.icon)el.querySelector('.ico').innerHTML=entry.icon;
       (after??screens.menu.querySelector('.tower').lastElementChild).after(el);
@@ -1458,12 +1495,14 @@ export function trialMenu(course,onReset,hooks={}){
     impacts:Number.isSafeInteger(r.impacts)&&r.impacts>=0?r.impacts:undefined,
     hits:Number.isFinite(r.hits)?r.hits:0,contacts:Number.isFinite(r.contacts)?r.contacts:0,light:typeof r.light==='string'?r.light:'',
     weather:typeof r.weather==='string'?r.weather:'clear',condition:r.condition==='wet'?'wet':'dry',valid:r.valid!==false,assists:typeof r.assists==='string'?r.assists:''})).slice(-10);
-  let titleFacts,shownHistory;
+  let shownHistory;
   // The reverse page (Tools/play.js #reverse) drives only the reverse course.
   const home=course.reversed?{...REVERSE_RUN,from:course.start,to:course.finish}:COURSE_RUN;
   if(course.reversed)ghosts?.use?.(home);
   loadRun(home);
-  if(course.reversed)renderHead();
+  if(!touch)get('start').insertAdjacentHTML('beforeend',`<svg class="route" aria-hidden="true" preserveAspectRatio="xMaxYMid meet">
+    <polyline fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"/><circle fill="currentColor"/></svg>`);
+  renderHead();
   // Lane modes: drive the full course or a stage (Tools/modes.js runById).
   game.useRun=runId=>{
     const next=runById(runId);
@@ -1505,7 +1544,7 @@ export function trialMenu(course,onReset,hooks={}){
   let lastServed=0,blocked=0,hint='',padThrottle=false;
   let recoveryUnits=0,recoveries=0,towUnits=0,seenTows=0;
   let pens=[],seenContacts=0,seenHits=0,seenRecovered=0,lastWall=0,lastSpeed=0,resultsAge=0,openedAt=0,confirmAction=null,photoPending=false,mouseIdle=0;
-  let penaltySeen=false,counting=null,lastGear='',pending=false,drift=null;
+  let penaltySeen=false,counting=null,pending=false,drift=null;
   try{introDone=!!store?.getItem(introKey);penaltySeen=!!store?.getItem(penaltyKey);}catch{}
   const help=get('help');
   // Even returning players get the guide on the first start of a page.
@@ -1524,6 +1563,7 @@ export function trialMenu(course,onReset,hooks={}){
     }
     const bumpers=scope.querySelector('.bumpers');
     if(bumpers)bumpers.textContent=`${labels.LB} −10s　${labels.RB} +10s`;
+    for(const el of scope.querySelectorAll('.shoulders'))el.innerHTML=cap(labels.LB)+cap(labels.RB);
   }
   function updateLabels(id){
     padId=id;
@@ -1570,7 +1610,7 @@ export function trialMenu(course,onReset,hooks={}){
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
   const typingIn=el=>!!el&&(el===target||el===nameInput||el.matches?.('#trial-rooms input,#trial .screen input'));
-  const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden])')];
+  const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden]):not([data-off])')];
   const board=scoreboard({root,store,touch,icon,formatTime,sound,race:hooks.race&&(id=>hooks.race(id)),ghost:ms=>hooks.ghost?.(ms),
     // The name plate appears after the screen opened: re-read its items, and
     // put focus back on the default when the focused one went away.
@@ -1589,18 +1629,32 @@ export function trialMenu(course,onReset,hooks={}){
   // One line while the car is off the road, stuck or facing back down it for
   // two seconds; it goes once the car is back on the road. A tap on phones.
   const rescue=get('rescue'),roadFrame={};let troubleFor=0;
-  function rescueLabel(){rescue.innerHTML=`<span class="kb"><kbd>${k('recover')}</kbd></span><span class="gp"><kbd>Hold ${p('recover',labels)}</kbd></span>${touch?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M9 15l3-6 3 6-3-1Z"/></svg>':''}Recover<em>+${recoveryCost} s</em>`;labelButtons(rescue);}
+  function rescueLabel(){
+    const hint=touch?'':`<span class="kb"><kbd>${k('recover')}</kbd></span><span class="gp">Hold <kbd>${p('recover',labels)}</kbd></span>`;
+    rescue.innerHTML=`${hint}Recover<em>+${recoveryCost} s</em>`;
+    labelButtons(rescue);
+  }
+  function showRescue(on){
+    if(rescue.hidden!==on)return;
+    rescue.hidden=!on;
+    // The larger trouble prompt takes over from the regular touch shortcut.
+    const shortcut=touch&&document.querySelector('#touch-drive [data-control=recover]');
+    if(shortcut)shortcut.hidden=on;
+  }
   rescueLabel();rescueReady=true;
   rescue.classList.toggle('tp',touch);
-  rescue.addEventListener('click',()=>{if(state==='running')document.querySelector('#touch-drive [data-control=recover]')?.click();});
+  rescue.addEventListener('click',()=>{
+    if(state!=='running'||rescue.hidden)return;
+    if(touch)document.querySelector('#touch-drive [data-control=recover]')?.click();
+    else game.drive?.recover();
+  });
   function rescueHint(d,dt){
     const w=d.world?.frame?d.world.frame(d.s,roadFrame).w:null;
     const off=Number.isFinite(w)&&Math.abs(d.offset)>w+.6;
     const back=Number.isFinite(d.relativeYaw)&&Math.cos(d.relativeYaw)<-.2;
     const stuck=(d.stuckTime??0)>.6||Math.abs(d.speed)<1&&!!(d.onEdge||d.inContact);
     troubleFor=off||back||stuck?troubleFor+dt:0;
-    const on=troubleFor>2;
-    if(rescue.hidden===on)rescue.hidden=!on;
+    showRescue(troubleFor>2);
   }
 
   // ---- Screens and focus -------------------------------------------------
@@ -1661,7 +1715,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='menu')renderTitle();
     if(view==='settings')renderSettings();
     if(view==='runs')renderHistory();
-    if(view==='modes')modeUi.render(modeEntries(),run.id,screens.modes);
+    if(view==='modes'){resetSetup();modeUi.render(modeEntries(),run.id,screens.modes);}
     added[view]?.render?.();
     // The prompt bar names what the pad or the keys do on this screen.
     prompts(view);
@@ -1670,15 +1724,16 @@ export function trialMenu(course,onReset,hooks={}){
   function prompts(view){
     const bar=get('prompts'),item=current();
     let set=view==null?null:PROMPTS[view]?view:'back';
-    if(view==='modes'||view==='rooms')set='actions';
+    if(view==='modes')set=item?.matches('#trial-setup .row')?'setup':item?.matches('#trial-setup-start')?'modeStart':item?.matches('[data-run]')?'modeList':'actions';
+    if(view==='rooms')set='rooms';
     if(added[view]?.prompts)set=added[view].prompts(item)??set;
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':'history';
     if(view==='settings'){
+      if(setup)set='controller';
       if(item?.matches('.act,.link'))set='actions';
       if(item?.matches('.field'))set='goal';
       if(item?.dataset.id==='volume')set=settings.mute?'muted':'volume';
     }
-    if(item?.matches('#trial-pad-done'))set='navigate';
     if(item?.matches('#trial-back,#trial-modes-back'))set='navigate';
     if(added[view]?.prompt){const html=added[view].prompt(item);bar.toggleAttribute('hidden',!html);if(bar.dataset.set!==html){bar.dataset.set=html;bar.innerHTML=html;labelButtons(bar);}return;}
     bar.toggleAttribute('hidden',!PROMPTS[set]);
@@ -1692,15 +1747,16 @@ export function trialMenu(course,onReset,hooks={}){
     render();
     const screen=screens[visible()];
     if(touch&&screen)screen.scrollTop=0;
-    actions=screen?[...screen.querySelectorAll('.item:not([hidden])')]:[];
+    if(name==='settings'&&touch&&!focusId)screen.querySelector('.cols').scrollTop=0;
+    actions=screen?[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')]:[];
     if(name==='menu'&&document.body.dataset.ready)board.probe();
-    const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):null;
+    const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):name==='settings'?firstRow():null;
     focusOn(want&&actions.includes(want)?want:actions[0]);
   }
   function show(next,focusId){
     const was=state;
     timedFrame=false;clearHold();
-    rescue.hidden=true;troubleFor=0;
+    showRescue(false);troubleFor=0;
     if(next!=='finished')board.hide();
     if(setup)setupScreen(false);
     state=next;
@@ -1730,25 +1786,25 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function leave(){
     if(!overlay)return false;
-    // A settings page goes back to the main settings, on its link.
-    if(overlay==='settings'&&settingsPage&&!setup){
-      sound('move');
-      const from=settingsPage;setPage(null,screens.settings.querySelector(`[data-page=${from}]`));
-      return true;
-    }
     if(overlay==='confirm'&&offer)resolveOffer('kept');
-    sound('move');
+    sound('back');
     // An unreadable target is put back as it was rather than kept.
-    if(overlay==='settings'&&!setup&&!commitTarget()){target.value=goal?shortTime(goal):'';get('goal').classList.remove('bad');}
+    if(overlay==='settings'&&!setup&&game.raceSetup===undefined&&!commitTarget()){
+      target.value=goal?shortTime(goal):'';
+      get('goal').classList.remove('bad');
+      target.removeAttribute('aria-invalid');
+    }
     if(setup&&overlay==='settings')setupScreen(false);
     const {overlay:previous,focus}=stack.pop()??{};
     overlay=previous??null;
     open(overlay??visible(),focus);
     return true;
   }
-  function ask(question,action,label,then,art='reset',lost=''){
+  function ask(question,action,label,then,art='reset',lost='',fps=null){
     get('ask').textContent=question;
-    get('erase').innerHTML=`${ico(art)}<span class="lab">${label}</span>${lost?`<b class="num">${lost}</b>`:''}${GO}`;
+    if(fps!=null)get('ask').insertAdjacentHTML('afterbegin',`<span class="fps"><b>${fps}</b> FPS · </span>`);
+    const value=fps!=null?offerDial:lost?`<span class="num"><b>${lost}</b></span>`:'';
+    get('erase').innerHTML=`${ico(art)}<span class="lab">${label}</span>${value}${GO}`;
     labelButtons(get('erase'));
     confirmAction={action,then};
     enter('confirm');
@@ -1783,7 +1839,9 @@ export function trialMenu(course,onReset,hooks={}){
       const second=Math.ceil(offer.left/1000);
       if(second!==offer.second){
         offer.second=second;
-        get('erase').querySelector('.num').textContent='In '+second+'s';
+        const dial=get('erase').querySelector('.dial');
+        dial.querySelector('b').textContent=second;
+        dial.querySelector('.sweep').setAttribute('stroke-dashoffset',10-second);
       }
       return;
     }
@@ -1817,17 +1875,15 @@ export function trialMenu(course,onReset,hooks={}){
     offer={q,left:10000,last:t};
     window.report?.('tuning',sample);
     const name=formatSetting(SETTINGS.find(r=>r.id==='quality'),sample.to);
-    const label=sample.target<sample.height?name+' · '+sample.target+'p':name;
+    const label=sample.target<sample.height?name+' · <b>'+sample.target+'</b>p':name;
     get('cancel').querySelector('.lab').textContent='Keep settings';
-    ask(sample.before+' FPS · Lower graphics?',()=>resolveOffer('applied'),label,'paused','quality','In 10s');
+    ask('Lower graphics?',()=>resolveOffer('applied'),label,'paused','set-quality','',sample.before);
   }
 
   // ---- Title -------------------------------------------------------------------
   // The next medal not yet reached, or the best one when all are.
   const medalFor=t=>Number.isFinite(t)?tiers.find(m=>ms(t)<=ms(m.time))??null:null;
   const nextTier=t=>{const won=medalFor(t);const i=won?tiers.indexOf(won):tiers.length;return i>0?tiers[i-1]:null;};
-  // A medal by name with its disc; on the results, the struck one.
-  const medal=m=>`<span class="medal ${m.id}"><i>${DISC}</i>${m.name}</span>`;
   const bigMedal=m=>`<span class="medal ${m.id}"><i>${struck(m.id).replace(/\n/g,'')}</i>${m.name}</span>`;
   const disc=m=>`<i class="mdi ${m.id}">${DISC}</i>`;
   const LIGHT_NAMES={day:'Day',golden:'Golden hour',dusk:'Dusk',night:'Night'};
@@ -1853,26 +1909,34 @@ export function trialMenu(course,onReset,hooks={}){
     });
   }
   function renderHead(){
-    const stage=run.stage,km=((run.to-run.from)/1000).toFixed(1)+' km',dot='<i> · </i>';
+    const stage=run.stage,km=`<b>${((run.to-run.from)/1000).toFixed(1)}</b> km`;
     get('head').querySelector('h1').innerHTML=run.id==='daily'?'<span>Daily</span>':stage?`<span>${run.name}</span>`:'<span>Vouliagmeni</span> <span>Coast</span>';
-    get('event').innerHTML=run.id==='daily'?[stage?STAGES[stage-1].name:'Full course',LIGHT_NAMES[run.light],km].join(dot)
-      :run.reversed?`Reverse${dot}10.3 km${dot}BMW Z4 M40i`:stage?`Stage ${stage}${dot}${km}${dot}BMW Z4 M40i`:`Time trial${dot}10.3 km${dot}BMW Z4 M40i`;
+    const info=run.id==='daily'?[stage?STAGES[stage-1].name:'Full course',LIGHT_NAMES[run.light],km]
+      :[run.reversed?'Reverse':stage?`Stage <b>${stage}</b>`:null,km,'BMW Z4 M40i'];
+    get('event').innerHTML=info.filter(Boolean).join(' · ');
+    if(!touch)drawTitleRoute();
+  }
+  // Same north-up projection as the HUD map. Sample only when the event
+  // changes. The dot marks the grid, including on a reversed route.
+  function drawTitleRoute(){
+    const svg=get('start').querySelector('.route'),step=course.step??2;
+    const points=Array.from({length:161},(_,i)=>{
+      const [south,west]=course.points[Math.round((run.from+(run.to-run.from)*i/160)/step)];
+      return [-west,south];
+    });
+    const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+    const w=Math.max(...xs)-x,h=Math.max(...ys)-y,pad=Math.max(w/2,h)*.09;
+    svg.setAttribute('viewBox',[x-pad,y-pad,w+2*pad,h+2*pad].join(' '));
+    svg.firstElementChild.setAttribute('points',points.join(' '));
+    const start=svg.lastElementChild;
+    start.setAttribute('cx',xs[0]);start.setAttribute('cy',ys[0]);start.setAttribute('r',pad*.72);
   }
   function renderTitle(){
-    const facts=[];
-    if(practice)facts.push('<div><b>Practice</b>Not counted</div>');
-    else if(run.drift){if(best)facts.push(`<div><b id="trial-best">${formatPoints(best[0])}</b>Best${icon('flag')}</div>`);}
-    else{
-      const next=nextTier(best?.at(-1)),won=medalFor(best?.at(-1));
-      if(best)facts.push(`<div><b id="trial-best">${formatTime(best.at(-1))}</b>Best${won&&!next?medal(won):won?disc(won):icon('flag')}</div>`);
-      if(next&&!best)facts.push(`<div><b>${shortTime(next.time)}</b>${medal(next)}</div>`);
-      if(goal&&run.id==='full'&&(best||goal!==next?.time))facts.push(`<div><b>${shortTime(goal)}</b>Target${icon('target')}</div>`);
-      // A shared run from a link (Tools/ghost-race.js) is the ghost to beat.
-      if(ghosts?.pinned?.shared)facts.push(`<div><b>${formatTime(ghosts.pinned.time)}</b>Ghost${icon('ghost')}</div>`);
-    }
-    const html=facts.join('');
-    if(titleFacts!==html)get('facts').innerHTML=titleFacts=html;
-    get('facts').hidden=!facts.length;
+    // Start is always present, including offline and on touch. Stages have a
+    // single stamp, the full course has three, and drift stores points.
+    const record=best&&(run.drift?formatPoints(best[0]):formatTime(best.at(-1)));
+    get('start').querySelector('.sub').innerHTML=practice?'Practice · Not counted'
+      :record?`Best <b id="trial-best">${record}</b>`:run.drift?'Points':'Time trial';
     // Runs lists the full course: its sectors and its saved ghosts.
     get('runs-open').hidden=run!==COURSE_RUN||!history.length&&!best;
   }
@@ -1921,9 +1985,16 @@ export function trialMenu(course,onReset,hooks={}){
     const ok=seconds>=30&&seconds<6000;
     return {ok,seconds:ok?seconds:null};
   }
+  function updateHint(item){
+    const hint=get('desc'),head=item?.closest('.panel')?.querySelector('.group-head');
+    if(head&&head!==hint.parentElement)head.append(hint);
+    hint.textContent=item?.matches('.field.bad')?'Use 0:30 to 99:59. Seconds must be under 60.':item?.dataset.about??'';
+  }
   function commitTarget(){
     const t=parseTime(target.value);
     get('goal').classList.toggle('bad',!t.ok);
+    target.setAttribute('aria-invalid',String(!t.ok));
+    if(target===document.activeElement)updateHint(get('goal'));
     if(!t.ok)return false;
     goal=t.seconds;
     target.value=goal?shortTime(goal):'';
@@ -2016,48 +2087,37 @@ export function trialMenu(course,onReset,hooks={}){
   }
 
   // ---- Settings ----------------------------------------------------------------
-  // A row's value drawn as an instrument. A scale (the volume) is a strip of
-  // ten chunky segments, like the rev strip, beside its percentage; a list is
-  // up to three plates, the value between its neighbours; a list with drawn
-  // choices (the time of day) is a row of icons, the chosen one named.
-  const strip=(values,at)=>values.slice(1).map((_,k)=>`<i${k<at?' class="on"':''}></i>`).join('');
-  function instrument(row,value,text){
-    const values=row.values,n=values.length,i=values.indexOf(value),art=CHOICES[row.id];
-    const arrows=inner=>`<i class="ar prev">${icon('left')}</i>${inner}<i class="ar next">${icon('right')}</i>`;
-    if(row.clamp&&n>3)return arrows(`<i class="gauge">${strip(values,i)}</i><b class="read">${text}</b>`);
-    const icons=art?values.map((v,k)=>`<i data-step="${k-i}" class="opt art${k===i?' on':''}">${icon(art[v]??'light')}</i>`).join(''):'';
-    return arrows(icons+`<b>${text}</b>`);
-  }
+  // Each row's control comes from Tools/settings-groups.js controlHtml.
   const readings=new Map();
   function renderSettings(changed){
+    arrangeGrid(screens.settings,game.raceSetup===undefined);
     const quality=readQuality();
     for(const row of rows){
-      if(changed&&row.id!==changed)continue;
+      if(changed&&row.id!==changed&&!(changed==='mute'&&row.id==='volume'))continue;
       const el=screens.settings.querySelector(`[data-id=${row.id}]`);
       if(!el)continue;
       const value=row===ghostRow?ghostLabel():settings[row.id];
-      let text=formatSetting(row,value);
-      if(touch&&row.id==='quality'&&value==='auto')text='Auto';
-      if(row.id==='quality'&&settings.quality==='auto'&&quality)text+=' · '+formatSetting(row,quality);
+      let text=formatSetting(row,value),sub=null;
+      // Keep the Auto chip short and name the detected tier in the panel hint.
+      if(row.id==='quality'&&value==='auto'){text='Auto';if(quality)sub='('+formatSetting(row,quality)+')';}
       if(row.id==='resolution'&&value==='auto'){
-        if(quality==='potato')text='Auto · 540p';
-        else if(globalThis.quality?.auto720)text='Auto · 720p';
+        if(quality==='potato')sub='(540p)';
+        else if(globalThis.quality?.auto720)sub='(720p)';
       }
       if(row.id==='quality')el.hidden=!rowShown(el);
       const reading=row.id==='volume'&&settings.mute?'Muted':text;
       const previous=readings.get(row);
-      if(previous?.reading===reading&&previous.value===value)continue;
-      readings.set(row,{value,reading});
-      if(row.id==='volume'){
-        el.querySelector('.ico').innerHTML=icon(settings.mute?'silent':'volume');
-        el.classList.toggle('silent',settings.mute);
-      }
-      if(row.id==='stability')el.querySelector('.n').dataset.aid=({1:'Full assist',0.5:'Allows slip',0:'No assist'})[value];
-      el.classList.toggle('drawn',!!CHOICES[row.id]);
-      el.querySelector('.opts').innerHTML=instrument(row,value,reading);
+      if(previous?.reading===reading&&previous.value===value&&previous.sub===sub)continue;
+      readings.set(row,{value,reading,sub});
+      if(row.id==='volume')el.classList.toggle('silent',settings.mute);
+      el.setAttribute('aria-label',row.label+', '+reading);
+      el.dataset.about=row.id==='quality'&&sub?'Auto chose '+formatSetting(row,quality)+'.':settingHint(row,value);
+      if(el===document.activeElement)updateHint(el);
+      el.querySelector('.opts').innerHTML=controlHtml(row,value,reading,{sub,dynamic:row===ghostRow,name:v=>formatSetting(row,v)});
     }
   }
   function change(id,direction){
+    if(id==='goal'){stepGoal(direction);return;} // lane modes: the race setup's Target row
     if(id==='ghost'){
       const choices=ghostChoices(),i=choices.indexOf(ghostLabel());
       // A pinned recording is outside the list and lasts only for this race.
@@ -2071,8 +2131,10 @@ export function trialMenu(course,onReset,hooks={}){
       else applySettings(settings,game,id);
       if(id==='hands')updateLabels(padId);
     }
-    sound('move');
+    sound('toggle');
     renderSettings(id==='quality'?undefined:id);
+    if(id==='mute')prompts('settings');
+    renderSetup(id);
   }
   function eraseBest(){
     best=bestSectors=bestSplits=null;bestWalls=[];
@@ -2086,12 +2148,11 @@ export function trialMenu(course,onReset,hooks={}){
     if(arrow){if(touch)e.preventDefault();nudgeTarget(Number(arrow.dataset.adjust));return;}
     const row=e.target.closest('.row');
     if(!row)return;
-    if(row.dataset.page){sound('select');setPage(row.dataset.page);return;}
     if(touch&&row.dataset.id==='volume'&&settings.mute){
       settings.mute=false;
       saveSettings(settings,store);
       applySettings(settings,game,'mute');
-      renderSettings('volume');
+      renderSettings('mute');
       return;
     }
     const step=e.target.closest('[data-step]')?.dataset.step;
@@ -2103,43 +2164,21 @@ export function trialMenu(course,onReset,hooks={}){
     setup=active;
     const screen=screens.settings;
     screen.classList.toggle('setup',active);
-    if(active)settingsPage=null;
+    screen.querySelector('h2').textContent=active?'Controller':'Settings';
+    screen.querySelector('.blk').innerHTML=icon(active?'controls':'settings');
     layoutRows();
-    get('back').hidden=active;
+    get('back').hidden=active||!touch;
     get('pad-preview').hidden=get('pad-done').hidden=!active;
     if(active)previewPad();
   }
-  // Which rows the settings screen shows: the controller setup's two, a page's
-  // own rows, or the main rows and the page links.
   function rowShown(el){
     if(setup)return ['pedals','padLabels'].includes(el.dataset.id);
-    if(el.dataset.page)return !settingsPage;
-    const row=rows.find(r=>r.id===el.dataset.id);
-    if(row?.id==='quality'&&globalThis.quality==null)return false;
-    return (row?.page??null)===settingsPage;
+    return el.dataset.id!=='quality'||globalThis.quality!=null;
   }
   function layoutRows(){
-    const screen=screens.settings,page=PAGES.find(p=>p.id===settingsPage);
-    let n=0;
-    for(const el of screen.querySelectorAll('.row'))if(!(el.hidden=!rowShown(el)))n++;
-    get('goal').hidden=setup||!!settingsPage;
-    // On a phone the plate opens the touch setup (Tools/touch-setup.js), so it shows there too.
-    get('controls').hidden=setup||settingsPage!=='controls';
-    get('lesson').hidden=setup||settingsPage!=='controls'||!!game.rooms?.active||!!course.reversed;
-    screen.style.setProperty('--rows',setup?2:n+(get('goal').hidden?0:1));
-    // Extra action plates below the rows (Buttons, Lesson) extend the glass, not the gap.
-    screen.style.setProperty('--extra',[get('controls'),get('lesson')].filter(el=>!el.hidden).length);
-    screen.querySelector('h2').textContent=setup?'Controller':page?.label??'Settings';
-    screen.querySelector('.blk').innerHTML=icon(setup?'controls':page?.icon??'settings');
-  }
-  function setPage(id,focus){
-    settingsPage=id;
-    layoutRows();
-    if(visible()!=='settings')return;
-    renderSettings();
-    actions=listActions('settings');
-    focusOn(focus??actions[0]);
-    prompts('settings');
+    for(const el of screens.settings.querySelectorAll('.row'))el.hidden=!rowShown(el);
+    get('goal').hidden=get('controls').hidden=setup;
+    get('lesson').hidden=setup||!!game.rooms?.active||!!course.reversed;
   }
   function previewPad(){
     const preview=get('pad-preview');
@@ -2154,9 +2193,68 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('start',start);
   on('modes-open',()=>enter('modes','trial-modes-open'));
-  // Choosing a way to drive starts it. The design may draw Back with the entries.
+  // ---- Lane modes: race setup (Tools/race-setup.js) ---------------------------------
+  // Choosing a way to drive opens its setup beside the list: the Race rows of
+  // Settings (the same ids and storage, the same controls), then Start. Esc / B
+  // (or the Back tile on touch) goes back to the list.
+  const SETUP_LABELS={light:'Time of day',weather:'Weather',ghost:'Ghost',goal:'Target'};
+  const setupPanel=()=>screens.modes.querySelector('#trial-setup');
+  // The day's challenge brings its own light; the target counts on the full course only.
+  const setupIds=r=>Object.keys(SETUP_LABELS).filter(id=>!(id==='light'&&r.light)&&!(id==='goal'&&r.id!=='full'));
+  function setupControl(id){
+    if(id==='goal')return controlHtml({id,values:[]},null,goal?shortTime(goal):'None',{dynamic:true});
+    const row=rows.find(r=>r.id===id),value=row===ghostRow?ghostLabel():settings[id];
+    return optIcons(id,controlHtml(row,value,formatSetting(row,value),{dynamic:row===ghostRow,name:v=>id==='light'&&v==='golden'?'Golden':formatSetting(row,v)}),row.values);
+  }
+  function renderSetup(id){
+    const el=setupPanel()?.querySelector(`.row[data-id="${id}"] .opts`);
+    if(el)el.innerHTML=setupControl(id);
+  }
+  function stepGoal(x){
+    const keep=document.activeElement;
+    nudgeTarget(x);
+    if(keep&&document.activeElement!==keep)keep.focus({preventScroll:true});
+    renderSetup('goal');
+  }
+  function openSetup(item){
+    const screen=screens.modes,panel=setupPanel();
+    screen.dataset.stage='setup';
+    for(const el of screen.querySelectorAll('[data-run]'))el.classList.toggle('chosen',el===item);
+    panel.innerHTML=setupPanelHtml({ico,name:item.querySelector('.lab')?.textContent??run.name,note:item.dataset.kind==='daily'?item.querySelector('.sub')?.textContent:null,
+      rows:setupIds(run).map(id=>({id,label:SETUP_LABELS[id],control:setupControl(id)}))});
+    panel.hidden=false;
+    actions=[...panel.querySelectorAll('.item')].filter(el=>touch||el.id!=='trial-setup-back');
+    focusOn(get('setup-start'));
+    prompts('modes');
+  }
+  function resetSetup(){
+    const panel=setupPanel();
+    delete screens.modes.dataset.stage;
+    if(panel){panel.hidden=true;panel.innerHTML='';}
+  }
+  function closeSetup(){
+    const screen=screens.modes;
+    if(screen.dataset.stage!=='setup')return false;
+    const chosen=screen.querySelector('[data-run].chosen');
+    resetSetup();
+    chosen?.classList.remove('chosen');
+    actions=[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')];
+    sound('back');
+    focusOn(chosen??actions[0]);
+    prompts('modes');
+    return true;
+  }
+  added.modes={back:closeSetup};
   screens.modes.addEventListener('click',e=>{
     if(e.target.closest('#trial-modes-back'))return leave();
+    if(e.target.closest('#trial-setup-back'))return closeSetup();
+    if(e.target.closest('#trial-setup-start'))return start();
+    const row=e.target.closest('#trial-setup .row');
+    if(row){
+      const step=e.target.closest('[data-step]')?.dataset.step;
+      change(row.dataset.id,step==null?(e.target.closest('.prev')?-1:1):Number(step));
+      return;
+    }
     const item=e.target.closest('[data-run]');
     if(!item||item.disabled)return;
     const back=item.dataset.run==='reverse';
@@ -2167,11 +2265,10 @@ export function trialMenu(course,onReset,hooks={}){
       location.hash=h.toString().replace(/=(?=&|$)/g,'');location.reload();
       return;
     }
-    if(back){start();return;}
-    if(!game.useRun(item.dataset.run))return;
-    start();
+    if(!back&&!game.useRun(item.dataset.run))return;
+    openSetup(item);
   });
-  on('open',()=>{setPage(null);enter('settings','trial-open');});
+  on('open',()=>{layoutRows();enter('settings','trial-open');});
   on('runs-open',()=>enter('runs','trial-runs-open'));
   on('history',e=>{
     const button=e.target.closest('[data-date]');
@@ -2186,7 +2283,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('online',()=>game.rooms.open());
   on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
-  on('psettings',()=>{setPage(null);enter('settings','trial-psettings');});
+  on('psettings',()=>{layoutRows();enter('settings','trial-psettings');});
   on('skip-lesson',()=>{lessonEnd(true);retry(false);});
   // The lesson drives the opening stretch of the full course: a chosen stage or the daily is set aside for it.
   on('lesson',()=>{if(game.rooms?.active||course.reversed)return;if(run.id!=='full'&&!game.useRun('full'))return;lessonOn=true;while(leave());retry(false);});
@@ -2200,6 +2297,7 @@ export function trialMenu(course,onReset,hooks={}){
   function details(show){
     screens.finished.classList.toggle('expanded',show);
     get('details').querySelector('span').textContent=show?'Back':'Details';
+    get('details').querySelector('.ico').innerHTML=icon(show?'back':'runs');
     get('details').setAttribute('aria-expanded',String(show));
   }
   on('details',()=>details(!screens.finished.classList.contains('expanded')));
@@ -2230,9 +2328,15 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('pausebtn',()=>{if(!visible())pause();});
   target.addEventListener('focus',()=>target.select());
-  target.addEventListener('input',()=>get('goal').classList.remove('bad'));
+  target.addEventListener('input',()=>{
+    get('goal').classList.remove('bad');
+    target.removeAttribute('aria-invalid');
+    updateHint(get('goal'));
+  });
   target.addEventListener('change',commitTarget);
   // Pointer focus follows hover so there is only ever one highlight.
+  pausePress(screens.paused);pausePress(screens.confirm);
+  glide(root); // interface.js: one gliding glass highlight per list
   root.addEventListener('pointermove',e=>{
     if(e.pointerType==='touch')return;
     if(e.pointerType==='mouse'&&root.dataset.input)inputDevice(false);
@@ -2305,7 +2409,7 @@ export function trialMenu(course,onReset,hooks={}){
     const ui=visible(),typing=typingIn(e.target);
     if(e.code==='KeyM'&&!typing){
       e.preventDefault();e.stopImmediatePropagation();
-      if(!e.repeat){game.motor?.start?.();settings.mute=!settings.mute;saveSettings(settings,store);applySettings(settings,game,'mute');if(ui==='settings'){renderSettings('volume');prompts(ui);}}
+      if(!e.repeat){game.motor?.start?.();settings.mute=!settings.mute;saveSettings(settings,store);applySettings(settings,game,'mute');if(ui==='settings'){renderSettings('mute');prompts(ui);}}
       return;
     }
     if(!ui){
@@ -2321,6 +2425,7 @@ export function trialMenu(course,onReset,hooks={}){
     e.stopImmediatePropagation();
     if(added[ui]?.keys?.(e))return;
     const stale=e.repeat&&(downAt.get(e.code)??-Infinity)<openedAt;
+    if(ui==='settings'&&!setup&&(e.code==='Tab'||(e.code==='KeyQ'||e.code==='KeyE')&&!typing)){e.preventDefault();if(!stale&&!e.repeat)showGroup(e.code==='KeyQ'||e.shiftKey?-1:1);return;}
     if(e.code==='Tab'){e.preventDefault();if(!stale)moveFocus(e.shiftKey?-1:1);return;}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&!typing)e.preventDefault();
     if(stale)return;
@@ -2403,7 +2508,7 @@ export function trialMenu(course,onReset,hooks={}){
       else horizontalInput(x,ui,dir===repeatDir);
     }
     repeatDir=dir;
-    if(ui==='settings'&&(lb||rb)&&current()?.matches('.field'))nudgeTarget(rb?10:-10);
+    if(ui==='settings'&&!setup&&(lb||rb))showGroup(rb?1:-1);
     if(view&&ui==='finished')photo();
     if(a&&!(ui==='finished'&&resultsAge<.8))activate();
     else if(b)goBack();
@@ -2414,7 +2519,6 @@ export function trialMenu(course,onReset,hooks={}){
     if(ui==='rooms'){moveFocus(x);return;}
     if(ui==='controls'){if(!repeating){focusOn(get('device'));switchDevice();}return;}
     const row=current();
-    if(row?.dataset.page){if(x>0)row.click();return;}
     if(row?.matches('.row'))change(row.dataset.id,x);
     else if(row?.matches('.field'))nudgeTarget(x,repeating);
     else if(ui==='menu'||ui==='modes'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);
@@ -2432,7 +2536,7 @@ export function trialMenu(course,onReset,hooks={}){
     const base=goal??(full&&best?Math.ceil(best.at(-1)):full?nextTier(best?.at(-1))?.time??420:420);
     const next=Math.max(30,Math.round(base)+(goal==null?0:seconds));
     target.value=shortTime(next);
-    commitTarget();if(!touch)target.select();sound('move');
+    commitTarget();if(!touch)target.select();sound('toggle');
   }
 
   // ---- Help ------------------------------------------------------------------------
@@ -2467,12 +2571,13 @@ export function trialMenu(course,onReset,hooks={}){
   const sectorStart=i=>i?split(i-1):from<=first+1e-6?0:NaN;
   const beatNow=()=>Math.max(1,Math.ceil(remaining-1e-6));
   function lightCount(){return LAMPS[beatNow()]??5;}
-  // Show a beat: the numeral lands, and its sound plays (GO a higher one).
+  // Replace the count in place. The higher note marks GO.
   function beat(n){
     const el=get('lights');
     el.dataset.n=n;
+    const count=n==='go'?0:lightCount();
+    el.querySelectorAll('circle').forEach((lamp,i)=>lamp.setAttribute('fill',i<count?'var(--t-red)':'var(--t-segbg)'));
     el.querySelector('text').textContent=n==='go'?'GO':n;
-    if(!calm?.matches)el.querySelector('svg').animate([{opacity:1,transform:'scale(1.16)'},{opacity:1,transform:'none'}],{duration:200,easing:'cubic-bezier(.3,1.5,.5,1)'});
     if(n==='go')goSound();else{lit=+n;countSound();}
   }
   // A sector's colour and the number beside it always share one reference:
@@ -2983,8 +3088,8 @@ export function trialMenu(course,onReset,hooks={}){
     camera.updateProjectionMatrix();
     game.replay.eye.copy(eye);
   }
-  const gearText=document.querySelector('#gear');
-  const revs=[...document.querySelectorAll('aside .rev')];let litRevs=-1;
+  const tach=installTach(),fill=get('fill'),cursor=get('position'),mark=get('ghostmark');
+  let lastProgress=-1,lastGhost=-1;
   function frame(dt,p,camera,inspecting){
     if((state==='countdown'||state==='running'||state==='paused')&&game.condition?.()==='wet')runWet=true;
     if(!applied){
@@ -3025,33 +3130,22 @@ export function trialMenu(course,onReset,hooks={}){
     if(state==='running'||state==='countdown'||state==='paused'){
       const a=session?.sector?session.entry:first,b=session?.sector?session.exit:course.finish;
       const progress=Math.max(0,Math.min(1,(p.s-a)/(b-a)));
-      get('fill').style.transform=`scaleX(${progress.toFixed(4)})`;
-      get('position').style.transform=`translateX(${trackX(progress)}px)`;
+      const step=Math.round(progress*1000);
+      if(step!==lastProgress){
+        lastProgress=step;
+        fill.style.transform=`scaleX(${step/1000})`;
+        cursor.setAttribute('transform',`translate(${trackX(step/1000)} 0)`);
+      }
       const lead=state!=='countdown'&&!practice?game.ghost?.at?.(Math.max(0,game.runClock?.()??game.drive?.clock??0)):null;
-      const mark=get('ghostmark');
-      mark.toggleAttribute('hidden',!lead);
-      if(lead)mark.setAttribute('transform',`translate(${trackX(Math.max(0,Math.min(1,(lead.s-a)/(b-a))))} 0)`);
-      map?.update(p,lead);
-      // Rev ladder under the speed housing's top edge (Tools/player.html):
-      // idle to the 7,000 rpm limit, the last three segments hot.
-      const rpm=game.motor?.rpm;
-      // Feel lane: in manual (and paddle) driving the strip stays up as a shift
-      // light, and flashes on the limiter (held steady with reduced motion).
-      const aside=revs[0]?.closest('aside');
-      if(aside){
-        const manual=(p.shiftLights??0)>0||!!p.manual,limit=manual&&!!p.limiter;
-        if(aside.classList.contains('manual')!==manual)aside.classList.toggle('manual',manual);
-        if(aside.classList.contains('limit')!==limit)aside.classList.toggle('limit',limit);
+      const ghostStep=lead?Math.round(Math.max(0,Math.min(1,(lead.s-a)/(b-a)))*1000):-1;
+      if(ghostStep!==lastGhost){
+        mark.toggleAttribute('hidden',!lead);
+        if(lead)mark.setAttribute('transform',`translate(${trackX(ghostStep/1000)} 0)`);
+        lastGhost=ghostStep;
       }
-      if(revs.length&&Number.isFinite(rpm)){
-        const lit=Math.max(0,Math.min(revs.length,Math.round((rpm-700)/6300*revs.length)));
-        if(lit!==litRevs){litRevs=lit;gearText.parentElement.classList.toggle('shift',rpm>=5600);revs.forEach((r,i)=>{r.classList.toggle('on',i<lit&&i<revs.length-3);r.classList.toggle('hot',i<lit&&i>=revs.length-3);});}
-      }
-      // The gear numeral slams on a shift (Tools/player.html draws the dash).
-      const gear=gearText?.textContent??'';
-      if(gear!==lastGear){
-        if(lastGear&&state==='running'&&!calm?.matches)gearText.animate([{transform:'scale(1.24)'},{transform:'none'}],{duration:120,easing:'ease-out'});
-        lastGear=gear;
+      if(!cockpit){
+        map?.update(p,lead);
+        tach(game.motor?.rpm,p.limiter);
       }
     }
     if(!inspecting&&(state==='menu'&&orbitMenu||state==='finished'&&orbitEnd))orbit(dt,p,camera);
@@ -3090,10 +3184,11 @@ export function trialMenu(course,onReset,hooks={}){
       for(const id of ['online','online-pause'])get(id).querySelector('.lab').textContent=active?'Race room':'Multiplayer';
       get('retry').querySelector('span:not(.ico)').textContent=active?'Race room':'Retry';
     },
-    roomFocus(id){
+    // force: the room changed phase (connecting, lobby, race, over, podium): light its next step again.
+    roomFocus(id,force=false){
       if(visible()!=='rooms')return;
       actions=listActions('rooms').filter(el=>!el.closest('[hidden]')&&!el.disabled);
-      if(!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
+      if(force||!actions.includes(current())||current()===actions[0]&&current()?.matches('.field'))focusOn(actions.find(el=>el.id==='peer-'+id)??actions[0]);
     },
     relabel:()=>updateLabels(padId),
     game,tick,frame,frameFinish,rev,towBlocked,retry:externalRetry,roomStart:()=>retry(false,true),menu,settings,

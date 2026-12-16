@@ -452,12 +452,13 @@ try{
  const pinned=()=>p.evaluate(()=>window.__debug.game.ghosts.pinned?.date);
  const quit=()=>keys('Escape','ArrowUp','Enter','ArrowDown','Enter');
  const older=JSON.parse(s[HISTORY])[0];
- // Garage adds a title entry and the leaderboard depends on the host.
- const settingsIndex=await p.locator('#trial-open').evaluate(el=>
-  [...el.parentElement.querySelectorAll('.item:not([hidden])')].indexOf(el));
- await keys(...Array(settingsIndex).fill('ArrowDown'),'Enter');
+ // Down the title tiles to Settings (its place depends on which tiles show).
+ for(let n=0;n<10&&await p.evaluate(()=>document.activeElement?.id)!=='trial-open';n++)await keys('ArrowDown');
+ await keys('Enter');
  const ghostRow=p.locator('#trial-settings [data-id=ghost]');
- const rowIndex=await ghostRow.evaluate(el=>[...el.parentElement.querySelectorAll('.row:not([hidden])')].indexOf(el));
+ // Ghost lives in the Race group (Tools/settings-groups.js); Tab switches groups.
+ for(let n=0;n<6&&!await p.locator('#trial-settings[data-group=race]').count();n++)await keys('Tab');
+ const rowIndex=await ghostRow.evaluate(el=>[...el.parentElement.querySelectorAll('.row:not([hidden]):not([data-off])')].indexOf(el));
  await keys(...Array(rowIndex).fill('ArrowDown'));
  assert.ok(await ghostRow.evaluate(el=>el.matches(':focus')));
  assert.equal(await ghostValue(),'Best');
@@ -465,7 +466,9 @@ try{
  for(const label of ['Last','Next medal','Off']){
   await keys('ArrowRight');assert.equal(await ghostValue(),label);
  }
- await keys('Escape','ArrowUp','Enter','ArrowUp');
+ await keys('Escape','ArrowUp','Enter');
+ // Runs opens on its first row; walk to the older run (desktop Back is a footer prompt, not a row).
+ for(let n=0;n<6&&await p.evaluate(d=>document.activeElement?.dataset?.date!==String(d),older.date);n++)await keys('ArrowDown');
  assert.equal(await p.locator('#trial-history .item').count(),2);
  assert.deepEqual(await p.locator('#trial-history>span:nth-child(8n+7)').allTextContents(),
   ['Hits',String(full.walls),String(held.hits)],'physical hits survive reload');
@@ -484,7 +487,11 @@ try{
  // to their first timed metre on one beat. Retry repeats the stage and the
  // menu keeps it chosen until the full course is picked again.
  for(const n of [1,2,3,4]){
-  await keys('ArrowUp','ArrowUp','Enter',...Array(n).fill('ArrowDown'),'Enter');
+  // Enter on a stage opens its race setup (Tools/race-setup.js) with Start focused; Enter again starts.
+  // The title's Modes tile is focused directly: the title climb owns where it sits.
+  await p.evaluate(()=>document.querySelector('#trial-modes-open').focus());
+  await keys('Enter',...Array(n).fill('ArrowDown'),'Enter','Enter');
+  assert.equal(await p.evaluate(()=>__debug.game.run().id),['stage-limanakia','stage-varkiza','stage-ribas','stage-lomvarda'][n-1],'the mode screen starts the stage chosen');
   // Chosen on the mode screen, a stage starts with the full count, like Start.
   assert.equal((await step(.2)).lights,'3');
   const clock=(await step(1)).clock;
