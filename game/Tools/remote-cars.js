@@ -8,7 +8,8 @@
 //   cars.update(id,pose,roomNow)   pose: [seq,x,y,z,yaw,pitch,roll,s,vx,vy,w,flags,stamp]
 //   cars.at(id,roomNow)            -> {x,y,z,yaw,pitch,roll,s,vx,vy,w,flags,age,stale,solid}
 const AHEAD=1;       // s: extrapolate at most this far past the last packet
-const SURE=.6;       // s: older than this, the car is drawn but cannot be hit
+const SURE=.6;       // s: older than this, the car is drawn but cannot be hit...
+const DRIFT=.8;      // m: ...unless its speed times its age stays under this
 const FADE=.14;      // s: time constant of the correction offset
 const SNAP=8;        // m: larger disagreements are a tow or a reset, not lag
 const STALE=1.6;     // s: no packet for this long (moving cars send 20 a second)
@@ -70,7 +71,9 @@ export function remoteCars(){
       // A parked car refreshes once a second, so only a moving car can go stale quickly.
       const moving=Math.hypot(p.vx,p.vy)>.5;
       p.stale=p.age>(moving?STALE:4);
-      p.solid=!p.stale&&(!moving||p.age<SURE);
+      // Hittable while the estimate is still close: fresh, or so slow that its age
+      // cannot have moved it far (a creeping or parked car stays solid).
+      p.solid=!p.stale&&(p.age<SURE||Math.hypot(p.vx,p.vy)*p.age<DRIFT);
       p.jumped=c.jumped!=null&&now-c.jumped<500;
       return p;
     },
