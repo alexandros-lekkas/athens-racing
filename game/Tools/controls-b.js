@@ -240,7 +240,7 @@ export function installControls(trial){
  <span class="hint gp rb"></span><span class="hint kb">${ICON.right}</span></button></div>
 <div class="cb-rows sheet"></div><div class="cb-side"></div>
 <div class="cb-foot sheet"></div><p class="cb-note" aria-live="polite"></p>`;
-  trial.addScreen(NAME,el,{horizontal,prompt});
+  trial.addScreen(NAME,{element:el,horizontal,prompt});
   const $=s=>el.querySelector(s);
   const tabs=$('.cb-tabs'),rows=$('.cb-rows'),side=$('.cb-side'),foot=$('.cb-foot'),noteEl=$('.cb-note');
   const cost=()=>(trial.game.drive?.world?.recoverHits??20)*RULES.penalty;
@@ -618,7 +618,7 @@ export function installControls(trial){
   }
 
   // ---- Host hooks: horizontal input and the prompt bar ---------------------------------
-  function horizontal(x,repeating,item){
+  function horizontal(item,x,repeating){
     if(listen||cal||!item)return;
     if(item===tabs){if(!repeating)switchDevice(x);return;}
     if(item.matches('.cb-row.opt')){stepOption(item.dataset.o,x);return;}
