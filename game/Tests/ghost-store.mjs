@@ -302,10 +302,13 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   assert.equal(count(`SELECT COUNT(*) n FROM ghosts WHERE id='${oldest}'`),1,'the named one stays');
   assert.equal(count(`SELECT COUNT(*) n FROM ghosts WHERE id='bulk${String(GHOST.maxRows+198).padStart(18,'0')}'`),0,'the oldest went');
 }
-// A database that never ran ghosts.sql: the board works as before.
+// A database that never ran ghosts.sql: the board works as before. Nor the
+// categories migration (lane modes, migrations/0001-categories.sql): the live
+// database before any of this batch's migrations. The first post of the day
+// still rolls the day over, and only the category boards are busy.
 {
   const DB=fakeD1();
-  DB.sql.exec('DROP TABLE ghosts');DB.sql.exec('ALTER TABLE scores DROP COLUMN ghost');
+  DB.sql.exec('DROP TABLE ghosts');DB.sql.exec('ALTER TABLE scores DROP COLUMN ghost');DB.sql.exec('DROP TABLE board');
   const origin='https://athensracing.com',env={DB,NOW:()=>Date.UTC(2026,11,16,10)};
   const post=await worker.fetch(new Request(origin+'/play/api/scores',{method:'POST',headers:{origin,'content-type':'application/json','cf-connecting-ip':'192.0.2.9','sec-fetch-site':'same-origin'},
     body:JSON.stringify({name:'Legacy',ms:330000,sectors:[110000,110000,110000],device:'keyboard',ghost:newGhostId()})}),env,{});
@@ -313,6 +316,10 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   const got=await worker.fetch(new Request(origin+'/play/api/scores'),env,{});
   assert.equal(got.status,200);
   assert.deepEqual((await got.json()).top.map(r=>r.name),['Legacy'],'the board without ghosts');
+  const ranked=await worker.fetch(new Request(origin+'/play/api/scores?ms=331000'),env,{});
+  assert.equal((await ranked.json()).rank,2,'ranks without ghosts');
+  const category=await worker.fetch(new Request(origin+'/play/api/scores?category=stage-ribas'),env,{});
+  assert.equal(category.status,503,'a category board is busy until its table exists');
 }
 // A real hitch: one drawn frame of 0.9 s at 30 m/s, which the recorder marks
 // CUT, is a legitimate run.
