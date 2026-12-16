@@ -143,7 +143,8 @@ export function touchSetup(api){
       if(b===list[at])continue;
       const q=b.getBoundingClientRect(),x=q.x+q.width/2-cx,y=q.y+q.height/2-cy;
       const along=dx?x*dx:y*dy,across=dx?Math.abs(y):Math.abs(x);
-      if(along<=4)continue;
+      // Left and right stay in the row; up and down take the nearest in the next row.
+      if(along<=4||dx&&across>r.height/2)continue;
       const d=along+across*2.5;
       if(d<score){score=d;best=b;}
     }
