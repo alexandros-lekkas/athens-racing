@@ -102,7 +102,7 @@ const css=`
 #trial-garage .gx-best,#trial-gxgoals .gx-best{display:flex;align-items:center;gap:1.4rem;font:italic 800 3rem/1 var(--display)}
 #trial-garage .gx-best .none,#trial-gxgoals .gx-best .none{color:var(--mute)}
 .gx-medals{display:flex;gap:.55rem;margin-left:auto}
-.gx-medals i{display:block;width:1.9rem;height:1.9rem;border-radius:50%;box-shadow:inset 0 0 0 .16rem #8796a8;opacity:.55}
+.gx-medals i{display:block;width:1.9rem;height:1.9rem;border-radius:50%;box-shadow:inset 0 0 0 .16rem color-mix(in srgb,var(--m,#8796a8) 75%,#8796a8);opacity:.6}
 .gx-medals i.on{background:radial-gradient(circle at 35% 30%,#fff9,transparent 55%),var(--m);box-shadow:inset 0 0 0 .14rem #0005,0 0 .7rem color-mix(in srgb,var(--m) 45%,transparent);opacity:1}
 #trial-garage .gx-stats,#trial-gxgoals .gx-stats{display:flex;gap:2.4rem;font:600 2rem/1 var(--display);letter-spacing:.03em;color:#c6d2df}
 .gx-stats b{margin-right:.5rem;font:italic 800 2.6rem/1 var(--display);color:#fff;letter-spacing:0}
