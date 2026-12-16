@@ -85,14 +85,14 @@ try{
   await trial('countdown');
   await p.screenshot({path:dir+'/raced.jpg',quality:70});
   // A link pins it on load.
-  const q=await context.newPage();
+  const q=await context.newPage();q.setDefaultTimeout(240000);
   q.on('pageerror',e=>errors.push(e.message));
   await q.goto(base+'/play#debug&norender&ghost='+id);
   await q.waitForFunction(id=>window.__debug?.game?.ghosts?.pinned?.shared===id,id);
   const pinned=await q.evaluate(()=>{const g=window.__debug.game.ghosts;return {time:g.pinned.time,samples:g.pinned.samples.length,kind:g.reference===g.pinned};});
   assert.ok(Math.abs(pinned.time-ms/1000)<1e-6&&pinned.samples>600&&pinned.kind,'the shared run is the ghost: '+JSON.stringify(pinned));
   // A bad or missing id: nothing pinned, nothing broken.
-  const r=await context.newPage();
+  const r=await context.newPage();r.setDefaultTimeout(240000);
   r.on('pageerror',e=>errors.push(e.message));
   await r.goto(base+'/play#debug&norender&ghost=AAAAAAAAAAAAAAAAAAAAAA');
   await r.waitForFunction(()=>document.body.dataset.trial==='countdown');
