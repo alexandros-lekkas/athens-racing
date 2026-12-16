@@ -37,6 +37,9 @@ try{
  assert.equal(saved.files,named.size,'every file the page names, and nothing else');
  console.log('saved',JSON.stringify(saved));
 
+ // Player settings live in localStorage; the service worker only ever touches its own caches.
+ await page.evaluate(()=>{localStorage.setItem('vouliagmeni.touch.v1',JSON.stringify({mode:'wheel',sens:1,size:1,left:false,pos:{}}));
+  localStorage.setItem('vouliagmeni.settings.v1',JSON.stringify({...JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')||'{}'),light:'dusk'}));});
  // 2. Offline: the saved page and files, a run that starts and drives.
  await context.setOffline(true);
  const t0=Date.now();
@@ -44,6 +47,9 @@ try{
  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:300000});
  await page.waitForFunction(()=>['countdown','running'].includes(document.body.dataset.trial),null,{timeout:120000});
  await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:120000});
+
+ const kept=await page.evaluate(()=>[JSON.parse(localStorage.getItem('vouliagmeni.touch.v1'))?.mode,JSON.parse(localStorage.getItem('vouliagmeni.settings.v1'))?.light]);
+ assert.deepEqual(kept,['wheel','dusk'],'settings survive the service worker and an offline reload');
  await page.keyboard.down('KeyW');await page.waitForTimeout(1500);await page.keyboard.up('KeyW');
  const moved=await page.evaluate(()=>__debug.drive.speed);
  assert.ok(moved>1,'drives offline (speed '+moved+')');

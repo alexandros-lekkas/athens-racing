@@ -114,12 +114,16 @@ try{
  assert.equal(await page.evaluate(()=>document.activeElement?.closest('#touch-setup')!=null),true,'focus stays in the setup');
  await tap('#touch-setup [data-act=reset]');
  assert.deepEqual(await saved(),{mode:'slider',sens:1,size:1,left:false,pos:{}});
+ // Leave the wheel chosen: it must still be the steering after a reload (browser storage only).
+ await tap('#touch-setup [data-mode=wheel]');assert.equal((await saved()).mode,'wheel');
  await tap('#touch-setup [data-act=done]');assert.ok(await page.locator('#touch-setup').isHidden());
  await tap('#trial-back');await tap('#trial-resume');assert.equal((await state()).state,'running');
  }
  if(local&&!baseline){
   await page.goto(url+'#debug&norender&m=10450');await page.reload();
   await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:90000});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('vouliagmeni.touch.v1')).mode),'wheel','touch settings survive a reload');
+  assert.equal(await page.evaluate(()=>document.getElementById('touch-drive').dataset.mode),'wheel','and steer the next run');
   await tap('#trial-start');
   await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:25000});
   await tap(button("recover"));
