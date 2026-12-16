@@ -15,7 +15,9 @@ const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-
 const errors=[],metrics={};
 const selectors=['#trial-top','#trial-clock','#trial-gap','#trial-banner','#trial-pen','#trial-lights','#trial-help','#trial-help kbd',
   '#race-place','#race-place span','#peer-gap','#trial-map','#trial-rescue','#trial-pausebtn','aside','#gear','aside b','#unit',
-  '#touch-drive [data-control=pause]','#touch-drive [data-control=recover]'];
+  '#touch-drive [data-control=pause]','#touch-drive [data-control=recover]','#trial-hold','#touch-drive .utility button'];
+// Every plate should take its corner from --t-hr: one radius per viewport.
+const plates=['#trial-top','#trial-gap','#trial-banner','#trial-pen','#trial-hold','#race-place','#peer-gap','#trial-map','#trial-rescue','#trial-pausebtn','aside','#touch-drive .utility button'];
 
 async function capture(touch,light,race){
   const viewport=touch?{width:844,height:390}:light==='day'?{width:1366,height:768}:{width:1920,height:1080};
@@ -45,12 +47,13 @@ async function capture(touch,light,race){
         if(!el||!el.getClientRects().length)continue;
         const {x,y,width,height}=el.getBoundingClientRect(),s=getComputedStyle(el);
         if(s.visibility==='hidden'||+s.opacity===0)continue;
-        boxes[sel]=[x,y,width,height,parseFloat(s.fontSize),+s.opacity].map(v=>+v.toFixed(2));
+        boxes[sel]=[x,y,width,height,parseFloat(s.fontSize),+s.opacity,parseFloat(s.borderTopLeftRadius)||0].map(v=>+v.toFixed(2));
         if(s.backdropFilter!=='none')throw Error(sel+' has blur');
       }
       return boxes;
     },selectors);
     metrics[tag].ui=await measure(p,'#trial-hud');
+    metrics[tag].radii=[...new Set(plates.filter(sel=>metrics[tag][sel]).map(sel=>metrics[tag][sel][6]))];
     if(!name.startsWith('count-'))assert.ok(metrics[tag]['#trial-clock'],tag+' lost the running HUD');
     if(name==='split')assert.ok(metrics[tag]['#trial-banner'],tag+' missing sector split');
     if(name==='penalty')assert.ok(metrics[tag]['#trial-pen'],tag+' missing charge');

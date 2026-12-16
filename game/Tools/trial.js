@@ -1047,7 +1047,7 @@ const controlRow=([label,key,pad,line,slot=''])=>{
   return `<span class="${slot}" style="--line:${line}">${label}</span><kbd style="--line:${line}"${pad?'':' class="shortcut" aria-label="Keyboard '+key+'"'}>${key}</kbd><kbd>${binding}</kbd>`;
 };
 const introKeys=cost=>[[`${k('left')} ${k('right')}`,'Steer'],[k('gas'),'Gas'],[k('brake'),'Brake'],[k('recover'),'Recover','+'+cost+' s'],['Esc','Pause']];
-const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':p('gas',pad),'Gas'],[stick?'↓':p('brake',pad),'Brake'],['Hold '+p('recover',pad),'Recover','+'+cost+' s'],[pad.Start,'Pause']];
+const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':p('gas',pad),'Gas'],[stick?'↓':p('brake',pad),'Brake'],[p('recover',pad),'Recover','+'+cost+' s'],[pad.Start,'Pause']];
 
 // ---- Vector parts ------------------------------------------------------------------
 // Everything is inline SVG on one 24-unit grid; shapes scale with the type.
@@ -1162,10 +1162,9 @@ ${segments.join('')}${fractions.map(f=>`<rect class="tick k" x="${+trackX(f)-2}"
 ${fractions.map(f=>`<path class="gate" d="M${trackX(f)} 53v14"/>`).join('')}
 <path id="trial-position" d="M-3 54h6v12l-3 3-3-3z"/><path id="trial-ghostmark" d="M0 66l5 6h-10z" hidden/></g></svg>`;
 }
+// The digit alone: the gantry in the scene carries the lamps.
 function countSvg(){
-  const lamps=Array.from({length:5},(_,i)=>`<circle cx="${98+i*36}" cy="221" r="12"/>`);
-  return `<svg viewBox="0 0 340 250" aria-hidden="true"><text x="170" y="183" text-anchor="middle">3</text>
-    <rect x="73" y="199" width="194" height="44" rx="12" fill="var(--t-hud)"/><g>${lamps.join('')}</g></svg>`;
+  return `<svg viewBox="0 0 340 250" aria-hidden="true"><text x="170" y="183" text-anchor="middle">3</text></svg>`;
 }
 
 // hooks.finish(rawTime, record, walls, date) receives each full run.
@@ -1249,7 +1248,7 @@ export function trialMenu(course,onReset,hooks={}){
   const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,touch});
   root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}${interfaceCss}${tilesTitleCss}${tilesPauseCss}${settingsCss}${tilesScreensCss}${tilesHudCss}${tilesLanesCss}</style>
 <div id="trial-hud">
- <div id="trial-top">${topSvg(fractions)}<svg class="watch" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${UI_ICONS.runs}</svg><div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
+ <div id="trial-top">${topSvg(fractions)}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
  <div id="trial-hold" role="status" aria-atomic="true"></div>
  <div id="trial-pen" class="off">${icon('wall')}<span></span></div>
  <div id="trial-banner" class="off"></div>
@@ -2415,8 +2414,6 @@ export function trialMenu(course,onReset,hooks={}){
   function beat(n){
     const el=get('lights');
     el.dataset.n=n;
-    const count=n==='go'?0:lightCount();
-    el.querySelectorAll('circle').forEach((lamp,i)=>lamp.setAttribute('fill',i<count?'var(--t-red)':'var(--t-segbg)'));
     el.querySelector('text').textContent=n==='go'?'GO':n;
     if(n==='go')goSound();else{lit=+n;countSound();}
   }
@@ -2507,7 +2504,7 @@ export function trialMenu(course,onReset,hooks={}){
     hint='';
     el.classList.remove('reverse');
     el.querySelector('span').innerHTML='+'+(penShown*RULES.penalty).toFixed(1)+
-      (recovery?'<small>s recovery</small>':label?'<small>s wall</small>':'');
+      (recovery?'<small class="u">s</small><small class="why"> recovery</small>':label?'<small class="u">s</small><small> wall</small>':'');
     el.classList.remove('off');
   }
   function towBlocked(){

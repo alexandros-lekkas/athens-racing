@@ -146,7 +146,7 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
   // the displayed car is ahead or behind, in place of a second rank scale.
   const tower = document.createElement('div');
   const interval = y => `<span><i>P0</i><svg viewBox="0 0 12 12" aria-hidden="true">
-    <path d="M1 8l5-5 5 5" transform="rotate(${y} 6 6)" stroke="currentColor" fill="none" stroke-width="2"/></svg>0.0<small>s</small></span>`;
+    <path d="M1 8l5-5 5 5" transform="rotate(${y} 6 6)" stroke="currentColor" fill="none" stroke-width="2"/></svg>0.0</span>`;
   tower.innerHTML = `<b>0<small>/${cars.length}</small></b>${interval(0)}${interval(180)}`;
   const position = tower.firstChild.firstChild;
   const [front, rear] = tower.querySelectorAll('span');

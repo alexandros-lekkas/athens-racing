@@ -12,7 +12,8 @@ const clock=`
 ${S} #trial-hud{--purple:var(--t-good);--ahead:var(--t-good);--behind:var(--t-bad);
  --edge:var(--t-s5);--clock:20rem;--secondary:14rem;--slot:calc(var(--edge) + var(--clock)*.32 + var(--gutter));--event:2.16rem;--label:1.6rem;--row:3.6rem;--gutter:var(--t-s2)}
 ${D} #trial-hud{inset:0}
-${P} #trial-hud{--edge:var(--t-s2);--clock:136px;--secondary:var(--clock);--slot:calc(var(--edge) + var(--clock)*.32 + var(--gutter));--event:18px;--label:13px;--row:28px;--gutter:var(--t-s2);--t-hr:5px}
+${P} #trial-hud{--edge:var(--t-s2);--clock:136px;--secondary:var(--clock);--slot:calc(var(--edge) + var(--clock)*.32 + var(--gutter));--event:18px;--label:13px;--row:28px;--gutter:var(--t-s2)}
+${T} :is(#trial-hud,aside,#touch-drive){--t-hr:5px}
 ${S} #trial-top{top:var(--edge);left:50%;width:var(--clock);height:calc(var(--clock)*.32);margin-left:calc(var(--clock)*-.5);scale:none;${chip};transition:opacity var(--t-d) var(--t-ease)}
 body[data-trial=countdown] #trial-top{transform:none}
 ${S} #trial-top>svg{inset:0;width:100%;height:100%;filter:none}
@@ -23,8 +24,6 @@ ${S} #trial-line .tick.k{fill:var(--t-hud);rx:0}
 ${S} #trial-line .gate{stroke:var(--t-tfg);stroke-width:1.5}
 ${S} #trial-top.stage .gate{display:none}
 ${S} #trial-position{fill:var(--t-red-hi);stroke:var(--t-hud);stroke-width:1.2}
-${S} #trial-top .watch{color:var(--t-segfg);position:absolute;width:calc(var(--clock)*.108);height:auto;left:10%;top:18%}
-${S} #trial-clock{left:13%}
 ${S} #trial-clock{top:9%;font-size:calc(var(--clock)*.177);line-height:1;color:var(--t-tfg);${num}}
 ${S} #trial-clock .f{font-size:.8em;margin-left:0;color:var(--t-segfg)}
 ${S} #trial-gap{top:calc(var(--slot) - var(--edge));height:var(--row);${chip};${num};font-size:var(--event);line-height:var(--row)}
@@ -56,8 +55,11 @@ ${S} :is(#trial-pen,#trial-hold){left:calc(50% + var(--clock)*.5 + var(--gutter)
 ${S} #trial-pen::before{content:none}
 ${S} #trial-pen .ic{font-size:1em;color:var(--t-red)}
 ${S} #trial-pen small,${S} #trial-pen span:not(:has(small))::after,${S} #trial-hold small{margin-left:var(--t-s1);font:600 var(--label)/1 var(--t-ui);letter-spacing:var(--t-uls);color:var(--t-segfg);text-transform:uppercase}
+/* A charge reads as a number and a lowercase unit; the reason stays for screen readers. */
+${S} #trial-pen small.u{text-transform:none}
+${S} #trial-pen small.why{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 ${S} #trial-hold span{font:600 1.74rem/1 var(--t-ui);letter-spacing:var(--t-uls)}
-${S} #trial-hold:not(:empty)::after{left:1.32rem;right:1.32rem;bottom:.4rem;height:.3rem;border-radius:.3rem;background:var(--t-red)}
+${S} #trial-hold:not(:empty)::after{left:1.32rem;right:1.32rem;bottom:.4rem;height:.3rem;border-radius:0;background:var(--t-red)}
 ${S} #trial-pen.off{transform:none;transition:none}
 ${S} #trial-pen:not(.off){transform:none;animation:t-fade var(--t-d) var(--t-ease) both}
 @media(max-width:740px){
@@ -71,7 +73,10 @@ ${S} #trial-pen:not(.off){transform:none;animation:t-fade var(--t-d) var(--t-eas
 `;
 
 const prompts=`
-${D} #trial-help.intro{left:var(--t-s5);padding:var(--t-s4);gap:var(--t-s2) var(--t-s3);transition:${fade}}
+/* The keys strip and the recovery prompt share one axis from the first countdown frame: the car's centre
+   less 5rem in chase (Tests/leaderboard.mjs), clear of the speed plate. */
+html:not([data-touch]) body:not([data-camera=cockpit]) #trial#trial#trial #trial-help.intro{left:calc(50% - 5rem)}
+${D} #trial-help.intro{padding:var(--t-s3) var(--t-s4);gap:var(--t-s2);transition:${fade}}
 ${D} #trial-help.intro em,${S} #trial-rescue em{${num};color:var(--t-segfg)}
 ${D} #trial-help.intro .gp kbd,${D} #trial-rescue .gp kbd{border-radius:2em;min-width:2.6rem}
 ${S} #trial-rescue{display:flex;align-items:center;border:0;${chip};letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg);cursor:pointer;pointer-events:auto;animation:t-fade var(--t-d) var(--t-ease) both}
@@ -87,18 +92,17 @@ ${D} :is(#trial-rescue,#trial-pausebtn):is(:hover,:focus-visible,:active),${P} #
 ${D} #trial-rescue:is(:hover,:focus-visible,:active) em{color:inherit}
 ${T}[data-view=drive] #touch-drive .utility{opacity:1}
 ${T}[data-view=drive] #touch-drive .utility [hidden]{display:none}
-${T}[data-view=drive] #touch-drive .utility button{border:0;border-radius:6px;${chip};animation:none}
+${T}[data-view=drive] #touch-drive .utility button{border:0;${chip};animation:none}
 ${T}[data-view=drive] #touch-drive .utility button:is(:active,.held,:focus-visible){${lit}}
 ${T}[data-view=drive] #touch-drive [data-tip]::after{font:700 12px/1 var(--t-ui)}
-${T}[data-intro][data-view=drive] #touch-drive .utility [data-tip]::after{background:var(--t-hud);border-radius:4px;padding:var(--t-s1) var(--t-s2)}
+${T}[data-intro][data-view=drive] #touch-drive .utility [data-tip]::after{background:var(--t-hud);border-radius:var(--t-hr);padding:var(--t-s1) var(--t-s2)}
 
-/* Count in place. A fine dark edge keeps the white digits legible against sky. */
+/* Count in place: the digit alone; the gantry carries the lamps. A fine dark edge keeps it legible against sky. */
 ${D} #trial-lights,${D} #trial-lights[data-n=go]{width:30rem;height:22rem;margin-left:-15rem;top:max(10vh,7rem);scale:none}
 ${P} #trial-lights[data-n=go]{scale:none;top:max(14vh,calc(env(safe-area-inset-top) + 46px))}
 ${S} #trial-lights svg{filter:drop-shadow(0 .3rem .9rem #0009)}
 ${S} #trial-lights text{font:var(--t-numw) 196px var(--t-num);fill:#fff;stroke:#0009;stroke-width:4;paint-order:stroke}
 ${S} #trial-lights[data-n=go] text{fill:var(--t-red-hi)}
-${S} #trial-lights[data-n=go] :is(g,rect){display:none}
 `;
 
 // The transparent border leaves the route and both markers on one axis.
@@ -110,30 +114,20 @@ ${D} #trial-map svg{width:100%;height:100%}
 body[data-trial=countdown] #trial-map{transform:none;opacity:0}
 `;
 
-// A 7,000 RPM scale wraps around the gear and continues above road speed.
-// One fixed path for the live sweep. Tick marks are spaced by arc length.
+// The speed plate is a chip like the clock: the same width, corner and bar.
+// Seven 1,000 RPM segments, the last red, run where the clock's sector bar
+// runs; gear sits on the bar's left edge and road speed ends on its right.
+// One fixed path for the live sweep, written only when its step changes.
 export function installTach(){
   const aside=document.querySelector('aside');
   if(!aside)return ()=>{};
-  const radius=54, bend=126*Math.PI/180, length=radius*bend+206;
-  const point=(fraction,inset=0)=>{
-    const distance=fraction*length, remaining=Math.max(0,bend-distance/radius);
-    const x=68+Math.max(0,distance-radius*bend)-(radius-inset)*Math.sin(remaining);
-    return x.toFixed(2)+' '+(76-(radius-inset)*Math.cos(remaining)).toFixed(2);
-  };
-  const arc='M'+point(0)+'A54 54 0 0 1 68 22H274';
-  const ticks=Array.from({length:36},(_,i)=>{
-    const major=i%5===0,[x,y]=point(i/35,16).split(' ');
-    return `<g fill="${i>=30?'var(--t-red-hi)':'currentColor'}">
-      <path stroke="${i>=30?'var(--t-red-hi)':'currentColor'}" stroke-width="${major?2:1}" d="M${point(i/35,-6)}L${point(i/35,major?-10:-8)}"/>
-      ${major?`<text x="${x}" y="${y}">${i/5}</text>`:''}</g>`;
-  }).join('');
-  aside.querySelector('svg').outerHTML=`<svg class="tach" viewBox="0 0 294 134" aria-hidden="true">
-    <path d="M1 76Q1 2 68 2H284Q293 2 293 11V124Q293 133 284 133H68Q1 133 1 76Z" fill="var(--t-hud)" stroke="#ffffff40"/>
-    <path d="${arc}" stroke="#ffffff42" stroke-width="7" fill="none"/>
-    <path d="${arc}" stroke="var(--t-red)" stroke-width="7" fill="none" pathLength="70" stroke-dasharray="0 60 10 0" opacity=".42"/>
-    <path class="sweep" d="${arc}" stroke="currentColor" stroke-width="7" fill="none" pathLength="70" stroke-dasharray="70" stroke-dashoffset="70"/>
-    ${ticks}<path stroke="#ffffff45" d="M108 55V118"/>
+  const x0=27,width=196,at=k=>(x0+width*k/7).toFixed(2);
+  const gaps=[1,2,3,4,5,6].map(k=>`<rect class="k" x="${+at(k)-1}" y="17" width="2" height="6"/>`).join('');
+  aside.querySelector('svg').outerHTML=`<svg class="tach" viewBox="0 0 250 34" aria-hidden="true">
+    <rect class="track" x="${x0}" y="17" width="${width}" height="6"/>
+    <rect class="red" x="${at(6)}" y="17" width="${(width/7).toFixed(2)}" height="6"/>
+    <path class="sweep" d="M${x0} 20H${x0+width}" stroke-width="6" fill="none" pathLength="70" stroke-dasharray="70" stroke-dashoffset="70"/>
+    ${gaps}
   </svg>`;
   const sweep=aside.querySelector('.sweep');
   let previous=-1;
@@ -147,19 +141,24 @@ export function installTach(){
   };
 }
 
-// Geometry in em follows the 294 × 134 instrument grid, including HUD zoom.
+// 1em is one unit of the clock's 250-unit grid, so both chips share edges.
 const speed=`
-body aside{font-size:.082rem;right:var(--t-s5);bottom:var(--t-s5);width:294em;height:134em;scale:none;transition:${fade};contain:layout paint style}
-body aside .tach{filter:none;color:var(--t-tfg);width:100%;height:100%}
-body aside .tach text{font:var(--t-numw) 15px var(--t-num);text-anchor:middle;dominant-baseline:central}
-body aside #gear,body aside b{position:absolute;inset:auto;line-height:1;${num}}
-body aside #gear{left:13%;top:39%;width:21%;height:auto;font-size:54em;color:var(--t-tfg);text-align:center}
-body aside b{top:36%;right:23%;width:41%;font-size:68em;text-align:right;color:white}
-body aside #unit{right:4%;bottom:20%;font:600 19em/1 var(--t-ui);text-transform:none;color:var(--t-segfg)}
+body aside{font-size:.08rem;right:var(--t-s5);bottom:var(--t-s5);width:250em;height:auto;box-sizing:border-box;padding:26em 27em 9em;
+ display:flex;align-items:baseline;${chip};scale:none;transition:${fade};contain:layout paint style}
+body aside .tach{position:absolute;left:0;top:0;width:250em;height:34em;filter:none;color:var(--t-tfg)}
+body aside .tach .track{fill:var(--t-tfg);fill-opacity:.32}
+body aside .tach .red{fill:var(--t-red);fill-opacity:.55}
+body aside .tach .sweep{stroke:currentColor}
+body aside .tach .k{fill:var(--t-hud)}
+body aside #gear,body aside b{position:static;inset:auto;width:auto;height:auto;line-height:1;${num}}
+body aside #gear{min-width:1ch;margin-right:auto;font-size:44em;color:var(--t-tfg);text-align:left}
+body aside b{min-width:3ch;font-size:60em;text-align:right;color:#fff}
+body aside #unit{position:static;margin-left:var(--t-s1);font:600 19em/1 var(--t-ui);letter-spacing:0;text-transform:none;color:var(--t-segfg)}
 body aside.shift #gear{color:var(--t-red-hi)}
-body aside.shift .sweep{stroke:var(--t-red)}
+body aside.shift .tach .sweep{stroke:var(--t-red)}
 body[data-trial=countdown] aside{transform:none}
-${T}[data-view=drive] aside{font-size:.62px;scale:none}
+body aside[hidden]{display:none}
+${T}[data-view=drive] aside{font-size:calc(136px / 250);scale:none}
 `;
 
 const rivals=`
@@ -170,7 +169,6 @@ ${S} #race-place svg{width:.66em;height:.66em;align-self:center;color:var(--t-se
 ${S} #race-place b small{font-size:.62em;color:var(--t-segfg)}
 ${S} #race-place span:not([hidden]){display:flex;align-items:baseline;margin-top:var(--t-s2)}
 ${S} #race-place i{font-size:1em;font-style:normal;color:var(--t-segfg);margin-right:auto}
-${S} #race-place span small{margin-left:var(--t-s1);font:600 var(--label)/1 var(--t-ui);color:var(--t-segfg)}
 ${S} #peer-gap:not(:empty){translate:none;white-space:pre;text-align:center}
 ${P} #race-place:not(:empty){font-size:15px}
 ${P} #peer-gap:not(:empty){font-size:16px;min-width:0}
