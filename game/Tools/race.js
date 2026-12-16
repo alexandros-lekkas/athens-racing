@@ -134,16 +134,29 @@ export function installRace({course, drive, scene, exterior, quality, T, hud, pa
   plate.id = 'race-place';
   hud.append(plate);
   const style = document.createElement('style');
-  style.textContent = `#race-place:not(:empty){position:absolute;left:4rem;top:30%;display:grid;gap:.6rem;background:#101929dc;padding:1.2rem 2rem;border-left:.4rem solid var(--accent);font:italic 800 2.5rem/1 var(--display);color:#fff}
-#race-place b{font-size:4.6rem}#race-place span{color:#c5d6e9;font-size:2.1rem}
-html[data-touch] #race-place:not(:empty){left:auto;right:12px;top:calc(env(safe-area-inset-top) + 64px);padding:8px 12px;font-size:16px}html[data-touch] #race-place b{font-size:26px}html[data-touch] #race-place span{font-size:14px}
-#race-board{display:grid;gap:.35rem;margin:1.5rem 0;max-width:46rem;font:italic 800 2.3rem/1 var(--display)}
-#race-board div{display:flex;align-items:center;gap:1.2rem;padding:.55rem 1.2rem;background:#0a1320df}
-#race-board div.me{border-left:.4rem solid var(--accent);background:#243347ed}
-#race-board i{width:2.2rem;height:1.3rem;background:var(--paint);transform:skew(-12deg)}
-#race-board em{margin-left:auto;font-style:normal;color:#c5d6e9;font-size:2rem}
+  style.textContent = `#race-board{display:grid;gap:.35rem;margin:1.5rem 0;max-width:46rem;font:700 2.3rem/1 var(--t-ui);letter-spacing:var(--t-tls);text-transform:uppercase}
+#race-board div{display:flex;align-items:center;gap:1.2rem;padding:.55rem 1.2rem;background:var(--t-tile);border-radius:.36rem;box-shadow:var(--t-tb)}
+#race-board div.me{box-shadow:inset 0 0 0 1px var(--t-red)}
+#race-board i{width:2.2rem;height:1.3rem;background:var(--paint);border-radius:.2rem}
+#race-board span,#race-board em{font:var(--t-numw) 1em/1 var(--t-num);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none}
+#race-board em{margin-left:auto;color:var(--t-segfg);font-size:2rem}
 html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #race-board em{font-size:14px}`;
   document.head.append(style);
+  // Keep the adjacent intervals on fixed rows. The arrows indicate whether
+  // the displayed car is ahead or behind, in place of a second rank scale.
+  const tower = document.createElement('div');
+  const interval = y => `<span><i>P0</i><svg viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M1 8l5-5 5 5" transform="rotate(${y} 6 6)" stroke="currentColor" fill="none" stroke-width="2"/></svg>0.0<small>s</small></span>`;
+  tower.innerHTML = `<b>0<small>/${cars.length}</small></b>${interval(0)}${interval(180)}`;
+  const position = tower.firstChild.firstChild;
+  const [front, rear] = tower.querySelectorAll('span');
+  function intervalRow(row, rank, gap){
+    if(row.hidden !== (gap == null))row.hidden = gap == null;
+    if(gap == null)return;
+    const label = row.firstChild.firstChild, time = row.childNodes[2], value = Math.abs(gap).toFixed(1);
+    if(label.data !== 'P' + rank)label.data = 'P' + rank;
+    if(time.data !== value)time.data = value;
+  }
   let board = null, hudAt = 0;
   const order = () => {
     return [...cars.keys()].sort((a, b) => {
@@ -152,7 +165,6 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
       return cars[b].s - cars[a].s;
     });
   };
-  const gapText = g => (g > 0 ? '+' : '−') + Math.abs(g).toFixed(1);
   function frame(t, state){
     // Draw the field.
     for (let i = 0; i < fleet.cars.length; i++) {
@@ -173,7 +185,10 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
     if (state !== 'running') return;
     const o = order(), me = o.indexOf(0), v = Math.max(8, drive.speed);
     const ahead = me > 0 ? (cars[o[me - 1]].s - drive.s) / v : null, behind = me < o.length - 1 ? (drive.s - cars[o[me + 1]].s) / v : null;
-    plate.innerHTML = `<b>${me + 1}/${o.length}</b>` + (ahead != null ? `<span>${gapText(-ahead)}</span>` : '') + (behind != null ? `<span>${gapText(behind)}</span>` : '');
+    if(!plate.firstChild)plate.append(tower);
+    if(position.data !== String(me+1))position.data = String(me+1);
+    intervalRow(front, me, ahead);
+    intervalRow(rear, me+2, behind);
   }
   // Results: the finishing order under the trial's own results.
   function results(screen){
