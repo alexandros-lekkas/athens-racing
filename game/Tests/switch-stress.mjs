@@ -2,7 +2,8 @@
 // at 2x: no lost context, no page error, the buffer inside MAX_PIXELS, and GPU objects that do not
 // keep growing. Then a context forced lost in the middle of a change: the previous preset returns
 // with one line, and the game draws again once the context is back. A #quality=ultra link opens High.
-//   node Tests/switch-stress.mjs [page=dist/index.html]
+//   node Tests/switch-stress.mjs [page=dist/index.html] [feel]
+// With feel, exercise the new settings during both successful changes and rollback.
 // Windows draws through ANGLE OpenGL on the GPU; elsewhere SwiftShader (slow).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,6 +26,15 @@ try{
   window.__lost=0;
   addEventListener('webglcontextlost',()=>window.__lost++,true);
  });
+ const feel=process.argv.includes('feel')?{gearbox:'manual',steerhelp:true,autobrake:true,line:'on',
+  shake:0,palette:'cb',hud:1.15,contrast:true}:null;
+ if(feel)await p.addInitScript(settings=>localStorage.setItem('vouliagmeni.settings.v1',
+  JSON.stringify({...settings,quality:'high'})),feel);
+ const checkFeel=async()=>{
+  if(!feel)return;
+  const copies=await p.evaluate(()=>[window.__debug.settings,JSON.parse(localStorage.getItem('vouliagmeni.settings.v1'))]);
+  for(const copy of copies)for(const [key,value] of Object.entries(feel))assert.equal(copy[key],value,key+' survived graphics change');
+ };
  await p.goto(origin+'/play#quality=ultra&debug');
  await p.waitForFunction(()=>document.body.dataset.ready==='1');
  assert.equal(await p.evaluate(()=>window.quality.tier),'high','#quality=ultra opens High');
@@ -32,6 +42,7 @@ try{
  await p.waitForFunction(()=>document.body.dataset.trial==='running');
  const sample=()=>p.evaluate(()=>{const r=window.__debug.renderer,c=r.domElement,m=r.info.memory;
   return {w:c.width,h:c.height,textures:m.textures,geometries:m.geometries,lost:window.__lost,tier:window.quality.tier,res:window.quality.resolution};});
+ await checkFeel();
  const steps=[['tier','low'],['res','native'],['tier','medium'],['res','1440'],['tier','high'],['res','auto']];
  const seen=[];
  for(let round=0;round<3;round++){
@@ -44,6 +55,7 @@ try{
    seen.push(s);
   }
  }
+ await checkFeel();
  const first=seen.slice(0,steps.length),last=seen.slice(-steps.length);
  for(let i=0;i<steps.length;i++)
   assert.ok(last[i].textures<=first[i].textures+4&&last[i].geometries<=first[i].geometries+40,'GPU objects keep growing: '+JSON.stringify([first[i],last[i]]));
@@ -62,6 +74,9 @@ try{
   return {tier,note};
  });
  assert.equal(result.tier,'high');
+ await checkFeel();
+ if(feel)assert.deepEqual(await p.evaluate(()=>[window.__debug.settings.quality,
+  JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')).quality]),['high','high']);
  assert.equal(result.note,'Medium lost the graphics context · back to High');
  await p.waitForTimeout(3000);
  const drawn=await p.evaluate(()=>new Promise(r=>{const c=window.__debug.renderer.info.render.frame;setTimeout(()=>r(window.__debug.renderer.info.render.frame-c),1000);}));
