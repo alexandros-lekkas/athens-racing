@@ -211,8 +211,13 @@ export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{},send=
   };
   return {pairs,get ghosting(){return clock<ghostUntil;},
     // The other browser saw a hit this one missed: take the opposite kick now, once.
-    struck(id,dvx,dvy){
+    // `near` is where this browser estimates the reporting car to be: a report only
+    // counts when that car is within a bumper's reach of ours.
+    struck(id,dvx,dvy,near){
       if(!enabled()||drive.finished||clock-(seen.get(id)??-1)<.4)return false;
+      if(!near||![dvx,dvy].every(Number.isFinite)||Math.hypot(dvx,dvy)>16)return false;
+      const me=driveState(drive);
+      if(!overlap(me,near,CAR,{half:CAR.half+1,wide:CAR.wide+1}))return false;
       seen.set(id,clock);
       applyToDrive(drive,{dvx:-dvx,dvy:-dvy,dw:0,dx:0,dy:0});
       pairs.remote(id,dvx,dvy);

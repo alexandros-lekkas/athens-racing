@@ -121,7 +121,8 @@ export function installRooms({trial,scene,exterior,T}){
   const solidCar=(player,p)=>p.solid&&!(p.flags&(FLAG.ghost|FLAG.paused))&&!player.time&&!player.retired;
   // The other driver's browser saw a hit this one missed: take the opposite kick now.
   function struck(from,dvx,dvy){
-    if(trial.state==='paused'||!contact.struck(from,dvx,dvy))return;
+    const sender=room?.players.find(p=>p.id===from),near=sender&&tracks.at(from,room.now());
+    if(trial.state==='paused'||!sender||sender.time||sender.retired||!contact.struck(from,dvx,dvy,near))return;
     const pose=drive.pose();
     drive.world?.impact(drive,'car',Math.hypot(dvx,dvy),pose.x,pose.y,pose.z+.45,'car');
   }

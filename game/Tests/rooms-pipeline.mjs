@@ -36,7 +36,7 @@ try{
       hit:h=>{if(h.speed>.5)st.hits++;},
       send:(id,dvx,dvy)=>{st.reports++;room.sendHit(id,dvx,dvy);}
     });
-    room.hooks.hit=(from,dvx,dvy)=>st.contact.struck(from,dvx,dvy);
+    room.hooks.hit=(from,dvx,dvy)=>st.contact.struck(from,dvx,dvy,tracks.at(from,room.now()));
     return st;
   }
   const s0=course.start+300;

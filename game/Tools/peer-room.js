@@ -493,7 +493,9 @@ export class PeerRoom {
   }
   // Host: check and route a hit report.
   hit(m,from){
-    if(!from||m.round!==this.round||!this.contact||typeof m.to!=='string'||m.to===from.id)return;
+    // Only a driver who is in this room and still racing can report a hit.
+    if(!from||!this.players.includes(from)||from.time||from.retired||from.away)return;
+    if(m.round!==this.round||!this.contact||typeof m.to!=='string'||m.to===from.id)return;
     if(![m.dvx,m.dvy,m.at].every(Number.isFinite)||Math.hypot(m.dvx,m.dvy)>16)return;
     const last=this.hitAt?.get(from.id)||0;
     if(performance.now()-last<60)return;

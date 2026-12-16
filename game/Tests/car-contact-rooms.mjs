@@ -68,7 +68,7 @@ function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7,burst=false,skew=0}
     for(const c of cars){
       for(const m of c.inbox.filter(m=>m.at<=now).sort((x,y)=>x.at-y.at))c.view.update('o',m.pose,now);
       c.inbox=c.inbox.filter(m=>m.at>now);
-      for(const m of c.reports.filter(m=>m.at<=now))if(c.contact.struck('o',m.dvx,m.dvy)){c.struck++;c.dv[0]-=m.dvx;c.dv[1]-=m.dvy;c.firstHit??=now;}
+      for(const m of c.reports.filter(m=>m.at<=now))if(c.contact.struck('o',m.dvx,m.dvy,c.view.at('o',now))){c.struck++;c.dv[0]-=m.dvx;c.dv[1]-=m.dvy;c.firstHit??=now;}
       c.reports=c.reports.filter(m=>m.at>now);
       const before=c.drive.pose();
       c.drive.tick(STEP,c.spec.control(c.drive,k*STEP));

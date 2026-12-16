@@ -276,3 +276,30 @@ console.log('PASS binary round trip, fan-out, identity, malformed, stale, rollov
   for(const r of [host,g])r.close();
   console.log('PASS seat lock, thief refused, rejoin replaces link, refused claim restores roster');
 }
+// Review finding 1: a hit report is applied only when the reporter is still racing and the
+// two cars are actually close; a report from across the track is dropped.
+{
+  const {attachCarContact}=await import('../Tools/car-contact-room.js');
+  const {Drive}=await import('../Tools/browser-drive.js');
+  const {readFileSync}=await import('node:fs');
+  const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url),'utf8'));
+  const d=new Drive(course.points);d.s=1000;d.offset=4;d.speed=d.wheelSpeed=20;
+  const c=attachCarContact(d,{others:()=>[]});
+  const me=(await import('../Tools/car-contact-room.js')).driveState(d);
+  const far={x:me.x+400,y:me.y,yaw:me.yaw};
+  assert.equal(c.struck('x',16,0,far),false,'a report from 400 m away is ignored');
+  assert.equal(d.speed,20);
+  assert.equal(c.struck('x',16,0,null),false,'a report from a car we cannot place is ignored');
+  const near={x:me.x+4.4,y:me.y,yaw:me.yaw};
+  assert.equal(c.struck('x',3,0,near),true,'a report from the car on our bumper applies');
+  // Host side: a driver who already finished cannot report hits.
+  const h=new PeerRoom('H',{...hooks,error(){}});
+  const sent=[];h.id='h';h.host='h';h.contact=true;h.round='r';
+  h.players=[{id:'h',paint:0},{id:'a',paint:1,time:300},{id:'b',paint:2}];
+  h.peers.add({id:'b',post(m){sent.push(m);}});
+  h.hit({type:'hit',round:'r',to:'b',dvx:5,dvy:0,at:h.now()},h.players[1]);
+  assert.equal(sent.length,0,'a finished driver cannot push anyone');
+  h.hit({type:'hit',round:'r',to:'b',dvx:5,dvy:0,at:h.now()},{id:'c',paint:3});
+  assert.equal(sent.length,0,'a driver not in the room cannot push anyone');
+  console.log('PASS hit reports need a racing reporter and a nearby car');
+}
