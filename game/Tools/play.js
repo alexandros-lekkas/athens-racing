@@ -492,8 +492,9 @@ async function play(){
   // removes shadow lookups from the main and mirror shaders.
   sun.castShadow=renderer.shadowMap.enabled=s.dynamicShadows!==false;
   const size=software?Math.min(1024,s.shadowSize):s.shadowSize,range=s.shadowRange;
+  // A tier change reallocates a shadow map only when its size changes.
+  if(sun.shadow.map&&sun.shadow.mapSize.x!==size){sun.shadow.map.dispose();sun.shadow.map=null;}
   sun.shadow.mapSize.set(size,size);
-  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
   Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=(software?.024*1024/58:.014*2048/58)*2*range/size;
@@ -502,8 +503,8 @@ async function play(){
    const far=cascade.far,farSize=software?Math.min(1024,s.farShadowSize):s.farShadowSize;
    far.castShadow=sun.castShadow;
    cascade.near.half=range;
+   if(far.shadow.map&&far.shadow.mapSize.x!==farSize){far.shadow.map.dispose();far.shadow.map=null;}
    far.shadow.mapSize.set(farSize,farSize);
-   if(far.shadow.map){far.shadow.map.dispose();far.shadow.map=null;}
    const half=cascade.reach.half=s.farShadowHalf;
    cascade.reach.ahead=Math.max(range+half*.6,half*.88);
    Object.assign(far.shadow.camera,{left:-half,right:half,top:half,bottom:-half});
