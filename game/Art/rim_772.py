@@ -43,11 +43,16 @@ def flange(w, p, low):
 
     turn(w.paint, [(249, -16), (258, 1.8)])
     turn(w.cut, [(258, 1.8), (252, 4)] if low else [(258, 1.8), (256.7, 4), (252, 4)])
-    step = [(252, 4), (231, -10), (230, -30), (220.3, -47)] if low else [
-        (252, 4), (249, 1.5), (246, -5), (232, -9), (230, -13),
-        (230, -30), (224, -33), (220.3, -47)]
-    turn(w.paint, step)
-    if not low:
+    if low:
+        turn(w.paint, [(252, 4), (231, -10), (230, -30), (220.3, -47)])
+    else:
+        # Keep the shelf's normals separate from the steep return and
+        # the shadow line at the bottom of the drop.
+        turn(w.paint, [(252, 4), (249, 1.5), (246, -5)])
+        turn(w.paint, [(246, -5), (232, -8)])
+        turn(w.paint, [(232, -8), (230, -11), (230, -30)])
+        turn(w.satin, [(230, -30), (227, -33)])
+        turn(w.paint, [(227, -33), (223, -35), (220.3, -47)])
         a = w.phase + pi/5
         p.tube(w.satin, [w.point(a, r, d) for r, d in [(232, -24), (220, -17), (216, -13)]],
                [.006, .005, .004], 8)
@@ -56,7 +61,7 @@ def flange(w, p, low):
 def build(w, low):
     p = w.Part()
     flange(w, p, low)
-    profile = [PROFILE[i] for i in (0, 1, 3, 8, 10, 12, 14, 15, 17, 19)] if low else PROFILE
+    profile = [PROFILE[i] for i in (0, 1, 3, 8, 9, 10, 12, 14, 17, 19)] if low else PROFILE
     for i in range(5):
         a = w.phase + i*w.TAU/5
         for sign in (-1, 1):
@@ -81,8 +86,8 @@ def build(w, low):
 
                 # A sharp cut line, then a chamfer and a wider painted
                 # cheek that wraps around the adjacent wheel bolt.
-                rows.append([inner, vertex(lo-1, d-1.3), vertex(lo, d),
-                             vertex((lo+hi)/2, d + (0 if r == 252 else .23)),
+                crown = vertex(r*sin(pi/10), d) if r == 252 else vertex((lo+hi)/2, d+.23)
+                rows.append([inner, vertex(lo-1, d-1.3), vertex(lo, d), crown,
                              vertex(hi, d), vertex(hi+1, d-1.3),
                              vertex(hi+.78*(heel-hi), d-8), outer])
 
