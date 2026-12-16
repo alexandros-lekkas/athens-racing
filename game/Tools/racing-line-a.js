@@ -31,7 +31,7 @@ const REACH=330;            // m looked past the drawn end for braking (69 m/s a
 const CARRY=0xd6d1c4, BRAKE=0xd8392b;   // chalk; the accent (#ff3b2f) as paint
 // Carry sits well under the road's white paint (r1a shots: .42 read as
 // bright as a marking in cockpit by day).
-const OPACITY={carry:.34,brake:.8};
+const OPACITY={carry:.5,brake:.85};
 // Self-light by time of day (fraction of the paint's albedo).
 const GLOW={day:0,golden:0,dusk:.035,night:.055};
 

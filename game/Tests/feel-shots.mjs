@@ -323,6 +323,8 @@ const SCENES={
     for(const r of roots)if(has(r))for(const d of readdirSync(r))if(d.startsWith('ffmpeg')){const f=`${r}/${d}/ffmpeg-win64.exe`;if(has(f))ffmpeg=f;}
     console.log('ffmpeg',ffmpeg);
     const feature=async(name,options,run,length=17)=>{
+      // FEATURES=racing-line,... limits the run (names match the file names).
+      if(process.env.FEATURES&&!process.env.FEATURES.split(',').some(f=>name.startsWith(f)))return;
       const g=await open('sc-'+name,{width:1280,height:720,hash:'&quality=high',video:raw,...options,store:{'vouliagmeni.lesson.v1':'1',...options.store}});
       let begin=(Date.now()-g.opened)/1000;
       g.mark=()=>{begin=(Date.now()-g.opened)/1000;};
