@@ -180,7 +180,7 @@ export function installRooms({trial,scene,exterior,T}){
     action.querySelector('.lab').textContent=room.round?(room.done?'Rematch':'End race'):room.leader?'Start race':room.me?.ready?'Unready':'Ready';
     // The host's room option. Guests see it but cannot change it.
     const mode=el('mode');
-    mode.hidden=!room.live;
+    mode.hidden=!room.live||!!room.round;
     mode.disabled=!room.leader||!!room.round;
     mode.querySelector('.lab').textContent=room.contact?'Contact':'Ghost cars';
     const me=room.me,over=!!room.round&&(room.spectator||!!me?.time||!!me?.retired);

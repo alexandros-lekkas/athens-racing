@@ -12,7 +12,7 @@ export const REACTION_ICONS=[
   // Laugh
   '<circle cx="12" cy="12" r="9"/><path d="M7.5 9.5l2 1-2 1M16.5 9.5l-2 1 2 1M7.5 14.5h9a4.5 4.5 0 0 1-9 0z"/>',
   // GG
-  '<text x="12" y="16.6" text-anchor="middle" font-size="12.5" font-weight="900" font-style="italic" font-family="Barlow Condensed,sans-serif" stroke="none" fill="currentColor">GG</text>'
+  '<text x="12" y="17.8" text-anchor="middle" font-size="16" font-weight="900" font-style="italic" font-family="Barlow Condensed,sans-serif" stroke="none" fill="currentColor">GG</text>'
 ];
 // A trumpet horn with its flare, not a loudspeaker (which reads as volume).
 export const HORN_ICON='<path d="M3 11.2v1.6h3.2l1.2 1.4H11L20 19V5l-9 4.8H7.4l-1.2 1.4zM11 9.8v4.4M20.5 9.5c1 .7 1 4.3 0 5"/>';
@@ -40,7 +40,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 @keyframes peer-pop{0%{opacity:0;transform:translateY(.8rem) scale(.7)}60%{opacity:1;transform:translateY(-.2rem) scale(1.06)}100%{transform:none}}
 /* Live order: rows off the left edge on one straight edge. Watched lit, yours with the lobby's red edge. */
 #peer-tower{position:absolute;left:0;top:3.4rem;width:36rem}
-#peer-tower>div{position:relative;display:grid;grid-template-columns:4.2rem 3.6rem minmax(0,1fr) auto;align-items:center;height:3.2rem;margin-bottom:.22rem;padding-right:2rem;
+#peer-tower>div{position:relative;display:grid;grid-template-columns:4.2rem 3.6rem minmax(0,1fr) auto 4.4rem;align-items:center;height:3.2rem;margin-bottom:.22rem;padding-right:2rem;
  background:${GLASS};box-shadow:${RIM};clip-path:polygon(0 0,100% 0,calc(100% - .56rem) 100%,0 100%);font:italic 800 2.3rem/1 var(--display)}
 #peer-tower b{height:100%;display:grid;place-items:center;background:#0c1015c0;font:italic 900 2.4rem/1 var(--display)}
 #peer-tower .chip{justify-self:center;width:2.1rem;height:1.35rem}
@@ -50,7 +50,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-tower .on b{background:var(--ink);color:#fff}
 #peer-tower .on .v{color:var(--ink)}
 #peer-tower .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent);z-index:1}
-#peer-tower .out>*{opacity:.6}
+#peer-tower .out>:not(.x){opacity:.78}
 /* The watched driver: a lower-third strap with the car ahead. */
 #peer-strap{position:absolute;left:0;bottom:7rem;height:6.6rem;display:flex;align-items:center;gap:1.8rem;padding-right:3.6rem;
  background:${GLASS};box-shadow:${RIM};clip-path:polygon(0 0,100% 0,calc(100% - 1.16rem) 100%,0 100%)}
@@ -70,6 +70,8 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-keys .bump+.bump{margin-left:.4rem}
 #trial[data-input=pad] #peer-keys .gp{display:inline-flex;align-items:center}
 #peer-touch{display:none}
+#peer-keys .rk{display:inline-flex;align-items:center;gap:.5rem;margin-right:1.2rem}
+#peer-keys .rk svg{width:2.6rem;height:2.6rem;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 /* Reaction and horn bubbles over the other cars, and your own reaction's confirmation. */
 #peer-bubbles{position:fixed;inset:0;pointer-events:none;z-index:5}
 #peer-bubbles .bubble,#peer-own{position:absolute;left:0;top:0;display:grid;place-items:center;width:4.6rem;height:4rem;color:#fff;
@@ -98,11 +100,13 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
 #peer-podium .r2 b,#peer-podium .r3 b{font-size:4.6rem;color:#fff}
 #peer-podium .mine::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.5rem;background:var(--accent)}
 #peer-podium .mine{background:#243347ed}
-#peer-podium .out>:not(.x){opacity:.5}
-#peer-podium .flagged{display:inline-block;width:2rem;height:2rem;border-radius:50%;background:#ffcc99}
-#peer-podium .flagged::before{content:"?";display:block;color:#101929;font:800 1.5rem/2rem var(--face);text-align:center;font-style:normal}
+#peer-podium .out>:not(.x){opacity:.72}
+#peer-podium .flagged{display:inline-block;width:2.2rem;height:2.2rem;border-radius:50%;border:.2rem solid #ffffffcc}
+#peer-podium .flagged::before{content:"?";display:block;color:#fff;font:800 1.4rem/1.8rem var(--face);text-align:center;font-style:normal}
 /* Phones and narrow windows: pixel floors, the order trimmed to what matters, thumb-sized buttons. */
 @media(max-aspect-ratio:5/4),(pointer:coarse){
+ #trial #trial-rooms.podium .room-body{display:flex;flex-direction:column}
+ #trial #trial-rooms.podium #peer-podium{order:-1;margin:0 0 10px}
  #peer-podium{position:static;width:100%;margin-top:8px}
  #peer-podium>div{height:38px;font-size:17px;grid-template-columns:34px 26px minmax(0,1fr) auto 34px}
  #peer-podium b{font-size:20px}
@@ -110,7 +114,7 @@ body:has(#trial-rooms.watching) #trial-prompts{display:none!important}
  #peer-podium .r2,#peer-podium .r3{height:44px;font-size:20px}#peer-podium .r2 b,#peer-podium .r3 b{font-size:26px}
 }
 html[data-touch] #peer-tower{top:calc(6px + env(safe-area-inset-top));width:clamp(190px,34vw,300px)}
-html[data-touch] #peer-tower>div{height:26px;font-size:15px;grid-template-columns:28px 22px minmax(0,1fr) auto}
+html[data-touch] #peer-tower>div{height:28px;font-size:17px;grid-template-columns:28px 22px minmax(0,1fr) auto 30px}
 html[data-touch] #peer-tower b{font-size:16px}
 html[data-touch] #peer-tower .v{font-size:14px}
 html[data-touch] #peer-tower .far{display:none}
@@ -146,7 +150,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     <section id="peer-spectate" hidden>
       <div id="peer-tower"></div>
       <div id="peer-strap"><button type="button" class="sw" data-step="-1" aria-label="Previous driver">${touchy?svg('<path d="m15 5-7 7 7 7"/>'):''}</button><span class="p"></span><i class="chip"></i><b class="nm"></b><span class="ahead"></span><button type="button" class="sw" data-step="1" aria-label="Next driver">${touchy?svg('<path d="m9 5 7 7-7 7"/>'):''}</button></div>
-      <nav id="peer-keys">${pb(`<i class="key bump" data-k="LB"></i><i class="key bump" data-k="RB"></i>`,cap('← →'),'Driver')}${pb(cross,cap('1-4'),'React')}${pb(padKey('B'),cap('Esc'),'Room')}</nav>
+      <nav id="peer-keys">${pb(`<i class="key bump" data-k="LB"></i><i class="key bump" data-k="RB"></i>`,cap('← →'),'Driver')}${pb(cross+'React',REACTION_ICONS.map((icon,i)=>`<span class="rk">${cap(String(i+1))}${svg(icon)}</span>`).join(''),'')}${pb(padKey('B'),cap('Esc'),'Room')}</nav>
       <div id="peer-touch"><div class="fan" hidden>${REACTION_ICONS.map((icon,i)=>`<button type="button" data-react="${i}" aria-label="Reaction ${i+1}">${svg(icon)}</button>`).join('')}</div><button type="button" data-act="react" aria-label="React">${svg(REACTION_ICONS[0])}</button><button type="button" data-act="room" class="room">Room</button></div>
     </section>
     <section id="peer-podium" hidden></section>`);
@@ -173,7 +177,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     return r.players.map(p=>{
       const s=p.id===r.id?selfS:tracks.at(p.id,now)?.s;
       return {p,s:s??-Infinity,rank:p.time?0:p.retired||p.away?2:1};
-    }).sort((a,b)=>a.rank-b.rank||(a.rank===0?a.p.time-b.p.time:b.s-a.s));
+    }).sort((a,b)=>a.rank-b.rank||(a.rank===0?a.p.time-b.p.time:a.rank===2?(a.p.id<b.p.id?-1:1):b.s-a.s));
   }
   const racing=p=>{const r=room();return p.id!==r.id&&!p.away&&!p.time&&!p.retired&&tracks.has(p.id);};
   function racers(){const r=room();return r?.round?order(-Infinity).filter(x=>racing(x.p)).map(x=>x.p):[];}
@@ -376,7 +380,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
     const rows=list.map((y,k)=>{
       const v=y.rank===0?svg(FLAG_ICON,'fin'):y.rank===2?(y.p.retired?'Retired':'DNF'):y===lead?'':`+${metres(lead.s-y.s)}`;
       const cls=[y.p.id===watching&&'on',y.p.id===r.id&&'mine',y.rank===2&&'out',k>2&&y.p.id!==watching&&y.p.id!==r.id&&'far'].filter(Boolean).join(' ');
-      return `<div class="${cls}" style="--paint:${PAINTS[y.p.paint]}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}</span><span class="v">${v}${reactionMark(y.p.id)}</span></div>`;
+      return `<div class="${cls}" style="--paint:${PAINTS[y.p.paint]}"><b>${y.rank===2?'–':k+1}</b><i class="chip"></i><span class="nm">${esc(nickname(y.p.name))}${y.p.id===r.id?' (you)':''}</span><span class="v">${v}</span><span class="x">${reactionMark(y.p.id)}</span></div>`;
     }).join('');
     const tower=$('tower');
     if(tower.dataset.html!==rows){tower.innerHTML=rows;tower.dataset.html=rows;}
@@ -393,7 +397,7 @@ export function roomShow({panel,trial,T,tracks,room,cars,course}){
       const result=p.time?(k===0?clock(p.time):`+${(p.time-best).toFixed(3)}`):p.retired?'Retired':'DNF';
       const flag=p.flag?`<i class="flagged" title="Unverified result"></i>`:'';
       const tier=p.time&&k<3?` r${k+1}`:p.time?'':' out';
-      return `<div class="${mine?'mine':''}${tier}" style="--paint:${PAINTS[p.paint]}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
+      return `<div class="${mine?'mine':''}${tier}" style="--paint:${PAINTS[p.paint]}"><b>${p.time?k+1:'–'}</b><i class="chip"></i><span class="nm">${esc(nickname(p.name))}${mine?' (you)':''}</span><span class="t">${result}${flag}</span><span class="x">${reactionMark(p.id)}</span></div>`;
     }).join('');
   }
   function render(){
