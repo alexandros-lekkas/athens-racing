@@ -28,7 +28,7 @@ const cars=p=>p.evaluate(()=>{
   if(o.getObjectByName('Steering'))out.own='#'+paint.color.getHexString();else if(o.visible!==false)out.rivals.push('#'+paint.color.getHexString());
  }
  out.rivals.sort();return out;});
-const swatches=p=>p.locator('#peer-drivers div').evaluateAll(rows=>rows.map(r=>r.textContent.replace(/(Host|Ready|Waiting|Racing).*$/,'').trim()+'='+r.style.getPropertyValue('--paint')).sort());
+const swatches=p=>p.locator('#peer-drivers div').evaluateAll(rows=>rows.map(r=>r.textContent.replace(/(Host|Ready|Waiting|Racing).*$/,'').replace(' (you)','').trim()+'='+r.style.getPropertyValue('--paint')).sort());
 try{
  const host=await load(base+'/play#norender&debug',{paint:'misano-blue'});
  await host.waitForSelector('body[data-trial=running]',{state:'attached'});
