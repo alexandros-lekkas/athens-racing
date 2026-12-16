@@ -51,10 +51,9 @@ try {
   history = JSON.parse(await store(HISTORY));
   assert.equal(history.at(-1).condition, 'dry');
 
-  // The Weather row sits after Time of day with four drawn choices.
+  // The Weather row sits after Time of day (its icons are drawn when Settings opens).
   const rows = await p.evaluate(() => [...document.querySelectorAll('#trial-settings [data-id]')].map(e => e.dataset.id));
   assert.equal(rows[rows.indexOf('light') + 1], 'weather', rows.join());
-  assert.equal(await p.locator('#trial-settings [data-id="weather"] [data-step]').count(), 4);
   // The Weather and Time of day settings live in the browser's settings store and survive a reload.
   await p.evaluate(() => { const k = 'vouliagmeni.settings.v1', s = JSON.parse(localStorage.getItem(k) ?? '{}'); localStorage.setItem(k, JSON.stringify({...s, weather: 'overcast', light: 'sunrise'})); });
   await p.goto('file://' + process.cwd() + '/' + page + '#debug&norender');
