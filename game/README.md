@@ -86,3 +86,17 @@ Five consecutive two-second windows below 25 FPS trigger one offer per page load
 The existing anonymous performance summary includes the offered preset, decision, and FPS from the driving windows before and after the choice. Paused and background time are excluded. The report only compares complete pairs. It shares the existing telemetry opt-outs, post limits and 30-day retention.
 
 From the repository root, run `node game/Tools/leaderboard/perf-report.mjs --days 7` to review results by GPU family, build and settings. Sign in with Wrangler or provide the existing database ID in `ATHENS_D1_ID` along with Cloudflare credentials.
+
+## Controls, assists and accessibility
+
+The first Start runs a lesson of about a minute on the opening stretch (steer, brake for a corner, recover, pause) with prompts for the device in use. Finishing or skipping it marks it done; Settings › Controls › Lesson replays it. Automated browsers skip it unless the link has `#lesson`.
+
+Settings keeps the everyday rows and three pages:
+
+- **Driving**: racing line, auto brake, steering help (keyboard), ABS, gearbox (automatic or manual sequential on the paddles, with a shift light), DSC and damage.
+- **Controls**: gas and brake on triggers or the left stick, button labels, vibration strength, Buttons (rebind keys and controller buttons; calibrate a wheel and pedals) and Lesson.
+- **Accessibility**: motion, colour-blind HUD colours, HUD size, high contrast, throttle hold or toggle, one-handed key layouts.
+
+Assists and the leaderboard: a run that used auto brake is never posted. Runs with the racing line, steering help or the manual gearbox post with a tag shown as a dashed-line mark on the board (`scores.assists`; existing databases need `Tools/leaderboard/assists.sql`). The evidence is `Tests/assist-evidence.mjs`.
+
+Steering wheels are read through the Gamepad API after a one-time calibration and were tested with synthetic devices only. Rumble uses `vibrationActuator` where the browser offers it, with trigger rumble on pads that list it.
