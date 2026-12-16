@@ -45,6 +45,8 @@ try {
       ctx.destination.channelInterpretation = 'discrete';
       const m = new Motor();
       m.ctx = ctx;
+      // Offline contexts report 'suspended' at each suspend(); thunder waits for 'running'.
+      Object.defineProperty(ctx, 'state', {get: () => 'running'});
       m.build();
       await m.ready;
       const taps = ctx.createChannelMerger(2 + TAPS.length);
@@ -83,13 +85,22 @@ try {
         }
         return {rms: db(Math.sqrt(sum/(chs.length*(b - a)))), peak: db(peak)};
       };
-      return {main: stat([0, 1]), ...Object.fromEntries(TAPS.map((k, i) => [k, stat([2 + i]).rms])), wxPeak: stat([2 + TAPS.indexOf('wx')]).peak};
+      // The loudest second of the weather bus (1 s windows, 0.1 s apart).
+      const wx = out.getChannelData(2 + TAPS.indexOf('wx'));
+      let second = 0;
+      for (let a = from; a + rate <= out.length; a += rate/10) {
+        let sum = 0;
+        for (let i = a; i < a + rate; i++) sum += wx[i]*wx[i];
+        second = Math.max(second, Math.sqrt(sum/rate));
+      }
+      return {main: stat([0, 1]), ...Object.fromEntries(TAPS.map((k, i) => [k, stat([2 + i]).rms])),
+        wxPeak: stat([2 + TAPS.indexOf('wx')]).peak, wxSecond: db(second)};
     }
     const states = {
       idle: {v: 0, gas: 0, inside: false}, 'idle in': {v: 0, gas: 0, inside: true}, cruise: {v: 25, gas: .35, inside: false},
       cockpit: {v: 25, gas: .35, inside: true}, fast: {v: 50, gas: .85, inside: false},
     };
-    const voices = {rain: ['wash', 'body', 'glass'], hiss: ['hiss'], gusts: ['wind'], surf: ['surf'], puddle: ['spray']};
+    const voices = {rain: ['wash', 'splat', 'splatStorm', 'body', 'dash', 'glass'], hiss: ['hiss'], gusts: ['wind'], surf: ['surf'], puddle: ['spray']};
     const rows = [];
     for (const [label, s] of Object.entries(states))
       for (const weather of ['clear', 'overcast', 'rain', 'storm']) {
@@ -105,7 +116,7 @@ try {
         const strike = {time: 1, distance, seed: .37};
         const alone = await render({weather: 'storm', v: 0, gas: 0, inside, solo: [], strike});
         const mix = await render({weather: 'storm', v: 25, gas: .35, inside, strike});
-        thunder.push({distance, inside, delay: +(distance/343).toFixed(2), alone: alone.wx, alonePeak: alone.wxPeak, mixPeak: mix.main.peak, mixRms: mix.main.rms});
+        thunder.push({distance, inside, delay: +(distance/343).toFixed(2), alone: alone.wx, alonePeak: alone.wxPeak, second: alone.wxSecond, mixPeak: mix.main.peak, mixRms: mix.main.rms});
       }
     return {rows, thunder};
   }, PRESETS);
@@ -116,8 +127,19 @@ try {
     console.log(r.state.padEnd(9) + r.weather.padEnd(9) + [r.main.rms, r.main.peak, r.engine, r.tyres, r.wind, r.place, r.wx, r.rain, r.hiss, r.gusts, r.surf, r.puddle].map(fmt).join(''));
   console.log('thunder: solo weather-bus RMS from the arrival; full mix at 90 km/h');
   for (const t of result.thunder)
-    console.log(`  ${String(t.distance).padStart(5)} m ${t.inside ? 'cockpit' : 'chase  '} delay ${t.delay}s  solo ${fmt(t.alone)} peak ${fmt(t.alonePeak)}  mix rms ${fmt(t.mixRms)} peak ${fmt(t.mixPeak)}`);
+    console.log(`  ${String(t.distance).padStart(5)} m ${t.inside ? 'cockpit' : 'chase  '} delay ${t.delay}s  loudest second ${fmt(t.second)}  solo ${fmt(t.alone)} peak ${fmt(t.alonePeak)}  mix rms ${fmt(t.mixRms)} peak ${fmt(t.mixPeak)}`);
   if (arg('out')) fs.writeFileSync(arg('out'), JSON.stringify(result, null, 1));
+  // The mix rules (hill-climb.md, climb 3): Storm rain outside stays 3 dB
+  // under the idling engine, the wet hiss at least 1 dB over the dry tyres
+  // at 90 km/h, and a strike 900 m away is heard (loudest second -30 dBFS).
+  const row = (state, weather) => result.rows.find(r => r.state === state && r.weather === weather);
+  const failures = [];
+  if (row('idle', 'storm').rain > row('idle', 'storm').engine - 3) failures.push('Storm rain outside over the idling engine minus 3 dB');
+  if (row('cruise', 'rain').hiss < row('cruise', 'clear').tyres + 1) failures.push('wet hiss under the dry tyres plus 1 dB');
+  if (!(result.thunder.find(t => t.distance === 900 && !t.inside).second >= -30)) failures.push('900 m thunder quieter than -30 dBFS');
+  for (const f of failures) console.log('FAIL ' + f);
+  if (failures.length) process.exitCode = 1;
+  else console.log('PASS mix rules');
 } finally {
   await browser.close();
 }
