@@ -69,17 +69,19 @@ def tyre(size, axle, low):
     if low:
         profile = [(bead+6, back), (radius-20, inside+4), (radius, inside+25),
                    (radius, outside-25), (radius-12, outside-4),
-                   (radius-35, outside), (bead+6, 1)]
+                   (radius-35, outside), (bead+18, -1), (bead+8, -4)]
     else:
         profile = [(bead+6, back), (bead+42, inside), (radius-17, inside+4),
                    (radius-6, inside+11), (radius-1, inside+22)]
         for k in (-.29, -.09, .09, .29):
             d = mid + width*k
             profile += [(radius, d-5), (radius-6, d-3), (radius-6, d+3), (radius, d+5)]
+        # Tuck the bead behind the cut flange. A straight continuation
+        # of the bulge would obscure the turned lip almost entirely.
         profile += [(radius-1, outside-24), (radius-4, outside-15),
                     (radius-10, outside-8), (radius-18, outside-3),
                     (radius-31, outside-1), (radius-45, outside),
-                    (bead+27, outside-2), (bead+16, outside-5), (bead+8, 1)]
+                    (bead+27, outside-2), (bead+21, 5), (bead+18, -1), (bead+8, -4)]
         for r, d in [(bead+31, outside-2), (radius-38, outside-.4)]:
             lathe(part, rubber, [(r+2, d), (r, d+1.5), (r-1, d)], 72)
         # Mould the size into the sidewall between the two raised ribs.
