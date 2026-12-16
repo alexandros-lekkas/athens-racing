@@ -32,7 +32,8 @@ async function clip(name,seconds,act){
   log('clip',name,frames.length,'frames');
   if(!ffmpeg||frames.length<2)return;
   const fps=25,t1=frames[0].t,n=Math.min(Math.round((frames.at(-1).t-t1)*fps),seconds*fps);
-  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-i','pipe:0','-c:v','vp8','-b:v','2M','-qmin','0','-qmax','50','-crf','8','-deadline','realtime','-speed','8','-y',`${out}/${name}.webm`]);
+  const ff=spawn(ffmpeg,['-loglevel','error','-f','image2pipe','-c:v','mjpeg','-r',String(fps),'-i','pipe:0','-y','-an','-c:v','vp8','-qmin','4','-qmax','40','-crf','10','-b:v','2M','-deadline','good','-cpu-used','4',`${out}/${name}.webm`]);
+  ff.stderr.on('data',d=>process.stderr.write(d));ff.stdin.on('error',e=>console.log('ffmpeg pipe',e.message));
   let k=0;
   for(let i=0;i<n;i++){
     const t=t1+i/fps;while(k+1<frames.length&&frames[k+1].t<=t)k++;

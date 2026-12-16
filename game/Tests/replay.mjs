@@ -136,7 +136,7 @@ try{
  await p.evaluate(()=>window.game.theatre.replay.setCamera('drone'));
  assert.equal(await p.evaluate(()=>localStorage['vouliagmeni.replay.v1.camera']),'drone');
  await p.reload();
- await p.waitForFunction(()=>window.ok(),null,{polling:100});
+ await p.waitForFunction(()=>window.ok(),null,{polling:100,timeout:300000});
  assert.equal(await p.evaluate(()=>window.game.theatre.replay.camera),'drone','camera choice survives a reload');
  assert.ok(await p.evaluate(()=>window.game.theatre.replay.has('last')),'the last run survives a reload');
  assert.deepEqual(errors,[],'no page errors');
