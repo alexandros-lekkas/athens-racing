@@ -10,8 +10,11 @@ const proof=process.env.PROOF,quality=process.env.QUALITY||'low&resolution=480';
 // GPU=1 uses the installed Chrome on its own GPU (Georgie's PC); otherwise SwiftShader.
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe',gpu=process.env.GPU==='1'&&existsSync(chrome);
 const keepAwake=['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'];
-const browser=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new','--ignore-gpu-blocklist','--enable-gpu',...keepAwake]}:
-  {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox',...keepAwake]});
+// On Windows draw through ANGLE's OpenGL backend: its Direct3D 11 default compiles shaders
+// one frame at a time and stalls the countdown for minutes (see the lane brief).
+const angle=process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'];
+const browser=await chromium.launch(gpu?{executablePath:chrome,args:['--headless=new','--ignore-gpu-blocklist','--use-angle=gl',...keepAwake]}:
+  {args:[...angle,...keepAwake]});
 const errors=[],t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(1).padStart(6),...a);
 async function load(url,name,device){
   const context=await browser.newContext(device);
