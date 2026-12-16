@@ -24,9 +24,10 @@ if(process.argv.includes('--unit')){
   const env=lineEnvelope(line);
   assert.ok(env.need[200]===30&&env.need[300]===12&&env.need[280]<30&&env.need[280]>12,'envelope brakes into the bend');
   assert.ok(env.brake[285]>4&&Math.abs(env.brake[200])<1e-6&&env.brake[305]<=0,'braking only on the way in');
-  const st=stationAt(100,{line,drive,envelope:env},new Float32Array(8));
+  const st=stationAt(100,{line,drive,envelope:env},new Float32Array(10));
+  assert.ok(Math.abs(st[8])<1e-6&&Math.abs(st[9]-1)<1e-6,'across the line: unit, towards the left edge');
   assert.ok(Math.abs(st[1]-(5+.035))<1e-4&&st[1]===st[4],'on the route height plus the lift, level across');
-  assert.ok(Math.abs((st[2]+st[5])/2-1.5)<1e-4&&Math.abs(Math.abs(st[2]-st[5])-.6)<1e-4,'0.6 m wide around the line');
+  assert.ok(Math.abs((st[2]+st[5])/2-1.5)<1e-4&&Math.abs(Math.abs(st[2]-st[5])-.8)<1e-4,'0.8 m wide around the line');
 
   const scene=new T.Scene(),settings={line:'on'};
   const view=racingLineView(scene,{drive,settings,aids:{line}});
@@ -127,6 +128,12 @@ async function measure(view){
   console.log(view,'samples',all.length,'paint',hit,'e.g.',JSON.stringify(all.slice(0,4)));
   return {n:all.length,hit};
 }
+// How far ahead it still reads (logged, not asserted: trees and traffic hide the far road).
+async function profile(view){
+  const far=[60,80,100,130],all=[];
+  for(let k=0;k<3;k++){all.push(...await page.evaluate(ds=>window.readLine(ds,2),far));await page.waitForTimeout(200);}
+  console.log(view,'far',far.map(d=>{const at=all.filter(x=>x.d===d);return d+' m '+at.filter(x=>paint(x.rgb)).length+'/'+at.length;}).join(', '));
+}
 const results={};
 for(const view of ['chase','cockpit']){
   if(view==='cockpit'){await page.keyboard.press('KeyC');await page.waitForTimeout(800);}
@@ -135,6 +142,7 @@ for(const view of ['chase','cockpit']){
   assert.ok(view==='chase'?eye>3:eye<1.5,view+' view (eye '+eye.toFixed(1)+' m from the car)');
   await page.screenshot({path:`.scratch/racing-line-test-${view}-on.jpg`,quality:80});
   const on=await measure(view+' on');
+  await profile(view+' on');
   await page.evaluate(()=>{window.__debug.settings.line='off';});
   await page.waitForTimeout(300);
   await page.screenshot({path:`.scratch/racing-line-test-${view}-off.jpg`,quality:80});

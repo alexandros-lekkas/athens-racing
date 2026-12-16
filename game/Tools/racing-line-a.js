@@ -1,7 +1,8 @@
 // The racing line drawn on the road (Settings › Driving › Racing line, off by
-// default): one painted ribbon 0.6 m wide along Tools/assists.js racingLine,
+// default): one painted ribbon along Tools/assists.js racingLine,
 // from just ahead of the car to 150-250 m ahead (further the faster the car
-// goes), where it fades out.
+// goes), where it fades out. 0.8 m wide by the car, widening to 1.8 m far
+// off so it stays a band, not a hairline.
 //
 // Colour, worked out per vertex in the shader from the car's speed:
 //  - green where the car can carry its speed (flat out or holding it);
@@ -36,20 +37,22 @@ import * as T from 'three';
 const STEP=2;               // m between stations
 const MAX=192;              // ring slots: 382 m, from ~110 m behind the car to AHEAD
 const AHEAD=262;            // m kept ahead of the car (the longest drawn line is 250 m)
-const HALF=.3;              // half width, m
+const HALF=.4;              // half width near the car, m
+const WIDEN=2.2;            // width at 150 m ahead, against near (keeps it legible far off)
 const LIFT=.035;            // above the route height, m (the drawn bed is at +0..1 cm)
 const NEAR=2,FADE_IN=10;    // m ahead of the car: begins, fully drawn
 const COMFORT=8;            // m/s² a driver brakes at without drama
 const GONE=-1e6;            // station outside the line: never drawn
 // Restrained paint: green, amber, red (sRGB), and how much each covers the road.
 const FLAT=0x5fc48e,AMBER=0xe8a33a,RED=0xe0473a;
-const OPACITY={flat:.5,amber:.68,red:.82};
+const OPACITY={flat:.62,amber:.8,red:.9};
 // Brightness by time of day (fraction of the day paint), so the line stays
 // paint on a dark road rather than a lamp.
-const LEVEL={day:1,golden:.9,dusk:.62,night:.48};
+const LEVEL={day:1,golden:.9,dusk:.68,night:.56};
 
 const vertexShader=`
 attribute vec4 station;   // route s, speed needed there, braking it needs (m/s²), side -1..1
+attribute vec2 across;    // unit vector across the line towards side +1 (scene x, z)
 uniform float lineS,lineSpeed,lineFar,lineLevel;
 uniform vec3 lineFlat,lineAmber,lineRed;
 uniform vec3 lineOpacity;
@@ -67,14 +70,16 @@ void main(){
   float alpha=mix(mix(lineOpacity.x,lineOpacity.y,warm),lineOpacity.z,hot)*fade;
   vPaint=vec4(colour,alpha);
   vSide=station.w;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  // Wider with distance, so it stays a band rather than a hairline far off.
+  float grow=${HALF.toFixed(2)}*(${WIDEN.toFixed(2)}-1.)*smoothstep(10.,150.,d)*station.w;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(across.x,0.,across.y)*grow,1.);
 }`;
 const fragmentShader=`
 varying vec4 vPaint;
 varying float vSide;
 void main(){
   // Soft edges: full paint over the middle half, feathered to nothing at the sides.
-  float edge=1.-smoothstep(.45,1.,abs(vSide));
+  float edge=1.-smoothstep(.55,1.,abs(vSide));
   gl_FragColor=vec4(vPaint.rgb,vPaint.a*edge);
   #include <colorspace_fragment>
 }`;
@@ -91,7 +96,8 @@ export function lineEnvelope(line,comfort=COMFORT){
 }
 
 // The ribbon's two edge points at route station s into out (scene x, y, z for
-// left then right), its needed speed and braking.
+// left then right), its needed speed and braking (6, 7) and the unit vector
+// across it (8, 9: scene x, z).
 export function stationAt(s,{line,drive,envelope},out){
   const f=drive.at(s),L=line.at(s,scratch);
   const sn=Math.sin(f.yaw),cs=Math.cos(f.yaw),u=L.offset;
@@ -103,6 +109,7 @@ export function stationAt(s,{line,drive,envelope},out){
   // Route (x, y, z) is scene (x, z, y). Left is the line's +lateral side.
   out[0]=cx+ax;out[1]=z;out[2]=cy+ay;
   out[3]=cx-ax;out[4]=z;out[5]=cy-ay;
+  out[8]=ax/HALF;out[9]=ay/HALF;
   return envelopeAt(s,line,envelope,out);
 }
 // Needed speed and braking at route station s into out[6], out[7].
@@ -116,7 +123,7 @@ const scratch={};
 
 export function racingLineView(scene,host){
   const {drive,settings}=host;
-  const pos=new Float32Array(MAX*6),sta=new Float32Array(MAX*8);
+  const pos=new Float32Array(MAX*6),sta=new Float32Array(MAX*8),acr=new Float32Array(MAX*4);
   // Quads between consecutive slots, the last one closing the ring. The seam
   // (newest slot to oldest) joins two stations the fade has already hidden.
   const index=new Uint16Array(MAX*6);
@@ -129,7 +136,8 @@ export function racingLineView(scene,host){
   const g=new T.BufferGeometry();
   const P=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);
   const S=new T.BufferAttribute(sta,4).setUsage(T.DynamicDrawUsage);
-  g.setAttribute('position',P);g.setAttribute('station',S);
+  const A=new T.BufferAttribute(acr,2).setUsage(T.DynamicDrawUsage);
+  g.setAttribute('position',P);g.setAttribute('station',S);g.setAttribute('across',A);
   g.setIndex(new T.BufferAttribute(index,1));
 
   const uniforms={
@@ -168,7 +176,7 @@ export function racingLineView(scene,host){
     });}};
   if(globalThis.window?.__debug)window.__debug.racingLineA=debug;
   const state={ready:false,line:null,drive,envelope:null,s0:0};
-  const tmp=new Float32Array(8);
+  const tmp=new Float32Array(10);
   const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
   // The shader's braking weight, for the debug readout.
   const heat=(need,brake)=>smooth(.5,3,state.speed-need)*smooth(1.5,4,brake);
@@ -186,11 +194,12 @@ export function racingLineView(scene,host){
     sta[q+1]=sta[q+5]=tmp[6];
     sta[q+2]=sta[q+6]=tmp[7];
     sta[q+3]=1;sta[q+7]=-1;
+    acr[slot*4]=acr[slot*4+2]=tmp[8];acr[slot*4+1]=acr[slot*4+3]=tmp[9];
     debug.writes++;
     return slot;
   }
   function upload(first,count){
-    P.addUpdateRange(first*6,count*6);S.addUpdateRange(first*8,count*8);
+    P.addUpdateRange(first*6,count*6);S.addUpdateRange(first*8,count*8);A.addUpdateRange(first*4,count*4);
   }
   function fill(to){
     const from=Math.max(head+1,to-MAX+1);
@@ -203,7 +212,7 @@ export function racingLineView(scene,host){
       else{if(len)upload(run,len);run=slot;len=1;}
     }
     if(len)upload(run,len);
-    P.needsUpdate=S.needsUpdate=true;
+    P.needsUpdate=S.needsUpdate=A.needsUpdate=true;
     head=to;
   }
 
