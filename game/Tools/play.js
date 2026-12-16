@@ -1068,7 +1068,7 @@ async function play(){
   const dt=Math.min(.1,elapsed/1000);
   let {throttle,brake,steer,keySteer,handbrake,shiftUp,shiftDown,gearLever,modeButton,dscButton,camera:cycle,restart,active}=readControls();
   // Touch lane: analog steer, pedals and handbrake from the touch controls (Tools/touch-drive.js).
-  if(touchPad){const p=touchPad.read(t);if(p.steer)steer=p.steer;throttle=Math.max(throttle,p.throttle);brake=Math.max(brake,p.brake);handbrake=handbrake||p.handbrake;active=active||p.active;}
+  if(touchPad){const p=touchPad.read(t);if(p.steering)steer=p.steer;throttle=Math.max(throttle,p.throttle);brake=Math.max(brake,p.brake);handbrake=handbrake||p.handbrake;active=active||p.active;}
   if(cycle&&!trial.view)mode=mode===0?1:0;
   if(restart)trial.retry();
   if(active){motor.start();stopBench();}

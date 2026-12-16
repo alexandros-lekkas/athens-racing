@@ -50,7 +50,10 @@ try{
  assert(moving.speed>0&&moving.held===2&&moving.steer>0);
  assert(analog.steer>.3&&analog.steer<.9&&analog.throttle>.5&&analog.active,'analog steer and gas');
  await wait(300);assert.equal((await state()).held,0);
- assert.deepEqual(await pad(),{steer:0,throttle:0,brake:0,handbrake:false,active:false},'released');
+ assert.deepEqual(await pad(),{steer:0,steering:false,throttle:0,brake:0,handbrake:false,active:false},'released');
+ // A thumb resting in the centre owns the steer at 0, so a deflected gamepad stick does not leak through.
+ await touch('Start',steer);const centred=await pad();await touch('End');
+ assert.equal(centred.steering,true,'a centred thumb is steering');assert.equal(centred.steer,0);
  if(local){
   // Feathering: light at the bottom edge, full by 70% of the height.
   const g=await page.locator(button('ArrowUp')).evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x+r.width/2,top:r.y,bottom:r.bottom}});

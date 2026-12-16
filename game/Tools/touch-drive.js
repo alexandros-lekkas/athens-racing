@@ -172,7 +172,7 @@ export function touchDrive(driver,trial){
   // ---- Fingers ---------------------------------------------------------------------------------
   // id -> {kind:'slider'|'wheel'|'pedal'|'hand'|'key', ...}. Only pointer events touch this map.
   const fingers=new Map();
-  const out={steer:0,throttle:0,brake:0,handbrake:false,active:false};
+  const out={steer:0,steering:false,throttle:0,brake:0,handbrake:false,active:false};
   const shown={steer:NaN,gas:NaN,brake:NaN,hand:null,zone:null,steerOn:null,pedalsOn:null,rim:NaN};
   const keyHeld=new Map(); // arrow element -> finger count
   function keyEdge(el,down){
@@ -193,7 +193,7 @@ export function touchDrive(driver,trial){
       else if(f.kind==='pedal'&&f.which==='brake')brake=Math.max(brake,f.level);
       else if(f.kind==='hand')hand=true;
     }
-    out.steer=steer;out.throttle=gas;out.brake=brake;out.handbrake=hand;
+    out.steer=steer;out.steering=!!steerFinger;out.throttle=gas;out.brake=brake;out.handbrake=hand;
     out.active=fingers.size>0;
     // Visuals, written only when something changed.
     const zoneOn=!!steerFinger;
@@ -372,15 +372,17 @@ export function touchDrive(driver,trial){
     // Analog touch input for this frame. No layout reads; the tilt gauge is written only when it moves.
     read(now=performance.now()){
       const dt=clamp((now-lastRead)/1000,0,.1);lastRead=now;
-      let steer=out.steer;
+      // steering: touch owns the steer this frame, 0 included (a centred thumb, a level phone).
+      let steer=out.steer,steering=out.steering;
       if(mode()==='tilt'){
         const a=tilt.angle;
+        steering=a!=null;
         tiltValue=smooth(tiltValue,a==null?null:tiltSteer(a,settings.sens),dt);
         if(Math.abs(tiltValue)<.002)tiltValue=0;
         steer=tiltValue;
         setRim(tiltValue*100);
       }
-      return {steer,throttle:out.throttle,brake:out.brake,handbrake:out.handbrake,active:out.active};
+      return {steer,steering,throttle:out.throttle,brake:out.brake,handbrake:out.handbrake,active:out.active};
     }
   };
   trial.game.touchPad=pad; // for Tests/mobile.mjs
