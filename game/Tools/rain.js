@@ -20,7 +20,7 @@
 import * as T from 'three';
 import {night, WEATHER, POINTS, COLOURS} from './night-light.js';
 
-export const COUNTS = {potato: 0, low: 1500, medium: 3500, high: 6000, ultra: 6000};
+export const COUNTS = {potato: 0, low: 1500, medium: 3500, high: 6000};
 const MAX = 6000;
 // The box: metres across, metres high (from 4 m below the eye).
 const BOX = 34, TALL = 20, BELOW = 4;
