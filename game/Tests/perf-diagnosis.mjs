@@ -4,6 +4,10 @@ import {gpuFamily,guessTier} from '../Tools/quality.js';
 import {checkPerf} from '../Tools/leaderboard/perf.js';
 for(const [name,family] of [['ANGLE (NVIDIA GeForce RTX 3060 Ti)','RTX 30'],['Apple M4 Pro','Apple M4'],['Adreno (TM) 730','Adreno 700'],['Apple GPU','Apple'],['ANGLE SwiftShader','software'],['driver string','unknown']])
  assert.equal(gpuFamily(name),family);
+// guessTier also reads navigator: Node reports 2 cores inside a CPU quota, which is a weak device.
+Object.defineProperty(globalThis,'navigator',{value:{hardwareConcurrency:2},configurable:true});
+assert.deepEqual(guessTier('NVIDIA GeForce RTX 3060 Ti'),['low','limited device resources']);
+Object.defineProperty(globalThis,'navigator',{value:{hardwareConcurrency:8},configurable:true});
 assert.equal(guessTier('NVIDIA GeForce MX250')[0],'medium');
 assert.equal(guessTier('NVIDIA GeForce RTX 3060 Ti')[0],'high');
 assert.equal(guessTier('ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)')[0],'low');
