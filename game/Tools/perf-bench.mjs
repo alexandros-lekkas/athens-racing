@@ -9,8 +9,12 @@
 // the frame interval is what the frame costs. Per camera: frame interval median and p95, JS time
 // in the rAF callback, draw calls and triangles per pass, programs, textures, geometries, JS heap
 // allocated per frame and collections seen (drops in the used heap), and GPU ms per frame when
-// EXT_disjoint_timer_query_webgl2 works. On Windows the GPU goes through ANGLE OpenGL; elsewhere
-// SwiftShader (numbers only comparable within one machine). Writes <out>.json and prints a table.
+// EXT_disjoint_timer_query_webgl2 works. The GPU goes through ANGLE OpenGL on Windows and through
+// ANGLE on EGL on Linux (headless, no display server; needs full Chromium rather than the headless
+// shell: set CHROMIUM if Playwright's own is missing). The run stops when the renderer turns out to
+// be software, unless [software=1] asks for SwiftShader (numbers then only compare within one
+// machine). [gpu=text] also requires that text in the renderer string, e.g. gpu=3060.
+// Writes <out>.json and prints a table.
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -22,9 +26,10 @@ const tiers=(opt.tiers??'potato,low').split(','),spotNames=(opt.spots??'start,hi
 const width=+(opt.width??1440),height=+(opt.height??900),scale=+(opt.scale??2),hold=+(opt.hold??3000);
 // Metres from the start line: grid, the climb near 1 km, Varkiza town, open coast, last stretch.
 const SPOTS={start:0,hill:1000,town:3700,coast:6500,finish:-150};
-const win=process.platform==='win32';
-const args=win?['--use-angle=gl','--ignore-gpu-blocklist','--enable-gpu','--disable-gpu-vsync','--disable-frame-rate-limit','--autoplay-policy=no-user-gesture-required']
- :['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-gpu-vsync','--disable-frame-rate-limit'];
+const software=opt.software==='1',backend=process.platform==='win32'?'gl':process.platform==='darwin'?'metal':'gl-egl';
+const args=(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+ :['--use-angle='+backend,'--ignore-gpu-blocklist','--enable-gpu','--autoplay-policy=no-user-gesture-required'])
+ .concat('--disable-gpu-vsync','--disable-frame-rate-limit',process.platform==='linux'?'--no-sandbox':[]);
 
 const html=fs.readFileSync(file);
 const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});r.end(html);});
@@ -54,8 +59,18 @@ const q=(xs,p)=>{if(!xs.length)return null;const s=[...xs].sort((a,b)=>a-b);retu
 const r1=x=>x==null?null:Math.round(x*100)/100;
 
 const results=[];
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM,channel:process.env.CHROMIUM||software?undefined:'chromium',args});
+let renderer='';
 try{
+ {
+  const p=await browser.newPage();
+  renderer=await p.evaluate(()=>{const gl=document.createElement('canvas').getContext('webgl2'),e=gl?.getExtension('WEBGL_debug_renderer_info');
+   return gl?String(gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)):'no WebGL 2';});
+  await p.close();
+  console.log('renderer: '+renderer);
+  if(!software&&/swiftshader|llvmpipe|software|no WebGL/i.test(renderer)||opt.gpu&&!renderer.includes(opt.gpu))
+   throw Error('wrong renderer: '+renderer);
+ }
  for(const tier of tiers)for(const spot of spotNames)try{
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:scale});
   const p=await ctx.newPage();p.setDefaultTimeout(240000);
@@ -112,5 +127,5 @@ try{
   await ctx.close();
  }catch(e){console.log(tier+' '+spot+' failed: '+e.message.split('\n')[0]);results.push({tier,spot,failed:e.message.slice(0,300)});}
 }finally{await browser.close();server.close();}
-fs.writeFileSync(out+'.json',JSON.stringify({opt,platform:process.platform,width,height,scale,results},null,1));
+fs.writeFileSync(out+'.json',JSON.stringify({opt,platform:process.platform,renderer,width,height,scale,results},null,1));
 console.log('wrote '+out+'.json');
