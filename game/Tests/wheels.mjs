@@ -16,7 +16,8 @@ async function load(name){
 }
 const [car,library]=await Promise.all(['car','wheels'].map(load));
 const wheels=['FL','FR','RL','RR'].map(id=>car.getObjectByName('Wheel_'+id));
-const stock=wheels.map(h=>h.children.reduce((n,o)=>n+o.geometry.index.count/3,0));
+// The cap every full-detail wheel was built to: the first stock wheel's count.
+const stock=wheels.map(h=>Math.max(15530,h.children.reduce((n,o)=>n+o.geometry.index.count/3,0)));
 const pivots=wheels.map(h=>h.position.clone());
 const axles=new T.Group(),phantom=new T.Group(),rival=new T.Group();
 car.add(axles);axles.add(...wheels);

@@ -5,7 +5,7 @@ The four wheel meshes have axle-centred origins. Positive Y rotation rolls
 the car forward. No images, text objects, context-sensitive operators or
 external resources. Designed for Blender 2.92 and newer.
 """
-from math import sin, cos, pi, exp, sqrt
+from math import sin, cos, pi, exp, sqrt, atan2
 import bpy
 from mathutils import Vector
 from roadster_parts import ROUNDEL_LETTERS, TAU, Part, crest, ease, finish, lerp, line, ramp
@@ -16,13 +16,70 @@ TRACK = .804
 
 
 SHOULDER_LIFT = .035   # metres at the nose and tail, none through the cockpit
-VALANCE_LIFT = .05     # metres at the lower edge of the rear bumper
+PLATE = (-2.094, .604)  # face and centre height of the rear plate
 
 
 def shoulder_lift(x, z):
     """Vertical offset of the outer sheet (car-reference lane)."""
     a = SHOULDER_LIFT*(ramp(.5, 1.45, x) + ramp(-1.3, -1.75, x))
-    return a*ramp(.56, .9, z) + VALANCE_LIFT*ramp(-1.62, -1.86, x)*ramp(.52, .26, z)
+    return a*ramp(.56, .9, z)
+
+
+# The tail, fitted to three owner photos at once (rear-dusk, rear-night and
+# IMG_4490). Centre line: height, then distance behind the wheelbase centre
+# under the boot lip and beside it.
+TAIL = [(.15,2.075,2.075),(.24,2.095,2.095),(.32,2.122,2.122),(.40,2.143,2.143),
+        (.47,2.152,2.152),(.54,2.146,2.146),(.61,2.127,2.127),(.68,2.107,2.107),
+        (.74,2.093,2.092),(.80,2.078,2.078),(.845,2.063,2.064),(.875,2.060,2.054),
+        (.893,2.074,2.046),(.907,2.102,2.036),(.922,2.112,2.022),(.94,2.106,2.010)]
+# Height, squareness of the corner seen from above, and where it begins.
+CORNER = [(.18,3.0,1.60),(.35,2.9,1.60),(.50,3.0,1.60),(.62,3.2,1.58),(.72,3.0,1.52),
+          (.80,2.6,1.44),(.88,2.35,1.40),(.95,2.3,1.40)]
+
+
+def tail_wrap(x, y):
+    """Distance around the rear bumper from the centre line, from above."""
+    if y <= .55:
+        return y
+    if x >= -1.78:
+        return .90+x+1.78
+    return .55+.35*atan2(y-.55, -1.78-x)/(pi/2)
+
+
+# Lower edge of the painted bumper: around the corner, over the tailpipes.
+SKIRT = [(0,.338),(.38,.338),(.47,.335),(.54,.330),(.64,.316),(.72,.280),(.80,.238),
+         (.90,.214),(1.08,.200),(1.2,.190)]
+
+
+def tail_form(p, half, crown):
+    """Bend the drafted square tail to the measured plan and section."""
+    x,y,z = p
+    v = abs(y)
+    # Undo the drafted sweep, so both faces meet at a square corner.
+    u = x
+    for _ in range(6):
+        u = x-.133*ramp(-1.46,-2.16,u)*(v/.88)**3
+    z += shoulder_lift(max(u,-1.99),z)
+    n,start = ease(CORNER,z)
+    k = max(0,(-u-start)/(2.16-start))
+    if k <= 0:
+        if u < -1.55 and z < .47:
+            z = lerp(.198,.47,max(-.02,(z-.143)/.327))
+        return x,y,z
+    w = half(u,z)
+    b = min(1.12,v/w)
+    # The section follows the edge of the boot lid as it falls outboard.
+    lip,plain = ease(TAIL,z if z < .80 else .80+(z-.80)*.118/max(.035,crown(b)-.80))
+    end = lerp(lip,plain,ramp(.62,1.02,b))
+    out = start+(end-start)*k*(max(0,1-b**n/2))**(1/n)
+    full = half(-start,z)
+    v = lerp(w,full,ramp(0,.3,k))*b*(max(0,1-min(1,k)**n/2))**(1/n)
+    # The haunch falls away towards the lamps.
+    z -= .052*ramp(1.36,1.86,out)*ramp(.36,.80,v)*ramp(.72,.90,z)
+    if z < .47:
+        low = ease(SKIRT,tail_wrap(-out,v))[0]
+        z = lerp(low,.47,max(-.2,(z-.183)/.287))
+    return -out,(v if y>=0 else -v),z
 
 
 def wind(u,t):
@@ -154,9 +211,7 @@ def build():
             for j,value in enumerate(profile):
                 guide_energy[start+i*len(row)+j]=value
         shell.grid(mat,rows,reverse)
-    lower_trim = finish('RearValance', (.007,.008,.011), .38,.47)
-    rocker_trim = finish('SatinSill', (.007,.007,.008), .78,.56)
-    plate_lift = .026
+    valance = finish('RearValance', (.007,.008,.011), .38,.47)
     # X, half beam, crown height, outer shoulder height, waist and sill.
     stations = [
         (-2.16,.869,.883,.82,.661,.182),(-2.151,.874,.888,.825,.669,.178),
@@ -317,7 +372,7 @@ def build():
                 (-.046,.256,1.07),(-.017,.224,1),(-.003,.194,.81),
                 (.002,.174,.52),(.005,.162,.44),(.003,.151,.32),
                 (-.026,.135,.071),(-.085,.133,0)]])
-        shell.grid(rocker_trim,rocker,side<0)
+        shell.grid(paint,rocker,side<0)
         shell.grid(ink, [[p[5],(p[5][0],p[5][1]-side*.004,.138),
                           (p[5][0],p[5][1],.13),p[-1]] for p in rocker],side<0)
         # The horizontal pull is set into an elongated teardrop-shaped pocket.
@@ -380,8 +435,8 @@ def build():
                         for u in line(0,.72,54)],.00185,6)
         # The boot joint turns outward to meet the lamp on the haunch.
         joint = .81
-        shell.tube(gap,[top(lerp(-1.455+.144*joint**3,-1.985,t),
-                            lerp(.735*joint,.962,t),side)
+        shell.tube(gap,[top(lerp(-1.455+.144*joint**3,-1.80,t),
+                            lerp(.735*joint,.95,t),side)
                         for t in line(0,1,48)],.0018,6)
         # Dark folded-roof cover, curved horseshoe rail and wind deflector.
         tonneau=[]
@@ -396,7 +451,7 @@ def build():
             shell.tube(gap,[top(lerp(lo,hi,t),lerp(.904,.765,t),side)
                             for t in line(0,1,14)],.0024)
     # Close the lower edge of the chassis, staying inside the wheel wells.
-    shell.block(gap,(0,0,.166),(4.05,1.28,.046))
+    shell.block(gap,(.19,0,.166),(3.66,1.28,.046))
 
     # Fascia coordinates follow the plan curvature of each bumper. The
     # boundary points match the shell exactly, even across the wheel haunches.
@@ -673,261 +728,10 @@ def build():
                     gx,gy,gz=shell.vertices[index]
                     gy2 = gy+s*.049*ramp(.395,.54,abs(gy))*ramp(.828,.674,abs(gy))
                     shell.vertices[index]=(gx+end_x(X,gy2)-end_x(X,gy),gy2,gz)
-            else:
-                # One continuous lens loft around the rear corner. Each station
-                # defines lower and upper rim heights.
-                profile=[(.416,.711,.717),(.428,.697,.733),
-                         (.468,.672,.751),(.53,.674,.766),
-                         (.645,.677,.788),(.704,.681,.799),
-                         (.774,.681,.81),(.824,.684,.818),
-                         (.88,.689,.823),(.943,.699,.83),
-                         (1.006,.728,.85),(1.065,.759,.865),
-                         (1.173,.788,.873),(1.282,.809,.875),
-                         (1.366,.838,.871),(1.396,.858,.864)]
-                def wrap(y,z,d):
-                    # Keep the optical layers parallel as the lens turns.
-                    # Seat the pointed return nearly flush with the quarter.
-                    # Stand the wraparound elbow clear of the bumper flare.
-                    d += .012*ramp(.71,.825,y)*ramp(1.015,.94,y)
-                    d *= 1-.62*ramp(.823,1.055,y)
-                    if y<=.785:
-                        return face(y,z,d)
-                    end=.975
-                    if y>=end:
-                        x,v,h=sidepoint(-2.16+y-.88,z,s)
-                        # Lift the upper return along the shoulder normal.
-                        return x,v+s*d,h+d*ramp(end,1.07,y)*ramp(.8,.875,z)
-                    a=Vector(face(.785,z,d))
-                    corner=Vector(face(.857,z,d))
-                    x,v,h=sidepoint(-2.16+end-.88,z,s)
-                    b=Vector((x,v+s*d,h))
-                    corner.y+=s*d
-                    u=(y-.785)/(end-.785)
-                    return a*(1-u)**2+2*u*(1-u)*corner+b*u*u
-                lens=[(y,*ease(profile,y)) for y in line(profile[0][0],profile[-1][0],100)]
-                def lens_pt(row,f,d):
-                    y,lo,hi=row
-                    return wrap(y,lerp(lo,hi,f),d+.007*sin(pi*f))
-                # Rolled black bezel with a return into the sheet metal.
-                shell.grid(smoke,[[lens_pt(row,u,d) for u,d in
-                                 [(0,-.003),(0,.006),(.04,.011),(.19,.012),
-                                  (.52,.012),(.9,.011),(1,.006),(1,-.003)]]
-                                for row in lens],s>0)
-                shell.grid(oxblood,[[lens_pt(row,u,.013) for u in line(.09,.93,14)]
-                                for row in lens],s>0)
-                # The lit blade widens into a wedge on the quarter. End
-                # it inside the red lens, leaving the pointed nose dark.
-                blade=[(.416,.39,.42),(.444,.18,.62),(.69,.16,.61),
-                       (.755,.155,.60),(.827,.16,.61),(.88,.17,.65),
-                       (.936,.195,.83),(.986,.21,.94),(1.055,.30,.93),(1.19,.50,.81),
-                       (1.28,.70,.74)]
-                # Fractions across the red blade. The light pipe tracks the
-                # bottom edge through the bend, then flares up the quarter.
-                pipe=[(.435,.37,.45),(.476,.06,.93),(.70,.055,.93),
-                      (.83,.05,.94),(.90,.09,.94),(.97,.18,.94),(1.06,.16,.91),
-                      (1.15,.26,.87),(1.25,.72,.76)]
-                guide=[]
-                core=[]
-                chamber=[]
-                for row in lens:
-                    y=row[0]
-                    if y<=1.274:
-                        lower,top_edge=ease(blade,y)
-                        guide.append([lens_pt(row,lerp(lower,top_edge,t),.023+.003*sin(pi*t))
-                                      for t in line(0,1,8)])
-                        if pipe[0][0] <= y <= pipe[-1][0]:
-                            lo,hi=ease(pipe,y)
-                            core.append([lens_pt(row,lerp(lower,top_edge,lerp(lo,hi,t)),
-                                                 .0265+.0045*sin(pi*t))
-                                         for t in (0,.21,.44,.56,.65,.79,.88,.95,1)])
-                    start=lerp(.65,.928,ramp(.69,.87,y))
-                    if y<.963:
-                        chamber.append([lens_pt(row,lerp(start,.94,t),.015)
-                                        for t in line(0,1,6)])
-                shell.grid(smoke,chamber,s>0)
-                # Close the blade back to the reflector. The dark vertical
-                # returns remain visible from a grazing rear-quarter view.
-                for edge in (0,-1):
-                    wall=[]
-                    for row,strip in zip(lens,guide):
-                        f=ease(blade,row[0])[edge]
-                        wall.append([lens_pt(row,f,.013),lens_pt(row,f,.020),strip[edge]])
-                    shell.grid(oxblood,[r[:2] for r in wall],(s>0)==(edge==0))
-                    shell.grid(red,[r[1:] for r in wall],(s>0)==(edge==0))
-                luminous(garnet,guide,s>0,(.06,.37,.72,.96,1,.96,.72,.37,.06))
-                luminous(diffuser,core,s>0,(.23,.68,.90,1,1.65,1.85,1.75,1.25,.36))
-                shell.grid(cover,[[lens_pt(row,t,.009+.028*sin(pi*t)**.62)
-                                   for t in line(.012,.988,12)] for row in lens],s>0)
-                # The outer light pipe sits in a polished channel. A bevel
-                # catches the sky above the diffuser, with a dark lower seam.
-                for edge,mat in ((0,oxblood),(1,red)):
-                    lip=[]
-                    for row in lens:
-                        y=row[0]
-                        if not pipe[0][0]<=y<=pipe[-1][0]: continue
-                        low,high=ease(blade,y)
-                        rim=ease(pipe,y)[edge]
-                        lip.append([lens_pt(row,lerp(low,high,rim+(2*edge-1)*offset),depth)
-                                    for offset,depth in ((0,.0266),(.023,.0278),(.058,.0255))])
-                    shell.grid(mat,lip,(s>0)==bool(edge),smooth=False)
-                # Fine prisms behind the smoked upper strip, above a
-                # translucent red reveal along the lower edge.
-                for k in range(17):
-                    a=.473+.019*k
-                    shell.grid(satin,[[lens_pt((y,*ease(profile,y)),u,d)
-                                       for u in (.70,.87)] for y,d in
-                                      ((a,.016),(a+.006,.022),(a+.016,.016))],
-                               s>0,smooth=False)
-                shell.grid(red,[[lens_pt(row,u,.018) for u in (.12,.185)]
-                                for row in lens if .445<row[0]<1.15],s>0)
-                for u in (0,1):
-                    borders.append(len(shell.vertices))
-                    shell.tube(gap,[lens_pt(row,u,.006) for row in lens],.0022,6)
-                    borders.append(len(shell.vertices))
-                # Recessed number plate well and faceted bumper shoulders.
-                pocket=[(0,.372,.538),(.212,.373,.538),(.256,.378,.538),
-                        (.282,.391,.538),(.303,.42,.541),(.34,.506,.546),
-                        (.346,.531,.544)]
-                panel(gap,pocket,.002)
-                shell.grid(paint,[[face(y,z,d*.36) for y,z,d in row] for row in [
-                    [(0,.365,.003),(.224,.366,.005),(.27,.371,.007),(.303,.394,.012),(.344,.485,.014),(.363,.531,.012)],
-                    [(0,.349,.012),(.234,.349,.017),(.29,.36,.024),(.327,.39,.029),(.369,.487,.026),(.392,.531,.019)],
-                    [(0,.343,.011),(.238,.341,.016),(.31,.351,.022),(.35,.382,.026),(.405,.478,.019),(.473,.529,.009)]]],s>0)
-
-                # Down-facing lamps and offset reversing camera under
-                # the overhang. All share the bumper's final deformation.
-                if s<0:
-                    shell.block(ink,face(0,.548,.006),(.021,.54,.009),radius=.002)
-                shell.block(gap,face(.145,.541,.026),(.024,.049,.009))
-                shell.block(led,face(.145,.537,.028),(.016,.031,.004))
-                if s<0:
-                    shell.block(satin,face(.059,.532,.035),(.031,.035,.026))
-                    shell.ellipsoid(ink,face(.059,.529,.05),(.008,.014,.011))
-                    shell.tube(iron,[face(.059+.008*cos(t),.529+.008*sin(t),.057)
-                                     for t in line(0,TAU,16)[:-1]],.001,5,True,(1,0,0))
-                    shell.tube(smoke,[face(.059,.529,d) for d in (.054,.058,.06)],
-                               [.006,.007,.005],12,axis=(0,1,0))
-                # Flush circular parking sensors following the bumper curvature.
-                for y,z in [(.461,.448),(.724,.494)]:
-                    shell.tube(gap,[face(y+.011*cos(t),z+.011*sin(t),.0019)
-                                    for t in line(0,TAU,18)[:-1]],.0013,5,True,(1,0,0))
-                # Vertically cut bumper outlet and corner reflectors.
-                # Roll the corner down into the vent. A narrow red prism sits
-                # on the lower return, tapering into the body at its inner end.
-                panel(gap,[(.704,.345,.35),(.749,.345,.369),(.771,.35,.395),
-                           (.784,.36,.476),(.799,.38,.537),(.81,.416,.552),
-                           (.817,.491,.541)],.01,ink,.004)
-                lens=[(.546,.362,.365),(.571,.36,.37),(.639,.359,.372),
-                      (.705,.361,.375),(.742,.365,.38),(.763,.372,.385),
-                      (.774,.384,.39)]
-                panel(ink,[(y,a-.006,b+.005) for y,a,b in lens],.014)
-                shell.grid(red,[[face(y,lerp(a,b,t),d) for t,d in
-                                 [(0,.014),(.14,.018),(.75,.019),(1,.015)]]
-                                for y,a,b in lens],s>0)
-                # Sculpt the folded valance as one panel. The centre sits
-                # higher, then the shoulder sweeps over the tailpipe reveal.
-                apron=[(0,.166,.319,.001),(.225,.164,.32,.003),
-                       (.346,.161,.316,.007),(.41,.157,.307,.012),
-                       (.496,.16,.31,.014),(.594,.168,.32,.017),
-                       (.701,.181,.33,.018),(.747,.201,.337,.015),
-                       (.773,.23,.335,.012),(.791,.268,.329,.007),
-                       (.799,.293,.315,0)]
-                rows=[]
-                for y in line(0,.799,64):
-                    lo,hi,flare=ease(apron,y)
-                    rib=.011*ramp(.32,.24,y)*ramp(.075,.12,y)
-                    rows.append([face(y,lerp(lo,hi,t),depth+flare*w+rib*a)
-                                 for t,depth,w,a in [
-                        (0,-.01,0,0),(.035,.006,.2,0),(.092,.014,.25,0),
-                        (.13,.014,.4,0),(.28,.008,.5,1),(.54,.006,.58,.8),
-                        (.72,.008,.66,.14),(.85,.013,.87,0),(.91,.014,1,0),
-                        (.955,.012,.9,0),(1.,.004,.2,0),(1.014,-.002,0,0)]])
-                shell.grid(lower_trim,rows,s>0)
-                # A shallow shadow line with paired low strakes underneath.
-                # The outer shoulders rise to frame the two tailpipes.
-                cove=[]
-                for y in line(0,.432,46):
-                    z=.236-.007*ramp(.22,.36,y)-.043*ramp(.355,.47,y)
-                    lo=.166-.003*ramp(.18,.35,y)
-                    k=ramp(.432,.349,y)
-                    bead=.008*exp(-((y-.142)/.011)**2)+.007*exp(-((y-.312)/.012)**2)
-                    cove.append([face(y,lerp(lo,z,t),d+bead*w-.013*(1-k))
-                                 for t,d,w in [(0,.001,0),(.055,.019,.74),(.105,.023,1),
-                                               (.21,.02,1),(.46,.022,.59),(.71,.023,.1),
-                                               (.81,.024,0),(.89,.03,0),(.95,.029,0),(1,.008,0)]])
-                shell.grid(lower_trim,cove,s>0)
-                # Rolled, slash-cut trapezoidal finishers, sloping outboard.
-                # Run the bevel back inside to a soot-black recessed cap.
-                corners=[(.461,.199),(.485,.259),(.507,.271),(.644,.279),
-                         (.698,.242),(.69,.206),(.661,.191),(.502,.188)]
-                profile=[]
-                for i,b in enumerate(corners):
-                    a,c=corners[i-1],corners[(i+1)%len(corners)]
-                    for t in line(0,1,5):
-                        profile.append(tuple(q+.29*((p-q)*(1-t)**2+(r-q)*t*t)
-                                             for p,q,r in zip(a,b,c)))
-                def ring(w,h,d):
-                    return [face(.59+(y-.587)*w*.91,.242+(z-.242)*h,
-                                 d+.075*(y-.587)-.17*(z-.242)) for y,z in profile]
-                # Clockwise perimeter seen from the driver's left side.
-                seat=ring(1.09,1.19,.041)
-                wall=ring(1.,1.,.054)
-                shell.grid(ink,[ring(1.19,1.42,.016),ring(1.14,1.31,.042),
-                                seat,ring(1.03,1.06,.033)],s>0,True)
-                shell.grid(satin,[ring(1.,1.,.031),wall,ring(.991,.98,.058),
-                                  ring(.982,.956,.059),ring(.952,.895,.057),
-                                  ring(.947,.88,.052)],s>0,True)
-                shell.grid(gap,[ring(.947,.88,.052),ring(.868,.719,.037),
-                                ring(.45,.37,.035)],s>0,True)
-                shell.emit(gap,ring(.45,.37,.035),[tuple(range(len(profile)))],reverse=s<0)
-                panel(ink,[(0,.783,.868),(.25,.785,.867),(.445,.798,.859),
-                           (.529,.818,.843),(.555,.83,.834)],.006)
-                # Slim, unlit high-level brake lens inside the spoiler.
-                panel(red,[(0,.819,.827),(.134,.82,.828),(.158,.822,.826)],.013)
-                # Solid raised boot lettering. Outline coordinates in mm
-                # run left to right as seen from behind the car.
-                origin=.176 if s<0 else .328
-                def emblem(outline,material=script,ring=False):
-                    def edge(depth):
-                        # The backs follow the lid. Both chrome faces sit
-                        # on the same upward-tilted plane, clear of the skin.
-                        if depth<.001:
-                            return [face(origin-s*u*.001,.698+v*.001,depth) for u,v in outline]
-                        return [(end_x(X,.29)-depth+.16*v*.001,
-                                 s*origin-u*.001,.698+v*.001) for u,v in outline]
-                    area=sum(a*d-b*c for (a,b),(c,d) in zip(outline,outline[1:]+outline[:1]))
-                    back,front_edge=edge(.0005),edge(.010)
-                    if ring:
-                        # Only the inner and outer walls bound the open zero.
-                        shell.grid(iron,[back[:2],front_edge[:2]],area>0,smooth=False)
-                        shell.grid(iron,[back[2:],front_edge[2:]],area>0,smooth=False)
-                    else:
-                        shell.grid(iron,[back,front_edge],area>0,True,smooth=False)
-                    shell.emit(material,front_edge,[tuple(range(len(outline)))],reverse=area<0)
-                if s<0:
-                    for k,col in enumerate([blue,satin,red]):
-                        u=k*11
-                        emblem([(u,0),(u+10,0),(u+21,27),(u+11,27)],col)
-                    emblem([(33,0),(44,27),(55,27),(56,15),(63,27),(74,27),
-                            (76,0),(66,0),(65,11),(59,0),(50,0),(49,11),(44,0)])
-                    emblem([(82,5),(82,12),(96,27),(110,27),(99,14),(109,14),
-                            (109,20),(121,20),(121,0),(109,0),(109,5)])
-                    # Open centre on the squared zero.
-                    outer=[(128,0),(168,0),(168,27),(128,27)]
-                    inner=[(141,7),(155,7),(155,20),(141,20)]
-                    for j in range(4):
-                        emblem([outer[j-1],outer[j],inner[j],inner[j-1]],ring=True)
-                    for lo,hi in [(0,18),(20,27)]:
-                        emblem([(176,lo),(187,lo),(187,hi),(176,hi)])
-                else:
-                    emblem([(0,0),(2,4),(35,20),(9,20),(13,27),(74,27),
-                            (30,7),(60,7),(56,0)])
-                    emblem([(47,8),(49,12),(82,27),(103,27),(78,15),(89,15),
-                            (94,18),(106,18),(96,0),(82,0),(87,8)])
         # Fictional plate with model lettering, never owner identifiers.
-        pz = .455+plate_lift if front<0 else .356
+        pz = PLATE[1] if front<0 else .356
         start = len(shell.vertices)
-        shell.block(ink,(X+front*.012,0,pz),(.049,.526,.116) if front<0 else (.049,.54,.128),radius=.005 if front<0 else .011)
+        shell.block(ink,(X+front*(.028 if front<0 else .012),0,pz),(.02,.536,.127) if front<0 else (.049,.54,.128),radius=.005 if front<0 else .011)
         shell.block(white,(X+front*.038,0,pz),(.004,.515,.107))
         shell.block(blue,(X+front*.041,-front*.23,pz),(.004,.049,.106))
         # Small registration strip with a ring of dots and GR country mark.
@@ -956,16 +760,8 @@ def build():
         # Rigid backing for the rectangular metal plate.
         for j in range(start,len(shell.vertices)):
             x,y,z=shell.vertices[j]
-            shell.vertices[j]=(x+(.052 if front<0 else .004),y,z)
+            shell.vertices[j]=(x+(PLATE[0]-(X-.044) if front<0 else .004),y,z)
         untouched.update(range(start,len(shell.vertices)))
-    crest(shell,(-2.184,0,.702),.041,(-1,0,0),(0,1,0),silver,ink,blue,white)
-    # Fine silver divider and lettering on the rear roundel.
-    shell.tube(metal,[(-2.185, .027*cos(t), .702+.027*sin(t))
-                      for t in line(0,TAU,32)[:-1]],.0007,5,True,(1,0,0))
-    for angle,path in ROUNDEL_LETTERS:
-        shell.tube(silver,[(-2.1855,-.033*sin(angle)-.001*(u*cos(angle)+v*sin(angle)),
-                            .702+.033*cos(angle)+.001*(v*cos(angle)-u*sin(angle)))
-                           for u,v in path],.0008,5,axis=(1,0,0))
     # The badge sits on the finished hood tangent above the kidneys.
     badge_start=len(shell.vertices)
     crest(shell,(2.087,0,.673),.042,(.42,0,.91),(0,1,0),silver,ink,blue,white)
@@ -1069,7 +865,7 @@ def build():
             lathe(ink,[(r,d+h-.001) for r,h in lip],100)
             for i in range(5):
                 a=phase+i*TAU/5
-                for lo,hi in [(-.231,.231),(.253,TAU/5-.253)]:
+                for lo,hi in [(-.255,.255),(.265,TAU/5-.265)]:
                     w.grid(flange,[[ring(t,r,d+h) for t in line(a+lo,a+hi,10)]
                                     for r,h in lip],rev=s<0)
             # Recessed step behind the narrow bright flange, visible
@@ -1099,7 +895,7 @@ def build():
                 a=phase+i*TAU/5
                 # Recessed hex heads between adjacent pairs.
                 def lug(r,h,n):
-                    x,y,z=ring(a+pi/5,.056,d+h-.006)
+                    x,y,z=ring(a,.056,d+h-.006)
                     return [(x+r*cos(t),y,z+r*sin(t)) for t in line(0,TAU,n)[:-1]]
                 w.grid(alloy,[lug(.019,-.022,16),lug(.018,-.012,16),
                               lug(.016,-.010,16),lug(.014,-.011,16)],rev=s<0,loop=True)
@@ -1108,54 +904,44 @@ def build():
                               lug(.008,-.014,6)],rev=s<0,loop=True,smooth=False)
                 w.emit(satin,lug(.008,-.014,6),[tuple(range(6))],reverse=s>0)
                 for sign in (-1,1):
-                    # IMG_4477. The cast spine climbs from the bolt circle
-                    # to a knuckle, then steps back behind the narrow cut
-                    # face. The two corners of the cut are staggered.
-                    # Axis, inside, cut edge, outside, height, bevel (mm).
-                    profile=[(39, 3, 8,17,-18,1.2),
-                             (53, 5,14,19,-16,1.6),
-                             (78, 9,21,34,-12,2.0),
-                             (95,12,25,42, -9,2.2),
-                             (122,16,30,54,-4,2.4),
-                             (135,17,33,59,-1,1.4),
-                             (148,18,36,63, 2, .9),
-                             (161,19,39,67, 5, .7),
-                             (169,20,41,69, 6, .8),
-                             # The notch: cut and outer flank jump 11 mm
-                             # within 3 mm of radius, kinking the outline.
-                             (172,20,53,80, 7, .8),
-                             (184,22,65,85, 7, .7),
-                             (192,24,67,86, 7, .7),
-                             (232,34,74,91, 5, .6),
-                             (253,39,78,94, 4, .6)]
+                    # Measured on IMG_4480 (rear wheel square on). Each pair
+                    # straddles a bolt. The cast body leans outward to a ridge
+                    # that ends in the point of the turned face at 141 mm; the
+                    # face crosses to the outer flank by 190 mm and runs on as
+                    # a narrow strip beside a deep pocket, into the lip.
+                    # Axis, inner edge, turned face from-to, outer edge, face
+                    # height, then drops to the inner and outer edges (mm).
+                    profile=[(40,15,18,  19,  30, -18,  3,  6),
+                             (56,16,20,  21,  34, -15.5,3.5,7),
+                             (78,18,22,  23,  39, -12,  4,  7.5),
+                             (108,21.5,24.5,25.5,46,-7, 4,  7.5),
+                             (130,25,27, 27.8,50, -3,   4,  7),
+                             (141,27,28.2,29,52,  -.5,  3.5,6),
+                             (152,28,29.3,41,53.4,1.6,  4,  3),
+                             (161,29,30.4,52.6,54.2,3.2,5,  1.2),
+                             (167,29.6,31.6,53.6,55.2,4.4,6.5,1),
+                             (178,30.4,39.5,54.6,56.2,6, 12, 1),
+                             (190,31,47,  55.8,57.4,6.6,15, 1),
+                             (222,32.4,50.4,59.4,61,6,  15, 1),
+                             (253,34.5,54.6,63.6,65.2,4.2,8,1)]
                     def facet(section):
-                        r,inner,cut,outer,h,drop=section
+                        r,inner,land,cut,outer,h,dip,drop=section
                         def point(u,offset):
                             # Trim the wide outside corner to the curved lip.
-                            radius=min(r,sqrt(260**2-u**2))
+                            radius=min(r,sqrt(259**2-u**2))
                             x,y,z=ring(a,radius*.001,d+(h+offset)*.001)
                             return (x-sign*u*.001*sin(a),y,z+sign*u*.001*cos(a))
-                        cut+=min(3.5,.30*(outer-cut))
-                        # Only the outer flank steps out. Carry that fold
-                        # from the offset knuckle to the turned rim.
-                        crown=inner+.32*(cut-inner)
-                        ridge=cut+.74*(outer-cut)
-                        # Sink the shoulder at the elbow. Keep the return
-                        # clear of the fixed caliper through a full rotation.
-                        step=ramp(139,169,r)
-                        floor=lerp(-16,-22-h,ramp(53,95,r))
-                        return [point(inner-2,floor),point(inner-1,-drop-3),
-                                point(inner,-drop-1),point(crown,.7+2.6*step),point(cut,-1.25-2*step),
-                                point(cut+1,-3),point(cut+2,-5-10*step),
-                                point(ridge,max(floor+3,-10-9*step)),
-                                point(outer-1,floor+1),point(outer,floor)]
+                        # Keep the back clear of the fixed caliper.
+                        floor=lerp(-14,-22-h,ramp(53,95,r))
+                        return [point(inner-2,floor),point(inner,-dip),point(land,0),
+                                point(cut,0),point(outer,-drop),point(outer+1,floor)]
                     rows=[facet(section) for section in profile]
-                    for j in range(9):
+                    for j in range(5):
                         band=[row[j:j+2] for row in rows]
-                        if j==3:
-                            w.grid(fold,band[6:],rev=sign==s,smooth=False)
-                            band=band[:7]
-                        w.grid(alloy,band,rev=sign==s,smooth=j in (0,1,6,8))
+                        if j==2:
+                            w.grid(fold,band[5:],rev=sign==s,smooth=False)
+                            band=band[:6]
+                        w.grid(alloy,band,rev=sign==s,smooth=j in (0,4))
             lathe(alloy,[(.047,d-.023),(.045,d-.018),(.042,d-.017),
                          (.035,d-.017),(.032,d-.015)],40)
             lathe(satin,[(.036,d-.024),(.036,d-.017),(.034,d-.014),(.006,d-.014)],32)
@@ -1184,69 +970,47 @@ def build():
 
     # Pull every detail along with the bumper beneath it. A common continuous
     # deformation gives lamp lenses, lower vents and shut lines matching radii.
-    bow = [(.1,-.089),(.17,-.063),(.225,-.031),(.30,-.016),(.361,.001),
-           (.418,.013),(.464,.009),(.52,-.008),(.578,-.024),(.63,-.015),(.69,-.018),
-           (.747,-.017),(.784,-.014),(.818,-.008),(.861,.001),(.885,.011),(.895,.015),(.901,.012)]
     nose = [(.1,-.045),(.15,-.015),(.204,-.012),(.322,-.003),(.438,.006),
             (.536,.008),(.588,-.003),(.632,-.021),(.67,-.044),(.705,-.064),
             (.735,-.079),(.87,-.107)]
+    def half(x,z):
+        w,c,h,b,sl=ease(stations,x)
+        return side_y(x,z) if z<b else w
+    brink=[(v,top(-2.16,v)[2]+SHOULDER_LIFT*ramp(.56,.9,top(-2.16,v)[2])) for v in line(0,1,40)]
+    def crown(b):
+        return ease(brink,min(b,1))[0]
     def style_vertex(p):
         x,y,z=p
         u,v=abs(x),abs(y)
+        if x<-1.3:
+            return tail_form(p,half,crown)
         if u<1.633:
             return p
         # A quadratic blend around the two bumper tangent directions.
-        front=x>0
-        b=.843 if front else .869
-        k=.65 if front else .446
-        q=.38 if front else .485
-        cx=abs(end_x(2.16 if front else -2.16,b))
+        b,k,q=.843,.65,.38
+        cx=abs(end_x(2.16,b))
         dx,dy=u-cx,v-b
         t=((1-q)*dx-(1-k)*dy)/(1-k*q)
         # A larger rolling radius below the fixed headlamp seat.
-        rad=.205+.086*ramp(.49,.398,z) if front else .221
+        rad=.205+.086*ramp(.49,.398,z)
         bevel=max(0,rad-abs(t))**2/(4*rad)*ramp(-.19,-.018,dx+dy)
         u-=(1-k)*bevel
         v-=(1-q)*bevel
         amount=ramp(1.633,2.031,u)
-        if front:
-            shift=ease(nose,z)[0]
-            # Sweep each light and corner intake around the nose with
-            # its underlying skin. Fade out before the wheel opening.
-            corner = ramp(.423,.71,v)
-            sweep = corner*(.68*min(1,(u-1.633)/.395)+.32*ramp(1.633,2.028,u))
-            upper = ramp(.385,.575,z)
-            u -= sweep*(.113+.081*upper)
-            v += .064*corner*ramp(1.655,1.924,u)
-            z += sweep*(.049+.025*upper)*ramp(.813,.678,z)
-        else:
-            # Carry the lower lamp crease up into the outside corners.
-            rise=.043*ramp(.427,.892,v)*ramp(.53,.629,z)*ramp(.764,.673,z)
-            shift=ease(bow,z-rise)[0]
-            shift-=.045*ramp(.361,.252,v)*ramp(.353,.409,z)*ramp(.573,.529,z)
-            shift+=.051*ramp(.321,.693,v)*ramp(.654,.508,z)*ramp(.185,.41,z)
-            shift+=.009*ramp(.352,.589,v)*exp(-((z-.513-.046*v)/.062)**2)
-            # One convex section from the bumper crown to the underside
-            # of the lamp. Retain the plate recess and the side joint.
-            roll=-.016+.06*(.67-z)-.12*(z-.67)**2
-            blend=ramp(.365,.508,v)*ramp(.365,.47,z)*ramp(.674,.644,z)*ramp(.90,.80,v)
-            shift=lerp(shift,roll,blend)
-            # Carry the recessed plate surround upward with its rigid plate.
-            # Lower the valance and both outlets together, blending into
-            # the flank before the rear wheel opening.
-            well = ramp(.32,.398,z)*ramp(.647,.55,z)*ramp(.49,.34,v)
-            valance = ramp(.382,.281,z)
-            # Tuck the lower corners inboard and lift the return towards
-            # the rear arch. Carry the outer skin and trim together.
-            tuck=amount*ramp(.637,.88,v)*ramp(.427,.177,z)
-            v-=.048*tuck
-            u-=.041*tuck
-            z += amount*(plate_lift*well-.061*valance)+.057*tuck
-        return ((u+amount*shift)*(1 if front else -1),v*(1 if y>=0 else -1),z)
+        shift=ease(nose,z)[0]
+        # Sweep each light and corner intake around the nose with
+        # its underlying skin. Fade out before the wheel opening.
+        corner = ramp(.423,.71,v)
+        sweep = corner*(.68*min(1,(u-1.633)/.395)+.32*ramp(1.633,2.028,u))
+        upper = ramp(.385,.575,z)
+        u -= sweep*(.113+.081*upper)
+        v += .064*corner*ramp(1.655,1.924,u)
+        z += sweep*(.049+.025*upper)*ramp(.813,.678,z)
+        return (u+amount*shift,v*(1 if y>=0 else -1),z)
     shell.vertices = [p if j in untouched else style_vertex(p) for j,p in enumerate(shell.vertices)]
     # Trim both overhangs, leaving the 2.47 m wheelbase and tyre
     # openings untouched. Include the rigid optics, plates and badges.
-    shell.vertices=[(x-.035*ramp(1.66,2.12,abs(x))*(1 if x>0 else -1),y,z)
+    shell.vertices=[(x-.035*ramp(1.66,2.12,x),y,z)
                     for x,y,z in shell.vertices]
     # Three public G29 models, scaled to this wheelbase, agree that the wing,
     # bonnet and deck stand 45-70 mm higher over the same wheel openings and
@@ -1254,7 +1018,7 @@ def build():
     # the sheet above the arches ahead of the scuttle and behind the hoops,
     # leaving the cockpit, screen, doors and mirrors where the owner's
     # driver's-eye photos put them, and lift the valance with its outlets.
-    shell.vertices=[(x,y,z+shoulder_lift(x,z)) for x,y,z in shell.vertices]
+    shell.vertices=[(x,y,z+(shoulder_lift(x,z) if x>0 else 0)) for x,y,z in shell.vertices]
     remap=shell.weld_skin(skin)
     # Fair only the welded sheet metal. Average the two opposite samples
     # on each grid line by chord length so the tightly spaced arch stations
@@ -1334,9 +1098,9 @@ def build():
             reach=max(ramp(1.72,1.93,p.x),ramp(.87,.52,p.x))
         if not reach or len(around[j])!=4:continue
         radius=.076 if p.z<.7 else .052
-        if p.x < -1.94:
-            # Spread the return over the lower reflector into the crown.
-            radius+=.119*ramp(.38,.54,abs(p.y))*ramp(.60,.50,p.z)*ramp(.305,.395,p.z)
+        if p.x<-1.75 and p.z<.80:
+            # The two drafted faces meet around the corner here.
+            radius+=.05*ramp(.55,.68,abs(p.y))
         if p.x>1.68:
             radius+=.05*ramp(.62,.775,abs(p.y))*ramp(.586,.49,p.z)
         n=normals[j]
@@ -1358,12 +1122,38 @@ def build():
             total+=refined[k]*(ramp(.13,0,d)*ramp(.93,.995,refined[k].dot(refined[j])))
         normals[j]=refined[j].lerp(total.normalized(),blend).normalized()
     bpy.data.meshes.remove(mesh)
+    # Rays from outside place every rear part on this uncut sheet.
+    import roadster_tail
+    from mathutils.bvhtree import BVHTree
+    rear=[(f[0],a,b) for f in shell.faces if f[0] in sheet and max(pts[j].x for j in f)<-1.2
+          for a,b in zip(f[1:],f[2:])]
+    order=sorted({j for t in rear for j in t})
+    slot={j:i for i,j in enumerate(order)}
+    tree=BVHTree.FromPolygons([tuple(pts[j]) for j in order],[tuple(slot[j] for j in t) for t in rear])
+    def on(u,z,d,side):
+        if u<=.55:
+            start,ray=Vector((-3,side*u,z)),Vector((1,0,0))
+        elif u<.90:
+            a=(u-.55)/.35*pi/2
+            ray=Vector((cos(a),-side*sin(a),0))
+            start=Vector((-1.78,side*.55,z))-ray*2
+        else:
+            start,ray=Vector((u-2.68,side*3,z)),Vector((0,-side,0))
+        p,_,i,_=tree.ray_cast(start,ray)
+        if p is None:raise ValueError(('nothing at',u,z))
+        a,b,c=(pts[j] for j in rear[i])
+        area=(b-a).cross(c-a)
+        n=Vector()
+        for j,q,r in zip(rear[i],(b,c,a),(c,a,b)):
+            n+=normals[j]*max(0,(q-p).cross(r-p).dot(area))
+        return p+n.normalized()*d
     # Cut the bumper joints in the finished sheet. Project each local
     # patch onto its tangent plane and intersect the original triangles
     # with a 3.4 mm ribbon sampled at equal chord intervals.
     from mathutils.geometry import delaunay_2d_cdt, barycentric_transform, intersect_point_tri_2d
     def joint(axis,controls):
         along=Vector((0,0,1)).cross(axis)
+        controls=[(along.dot(Vector(p[:2]).to_3d()),p[2]) if len(p)==3 else p for p in controls]
         knots=[(0,*controls[0])]
         for a,b in zip(controls,controls[1:]):
             knots.append((knots[-1][0]+(Vector(a)-Vector(b)).length,*b))
@@ -1374,8 +1164,14 @@ def build():
             d=(path[min(i+1,len(path)-1)]-path[max(0,i-1)]).normalized()
             for rail,sign in zip(rails,(-1,1)):
                 rail.append(p+Vector((-d.y,d.x))*(.0017*sign))
+        carve(axis,rails[0]+rails[1][::-1],gap)
+    def carve(axis,loop,fill):
+        # Cut an outline into the sheet, filled with a finish or left open.
+        along=Vector((0,0,1)).cross(axis)
+        # The triangulator takes the inside to be on the left of each edge.
+        if sum(a.x*b.y-a.y*b.x for a,b in zip(loop,loop[1:]+loop[:1]))<0:loop=loop[::-1]
         def project(p):return Vector((along.dot(p),p.z))
-        lo,hi=[Vector([fn(a) for a in zip(*path)]) for fn in (min,max)]
+        lo,hi=[Vector([fn(a) for a in zip(*loop)]) for fn in (min,max)]
         candidates={j for j,p in pts.items() if axis.dot(p)>.65 and
                     lo.x-.08<along.dot(p)<hi.x+.08 and lo.y-.08<p.z<hi.y+.08}
         patches={}
@@ -1389,7 +1185,7 @@ def build():
         xy=[project(pts[j]) for j in ids]
         triangles=[(index[f[0]],index[a],index[b]) for f in patches.values()
                    for a,b in zip(f[1:],f[2:])]
-        xy+=rails[0]+rails[1][::-1]
+        xy+=loop
         strip=list(range(len(ids),len(xy)))
         edges={(min(a,b),max(a,b)) for f in triangles for a,b in zip(f,f[1:]+f[:1])}
         uv,_,faces,orig,_,owners=delaunay_2d_cdt(xy,sorted(edges),[strip],0,.000005)
@@ -1427,17 +1223,29 @@ def build():
         for source,row,dark in pieces:
             if source in affected and frozenset(row) not in retained:
                 retained.add(frozenset(row))
+                if dark and fill is None:continue
                 shell.faces.append(row)
-                shell.ids.append(shell.materials.index(gap if dark else paint))
+                shell.ids.append(shell.materials.index(fill if dark else paint))
                 shell.smooth.append(True)
     for side in (-1,1):
         # In the side projection, horizontal distance runs opposite X on the left.
-        for path in [[(1.74,.657),(1.724,.605),(1.686,.554),(1.595,.524),(1.557,.513)],
-                     [(-1.969,.728),(-1.912,.651),(-1.843,.586),(-1.773,.569),(-1.49,.555)]]:
+        for path in [[(1.74,.657),(1.724,.605),(1.686,.554),(1.595,.524),(1.557,.513)]]:
             joint(Vector((0,side,0)),[(-side*x,z+shoulder_lift(x,z)) for x,z in path])
-        joint(Vector((-1,0,0)),[(-side*y,z+shoulder_lift(-2.12,z)) for y,z in
-              [(.002,.55+plate_lift),(.268,.55+plate_lift),(.357,.554+plate_lift),
-               (.412,.59),(.466,.674)]])
+        # Bumper to quarter panel, behind the wheel.
+        joint(Vector((0,side,0)),[(-side*x,z) for x,z in
+              [(-1.742,.782),(-1.66,.722),(-1.57,.664),(-1.47,.610)]])
+        joint(Vector((-1,0,0)),[(-side*y,z) for y,z in [(.478,.728),(.489,.757)]])
+    for name,axis,loop in roadster_tail.openings():
+        along=Vector((0,0,1)).cross(axis)
+        if name!='plate':
+            loop=[(along.dot(on(u,z,0,name)),z) for u,z in loop]
+        else:
+            loop=[(along.y*u,z) for u,z in loop]
+        carve(axis,[Vector(p) for p in loop],None)
+    energies=roadster_tail.build(shell,on,dict(
+        paint=paint,ink=ink,gap=gap,satin=satin,valance=valance,led=led,red=red,smoke=smoke,
+        oxblood=oxblood,garnet=garnet,diffuser=diffuser,cover=cover,silver=silver,blue=blue,
+        white=white,metal=metal,iron=iron,script=script),PLATE[0],SKIRT)
     body=shell.object('Body',root)
     mesh=body.data
     # Zero entries retain Blender's split normals for the other parts.
@@ -1447,6 +1255,8 @@ def build():
     energy=body.data.attributes.new('_guide','FLOAT','POINT')
     for index,value in guide_energy.items():
         energy.data[remap[index]].value=value
+    for index,value in energies.items():
+        energy.data[index].value=value
     cabin.object('Interior',root)
     screen.object('Windshield',root)
     return root
