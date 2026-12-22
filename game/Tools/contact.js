@@ -297,19 +297,24 @@ export class ContactWorld{
   }
   // Yield locally. Only speed into the beam can tear out a span.
   deformRail(b,C,broken,depth){
-    const radius=broken?4.4:3.2;
+    const radius=broken?4.4:3.2,bc=b.c,bs=b.sn; // b itself turns below
     for(let i=Math.max(0,b.id-12);i<=Math.min(b.id+12,this.bodies.length-1);i++){
       const q=this.bodies[i];
       if(q.kind!=='rail'||q.down)continue;
-      const x=q.x-C.px,y=q.y-C.py,d=Math.abs(x*b.c+y*b.sn);
-      if(d>radius||Math.abs(y*b.c-x*b.sn)>.95)continue;
+      const x=q.x-C.px,y=q.y-C.py,at=x*bc+y*bs,d=Math.abs(at);
+      if(d>radius+(broken?0:q.hl)||Math.abs(y*bc-x*bs)>.95)continue;
       if(broken){
         q.down=true;
         if(q.seam&1)this.bodies[i-1].seam&=~2;
         if(q.seam&2)this.bodies[i+1].seam&=~1;
       }else{
-        const push=depth*(.5+.5*Math.cos(Math.PI*d/radius));
-        q.x-=C.nx*push;q.y-=C.ny*push;
+        // Bend the beam at its joints. Moving whole spans left steps taller
+        // than the beam is thick, and a corner slipped past the next one.
+        const ex=q.hl*q.c,ey=q.hl*q.sn,along=ex*bc+ey*bs;
+        const bend=e=>{const r=Math.abs(at+e*along);return r<radius?depth*(.5+.5*Math.cos(Math.PI*r/radius)):0;};
+        const p0=bend(-1),p1=bend(1),mid=(p0+p1)/2,half=(p1-p0)/2;
+        q.x-=C.nx*mid;q.y-=C.ny*mid;
+        q.yaw=Math.atan2(ey-C.ny*half,ex-C.nx*half);q.c=Math.cos(q.yaw);q.sn=Math.sin(q.yaw);
       }
     }
     this.mark(MARK.railDent,C.px,C.py,b.z,-C.nx,-C.ny,depth,broken?1:0);

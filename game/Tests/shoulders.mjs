@@ -93,6 +93,16 @@ for(const rail of [true,false]){
   d.reset();
   assert.ok(d.world.bodies.every((b,i)=>!b.down&&b.seam===seams[i]));
 }
+// A dented rail stays one beam. Its spans used to shift apart and let a
+// 50 km/h hit through a rail that never broke.
+for(const [speed,angle] of [[14,.52],[28,.52],[28,.26],[41,.26]]){
+  const d=shoreline(speed,angle);
+  d.offset=8-1.4-2.1*Math.sin(angle)-.1*speed*Math.sin(angle);
+  for(let i=0;i<360;i++)d.tick(1/120,{throttle:.6});
+  assert.ok(d.offset<7.3&&!d.knocked&&Math.abs(d.relativeYaw)<.1,'held by a dented rail: '+speed+' m/s, '+d.offset.toFixed(2)+' m');
+  d.reset();
+  assert.ok(d.world.bodies.every(b=>b.yaw===b.yaw0&&b.y===b.y0),'a retry straightens the rail');
+}
 console.log('PASS glancing rail, breach, open cliff, fall, sinking, recovery and retry');
 
 // A sliver at the edge, a crest piercing the cover, and water must survive.
