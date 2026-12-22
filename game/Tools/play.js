@@ -1248,7 +1248,13 @@ async function play(){
   replay.frame(p,state==='finished'?dt:0);
   stage.pose(p);
   p.lift=drive.lift;p.offset=drive.offset;p.brake=brake;
-  a.set(p.x,p.z+.012+p.groundLift,p.y);car.rotation.set(p.groundRoll,-p.yaw,p.pitch+p.groundPitch,'YXZ');
+  // The physics advances in 1/120 s steps, so a frame falls between two of them. Draw the car where
+  // it is at the frame's own time: drawn at the last step it hopped 28 cm at 120 km/h.
+  // Recordings keep the step's own pose.
+  p.ahead=staged||replay.active||drive.stuckTime>0?0:race&&!practice.sector?race.ahead:drive.remainder;
+  const nose=p.yaw+p.ahead*p.yawRate,go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
+  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+.012+p.groundLift+p.ahead*p.speed*Math.sin(p.pitch),p.y+p.ahead*(p.speed*turn+p.lateral*go));
+  car.rotation.set(p.groundRoll,-nose,p.pitch+p.groundPitch,'YXZ');
   // Contact lane: each wheel on its own ground (a kerb, the verge).
   for(let i=0;i<4;i++)wheels[i].position.y=hubY[i]+(p.wheelLift?.[i]??0);
   if(p.submerged&&!splashed){
@@ -1263,7 +1269,7 @@ async function play(){
   steering.quaternion.setFromAxisAngle(column,rimAngle(p.steer));
   person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode});
   wheels.forEach((w,i)=>{const r=stage.replay.active?stage.wheel(i):null;
-   w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll,'YXZ');});
+   w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll-p.ahead*drive.wheelSpeed/.335,'YXZ');});
   dents.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);
   const motionDt=staged?stage.motionDt:started && state!=='paused' ? dt : 0;
   animatePaddles(car,p,motionDt);
@@ -1284,7 +1290,7 @@ async function play(){
   garage.frame(dt);
   rooms.frame(t,p);
   race?.frame(t,trial.state); // rivals lane: race
-  const lead=state==='running'&&!rooms.active?ghost.at(Math.max(0,clock)):null;
+  const lead=state==='running'&&!rooms.active?ghost.at(Math.max(0,clock+p.ahead)):null;
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
   if(lead){
@@ -1399,7 +1405,7 @@ async function play(){
   if(!replay.active&&replay.eye){camera.position.copy(replay.eye);replay.reset();}
   trial.frame(dt,p,camera,inspecting||!!bench||look.holding||replay.active||staged);
   if(!inspecting&&!replay.active){
-   look.chase(camera,car,p.yaw,dt);
+   look.chase(camera,car,nose,dt);
    if(mode===0&&(state==='running'||state==='paused'))follow.clearParked(car,dt,look.obstacles);
   }
   presentTitle(camera,car,trial.state==="menu"&&!bench&&!inspecting&&!replay.active&&!params.has("m")&&!params.has("heading"),look,scene.userData.daylight,trial.view);

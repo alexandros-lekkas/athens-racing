@@ -172,8 +172,11 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
       if (i >= n) { c.visible = false; continue; }
       const d = rivals[i], f = d.at(d.s), chord = d.axleChord(d.s);
       c.visible = true;
-      c.x = f.x - Math.sin(f.yaw) * d.offset; c.y = f.y + Math.cos(f.yaw) * d.offset;
-      c.z = chord.z + d.heave; c.yaw = f.yaw + d.relativeYaw;
+      // Between two physics steps, like the player's car (Tools/play.js).
+      const yaw = f.yaw + d.relativeYaw, cos = Math.cos(yaw), sin = Math.sin(yaw);
+      c.x = f.x - Math.sin(f.yaw) * d.offset + acc * (d.speed * cos - d.lateral * sin);
+      c.y = f.y + Math.cos(f.yaw) * d.offset + acc * (d.speed * sin + d.lateral * cos);
+      c.z = chord.z + d.heave + acc * d.speed * Math.sin(chord.pitch); c.yaw = yaw + acc * d.yawRate;
       c.pitch = chord.pitch + d.roadPitch; c.roll = 0;
       c.steer = d.wheels[0].steer; c.spin = d.wheels[2].roll;
       c.brake = !live || (d.speed > 1 && d.accel < -2);
@@ -217,6 +220,6 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
   reset();
   // While the finish replay plays the field keeps racing; the player's car is held.
   const idle = dt => { if (live) tick(dt, 'finished', held); };
-  return {active: true, options, tick, idle, frame, reset, results, fleet, cars, ai, get finished(){ return done; },
+  return {active: true, options, tick, idle, frame, reset, results, fleet, cars, ai, get ahead(){ return acc; }, get finished(){ return done; },
     hide(){ fleet.hide(); plate.textContent = ''; }};
 }

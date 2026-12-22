@@ -1,0 +1,48 @@
+// The chase view over kerbs, into a wall and between physics steps.
+import assert from 'node:assert/strict';
+import {PerspectiveCamera,Object3D} from 'three';
+import {Drive} from '../Tools/browser-drive.js';
+import {ContactWorld} from '../Tools/contact.js';
+import {chaseCamera} from '../Tools/chase-camera.js';
+
+const points=Array.from({length:301},(_,i)=>[2*i,0,4,2]);
+function film({speed,angle,rail=false,hz=60,seconds=3,round=0}){
+  const w=new ContactWorld(points,{urban:()=>true,limit:14});
+  if(rail){w.terrain=()=>4;for(let i=0;i<580;i+=2)w.addRail(i,i+2,[i,4,8],[i+2,4,8]);}
+  w.finish();
+  const d=new Drive(points);d.attachWorld(w);
+  d.s=30;d.offset=4.6;d.relativeYaw=angle;d.speed=d.wheelSpeed=speed;
+  const camera=new PerspectiveCamera(56,16/9,.1,1000),car=new Object3D(),follow=chaseCamera(camera);
+  follow.shake=0;
+  const out=[];let t=0;
+  for(let i=1;i<=seconds*hz;i++){
+    const at=round?Math.round(i*1000/hz/round)*round/1000:i/hz,dt=at-t;t=at;
+    d.tick(dt,{throttle:.3});
+    const p=d.pose(),c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+    p.lift=d.lift;p.offset=d.offset;p.ahead=d.remainder;
+    // As Tools/play.js places it: where the car is at the frame's own time.
+    car.position.set(p.x+p.ahead*(p.speed*c-p.lateral*s),p.z+.012+p.groundLift,p.y+p.ahead*(p.speed*s+p.lateral*c));
+    follow.update(p,car,dt,{mode:0,aspect:16/9});
+    const q=camera.position;
+    out.push({x:q.x,y:q.y,z:q.z,dt,v:p.speed,body:car.position.y-q.y,far:Math.hypot(q.x-car.position.x,q.z-car.position.z)});
+  }
+  return out.slice(8);
+}
+const range=a=>Math.max(...a)-Math.min(...a);
+for(const [speed,angle] of [[17,.07],[28,.07],[17,.26]]){
+  const f=film({speed,angle});
+  let worst=0;
+  for(let i=2;i<f.length;i++)worst=Math.max(worst,Math.abs(f[i].y-2*f[i-1].y+f[i-2].y)*3600);
+  assert.ok(worst<8,'the view stays steady over a kerb: '+worst.toFixed(1)+' m/s2');
+  assert.ok(range(f.map(q=>q.body))>.08,'and the car is seen riding over it');
+}
+const hit=film({speed:17,angle:.35,rail:true});
+for(let i=1;i<hit.length;i++)assert.ok(Math.abs(hit[i].far-hit[i-1].far)<.03,'a hit does not jerk the camera along its boom');
+for(const hz of [60,75,120,144,240]){
+  const f=film({speed:33,angle:0,hz,seconds:2,round:.1});
+  for(let i=1;i<f.length;i++){
+    const share=Math.hypot(f[i].x-f[i-1].x,f[i].z-f[i-1].z)/(f[i].v*f[i].dt);
+    assert.ok(Math.abs(share-1)<.05,hz+' Hz: a frame moves '+share.toFixed(2)+' of its true travel');
+  }
+}
+console.log('PASS steady chase view over kerbs and hits, even motion at 60 to 240 Hz');

@@ -11,9 +11,9 @@ import {VEHICLE_SIZES} from './props.js';
 //   follow.shake=level;                                  Settings "Camera shake": 1 full, 0.5 low, 0 off
 //
 // Pose fields read (missing counts as 0): yaw pitch speed lateral yawRate heave
-// scrape contacts, and if supplied: lift (drive.lift, 1 on the flat), offset
+// groundLift scrape contacts, and if supplied: lift (drive.lift, 1 on the flat), offset
 // (drive.offset, for the side of a barrier hit), impact {id kind strength x y
-// age} (Tools/contact.js), surface (per wheel, Tools/contact.js SURFACES),
+// age} (Tools/contact.js), ahead (seconds the car is drawn past this pose), surface (per wheel, Tools/contact.js SURFACES),
 // shifting shiftFrom shiftTo pedal launch (Tools/z4.js cluster).
 //
 // The shake level scales everything that moves the view for feel rather than
@@ -139,7 +139,7 @@ export function chaseCamera(camera, {shake=true,world}={}) {
     camera.rotateX(angle);
   }
   const heading=spring(14), grade=spring(17), pace=spring(9), crest=spring(3.2), lean=spring(5), shift=spring(4.5);
-  const squat=spring(5), rough=spring(14), recovery=spring(6), reverse=spring(6);
+  const stretch=spring(16), ride=spring(8), squat=spring(5), rough=spring(14), recovery=spring(6), reverse=spring(6);
   let recovering=false;
   const jolt=wobble(30,.38), joltSide=wobble(26,.42);
   // The impact kick: up, sideways, along the boom and a touch of roll.
@@ -187,13 +187,14 @@ export function chaseCamera(camera, {shake=true,world}={}) {
     // Reverse drive tops out near 10 m/s. Keep the boom behind the car
     // while backing, without losing the travel heading in a fast spin.
     const backing=MathUtils.smoothstep(-forward,.2,2)*(1-MathUtils.smoothstep(speed,10,15));
-    const direction=(p.yaw||0)+slip*travel*(1-backing);
+    const direction=(p.yaw||0)+(p.ahead||0)*(p.yawRate||0)+slip*travel*(1-backing);
     const delta=direction-bearing;
     bearing+=Math.atan2(Math.sin(delta),Math.cos(delta));
     const yaw=heading(bearing,dt,snap), pitch=grade(p.pitch||0,dt,snap);
     const filtered=pace(speed,dt,snap), frame=framing(filtered);
     // The speed spring trails by 2/w seconds under steady acceleration and braking.
-    const pull=MathUtils.clamp((speed-filtered)*.085,-.26,.26);
+    // Eased, or a kerb or a wall taking speed in one step jerks the view.
+    const pull=stretch(MathUtils.clamp((speed-filtered)*.085,-.26,.26),dt,snap);
     // In a slide, step out towards the tail so the car's angle reads, and lean
     // gently into the turn. Both are springs, both small.
     const bodySlip=forward>0 ? MathUtils.clamp(slip,-.7,.7)*travel : 0;
@@ -254,7 +255,7 @@ export function chaseCamera(camera, {shake=true,world}={}) {
     // Kerbs, gravel and sand: a coarser rumble that starts at walking pace.
     const ground=rough(roughness(p),dt,snap);
     if (!snap && dt>0) phase+=dt;
-    snap=false;
+    const still=snap;snap=false;
     // High-frequency shake from speed and road roughness; none at rest or when paused.
     const fast=Math.min(1,kmh(filtered)/250), top=MathUtils.smoothstep(kmh(filtered),180,250);
     const live=dt>0&&shake;
@@ -267,11 +268,14 @@ export function chaseCamera(camera, {shake=true,world}={}) {
       +rumble*(.6*Math.sin(phase*171)+.4*Math.sin(phase*239))+idle*Math.sin(phase*251)+bump+kick;
     const sway=amplitude*.55*Math.sin(phase*57)+rumble*.4*Math.sin(phase*197)+side+sideways+kickX;
     const c=Math.cos(yaw), s=Math.sin(yaw), a=car.position;
+    // The body rising over a kerb or on its springs is seen against a steady
+    // view: bolted to it, the whole picture jumped and the car sat still.
+    const bounce=(p.groundLift||0)+(p.heave||0), y=a.y-bounce+ride(bounce,dt,still);
     // Keep the boom above the local road plane, even when spinning across a grade.
     const slope=Math.tan(MathUtils.clamp(pitch,-.35,.35))*Math.cos(yaw-(p.yaw||0));
-    camera.position.set(a.x-distance*c-sway*s,a.y+Math.max(.85,height-distance*slope+bob),a.z-distance*s+sway*c);
+    camera.position.set(a.x-distance*c-sway*s,y+Math.max(.85,height-distance*slope+bob),a.z-distance*s+sway*c);
     const lead=3.5*(1-view)-1.2*back;
-    aim.set(a.x+lead*c,a.y+.72+lead*slope+.45*rise-.5*low,a.z+lead*s);
+    aim.set(a.x+lead*c,y+.72+lead*slope+.45*rise-.5*low,a.z+lead*s);
     camera.lookAt(aim);
     const twist=roll+kickR*.1;
     if(twist)camera.rotateZ(twist);
