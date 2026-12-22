@@ -279,11 +279,11 @@ void RE_Direct_Person(const in IncidentLight directLight,const in vec3 geometryP
 const PALETTE={
  glove:[.012,.011,.011],gloveSeam:[.03,.028,.027],
  skin:[.30,.165,.112],skinDark:[.23,.12,.08],nail:[.42,.27,.22],
- sleeve:[.026,.03,.04],cuff:[.04,.044,.054],
- top:[.026,.03,.04],trousers:[.03,.035,.05],
- hair:[.016,.011,.008],glasses:[.006,.006,.007],lens:[.01,.012,.014],
+ sleeve:[.37,.43,.47],cuff:[.42,.48,.52],
+ top:[.37,.43,.47],trousers:[.03,.035,.05],
+ hair:[.045,.028,.017],glasses:[.006,.006,.007],lens:[.01,.012,.014],
  // The figure's face and neck, matched to the textured hands (light olive).
- face:[.33,.225,.165],collar:[.03,.034,.044],lips:[.24,.12,.1],
+ face:[.33,.225,.165],collar:[.42,.48,.52],lips:[.24,.12,.1],
 };
 const FIN={
  glove:[.46,0,0],skin:[.52,0,1],nail:[.32,0,.4],sleeve:[.86,0,-1],cloth:[.86,0,-1],
@@ -1411,7 +1411,7 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
       p.x+=.001*(thick*f+lift*.23);
       p.z-=.001*(thick*Math.sin(t)+lift*.3);
       p.y+=.001*(lift-5*(1-cover));
-      r.col=grad(hair,[.052,.034,.022],(.55+.4*wave)*smooth((y+20)/120));
+      r.col=grad(hair,[.105,.068,.042],(.55+.4*wave)*smooth((y+20)/120));
       return;
      }
      const orbit=gaussian(y-9,11)*gaussian(z-32,19);
