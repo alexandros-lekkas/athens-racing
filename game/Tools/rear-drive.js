@@ -40,12 +40,14 @@ export const tune={
   // carry beside its cornering force.
   rearShare:.32, rearBrake:1.1,
   // Cornering brake control. It belongs to the ABS, so it works with DSC off
-  // too: once the rears slip sideways by [0] rad, fully [1] rad later, the
-  // loaded outer front brake takes up to [2] of the front force more than the
-  // inner one (at 1 g), which steadies the car. Without it 40 to 60% pedal in
-  // a 0.75 g bend spun the car with DSC off and slid it 9 to 11 deg with DSC
-  // on. A light trail brake turns the car in as before.
-  cornerBrake:[.04,.04,1],
+  // too: once the rears slip sideways by `from` rad, fully `over` rad later,
+  // the loaded outer front brake takes up to `most` of the front force more
+  // than the inner one (at 1 g), which steadies the car. Without it 40 to 60%
+  // pedal in a 0.75 g bend spun the car with DSC off and slid it 9 to 11 deg
+  // with DSC on. Each is [DSC off, on], TRACTION half way: off, the brakes
+  // still rotate the car (up to 9 deg), then it holds. A light trail brake
+  // turns the car in the same at every level.
+  cornerBrake:{from:[.08,.04],over:[.03,.04],most:[1.2,1]},
   drag:[Z4.rolling[0],Z4.rolling[1],.5*Z4.airDensity*Z4.dragArea/Z4.mass],
   slipFloor:2.5,       // m/s below which slip uses a fixed reference speed
   // Wheelspin a partly-on traction control allows (between DSC OFF and
@@ -519,8 +521,9 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     const diff=braking||reversing ? 0 : diffMoment(car,w,u,fxR,ay);
     // Cornering brake control on the front: more on the loaded outer wheel
     // (0.8 m half-track) once the rears start to slide.
-    const CB=tune.cornerBrake;
-    const steady=braking && !car.frontLocked ? flF*cos*.8*CB[2]*clamp(u*(car.travelRate||0)/G,-1,1)*clamp((sy-CB[0])/CB[1],0,1) : 0;
+    const CB=tune.cornerBrake, dscLevel=clamp(car.stability??.5,0,1);
+    const steady=braking && !car.frontLocked ? flF*cos*.8*mix(CB.most[0],CB.most[1],dscLevel)*clamp(u*(car.travelRate||0)/G,-1,1)
+      *clamp((sy-mix(CB.from[0],CB.from[1],dscLevel))/mix(CB.over[0],CB.over[1],dscLevel),0,1) : 0;
     // Split surfaces (round 9): the contact world's grip under each wheel.
     const split=splitMoment(car,stop-brakeR,Math.abs(flF*cos),frontPeak,fxR,rearPeak,braking);
     // Equivalent one-sided braking at a 0.8 m half-track costs forward speed.

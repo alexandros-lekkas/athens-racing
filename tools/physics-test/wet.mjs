@@ -219,14 +219,14 @@ function laneChange(weather,stability){
   }
   const hash=createHash('sha256').update(Buffer.from(new Float64Array(out.map(Number)).buffer)).digest('hex').slice(0,16);
   // (591edf972f6b75b7 at 316bbd6a, 1c4a97bc09689a7a once the gearbox stopped
-  // hunting, 47d03da82a4e10c8 with the quicker stick, this one since braking in
-  // a bend stopped swinging the tail out.)
+  // hunting, 47d03da82a4e10c8 with the quicker stick, 5ef97935d7dd0148 once braking
+  // in a bend stopped swinging the tail out, this one since the brake balance by DSC level.)
   // Recorded on Linux x64 under Node 24. Other platforms' libm, and other V8
   // versions (CI runs Node 22), round a few transcendental results differently
   // and the 45 s trace amplifies the last bit, so there the hash is only
   // printed; Clear-vs-none below still holds everywhere.
   const golden=process.platform==='linux'&&process.arch==='x64'&&process.versions.node.split('.')[0]==='24';
-  if(golden)assert.equal(hash,'5ef97935d7dd0148','dry drives bit for bit as recorded (the model changed: record it again)');
+  if(golden)assert.equal(hash,'a7063deb1c7f2ed6','dry drives bit for bit as recorded (the model changed: record it again)');
   else console.log('dry trace hash on '+process.platform+'-'+process.arch+' node '+process.versions.node+': '+hash+' (golden recorded on linux-x64, Node 24)');
 }
 // Clear and Overcast drive exactly as no weather at all, with and without

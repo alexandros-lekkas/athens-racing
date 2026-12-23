@@ -46,9 +46,12 @@ assert.ok(Math.abs(turnOff.yaw)<.3*Math.abs(turnOn.yaw),'no steering on locked f
       if(i===60)r0=car.yawRate/car.speed/r0;}
     return {slip:most,turnIn:r0};
   };
+  let rotates=0;
   for(const [kmh,g] of [[98,.75],[150,.8],[200,.8]])for(const brake of [.15,.3,.4,.5,.6,.8,1])for(const stability of [1,.5,0]){
     const r=brakeInBend(kmh,g,brake,stability);
-    assert.ok(r.slip<8,`${kmh} km/h, ${g} g, ${brake*100}% pedal, DSC ${stability}: ${r.slip.toFixed(1)}° of slip`);
+    if(brake===.5&&stability===1)rotates=-r.slip;
+    if(brake===.5&&stability===0)assert.ok(rotates+r.slip>.5,`${kmh} km/h: DSC off rotates more on the brakes than on (${(rotates+r.slip).toFixed(1)}° more)`);
+    assert.ok(r.slip<(stability===0?11:8),`${kmh} km/h, ${g} g, ${brake*100}% pedal, DSC ${stability}: ${r.slip.toFixed(1)}° of slip`);
     if(brake<=.3)assert.ok(r.turnIn>1.05,`a light brake tightens the line: ${r.turnIn.toFixed(2)}`);
   }
 }
