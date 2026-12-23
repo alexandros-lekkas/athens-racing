@@ -158,6 +158,8 @@ export function wheelBatches(wheels,quality,library,phantom,data){
   }
  }
  const own=detailed({root,meshes:player});
+ // Lit and shaded as the rest of the car (Tools/daylight.js dress): a clone loses the mark.
+ own.material.defines={...own.material.defines,CAR_LIGHT:''};
  cars.add(own);
  return {frame,
   refresh(w){
