@@ -10,7 +10,9 @@ from mathutils import Vector
 from roadster_parts import ROUNDEL_LETTERS, TAU, crest, ease, lerp, line, ramp
 
 RECESS = [(-.262,.470),(.262,.470),(.318,.489),(.458,.700),(.478,.728),(-.478,.728),(-.458,.700),(-.318,.489)]
-VENT = [(.738,.480),(.752,.566),(.838,.584),(.846,.470),(.834,.360),(.812,.326),(.776,.350)]
+# Corner vents: height, inboard edge where the ramp starts, outboard edge.
+VENT = [(.332,.796,.812),(.352,.782,.826),(.390,.764,.838),(.450,.751,.845),(.510,.746,.847),
+        (.552,.752,.845),(.572,.762,.840),(.580,.776,.830)]
 # Lamp outline: distance around, lower edge, upper edge.
 LAMP = [(.424,.797,.801),(.436,.786,.808),(.470,.763,.819),(.492,.755,.824),(.560,.747,.832),
         (.640,.745,.837),(.723,.746,.839),(.801,.751,.839),(.850,.759,.840),(.880,.767,.845),
@@ -45,8 +47,10 @@ def openings():
     """Holes to cut in the sheet: view axis, and the outline seen along it."""
     out=[]
     out.append(('plate',Vector((-1,0,0)),resample(rounded(RECESS,.022),.03)))
+    zs=[z for z in line(VENT[0][0],VENT[-1][0],14)]
+    loop=[(ease(VENT,z)[1],z) for z in zs]+[(ease(VENT,z)[0],z) for z in reversed(zs)]
     for s in (-1,1):
-        out.append((s,Vector((-.47,.883*s,0)),resample(rounded(VENT,.010,2),.03)))
+        out.append((s,Vector((-.47,.883*s,0)),loop))
     return out
 
 
@@ -98,16 +102,19 @@ def build(shell, on, m, plate_x, skirt):
     for s in (-1,1):
         def at(u,z,d=0):
             return on(u,z,d,s)
-        # Corner vent: a deep black pocket with a blade along its lower edge.
-        rim=resample(rounded(VENT,.010,2),.03)
-        middle=(.800,.455)
-        deep=[]
-        for f,d in ((1,.0006),(.985,-.004),(.86,-.026),(.80,-.040)):
-            deep.append([at(lerp(middle[0],u,f),lerp(middle[1],z,f),d) for u,z in rim])
-        loft(paint,deep[:2],s>0)
-        loft(ink,deep[1:3],s>0)
-        loft(gap,deep[2:],s>0)
-        shell.emit(gap,deep[-1],[tuple(range(len(rim)))],reverse=s<0)
+        # Corner vent: a gloss ramp that dives outboard under a sharp edge.
+        rows,wall=[],[]
+        for z in line(VENT[0][0],VENT[-1][0],20):
+            a,b=ease(VENT,z)
+            w=b-a
+            deep=.75*w*ramp(.326,.38,z)*ramp(.592,.545,z)
+            rows.append([at(a,z,.0003),at(a+.04*w,z,-.0015),at(a+.35*w,z,-.30*deep),at(a+.70*w,z,-.68*deep),at(b-.0006,z,-deep)])
+            wall.append([at(b-.0006,z,-deep),at(b-.0004,z,-.35*deep),at(b-.0012,z,-.004),at(b,z,.0003)])
+        shell.grid(paint,[r[:2] for r in rows],s<0)
+        shell.grid(ink,[r[1:4] for r in rows],s<0)
+        shell.grid(gap,[r[3:] for r in rows],s<0)
+        shell.grid(gap,[r[:2] for r in wall],s<0)
+        shell.grid(paint,[r[1:] for r in wall],s<0)
         blade=[(.716,.306,.001),(.748,.308,.010),(.782,.316,.014),(.812,.331,.013),(.838,.356,.006)]
         rows=[]
         for t in line(0,1,12):
@@ -131,27 +138,25 @@ def build(shell, on, m, plate_x, skirt):
         shell.grid(m['oxblood'],[[pt(r,lerp(.03,ease(split,r[0])[0],t),.0045) for t in line(0,1,5)]
                             for r in lens],s>0)
         # The upper edge of the red folds over a dark crease.
-        shell.grid(m['red'],[[pt(r,ease(split,r[0])[0]+f,d) for f,d in ((-.075,.0048),(-.04,.010),(.015,.0048))]
+        shell.grid(m['smoke'],[[pt(r,ease(split,r[0])[0]+f,d) for f,d in ((-.05,.0048),(-.02,.0085),(.015,.0048))]
                         for r in lens if r[0]>.44],s>0)
         # The lit band runs along the lower edge and opens into the wedge.
         band=[(.436,.32,.44),(.47,.27,.46),(.62,.20,.42),(.76,.16,.43),(.82,.15,.52),(.87,.14,.70),
               (.92,.15,.85),(.97,.17,.87),(1.01,.22,.86),(1.04,.35,.75)]
         lit=[r for r in lens if .436<=r[0]<=1.04]
-        guide=[[pt(r,lerp(*ease(band,r[0]),t),.0085+.0025*sin(pi*t)) for t in line(0,1,8)] for r in lit]
+        guide=[[pt(r,lerp(*ease(band,r[0]),t),.0065+.002*sin(pi*t)) for t in line(0,1,8)] for r in lit]
         pipe=[(.445,.40,.55),(.49,.10,.90),(.76,.08,.92),(.87,.07,.93),(.97,.10,.92),(1.02,.25,.80)]
         core=[]
         for r in lit:
             if not .445<=r[0]<=1.02:continue
             a,b=ease(band,r[0])
             lo,hi=ease(pipe,r[0])
-            core.append([pt(r,lerp(a,b,lerp(lo,hi,t)),.0115+.003*sin(pi*t))
+            core.append([pt(r,lerp(a,b,lerp(lo,hi,t)),.0092+.002*sin(pi*t))
                          for t in (0,.21,.44,.56,.65,.79,.88,.95,1)])
         for e in (0,-1):
-            shell.grid(m['red'],[[pt(r,ease(band,r[0])[e],.0045),row[e]] for r,row in zip(lit,guide)],(s>0)==(e==0))
+            shell.grid(m['oxblood'],[[pt(r,ease(band,r[0])[e],.0045),row[e]] for r,row in zip(lit,guide)],(s>0)==(e==0))
         luminous(m['garnet'],guide,s>0,(.06,.37,.72,.96,1,.96,.72,.37,.06))
         luminous(m['diffuser'],core,s>0,(.23,.68,.90,1,1.65,1.85,1.75,1.25,.36))
-        shell.grid(m['cover'],[[pt(r,f,.0065+.0135*sin(pi*f)**.6) for f in line(.0,1,10)] for r in lens],s>0)
-
         # Slim corner reflector and two flush parking sensors.
         bar=[]
         for u in line(.575,.690,10):
@@ -202,16 +207,28 @@ def build(shell, on, m, plate_x, skirt):
         base=at(.58,.345)[0]
         def ring(w,h,d):
             return [(base+.012-d+.42*(y-cy)*ramp(.40,.9,y)*1.3-.10*(z-cz)*-1,s*(cy+(y-cy)*w),cz+(z-cz)*h) for y,z in outline]
-        loft(satin,[ring(.985,.96,-.16),ring(1,1,.004),ring(.995,.985,.0085),ring(.975,.93,.0095),
-                    ring(.955,.88,.007),ring(.945,.85,.000)],s>0)
-        loft(gap,[ring(.945,.85,.000),ring(.93,.82,-.06)],s>0)
+        loft(satin,[ring(.985,.96,-.16),ring(1,1,.004)],s>0)
+        loft(m['pipe'],[ring(1,1,.004),ring(.997,.990,.0095),ring(.980,.945,.0115),
+                        ring(.955,.875,.0095),ring(.940,.835,.000)],s>0)
+        loft(gap,[ring(.940,.835,.000),ring(.93,.82,-.06)],s>0)
         shell.emit(gap,ring(.93,.82,-.06),[tuple(range(len(outline)))],reverse=s<0)
     # Reversing lamp in the valance, and a dark belly behind it.
     x=on(0,.345,0,1)[0]
     shell.block(ink,(x+.006,0,.317),(.012,.150,.017),radius=.003)
     shell.block(m['silver'],(x-.0005,0,.317),(.002,.132,.009),radius=.0005)
-    shell.emit(gap,[(-1.58,-.76,.215),(-1.58,.76,.215),(-1.95,.55,.255),(-1.95,-.55,.255)],[(0,1,2,3)])
-    shell.emit(gap,[(-1.94,-.60,.235),(-1.94,.60,.235),(-1.94,.60,.42),(-1.94,-.60,.42)],[(0,3,2,1)])
+    shell.emit(gap,[(-1.90,-.74,.186),(-1.90,.74,.186),(-1.92,.74,.40),(-1.92,-.74,.40)],[(0,3,2,1)])
+    shell.emit(gap,[(-1.50,-.78,.176),(-1.50,.78,.176),(-1.90,.74,.186),(-1.90,-.74,.186)],[(0,1,2,3)])
+    for s in (-1,1):
+        # The painted corner rolls under and meets the black undertray.
+        rows=[]
+        for u in line(.742,1.084,18):
+            z=ease(skirt,u)[0]
+            def tuck(d,h):
+                p=on(u,z+.02,d,s)
+                return p[0],p[1],z+h
+            rows.append([tuck(.0004,.010),tuck(-.0008,.0005),tuck(-.006,-.0045),tuck(-.016,-.006),tuck(-.05,-.004),tuck(-.13,.012)])
+        shell.grid(paint,[r[:4] for r in rows],s>0)
+        shell.grid(valance,[r[3:] for r in rows],s>0)
 
     # Roundel, model names in raised chrome.
     z=.793

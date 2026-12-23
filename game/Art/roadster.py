@@ -13,6 +13,7 @@ from roadster_parts import ROUNDEL_LETTERS, TAU, Part, crest, ease, finish, lerp
 AXLES = (-1.205, 1.265)
 RADIUS = .335
 TRACK = .804
+ARCH = .350  # rise of the wheel openings above the hubs
 
 
 SHOULDER_LIFT = .035   # metres at the nose and tail, none through the cockpit
@@ -127,9 +128,9 @@ def windscreen(cabin, screen, glass, ink, gap, satin, paint, hoop_shell):
     # Laminated windscreen, black ceramic frit and moulded A-pillar caps.
     # Round the glass itself under the outer cap so no transparent
     # triangular tips project past the painted corners.
-    stations=line(0,.87,20)+[.87+.13*sin(a) for a in line(0,pi/2,12)[1:]]
+    stations=line(0,.92,20)+[.92+.08*sin(a) for a in line(0,pi/2,12)[1:]]
     def span(t):
-        return 1-.15*(1-sqrt(max(0,1-(max(0,t-.87)/.13)**2)))
+        return 1-.085*(1-sqrt(max(0,1-(max(0,t-.92)/.08)**2)))
     screen.grid(glass,[[wind(u*span(t),t) for u in line(-1,1,48)] for t in stations],True)
     seals=[]
     for s in (-1,1):
@@ -142,8 +143,8 @@ def windscreen(cabin, screen, glass, ink, gap, satin, paint, hoop_shell):
             path.extend((side-foot+foot*sin(a),base+.093*(1-cos(a)))
                         for a in line(0,pi/2,10)[1:])
             # Let the inner rubber turn tighter than the outer painted cap.
-            radius=.15-.029*inset
-            rise=.13-.018*inset
+            radius=.085-.018*inset
+            rise=.08-.012*inset
             path.extend((side,t) for t in line(base+.093,top-rise,18)[1:])
             shoulder=len(path)
             path.extend((side-radius+radius*cos(a),top-rise+rise*sin(a))
@@ -164,8 +165,8 @@ def windscreen(cabin, screen, glass, ink, gap, satin, paint, hoop_shell):
                 cabin.emit(ink,[frit(u+r*cos(a)/.68,t+r*sin(a)/.77)
                                 for a in line(0,TAU,6)[:-1]],[(0,1,2,3,4,5)],reverse=s<0)
         # Keep the pillar full at its foot and taper it into the header.
-        border=[wind(s,t) for t in line(0,.87,20)]+outer[shoulder:]
-        cabin.tube(paint,border,[.04-.014*ramp(.93,1.21,p[2]) for p in border],16)
+        border=[wind(s,t) for t in line(0,.92,20)]+outer[shoulder:]
+        cabin.tube(paint,border,[.036-.015*ramp(.90,1.10,p[2]) for p in border],16)
         cabin.tube(ink,inner,.006,8)
         seals.append((outer,inner))
     return seals
@@ -188,11 +189,11 @@ def build():
     blue = finish('Blue', (.012,.113,.47), .47,.27)
     white = finish('Enamel', (.83,.84,.88), .17,.32)
     red = finish('Lens', (.13,.0015,.004), .31,.16,coat=.8)
-    garnet = finish('Garnet', (.065,.003,.006), .47,.32,coat=.06)
+    garnet = finish('Garnet', (.085,.002,.005), .2,.30,coat=.8)
     diffuser = finish('TailCore', (.42,.002,.004), .10,.3,light=2.2)
     script = finish('BootChrome', (.67,.65,.61), .68,.23)
-    smoke = finish('TailSmoke', (.007,.007,.01), .61,.42)
-    oxblood = finish('TailReflector', (.028,.002,.004), .48,.33)
+    smoke = finish('TailSmoke', (.012,.004,.006), .2,.24,coat=.9)
+    oxblood = finish('TailReflector', (.040,.0015,.003), .2,.26,coat=.9)
     tail = finish('Ruby', (.85,.002,.004),0,.21,light=2.3)
     # Blue-white diffuser around the two brighter projector cores.
     running = finish('DayGuide', (.64,.82,1.),0,.28,light=2.4)
@@ -234,26 +235,23 @@ def build():
             return sill
         if d > .368:
             return lerp(.335,sill,(d-.368)/.021)
-        return .335+sqrt(max(0,.368**2-d*d))
+        return .335+ARCH*sqrt(max(0,1-(d/.368)**2))
     def side_y(x,z):
         w,c,h,b,s = ease(stations,x)
         # The rear quarter rolls out into the shoulder. A second, rising
         # character line collects light just above the door undercut.
         t = max(0,min(1,(b-z)/(b-s)))
         waist = .038*t+.022*sin(pi*t)
-        scoop = ramp(-.834,-.548,x)*ramp(.865,.508,x)
+        scoop = ramp(-1.0,-.25,x)*ramp(1.0,.15,x)
         # A folded diagonal from the rear of the door to the side gill.
         waist += scoop*(.026*exp(-((z-.392+.068*x)/.164)**2)
                         -.011*exp(-((z-.272+.075*x)/.042)**2))
-        belt=ramp(-.91,-.57,x)*ramp(.902,.654,x)
+        belt=ramp(-1.05,-.40,x)*ramp(1.0,.45,x)
         waist += belt*(.018*ramp(.0,.035,b-z)*ramp(.174,.042,b-z)
                        -.006*exp(-((b-z)/.008)**2))
         roll = .019*ramp(.245,.142,z) + .018*ramp(1.71,2.15,abs(x))*ramp(.4,.196,z)
-        fillet = ramp(.568,.376,arch(x))
-        # Sink the panel between the door and the arch under the breather.
-        channel = x-.59-.54*(z-.29)
-        pocket = ramp(-.08,-.014,channel)*ramp(.088,.009,channel)
-        return w - waist*(1-.81*fillet) - roll - .023*pocket*ramp(.26,.37,z)*ramp(.68,.58,z)
+        fillet = ramp(1.02,.40,arch(x))
+        return w - waist*(1-.81*fillet) - roll
     cross = [0,.12,.20,.24,.28,.32,.36,.39,.42,.45,.485,.504,.528,.55,.57,.592,.624,
              .648,.67,.691,.71,.733,.748,.765,.807,.841,.884,.916,.94,.958,.962,.966,.981,.993,.998,1.]
     def bonnet_crest(x):
@@ -362,19 +360,6 @@ def build():
              (-.592,.324),(-.32,.292),(.036,.264),(.409,.246),(.519,.25),
              (.544,.26),(.553,.274),(.554,.331),(.549,.476),(.537,.612),
              (.528,.698),(.526,.771),(front_edge,top(front_edge,.904,side)[2])],.0021)
-        # Fold the side surface smoothly below the razor edge of the belt.
-        rocker=[]
-        for x in line(-.817,.879,48):
-            t=(x+.817)/1.696
-            y=.88+.019*ramp(.439,.832,abs(x))-.022*sin(pi*t)
-            dz=.146*(1-t)**2+.013*t**4
-            rocker.append([(x,side*(y+dy),z+dz*f) for dy,z,f in [
-                (-.046,.256,1.07),(-.017,.224,1),(-.003,.194,.81),
-                (.002,.174,.52),(.005,.162,.44),(.003,.151,.32),
-                (-.026,.135,.071),(-.085,.133,0)]])
-        shell.grid(paint,rocker,side<0)
-        shell.grid(ink, [[p[5],(p[5][0],p[5][1]-side*.004,.138),
-                          (p[5][0],p[5][1],.13),p[-1]] for p in rocker],side<0)
         # The horizontal pull is set into an elongated teardrop-shaped pocket.
         hx,hz=-.546,.732
         pocket=[]
@@ -388,36 +373,6 @@ def build():
         shell.tube(paint,pull,[.004+.01*min(1,(1-abs(t))/.23) for t in line(-1,1,19)],
                    12,axis=(0,0,1))
         shell.ellipsoid(satin,sidepoint(hx-.068,hz+.003,side,.026),(.006,.002,.004))
-        # Body-coloured Air Breather with two blade openings, swept along
-        # the front arch. An enamel tricolour sits midway between the blades.
-        throat=[]
-        for z in line(.273,.652,30):
-            t=(z-.273)/.379
-            edge=.583+.21*t
-            span=.124*sin(pi*t)**.72+.004
-            throat.append([sidepoint(edge+span*u,z,side,d) for u,d in
-                           [(-.77,.005),(-.36,.007),(.19,.007),(.23,.021),(.27,.022),(.43,.006)]])
-        for j,m in enumerate((paint,ink,gap,satin,paint)):
-            shell.grid(m,[row[j:j+2] for row in throat],side<0)
-        cut([(.56,.256),(.57,.32),(.588,.416),(.631,.549),(.68,.604),
-             (.732,.632),(.793,.652),(.908,.658)],.0021)
-        for z in (.378,.545):
-            x=.583+.21*(z-.273)/.379
-            vane=[]
-            for t in line(0,1,14):
-                a=x-.067+.103*t
-                h=.002+.011*sin(t*pi*.61)**.63
-                vane.append([sidepoint(a,z+.006*t+h*u,side,.011+.015*t+d)
-                             for u,d in [(-1,0),(-.44,.004),(0,.006),(.36,.005),(1,-.002)]])
-            for j,m in enumerate((ink,satin,satin,paint)):
-                shell.grid(m,[row[j:j+2] for row in vane],side>0)
-        for i,col in enumerate((blue,satin,red)):
-            a=.748+side*(i-1)*.008
-            shell.tube(col,[sidepoint(a,.456,side,.005),sidepoint(a+.006*side,.473,side,.005)],.0037)
-        for t in [-1,1]:
-            shell.tube(silver,[sidepoint(.774+t*.009,.457,side,.005),
-                               sidepoint(.774+t*.009,.472,side,.005),
-                               sidepoint(.774,.464,side,.005)],.002)
         # Right rear filler flap follows the sloping quarter panel.
         if side<0:
             flap=[]
@@ -810,8 +765,8 @@ def build():
 
     # IMG_4477 and IMG_4480. The shoulder rolls away from the
     # turned edge, leaving a lighter plane on the outer third.
-    alloy = finish('FerricGrey', (.16,.15,.14), .55,.40)
-    fold = finish('FerricFold', (.375,.354,.327), .55,.31)
+    alloy = finish('FerricGrey', (.125,.119,.112), .55,.42)
+    fold = finish('FerricFold', (.56,.53,.49), .78,.30)
     # A fine turned line rather than a polished ring (review z4-4).
     flange = finish('RimLip', (.66,.63,.59), .74,.30)
     disc = finish('BrakeGrey', (.26,.265,.275), .72, .34)
@@ -1037,7 +992,7 @@ def build():
     pairs={}
     for j,ring in around.items():
         x,y,z=shell.vertices[j]
-        if len(ring)!=4 or set(ring)!=set(ring.values()) or abs(x)<.54:continue
+        if len(ring)!=4 or set(ring)!=set(ring.values()) or (abs(x)<.54 and z>.80):continue
         if pinned.find((x,y,z))[2]<.009:continue
         if x>0 and z>.65 and abs(y)<.68 and .7<x<1.85:continue
         if x<0 and z>.84 and abs(y)>.85:continue  # shoulder crease
@@ -1074,7 +1029,7 @@ def build():
         refined=normals.copy()
         for i,ring in around.items():
             x,y,z=pts[i]
-            if abs(x)<.51 or len(ring)!=4:continue
+            if (abs(x)<.51 and z>.82) or len(ring)!=4:continue
             n=normals[i]
             total=2*n
             for j in ring:
@@ -1096,11 +1051,13 @@ def build():
         reach=ramp(1.5,1.76,abs(p.x))
         if p.x>0 and p.z>.65 and abs(p.y)<.68:
             reach=max(ramp(1.72,1.93,p.x),ramp(.87,.52,p.x))
-        if not reach or len(around[j])!=4:continue
+        # Doors and wings: one long reflection across the stations.
+        reach=max(reach,ramp(.84,.79,p.z)*ramp(1.62,1.5,abs(p.x)))
+        if not reach or set(around[j])!=set(around[j].values()):continue
         radius=.076 if p.z<.7 else .052
         if p.x<-1.75 and p.z<.80:
             # The two drafted faces meet around the corner here.
-            radius+=.05*ramp(.55,.68,abs(p.y))
+            radius+=.09*ramp(.50,.66,abs(p.y))
         if p.x>1.68:
             radius+=.05*ramp(.62,.775,abs(p.y))*ramp(.586,.49,p.z)
         n=normals[j]
@@ -1123,9 +1080,9 @@ def build():
         normals[j]=refined[j].lerp(total.normalized(),blend).normalized()
     bpy.data.meshes.remove(mesh)
     # Rays from outside place every rear part on this uncut sheet.
-    import roadster_tail
+    import roadster_flank, roadster_tail
     from mathutils.bvhtree import BVHTree
-    rear=[(f[0],a,b) for f in shell.faces if f[0] in sheet and max(pts[j].x for j in f)<-1.2
+    rear=[(f[0],a,b) for f in shell.faces if f[0] in sheet
           for a,b in zip(f[1:],f[2:])]
     order=sorted({j for t in rear for j in t})
     slot={j:i for i,j in enumerate(order)}
@@ -1138,9 +1095,13 @@ def build():
             ray=Vector((cos(a),-side*sin(a),0))
             start=Vector((-1.78,side*.55,z))-ray*2
         else:
-            start,ray=Vector((u-2.68,side*3,z)),Vector((0,-side,0))
+            return flank(u-2.68,z,d,side)
+        return lay(start,ray,d)
+    def flank(x,z,d,side):
+        return lay(Vector((x,side*3,z)),Vector((0,-side,0)),d)
+    def lay(start,ray,d):
         p,_,i,_=tree.ray_cast(start,ray)
-        if p is None:raise ValueError(('nothing at',u,z))
+        if p is None:raise ValueError(('nothing at',start))
         a,b,c=(pts[j] for j in rear[i])
         area=(b-a).cross(c-a)
         n=Vector()
@@ -1235,6 +1196,11 @@ def build():
         joint(Vector((0,side,0)),[(-side*x,z) for x,z in
               [(-1.742,.782),(-1.66,.722),(-1.57,.664),(-1.47,.610)]])
         joint(Vector((-1,0,0)),[(-side*y,z) for y,z in [(.478,.728),(.489,.757)]])
+        # Clamshell joint from the door over the breather to the wheel, then the breather.
+        joint(Vector((0,side,0)),[(-side*x,z) for x,z in roadster_flank.WING])
+        axis,loop=roadster_flank.opening(side)
+        carve(axis,[Vector((-side*x,z)) for x,z in loop],None)
+    roadster_flank.build(shell,flank,dict(paint=paint,ink=ink,gap=gap,satin=satin,blue=blue,red=red,silver=silver))
     for name,axis,loop in roadster_tail.openings():
         along=Vector((0,0,1)).cross(axis)
         if name!='plate':
@@ -1245,7 +1211,7 @@ def build():
     energies=roadster_tail.build(shell,on,dict(
         paint=paint,ink=ink,gap=gap,satin=satin,valance=valance,led=led,red=red,smoke=smoke,
         oxblood=oxblood,garnet=garnet,diffuser=diffuser,cover=cover,silver=silver,blue=blue,
-        white=white,metal=metal,iron=iron,script=script),PLATE[0],SKIRT)
+        white=white,metal=metal,iron=iron,script=script,pipe=iron),PLATE[0],SKIRT)
     body=shell.object('Body',root)
     mesh=body.data
     # Zero entries retain Blender's split normals for the other parts.
