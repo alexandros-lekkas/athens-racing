@@ -892,7 +892,7 @@ function* sideRoads(W,out){
   // the line 6 m beyond the kerb: the road lane's junction mouth is inside it
   const mouthLine=(x,z,off=6)=>{
     const [j]=W.nearest(x,z),[c,t]=W.frame[j],u=(x-W.P[j][0])*-t+(z-W.P[j][1])*c,side=Math.sign(u)||1;
-    return (px,pz)=>side*((px-W.P[j][0])*-t+(pz-W.P[j][1])*c)-(W.edge[j]+.48+off);
+    return (px,pz)=>side*((px-W.P[j][0])*-t+(pz-W.P[j][1])*c)-Math.max(W.edge[j]+.48+off,walled(j,side));
   };
   const stats={street:0,lane:0,track:0,faces:0,verge:0};
   // per terrain vertex: [gap beyond the kerb, nearest station, distance to the centreline]
@@ -2567,7 +2567,7 @@ function seafront(W,out){
   for(let i=2150;i<=2500;i++){
     const e=edge[i],shore=course.shore[i];
     const d0=e+.55,d1=Math.min(e+5.2,shore-3);
-    const ok=d1-d0>2&&[d0,(d0+d1)/2,d1].every(d=>{const [x,z]=W.at(i,d),[h,code]=W.groundCode(x,z);return h>.3&&code!==10&&code!==2&&Math.abs(h-P[i][2])<.8;});
+    const ok=!walled(i,1)&&d1-d0>2&&[d0,(d0+d1)/2,d1].every(d=>{const [x,z]=W.at(i,d),[h,code]=W.groundCode(x,z);return h>.3&&code!==10&&code!==2&&Math.abs(h-P[i][2])<.8;});
     if(!ok){prev=null;continue;}
     const A=W.at(i,d0),Bp=W.at(i,d1);
     const nodes=[A,Bp,d0];
@@ -2775,7 +2775,15 @@ function harbour(W,out){
 }
 
 // ---------------------------------------------------------- parked cars
+// Streets and lots that end at a garden wall by the pavement: [from, to, side, offset]
+// (stations and metres from the centreline). The hedge's soil lies between.
+const WALLED_LOTS=[[4878,4922,1,11.1]];
+const walled=(j,side)=>WALLED_LOTS.find(([a,b,q])=>j*2>=a&&j*2<=b&&q===side)?.[3]??0;
 function lotSurface(W,B,comp,r){
+  const atWall=([x,z])=>{
+    const [j,d]=W.nearest(x,z);
+    return WALLED_LOTS.some(([a,b,,u])=>j*2>=a-6&&j*2<=b+6&&d<u+4);
+  };
   const src=terrainSource(),R=ROADS.lot;
   const segs=boundary(comp).map(([a,b])=>{const A=vx(a),Bv=vx(b);return [A[0],A[2],Bv[0],Bv[2]];});
   // segments in 4 m cells, so the distance (capped at 4 m) looks at few
@@ -2789,13 +2797,13 @@ function lotSurface(W,B,comp,r){
     const face=V.map(p=>[p[0],p[2]]);
     const cx=(face[0][0]+face[1][0]+face[2][0])/3,cz=(face[0][1]+face[1][1]+face[2][1])/3;
     // only faces reaching within a metre of the kerb are split, clipped and checked against mouths
-    const nearRoad=face.some(([x,z])=>!W.roadClear(x,z,1));
+    const nearRoad=face.some(([x,z])=>!W.roadClear(x,z,1))||face.some(atWall);
     for(let poly of nearRoad?splitTri(face,2):[face]){
     if(nearRoad){
       // up to 0.5 m from the kerb, never into a junction mouth
       const qx=(poly[0][0]+poly[1][0]+poly[2][0])/3,qz=(poly[0][1]+poly[1][1]+poly[2][1])/3;
       const [j]=W.nearest(qx,qz),[c,t]=W.frame[j],u=(qx-W.P[j][0])*-t+(qz-W.P[j][1])*c,side=Math.sign(u)||1;
-      poly=clipHalf(poly,(px,pz)=>side*((px-W.P[j][0])*-t+(pz-W.P[j][1])*c)-(W.edge[j]+.48+.5));
+      poly=clipHalf(poly,(px,pz)=>side*((px-W.P[j][0])*-t+(pz-W.P[j][1])*c)-Math.max(W.edge[j]+.48+.5,walled(j,side)));
       if(poly.length<3||inMouth(poly))continue;
     }
     drape(B,src,poly,R.pat,(x,z)=>{

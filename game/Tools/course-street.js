@@ -333,6 +333,27 @@ const ART={
    for(let k=0;k<3;k++){let x=rnd()*w,y=h*rnd()*.5;ctx.beginPath();ctx.moveTo(x,y);for(let i=0;i<6;i++){x+=(rnd()-.5)*w*.04;y+=h*.08;ctx.lineTo(x,y);}ctx.stroke();}
   };
  },
+ // Paved median, 3 m along by its width: half-metre slabs, greyed and
+ // stained, some cracked or replaced, sand and dry weeds in the joints.
+ paving(){
+  return (ctx,w,h)=>{
+   let a=31;const rnd=()=>{a=a+0x6d2b79f5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
+   ctx.fillStyle='#75695a';ctx.fillRect(0,0,w,h);
+   const X=w/6,Y=h/3;
+   for(let i=0;i<6;i++)for(let j=0;j<3;j++){
+    const t=(rnd()<.12?.8:.94)+.12*rnd(),c=[172,163,146].map(v=>v*t|0),x=i*X+1.5,y=j*Y+1.5,W=X-3,H=Y-3;
+    ctx.fillStyle=`rgb(${c})`;ctx.fillRect(x,y,W,H);
+    for(let k=0;k<26;k++){ctx.fillStyle=k%2?'rgba(70,62,50,.13)':'rgba(255,250,236,.12)';ctx.fillRect(x+rnd()*(W-6),y+rnd()*(H-4),2+4*rnd(),1+3*rnd());}
+    if(rnd()<.2){ctx.strokeStyle='rgba(66,58,46,.7)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x+W*rnd(),y);ctx.lineTo(x+W*(.3+.4*rnd()),y+H*.5);ctx.lineTo(x+W*rnd(),y+H);ctx.stroke();}
+   }
+   for(let k=0;k<14;k++){ctx.fillStyle=`rgba(84,72,55,${.05+.07*rnd()})`;ctx.beginPath();ctx.ellipse(w*(.1+.8*rnd()),h*rnd(),w*(.02+.07*rnd()),h*(.05+.13*rnd()),0,0,7);ctx.fill();}
+   for(let k=0;k<70;k++){
+    const along=rnd()<.6,x=along?w*rnd():X*Math.floor(rnd()*7),y=along?Y*Math.floor(rnd()*4):h*rnd();
+    ctx.fillStyle=rnd()<.5?'rgba(104,104,58,.8)':'rgba(146,126,78,.8)';
+    ctx.beginPath();ctx.ellipse(x,y,along?3+6*rnd():1.5+2*rnd(),along?1.5+2*rnd():3+6*rnd(),0,0,7);ctx.fill();
+   }
+  };
+ },
  // Precast concrete safety barrier, one 4 m unit: grey-buff concrete with
  // shuttering mottle, an ochre stain wash low down, dark joints at the ends,
  // scuffs and a couple of faded graffiti tags.
@@ -1213,7 +1234,8 @@ export function courseStreet(road,course,data){
  }
  const dirTo=(a,b,sign)=>{const d=[b[0]-a[0],0,b[2]-a[2]],l=Math.hypot(d[0],d[2])||1;return [sign*d[0]/l,0,sign*d[2]/l];};
  // Kerbed island from s to s+len, centre u, width w, rounded noses.
- function island(B,P,it,{w,h=.15,fill=C.concrete,kerb=C.kerb,alt=null,u=it.u,len=it.length||12,painted=false}){
+ function island(B,P,it,{w,h=.15,fill=C.concrete,kerb=C.kerb,alt=null,u=it.u,len=it.length||12,painted=false,paved=false}){
+  const slabs=paved&&w>=.8?regionOf('median-paving',3,1.5,ART.paving()):null;
   const nose=Math.min(w/2,len/3,2.5);
   // Striped and short islands keep 1.5 m stones. Long plain ones need the
   // points only round their noses: 3 m chords along the straight sides.
@@ -1254,7 +1276,9 @@ export function courseStreet(road,course,data){
    // The lawn stops short of the kerb: a worn strip of bare soil along it.
    if(lawn)for(const [a,b] of [[L,R],[R,L]])
     B.quad(edge(a,b,k,.135),edge(a,b,k+1,.135),edge(a,b,k+1,in1),edge(a,b,k,in0),C.soil,{world:true,out:[0,1,0],...bed});
-   B.quad(edge(L,R,k,in0),edge(L,R,k+1,in1),edge(R,L,k+1,in1),edge(R,L,k,in0),fill,{world:true,out:[0,1,0],...bed});
+   const x1=slabs&&Math.min(1,(ts[k+1]-ts[k])/3);
+   B.quad(edge(L,R,k,in0),edge(L,R,k+1,in1),edge(R,L,k+1,in1),edge(R,L,k,in0),slabs?[1,1,1].map((v,i)=>v-.05*(k*5%3)):fill,
+    {world:true,out:[0,1,0],...bed,...(slabs?{uv:[[0,0],[x1,0],[x1,1],[0,1]].map(q=>Atlas.uv(slabs,...q))}:{})});
    // Black drip pipe lying on the grass, as on the Athens seafront medians.
    if(lawn&&k&&k<n-1)B.detail(()=>{
     const pipe=j=>up(edge(L,R,j,.62+.09*Math.sin(j*1.7)),.018+.012*(j%3));
@@ -1488,7 +1512,9 @@ export function courseStreet(road,course,data){
    const hs=[[2.2,.85],[2.2,-.85],[-2.2,.85],[-2.2,-.85]].map(([p,q])=>worldGround(x+c*p-sn*q,z+sn*p+c*q,b.y,s));
    const lo=Math.min(...hs),hi=Math.max(...hs);
    if(hi-lo>.55)continue;
-   const h=rnd(),model=h<.28?'supermini':h<.53?'hatch':h<.63?'saloon':h<.76?'suv':h<.8?'taxi':
+   // Varkiza centre (audit 4935): a short taxi rank and two delivery vans among the cars at the shops' kerb.
+   const shops=it.s===4700&&it.u<0;
+   const h=rnd(),model=shops&&s>5036&&s<5058?'taxi':shops&&(s>5122&&s<5128||s>5188&&s<5194)?'panel':h<.28?'supermini':h<.53?'hatch':h<.63?'saloon':h<.76?'suv':h<.8?'taxi':
     h<.84?'panel':h<.88?'van':h<.91?'pickup':h<.96?'scooter':'motorcycle';
    const paint=rnd(),color=model==='taxi'?0xffbc0e:(model==='van'||model==='panel')&&paint<.67?0xeeeeea:carPaint(paint);
    if(reserve({model,x,z,yaw,color,i:Math.round(s/2)},s,b.y))n++;
@@ -1506,7 +1532,7 @@ export function courseStreet(road,course,data){
   const yb=/yellow[- ]and[- ]black|black[- ]and[- ]yellow/i.test(d),bw=/black[- ]and[- ]white|white[- ]and[- ]black|striped/i.test(d);
   const kerb=yb||/yellow/i.test(d)?C.yellow:/white/i.test(d)?lin(0xd8d6ce):C.kerb;
   const fill=/grass|lawn|turf/i.test(d)?C.grass:/earth|soil|planted|planting|oleander/i.test(d)?C.soil:/paved|slab|stone|concrete|flag/i.test(d)?C.concrete:/kerb/.test(it.type)?C.concrete:C.concrete;
-  return {kerb:bw?C.white:kerb,alt:yb||bw?C.black:null,fill};
+  return {kerb:bw?C.white:kerb,alt:yb||bw?C.black:null,fill,paved:fill===C.concrete&&/paved|slab|flagstone/i.test(d)};
  }
  // ------------------------------------------------ types
  const TYPES={
@@ -2176,7 +2202,7 @@ export function courseStreet(road,course,data){
    runWall(b.solid,it,{h,t:widthOf(it,stone?.4:.25),col:face,art,kerbLevel,top:face.map(v=>v*.92),
     coping:stone?lin(has(it,/concrete (?:coping|cap)/i)?0xc4bdae:0xb7ad9c):white||has(it,/coping|cap/i)?lin(0xd9d4c8):null});
    // "... wall and hedge": a clipped hedge behind it.
-   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*1.1,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
+   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*1.45,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
   },
   fence(it,b){
    const B=b.solid,h=heightOf(it,1.6),chain=has(it,/chain|wire|mesh/i),wood=has(it,/wood|timber/i);
@@ -2238,6 +2264,16 @@ export function courseStreet(road,course,data){
    const kind=speciesOf(it.detail,'date')==='fan'?'fan':'date',n=it.count??Math.max(1,Math.floor((it.length||0)/spacing)+1);
    // Not in the ten metres before a gantry: that trunk stood across the START lettering and its lamps.
    for(let k=0;k<n;k++)if(!gates.some(g=>it.s+k*spacing>g-10&&it.s+k*spacing<g+1))plant(kind,it.s+k*spacing,it.u,heightOf(it,kind==='fan'?14:9),Math.round((it.s+k*spacing)*5));
+   // Pits left open in the paving round each trunk: a stone rim, earth, a few dry plants.
+   if(it.side==='median'&&/planted pits/i.test(it.detail))for(let k=0;k<n;k++){
+    const s=it.s+k*spacing,r=Math.min(.6,frameAt(frames,clampS(s)).div-.3);
+    if(r<.3)continue;
+    const P=(ds,du,y)=>{const p=onRoadAt(s+ds,it.u+du);return [p[0],p[1]+y,p[2]];},R=r+.1,o=[0,1,0];
+    b.solid.poly([P(-r,-r,.157),P(r,-r,.157),P(r,r,.157),P(-r,r,.157)],C.soil,{world:true,out:o,glow:TURF});
+    for(const [a,b0,c,d] of [[-R,-R,R,-r],[-R,r,R,R],[-R,-r,-r,r],[r,-r,R,r]])
+     b.solid.poly([P(a,b0,.172),P(c,b0,.172),P(c,d,.172),P(a,d,.172)],C.kerb,{world:true,out:o,glow:KERBSTONE});
+    for(let j=0;j<3;j++){const q=j*2.1+k;plant('cushion',s+Math.cos(q)*r*.72,it.u+Math.sin(q)*r*.72,.3,Math.round(s*7)+j,{lift:.14});}
+   }
   },
   parking_bays(it,b){
    parkings.push(it);
@@ -2476,7 +2512,15 @@ export function courseStreet(road,course,data){
      const ss=it.s+(k-(n-1)/2)*(skip?2.4:1.3);
      claim(ss,it.u,1);
      B0.set(footFrame(ss,it.u,1,skip?1:.6,skip?1.6:.6));
-     if(skip)B0.box(-1,-.2,-1.5,1,1.3,1.5,c);else{B0.box(-.55,-.2,-.6,.55,1.2,.6,c);B0.box(-.6,1.2,-.65,.6,1.28,.65,c.map(v=>v*.7));}
+     if(skip)B0.box(-1,-.2,-1.5,1,1.3,1.5,c);else{
+      // Tapered tub on dark wheels, a rim, a two-step lid and the lorry's lifting bar.
+      // (The lid's top first: Tools/colliders.js gathers a bin's faces round its first one.)
+      B0.quad([-.44,1.29,-.58],[-.44,1.29,.58],[.44,1.29,.58],[.44,1.29,-.58],c.map(v=>v*.75),{out:[0,1,0]});
+      B0.box(-.5,.16,-.56,.5,1.12,.56,c);B0.box(-.56,.62,-.6,.56,1.12,.6,c);
+      B0.box(-.6,1.12,-.65,.6,1.19,.65,c.map(v=>v*.6));B0.box(-.44,1.19,-.58,.44,1.29,.58,c.map(v=>v*.75),{top:false});
+      for(const z of [-.44,.44])B0.box(-.42,-.2,z-.07,.42,.19,z+.07,C.black);
+      B0.detail(()=>B0.box(-.64,.98,-.55,-.61,1.03,.55,C.pole));
+     }
     }
     return;
    }
