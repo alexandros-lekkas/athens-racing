@@ -212,7 +212,7 @@ function paintAtlas(){
       for(let t=0;t<9;t++){
         const f=.25+t/12,x=sx+(ex-sx)*f,y=sy+(ey-sy)*f;
         for(const side of [-1,1]){
-          const silver=r()<.4;
+          const silver=r()<.14; // the few leaves that show their underside
           leaf(x,y,rr(16,24),rr(2.4,3.4),a+side*rr(.5,.9),
             silver?hsl(rr(75,95),rr(8,14),rr(58,68)):hsl(rr(72,90),rr(14,22),rr(30,40)));
         }
@@ -1762,6 +1762,10 @@ export function floraMaterial(map,band,billboardMode){
         material.specularColor=vec3(.02);material.specularF90=.12;`)
       .replace('#include <lights_fragment_end>',`
         #include <lights_fragment_end>
+        // Sunlit leaves are deep, slightly yellow green, not chalk: a crown
+        // turned to the sun as one surface takes more light than its leaves
+        // at every angle would. The sun's share only, so shade is unchanged.
+        if(!floraBark&&!floraIsFrond(vMapUv))reflectedLight.directDiffuse*=mix(vec3(.72,.77,.60),vec3(.47,.56,.33),step(.5,vTree));
         #if NUM_DIR_LIGHTS>0
         if(!floraBark&&vTree+vShrub>.5){
           // Light through the leaves: strongest looking toward the sun and
@@ -1795,7 +1799,7 @@ export function floraMaterial(map,band,billboardMode){
     // One instanced draw per plant model (Tools/batch-groups.js).
     groupedShader(s,renderer);
   };
-  m.customProgramCacheKey=()=>'flora13'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
+  m.customProgramCacheKey=()=>'flora14'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
   return m;
 }
 export function depthMaterial(map){
