@@ -133,7 +133,7 @@ await check('pages revalidate past the HTTP cache; a retried static file skips i
  assert.ok(retries.slice(1,4).every(l=>l.cache==='no-store'),'retries: '+retries.slice(0,4).map(l=>l.cache));
 });
 await check('/ goes straight to the game with its query, offline too, and the old front page is dropped',async()=>{
- (await caches.open('athens-pages-v1')).put('/',new Basic('old front page'));
+ await (await caches.open('athens-pages-v1')).put('/',new Basic('old front page'));
  const waits=[];handlers.activate({waitUntil:p=>waits.push(p)});await Promise.all(waits);
  assert.equal(cached('athens-pages-v1','/'),undefined);
  assert.ok(cached('athens-pages-v1','/play'),'the saved game stays');
