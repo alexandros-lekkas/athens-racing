@@ -163,10 +163,21 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     for s in (-1,1):
         edge=[top(x,.765,s) for x in xs if -1.05<=x<=.512]
         # A padded roll from the slim window seal into the door card (4506).
-        cabin.grid(leather,[[(v[0],lerp(v[1],s*.638,f),v[2]+dz) for f,dz in
+        # Its front end sinks into the dash at the pillar foot.
+        cabin.grid(leather,[[(v[0],lerp(v[1],s*.638,f),v[2]+dz-.034*min(1,8*f)*ramp(.38,.5,v[0])) for f,dz in
                              [(0,0),(.1,.0045),(.3,.006),(.55,.001),(.78,-.012),(.92,-.03),
                               (.985,-.052),(1,-.078)]]+[(v[0],s*.63,.255)] for v in edge],s>0)
         cabin.tube(rubber,edge,.0062,7)
+        # Window slot and its matt outer seal along the belt, so little paint
+        # shows from the seat (4506).
+        belt=[]
+        for x in xs:
+            if -1.0<=x<=.42:
+                out=.052*ramp(-1.02,-.9,x)*ramp(.44,.34,x)
+                belt.append([Vector(top(x,.765+k*out/.87,s))+Vector((0,0,dz)) for k,dz in
+                             [(.08,.0008),(.24,.0008),(.27,.0045),(.4,.0062),(.88,.0052),(.97,.0026),(1.02,-.001)]])
+        cabin.grid(gap,[row[:2] for row in belt],s<0)
+        cabin.grid(liner,[row[1:] for row in belt],s<0)
         # Inner threshold visible between the cushion and closed door.
         # Roll the two black seals around a brushed scuff plate (4504–05).
         cabin.block(ink,(-.283,s*.601,.301),(.908,.07,.042),radius=.012)
@@ -205,18 +216,19 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         # The upper fold rises toward the vent. A second scallop above
         # the release slopes back down to meet the memory keys.
         pad=[]
-        for x in line(-.97,.167,62):
+        for x in line(-.97,.44,76):
             rise=.043*ramp(-.786,-.11,x)
-            end=ramp(-.109,.084,x)+ramp(-.777,-.948,x)
-            seam=.79+rise
+            # Forward of the pull the pad melts into the door shoulder.
+            end=1.25*ramp(-.06,.43,x)+ramp(-.777,-.948,x)
+            seam=.79+rise+.02*ramp(-.12,.3,x)
             fold=.686+.049*ramp(-.742,-.302,x)-.019*ramp(-.31,-.032,x)
             pad.append([(x,s*(y+.035*end),z-.023*end) for y,z in [
-                (.663,.846+.6*rise),(.636,seam+.023),(.622,seam+.01),
+                (.663,.846+.6*rise-.012*ramp(-.02,.2,x)),(.636,seam+.023),(.622,seam+.01),
                 (.619,seam+.006),(.619,seam-.006),(.618,fold+.008),
                 (.62,fold+.002),(.627,fold-.003),(.641,fold-.005)]])
         cabin.grid(leather,pad,s>0)
         door_seam([(x,s*(abs(y)-.0007),z-.006) for x,y,z in
-                   (row[3] for row in pad[9:53])])
+                   (row[3] for row in pad[9:75])])
         # Roll the lower insert over the stitched edge. Its upper edge
         # tracks the long diagonal rear corner of the latch housing.
         insert=[]
@@ -229,6 +241,26 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         cabin.grid(leather,insert,s>0)
         door_seam([(x,s*(abs(y)-.0007),z-.006) for x,y,z in
                    (row[3] for row in insert[6:-3])])
+        # Black sail panel at the pillar foot, with its small perforated
+        # speaker (4506, 4512). It closes the corner in front of the mirror.
+        sail=[(.165,.85),(.171,.915),(.183,.95),(.197,.958),(.215,.954),(.300,.912),
+              (.392,.864),(.396,.85)]
+        def sail_ring(k,d):
+            return [(.262+k*(x-.262),s*(d-.10*(z-.85)),.893+k*(z-.893)) for x,z in sail]
+        rings=[sail_ring(k,d) for k,d in [(1,.715),(1,.711),(.965,.706),(.74,.7055),(.71,.7085)]]
+        for i,m in enumerate((ink,resin,resin,ink)):
+            cabin.grid(m,rings[i:i+2],s<0,True)
+        cabin.emit(gap,rings[-1],[tuple(range(len(sail)))],reverse=s>0)
+        for i in range(1,17):
+            z=.8615+.0051*i
+            hits=[]
+            for a,b in zip(rings[-1],rings[-1][1:]+rings[-1][:1]):
+                if (a[2]>z)!=(b[2]>z):
+                    hits.append(Vector(a).lerp(Vector(b),(z-a[2])/(b[2]-a[2])))
+            if len(hits)==2:
+                a,b=sorted(hits,key=lambda p:p.x)
+                up,out=Vector((0,0,.0012)),Vector((0,-s*.0012,0))
+                cabin.emit(iron,[a-up+out,b-up+out,b+up+out,a+up+out],[(0,1,2,3)],reverse=s<0)
         # Narrow graphite reveal around the brushed release.
         def door_ring(w,h,y):
             return [(-.268+w*u,s*y,.674+.91*h*v) for u,v in [
@@ -1392,12 +1424,12 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     steer.emit(white,[wheel(u,v,22.2) for u,v in letter],[tuple(range(len(letter)))])
 
     # Flat luminous strokes keep the labels sharp without fonts or textures.
-    # Real-size legends: 2.8 mm capitals and 5 mm pictograms, each stroke
-    # one continuous 0.3 mm ribbon with mitred joins and square caps.
-    def glow(x,y,points,width=.3):
+    # Real-size legends (4472): 3.9 mm capitals and 7 mm pictograms, each
+    # stroke one continuous 0.46 mm ribbon with mitred joins and square caps.
+    def glow(x,y,points,width=.46,size=1.35):
         def face(u,v):
             return switch_point(u,v,22.8 if y<-60 else 36.72-.105*abs(u))
-        pts=[(x+u,y+v) for u,v in points]
+        pts=[(x+size*u,y+size*v) for u,v in points]
         closed=len(pts)>2 and abs(pts[0][0]-pts[-1][0])+abs(pts[0][1]-pts[-1][1])<1e-6
         if closed:pts=pts[:-1]
         n=len(pts)
@@ -1439,18 +1471,18 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         'L':(.5,[[(0,1),(0,0),(.5,0)]]),
         'T':(.6,[[(0,1),(.6,1)],[(.3,1),(.3,0)]]),
         'I':(0,[[(0,0),(0,1)]])}
-    def label(x,y,text,cap=2.8):
+    def label(x,y,text,cap=3.9):
         gap=.24
         width=sum(glyphs[ch][0] for ch in text)+gap*(len(text)-1)
         pen=-width/2
         for ch in text:
             advance,strokes=glyphs[ch]
             for run in strokes:
-                glow(x,y,[((pen+u)*cap,(v-.5)*cap) for u,v in run])
+                glow(x,y,[((pen+u)*cap,(v-.5)*cap) for u,v in run],size=1)
             pen+=advance+gap
     # Driving assistance on the left spoke.
-    label(-121.6,4.1,'RESUME',2.6)
-    label(-99.4,4.2,'CANCEL',2.6)
+    label(-121.6,4.1,'RESUME')
+    label(-99.4,4.2,'CANCEL')
     label(-127,-23.8,'SET')
     # Distance: a small car over three receding bars, 5 mm overall.
     glow(-108.5,-24.6,[(-2.3,.7),(-2.3,1.5),(-1.6,1.7),(-1.1,2.5),(1.1,2.5),(1.6,1.7),(2.3,1.5),(2.3,.7),(-2.3,.7)])
@@ -1459,7 +1491,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # Speed limiter: a dial arc and needle beside LIM.
     glow(-95.4,-25.9,arc(0,0,1.8,1.8,200*deg,-20*deg,12))
     glow(-95.4,-25.9,[(0,0),(1.15,.95)])
-    label(-89.3,-26.4,'LIM',2.4)
+    label(-89.3,-26.4,'LIM',3.3)
     # Cruise speed + over - beside the roller.
     glow(-92.2,-8.3,[(-1.4,0),(1.4,0)])
     glow(-92.2,-8.3,[(0,-1.4),(0,1.4)])
@@ -1484,29 +1516,21 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     glow(127,-23.4,[(0,-1.65),(0,-2.5)])
     glow(127,-23.4,[(-.9,-2.5),(.9,-2.5)])
     # Heated rim key on the lower spoke.
-    glow(0,-84,[(2.8*cos(t),2.8*sin(t)) for t in line(0,TAU,20)],.35)
+    glow(0,-84,[(2.8*cos(t),2.8*sin(t)) for t in line(0,TAU,20)],.5)
     for x in (-1.3,0,1.3):
-        glow(x,-84,[(0,-1.6),(-.4,-.4),(.4,.8),(0,1.9)],.3)
+        glow(x,-84,[(0,-1.6),(-.4,-.4),(.4,.8),(0,1.9)],.42)
     steering=steer.object('Steering',root,hub)
     paddles(steering,hub,normal,up,satin,metal)
-    # Follow the curved screen foot. A double seam runs just behind
-    # the demister and a perforated tweeter is inset on the passenger side.
+    # Follow the curved screen foot. A double seam runs along the near
+    # side and a perforated tweeter is inset on the passenger side.
     def dash(u,t):
         return Vector((.418,u*.674,.847)).lerp(Vector(wind(u,0)),t)
     cabin.grid(dash_pad,[[(.183,u*.639,.81),dash(u,0),dash(u,1)]
                     for u in line(-1,1,48)],True)
-    # Recessed windscreen demister, with a sewn edge on the near side.
     # Flat thread faces here replace hundreds of subpixel capped tubes.
     for side in (-1,1):
         for t in (.36,.394):
             stitches([dash(side*u,t) for u in line(.05,.9,40)],(0,0,1))
-        slot=[]
-        for u in line(.05,.87,38):
-            w=.086*ramp(.05,.092,u)*ramp(.87,.81,u)
-            slot.append([dash(side*u,.59+w*v)+Vector((0,0,.0015)) for v in (-1,1)])
-        cabin.grid(gap,slot,side>0)
-        for p0,p1 in slot[2:-2]:
-            cabin.tube(satin,[p0,p1],.0015,4)
     # Centre speaker sits on the sloping screen hood. Follow the actual
     # mesh triangles with narrow ribs across the crown.
     def grille(x,y):
@@ -1565,7 +1589,11 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     for side in (-1,1):
         cabin.block(satin,(-.112,side*.058,1.198),(.021,.03,.01),.24,.003)
     # Matt trim in front of the painted scuttle lip, which mirrors the sky.
-    cabin.tube(liner,[Vector(wind(u,0))+Vector((-.009,0,.004)) for u in line(-1,1,48)],.029,12)
+    cabin.tube(liner,[Vector(wind(u,0))+Vector((-.018,0,-.004)) for u in line(-1,1,48)],.032,12)
+    # The pad turns up to meet it, over the painted edge.
+    cabin.grid(dash_pad,[[Vector(wind(u,0))+Vector((dx,0,dz)) for dx,dz in
+                          [(-.122,-.02),(-.12,.001),(-.113,.012),(-.083,.018),(-.055,.023),(-.02,.026)]]
+                         for u in line(-1,1,48)],True)
     for s in (-1,1):
         cabin.tube(satin,[wind(s*u,.052+.009*u) for u in line(.082,.84,12)],.006)
     # Tapered rear-view mirror, turned towards the driver. Tools/play.js
