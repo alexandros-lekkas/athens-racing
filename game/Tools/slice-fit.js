@@ -66,11 +66,48 @@ export function* sliceFitSteps(road,course){
     return Math.max(base,bank??-Infinity,cutHeight?.(x,z)??-Infinity);
   };
   yield;
-  if(rocks)report.rocks=yield* fitRocks(rocks,lay);
+  const solids=[];
+  if(rocks)report.rocks=yield* fitRocks(rocks,lay,true,solids);
   if(cut.length)report.cut=yield* fitRocks(cut[0],cutFoot(cut[0],course),false);
   yield;
+  yield;
+  report.solids=rockBodies(road,course,solids);
   report.flora=plantSlice(road,course,ground,lay);
   return report;
+}
+
+// Contact circles for rocks that stand more than half a metre out of the
+// ground: the slice's stones (points at bumper height, from fitRocks) and the
+// hills' outcrops along their long axis. They join the dressing's boulders,
+// which Tools/colliders.js already turns into bodies. None on the road, its
+// shoulder or the first metre and a half beyond, so a car that runs wide
+// never meets one there.
+export const ROCK_CLEAR=1.5;
+function rockBodies(road,course,solids){
+  const items=(road.userData.dressing??={}).items??=[];
+  const {locate}=stationLocator(course),cells=new Map(),axis=new T.Vector3();
+  let count=0;
+  function body(x,z,r){
+    const p=locate(x,z);
+    if(!p||p.gap>18)return;
+    r=Math.min(r,p.gap-ROCK_CLEAR);
+    if(r<.25)return;
+    items.push(['boulder',x,z,r,groundAt(x,z),1,Math.round(p.s/2),{x,z,r}]);count++;
+  }
+  // One circle for every 1.4 m cell of a stone.
+  for(const [stone,x,z] of solids){
+    const k=stone+','+Math.floor(x/1.4)+','+Math.floor(z/1.4);
+    let c=cells.get(k);if(!c)cells.set(k,c=[1e9,-1e9,1e9,-1e9]);
+    c[0]=Math.min(c[0],x);c[1]=Math.max(c[1],x);c[2]=Math.min(c[2],z);c[3]=Math.max(c[3],z);
+  }
+  for(const [a,b,c,d] of cells.values())body((a+b)/2,(c+d)/2,Math.min(.9,Math.max(.25,.5*Math.max(b-a,d-c))));
+  for(const o of road.userData.relief?.outcrops??[]){
+    if(o.top-groundAt(o.x,o.z)<.5)continue;
+    const m=o.matrix;axis.set(m[0],0,m[2]).normalize();
+    const r=Math.max(.3,.4*Math.min(o.L,o.D)),reach=Math.max(0,.42*o.L-r),n=Math.ceil(reach/r);
+    for(let k=-n;k<=n;k++){const t=n?k/n*reach:0;body(o.x+axis.x*t,o.z+axis.z*t,r);}
+  }
+  return count;
 }
 
 // ---------------------------------------------------------------- ground
@@ -228,7 +265,7 @@ function cutFoot(mesh,course){
     return y-Math.min(y-lo,(hi-y)*1.5+.05,6);
   };
 }
-function* fitRocks(mesh,ground,stones=true){
+function* fitRocks(mesh,ground,stones=true,solids=null){
   const g=mesh.geometry,p=g.attributes.position,n=p.count;
   const idx=g.index?g.index.array:Uint32Array.from({length:n},(_,i)=>i);
   if(!g.attributes.normal)g.computeVertexNormals();
@@ -284,6 +321,12 @@ function* fitRocks(mesh,ground,stones=true){
     let y;
     y=ground(x,z,w[j*3+1]+.3);if(y===null)y=groundAt(x,z);
     rh[j]=w[j*3+1]-y;
+  }
+  // Points at bumper height on the stones that stand over half a metre.
+  if(solids){
+    const top=new Map();
+    for(let j=0;j<n;j++){const r=root(weld[j]);if(rh[j]>(top.get(r)??0))top.set(r,rh[j]);}
+    for(let j=0;j<n;j++){const r=root(weld[j]);if(top.get(r)>.5&&rh[j]>.2&&rh[j]<1.1&&weld[j]===j)solids.push([r,w[j*3],w[j*3+2]]);}
   }
   g.setAttribute('rockAO',new T.BufferAttribute(ao,1));
   g.setAttribute('rockH',new T.BufferAttribute(rh,1));
@@ -422,7 +465,7 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
     const item=lib[kind][v],rad=item.radius*s,cls=item.cls;
     const {gap,i}=site.road(x,z);
     if(i<lo||i>hi)return null;
-    const trunkGap=cls===0?Math.max(2.2,rad*.45):cls===1?Math.max(.9,rad*.8+.3):.5;
+    const trunkGap=cls===0?Math.max(2.2,rad*.45):cls===1?Math.max(.9,rad*.8+.3):opts.mat?rad*.9:.5;
     if(gap<trunkGap)return null;
     const {rx,rz}=frame(i),u=(x-points[i][0])*rx+(z-points[i][1])*rz;
     // Keep the slice's gravel verge, service roads and car parks clear.
@@ -443,6 +486,13 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
       const h=height(x+a*foot,z+b*foot);
       if(h>-1){y=Math.min(y,h);top=Math.max(top,h);}
     }
+    // A mat lies on the slope, as in course-flora.js.
+    if(opts.mat){
+      const reach=rad*.6;
+      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])
+        if(Math.abs(height(x+a*reach,z+b*reach)-g.y-(g.gx*a+g.gz*b)*reach)>(cls===2?.12:.38))return null;
+      return {y:g.y-(cls===2?.02:.08),g,i};
+    }
     if(top-y>(cls===0?.9:cls===1?.45:.25))return null;
     return {y:y-(cls===0?.12+g.slope*.25:.06),g,i};
   }
@@ -454,7 +504,7 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
     const ok=fits(kind,v,x,z,s,opts);
     if(!ok)return false;
     const yaw=r()*Math.PI*2;
-    const lean=item.cls===0&&kind!=='cypress'&&kind!=='fan'?Math.min(.12,ok.g.slope*.15+r()*.05):0;
+    const lean=opts.mat?Math.atan(Math.hypot(ok.g.gx,ok.g.gz)):item.cls===0&&kind!=='cypress'&&kind!=='fan'?Math.min(.12,ok.g.slope*.15+r()*.05):0;
     const tilt=Math.atan2(-ok.g.gz,-ok.g.gx);
     const dry=step(0,.8,ok.g.slope)*.1,j=r()*.12-.06;
     const tint=opts.tint??[1+j+dry*.6,1+j+dry*.3,1+j-dry];
@@ -501,25 +551,39 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
       const hollow=step(.02,.25,g.gully),ridge=step(.05,.3,-g.gully);
       const stand=step(.47,.58,fbm(X/140,Z/140)+.2*hollow-.12*ridge);
       const roll=hash(X*1.3,Z*.7),far=step(60,150,Math.abs(u));
+      // The inland hillside over the cut (docs/street/0-2750.md, 840 to 1340).
+      const hill=u<0?step(790,880,s):0;
       let tree=null;
       if(sea<26&&beach(s)){
         if(roll<.2)tree=roll<.09?'tamarisk':roll<.13?'eucalyptus':'pine';
       }else{
-        const p=(.005+.72*stand+.1*hollow)*(1-.45*far);
+        // Above the cut the hill is maquis with hardly a tree on it; the
+        // pines keep to the resort side before 840 m.
+        const p=(.005+.72*stand+.1*hollow)*(1-.45*far)*(1-.9*hill);
         if(roll<p)tree=roll<p*.92?'pine':'cypress';
         else if(roll<p+.008)tree='olive';
       }
       if(tree)add(tree,Math.floor(hash(cx,cz+5)*5),X,Z,.7+.45*hash(cz,cx),{sand:tree==='tamarisk'});
-      if(Math.abs(u)>110)continue;
+      if(Math.abs(u)>(hill?150:110))continue;
       const patch=step(.4,.62,fbm(X/38+9,Z/38));
-      const scrub=(.07+.5*patch+.35*stand+.3*hollow)*(1-.45*far)*(1-.4*ridge);
-      for(let j=0;j<3;j++){
+      let scrub=(.07+.5*patch+.35*stand+.3*hollow)*(1-.45*far)*(1-.4*ridge);
+      // Bushes stand shoulder to shoulder there, in drifts with stony gaps.
+      const drift=step(.3,.5,fbm(X/26-3,Z/26+8)+.2*hollow-.12*ridge);
+      if(hill)scrub=scrub*(1-hill)+hill*(.16+.8*drift);
+      const mats=(.16+.7*Math.max(patch,hill*drift)+.15*hollow)*(1-.55*stand)*(1-.35*ridge);
+      for(let j=0;j<2;j++){
+        const h=hash(X*1.7+j*9.3,Z*.6+j*4.1);
+        if(h>mats)continue;
+        const sx=X+(hash(cx-j,cz+3)-.5)*5.5,sz=Z+(hash(cz-j,cx+5)-.5)*5.5;
+        add('thicket',Math.floor(hash(sx,sz)*4),sx,sz,.75+.55*hash(sz,sx),{mat:true});
+      }
+      for(let j=0;j<(hill?4:3);j++){
         const h=hash(X+j*13.1,Z-j*7.7);
         if(h>scrub)continue;
         const sx=X+(hash(cx+j,cz)-.5)*5.5,sz=Z+(hash(cz,cx+j)-.5)*5.5;
-        const kind=stand>.5?(h<scrub*.45?'lentisk':h<scrub*.7?'garrigue':'cushion')
+        const kind=hill>.5?(h<scrub*(.2+.6*drift)?'lentisk':h<scrub*(.55+.35*drift)?'garrigue':'cushion'):stand>.5?(h<scrub*.45?'lentisk':h<scrub*.7?'garrigue':'cushion')
           :(h<scrub*.15?'lentisk':h<scrub*.45?'garrigue':'cushion');
-        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,.6+.7*hash(sz,sx));
+        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,(.6+.7*hash(sz,sx))*(kind==='lentisk'?1+.3*hill*drift:1));
       }
       if(Math.abs(u)-site.edge[i]<36){
         const grass=.6*step(.35,.6,fbm(X/25-4,Z/25+8))*(1-stand*.6);
@@ -527,7 +591,7 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
           const h=hash(X-j*3.3,Z+j*5.1);
           if(h>grass)continue;
           const gx=X+(hash(cx-j,cz+1)-.5)*6,gz=Z+(hash(cz-j,cx+2)-.5)*6;
-          add('grass',Math.floor(hash(gz,gx)*3),gx,gz,.7+.7*h);
+          add('grass',Math.floor(hash(gz,gx)*3),gx,gz,.7+.7*h,{mat:true});
         }
       }
     }

@@ -32,9 +32,13 @@ import {groupedShader,groupDraws} from './batch-groups.js';
 // a screen-door dither. Grass has no farther band: it thins out by 50 m.
 const NONE=[1e6,1e6+1,1e6+2,1e6+3];
 export const BANDS={
-  near:[[-2,-1,70,82],[-2,-1,48,58],[-2,-1,10,50]],
-  mid:[[70,82,320,370],[48,58,150,190],NONE],
-  far:[[320,370,1150,1450],NONE,NONE],
+  near:[[-2,-1,70,82],[-2,-1,36,44],[-2,-1,10,50]],
+  // A 12 m crown is about 70 pixels tall at 200 m on a 1080p screen, well
+  // inside what its impostor holds, so the 300-triangle crowns stop there.
+  mid:[[70,82,190,225],[36,44,95,120],NONE],
+  // Bushes hand over to one card each, so a hillside of maquis does not go
+  // bare ahead of the car.
+  far:[[190,225,1150,1450],[95,120,800,1000],NONE],
   // Round 3: hinterland trees beyond the corridor (at least 150 m from the
   // road, so at least about 140 m from the camera) are impostors only.
   hinter:[[118,132,1150,1450],NONE,NONE],
@@ -121,35 +125,41 @@ function paintAtlas(){
     g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';
     g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
   }
-  // Aleppo pine: a lobed mass of needle rosettes on fine twigs, darker in
-  // the middle and lighter toward the rim. Needles are about one texel wide
-  // so the cut-out stays needle-like on a card seen up close, and the mass
-  // fills most of the cell so small cards still build a closed crown.
+  // Aleppo pine: a branched twig fan whose every tip carries a brush of thin
+  // needles, with sky between the brushes. A card is about 1.3 m wide, so a
+  // needle of 20 px is 10 cm. Shaded brushes lie under lit ones, so a card
+  // has depth of its own; olive green, as the pines of this coast are.
   function pine(k,dense){
     const [X,Y,W,H]=px(k),cx=X+W/2,cy=Y+H/2;
-    const lobes=[0,1,2,3,4].map(()=>[r()*Math.PI*2,rr(.03,.07)]);
-    const edge=a=>.4+lobes.reduce((s,[p,m],i)=>s+m*Math.sin(a*(i+2)+p),0)*.6;
-    const rosette=(tx,ty,a,reach,n,f)=>{
+    const brush=(x,y,a,size,l)=>{
+      const n=dense?30:26;
       for(let j=0;j<n;j++){
-        const b=a+rr(-2.6,2.6),len=reach*rr(.45,1),bend=rr(-.15,.15);
-        const mx=tx+Math.cos(b+bend)*len*.5,my=ty+Math.sin(b+bend)*len*.5;
-        const ex=tx+Math.cos(b)*len,ey=ty+Math.sin(b)*len;
-        g.strokeStyle=hsl(rr(82,100),rr(18,30),rr(23,31)+f*11+(len/reach)*6);
-        g.lineWidth=rr(1.2,1.8);g.lineCap='round';
-        g.beginPath();g.moveTo(tx,ty);g.quadraticCurveTo(mx,my,ex,ey);g.stroke();
+        const b=a+(r()+r()-1)*1.9,len=size*rr(.6,1)*(1-.22*Math.abs(b-a)),back=rr(0,size*.5);
+        const x0=x-Math.cos(a)*back,y0=y-Math.sin(a)*back,sag=rr(-.12,.12);
+        g.strokeStyle=hsl(rr(68,86),rr(20,31),l+rr(-4,5));g.lineWidth=rr(1.1,1.6);g.lineCap='butt';
+        g.beginPath();g.moveTo(x0,y0);
+        g.quadraticCurveTo(x0+Math.cos(b+sag)*len*.5,y0+Math.sin(b+sag)*len*.5,x0+Math.cos(b)*len,y0+Math.sin(b)*len);g.stroke();
       }
     };
-    const n=dense?190:150,pts=[];
-    for(let j=0;j<n;j++){
-      const a=r()*Math.PI*2,d=Math.sqrt(r())*edge(a)*W*.9;
-      pts.push([cx+Math.cos(a)*d,cy+Math.sin(a)*d,a,d/(edge(a)*W*.9)]);
+    const tips=[],arms=dense?9:7,rot=r()*6.28;
+    for(let j=0;j<arms;j++){
+      let a=rot+j/arms*Math.PI*2+rr(-.3,.3),x=cx,y=cy;
+      const reach=W*rr(.3,.43),steps=6;
+      for(let t=0;t<steps;t++){
+        const nx=x+Math.cos(a)*reach/steps,ny=y+Math.sin(a)*reach/steps;
+        line(x,y,nx,ny,2.2-t*.25,hsl(28,16,27));
+        x=nx;y=ny;a+=rr(-.22,.22);
+        if(t>0)for(const side of [-1,1])if(r()<.85){
+          const b=a+side*rr(.55,1.1),len=reach*rr(.16,.38),ex=x+Math.cos(b)*len,ey=y+Math.sin(b)*len;
+          if(Math.hypot(ex-cx,ey-cy)>W*.43)continue;
+          line(x,y,ex,ey,1.2,hsl(28,16,29));tips.push([ex,ey,b,t/steps]);
+        }
+      }
+      tips.push([x,y,a,1]);
     }
-    // Inner rosettes first so the lit rim draws over them.
-    pts.sort((p,q)=>p[3]-q[3]);
-    for(const [x,y,a,f] of pts){
-      line(x-Math.cos(a)*14,y-Math.sin(a)*14,x,y,1.3,hsl(25,20,22));
-      rosette(x,y,a,rr(13,22)*(dense?.9:1),dense?28:26,f);
-    }
+    for(const [x,y,a] of tips)if(r()<(dense?1:.55))brush(x+rr(-7,7),y+rr(-7,7),a+rr(-.6,.6),rr(17,23),rr(13,18));
+    tips.sort((p,q)=>p[3]-q[3]);
+    for(const [x,y,a,f] of tips)brush(x,y,a,rr(15,22),rr(22,27)+f*7);
   }
   pine('pine',false);pine('pineDense',true);
   // Garrigue: folded, pointed sprays of dry leaves as in the hand-made
@@ -201,47 +211,30 @@ function paintAtlas(){
       }
     }
   }
-  // Eucalyptus (river red gum, the "weeping" tree of the survey): a spray of
-  // drooping twigs under an arching shoot, each hung with sickle leaves,
-  // inside a ragged rounded envelope. Round 3: the earlier cell hung loose
-  // strands from a straight top edge, which read as strings up close and as
-  // a square card from the road.
+  // Eucalyptus (river red gum, the "weeping" tree of the survey): long
+  // strands hanging from an arching shoot, each with sickle leaves, with
+  // gaps between the strands and a ragged lower edge. One green throughout:
+  // blue and yellow leaves side by side read as printed cloth from a car.
   {
     const [X,Y,W,H]=px('eucalyptus');
-    const lobes=[0,1,2].map(()=>[r()*6.28,rr(.03,.06)]);
-    const inside=(x,y)=>{
-      const u=(x-X)/W-.5,v=((y-Y)/H-.46)*1.08,a=Math.atan2(v,u);
-      const rad=.43+lobes.reduce((s,[p,m],i)=>s+m*Math.sin(a*(i+2)+p),0);
-      return 1-Math.hypot(u,v)/rad;
-    };
-    // Arching shoots across the upper part, then twigs hanging from them.
-    const twigs=[];
-    for(let s=0;s<11;s++){
-      let x=X+W*rr(.08,.42),y=Y+H*rr(.1,.45),a=rr(-.5,.1);
-      for(let t=0;t<9;t++){
-        const nx=x+Math.cos(a)*W*.06,ny=y+Math.sin(a)*W*.06;
-        if(inside(nx,ny)>.04)line(x,y,nx,ny,1.6,hsl(24,22,34));
-        if(r()<.92)twigs.push([nx,ny]);
-        x=nx;y=ny;a+=rr(.05,.22);
-      }
+    const strands=[];
+    for(let s=0;s<30;s++){
+      const f=(s+rr(.1,.9))/30,arch=Math.sin(Math.PI*f);
+      strands.push([X+W*(.1+.8*f),Y+H*(.34-.26*arch+rr(0,.16)),H*(.22+.42*arch)*rr(.55,1.1),(f-.5)*.9,s%3]);
     }
-    twigs.sort(()=>r()-.5);
-    for(const [tx,ty] of twigs){
-      let x=tx,y=ty,a=Math.PI/2+rr(-.55,.55);
-      const steps=5+Math.floor(r()*6),blue=r()<.45;
-      for(let t=0;t<steps;t++){
-        const nx=x+Math.cos(a)*rr(6,9),ny=y+Math.sin(a)*rr(6,9);
-        if(inside(nx,ny)<.02)break;
-        line(x,y,nx,ny,1,hsl(25,20,38));
-        for(const side of [-1,1]){
-          const la=a+side*rr(.25,.75),len=rr(16,27)*(1-.25*t/steps);
-          if(inside(nx+Math.cos(la)*len,ny+Math.sin(la)*len)<0)continue;
-          const lit=r();
-          leaf(nx,ny,len,rr(3,4.4),la,blue
-            ?hsl(rr(120,155),rr(10,18),rr(38,52)+lit*10)
-            :hsl(rr(76,100),rr(16,26),rr(34,48)+lit*10));
+    strands.sort((p,q)=>q[4]-p[4]);
+    for(const [x0,y0,len,out,layer] of strands){
+      let x=x0,y=y0,a=Math.PI/2-out*1.2+rr(-.25,.25);
+      const l=[37,30,20][layer],hue=rr(76,90),n=Math.max(4,Math.round(len/10));
+      for(let t=0;t<n;t++){
+        const nx=x+Math.cos(a)*10,ny=y+Math.sin(a)*10;
+        if(ny>Y+H*.9||nx<X+W*.05||nx>X+W*.95)break;
+        line(x,y,nx,ny,1.1,hsl(28,18,l+2));
+        for(const side of [-1,1])if(r()<.85){
+          const la=a+side*rr(.2,.7),size=rr(20,32)*(1-.3*t/n);
+          leaf(nx,ny,size,rr(2.6,3.8),la,hsl(hue+rr(-5,5),rr(15,23),l+rr(-3,6)));
         }
-        x=nx;y=ny;a+=(Math.PI/2-a)*.3+rr(-.2,.2);
+        x=nx;y=ny;a+=(Math.PI/2-a)*.3+rr(-.14,.14);
       }
     }
   }
@@ -253,9 +246,9 @@ function paintAtlas(){
       const pink=r()<.22;
       for(let t=0;t<26;t++){
         const nx=x+Math.cos(a)*5,ny=y+Math.sin(a)*5;
-        line(x,y,nx,ny,1.2,hsl(rr(80,100),rr(10,18),rr(36,48)));
+        line(x,y,nx,ny,1.2,hsl(rr(80,100),rr(12,20),rr(28,38)));
         for(let j=0;j<5;j++)line(nx,ny,nx+rr(-8,8),ny+rr(1,9),rr(1.2,2),
-          pink&&t>16?hsl(rr(335,350),rr(30,45),rr(62,72)):hsl(rr(78,98),rr(12,22),rr(40,54)));
+          pink&&t>16?hsl(rr(335,350),rr(30,45),rr(62,72)):hsl(rr(78,98),rr(14,24),rr(30,43)));
         x=nx;y=ny;a+=rr(-.25,.25);
         if(y>Y+H*.95||x<X+3||x>X+W-3)break;
       }
@@ -268,15 +261,29 @@ function paintAtlas(){
     // 20 to 34 % lightness and read as black cut-outs against the sea at
     // 2500. Leathery grey-green, with a quarter showing their paler
     // undersides, as lentisk does in the wind.
+    // A closed, dark body behind the leaves: domes (see dome) wrap it round
+    // their hull, and a sprig needs fewer cards to hide what is behind it.
+    for(let j=0;j<900;j++){
+      const a=r()*Math.PI*2,d=Math.sqrt(r())*(.3+.03*Math.sin(a*5))*W;
+      leaf(cx+Math.cos(a)*d,cy+Math.sin(a)*d,rr(16,26),rr(5,8),r()*6.28,hsl(rr(84,104),rr(18,28),rr(17,25)));
+    }
     for(let j=0;j<520;j++){
       const a=r()*Math.PI*2,d=Math.sqrt(r())*.42*W,pale=r()<.25;
       leaf(cx+Math.cos(a)*d,cy+Math.sin(a)*d,rr(18,30),rr(3,5),a+rr(-.8,.8),
         pale?hsl(rr(82,100),rr(8,14),rr(46,54)):hsl(rr(80,104),rr(18,30),rr(29,41)));
     }
+    // Small leaves in the middle, where the domes of bushes are cut from: a
+    // dome shows this patch about twice as large as a sprig does.
+    for(let j=0;j<2300;j++){
+      const a=r()*Math.PI*2,d=Math.sqrt(r())*.285*W,l=rr(19,37);
+      leaf(cx+Math.cos(a)*d,cy+Math.sin(a)*d,rr(8,14),rr(1.8,3),r()*6.28,hsl(rr(78,102),rr(16,27),l));
+    }
   }
   // Phrygana cushion: tiny dense leaves with a lobed edge.
   {
     const [X,Y,W,H]=px('cushion'),cx=X+W/2,cy=Y+H/2;
+    // A closed body: domes are cut from the middle and must not show holes.
+    g.fillStyle=hsl(74,13,29);g.beginPath();g.arc(cx,cy,W*.31,0,7);g.fill();
     for(let j=0;j<5200;j++){
       const a=r()*Math.PI*2,edge=.43+.05*Math.sin(a*7)+.03*Math.sin(a*13);
       const d=Math.sqrt(r())*edge*W;
@@ -379,46 +386,46 @@ function paintAtlas(){
     }
   }
   flowers('flower',false);flowers('bract',true);
-  // Bark: fissured plates. Palm: stacked diamond leaf bases.
+  // Bark. Luminance doubles as a bump map in the shader. Both tile
+  // vertically: every mark is drawn again one cell higher.
+  const wrapped=(Y,H,draw)=>{draw();g.save();g.translate(0,-H);draw();g.restore();};
   {
-    // Aleppo pine bark: deep dark fissures between long grey-brown plates
-    // with rusty undersides. Luminance doubles as a bump map in the shader,
-    // so plates are light and fissures are dark. Tiles vertically.
+    // Aleppo pine: long grey-brown plates, close in tone, parted by thin
+    // rusty furrows. Nothing near black, or a trunk looks inked at 20 m.
     const [X,Y,W,H]=px('bark');
-    g.fillStyle=hsl(22,14,20);g.fillRect(X,Y,W,H);
-    // Irregular plates in offset columns: narrow, long, with ragged sides.
-    const plate=(x,y,w,h,fill)=>{
-      g.fillStyle=fill;g.beginPath();
-      g.moveTo(x+rr(0,3),y);
-      for(let t=1;t<=4;t++)g.lineTo(x+w*t/4+rr(-2,2),y+rr(-2,3));
-      for(let t=1;t<=5;t++)g.lineTo(x+w+rr(-3,1),y+h*t/5);
-      for(let t=3;t>=0;t--)g.lineTo(x+w*t/4+rr(-2,2),y+h+rr(-3,2));
-      for(let t=4;t>=1;t--)g.lineTo(x+rr(-1,3),y+h*t/5);
-      g.closePath();g.fill();
-    };
-    let x=X-6;
-    while(x<X+W){
-      const w=rr(9,17);
-      let y=Y-rr(0,40);
-      while(y<Y+H){
-        const h=rr(40,110),tone=r();
-        const l=tone<.55?rr(36,48):tone<.85?rr(28,36):rr(46,56);
-        const fill=hsl(rr(16,30),tone<.85?rr(10,22):rr(4,8),l);
-        plate(x,y,w,h,fill);
-        if(y+h>Y+H){g.save();g.translate(0,-H);plate(x,y,w,h,fill);g.restore();}
-        for(let q=0;q<3;q++){g.fillStyle=hsl(20,16,rr(12,20));g.fillRect(x+rr(2,w-3),y+rr(3,h-4),rr(1,2.5),1);}
-        y+=h+rr(.5,2);
-      }
-      x+=w+rr(2,4);
+    g.fillStyle=hsl(32,13,37);g.fillRect(X,Y,W,H);
+    for(let j=0;j<420;j++){
+      const x=X+rr(-4,W),y=Y+rr(0,H),w=rr(4,11),h=rr(18,60),b=rr(-2,2);
+      const fill=hsl(rr(27,42),rr(7,16),rr(33,47),.5);
+      wrapped(Y,H,()=>{g.fillStyle=fill;g.beginPath();g.moveTo(x+w/2,y);g.quadraticCurveTo(x+w+b,y+h*.4,x+w*.6,y+h);
+        g.quadraticCurveTo(x-b,y+h*.6,x+w/2,y);g.fill();});
     }
+    for(let j=0;j<90;j++){
+      const x=X+rr(0,W),y=Y+rr(0,H),h=rr(18,64),b=rr(-6,6),c=rr(-6,6),col=hsl(rr(20,29),rr(16,24),rr(23,29),rr(.4,.8)),w=rr(.9,2);
+      wrapped(Y,H,()=>{g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+b,y+h*.3,x+c,y+h*.6,x+(b+c)/2,y+h);g.stroke();});
+    }
+    for(let j=0;j<900;j++){g.fillStyle=hsl(26,10,r()<.5?52:28,.25);g.fillRect(X+rr(0,W),Y+rr(0,H),rr(1,2),rr(1,4));}
   }
   {
+    // Palm: the scars of cut fronds are shallow, overlapping crescents, no
+    // two rows alike, over fibre. Low contrast: from a car a palm trunk is a
+    // rough grey-brown column with a faint ringing.
     const [X,Y,W,H]=px('palmBark');
-    g.fillStyle=hsl(32,16,34);g.fillRect(X,Y,W,H);
-    for(let row=0;row<16;row++)for(let c=-1;c<5;c++){
-      const x=X+c*32+(row%2)*16,y=Y+row*16;
-      g.fillStyle=hsl(rr(28,38),rr(14,24),rr(36,50));
-      g.beginPath();g.moveTo(x,y+2);g.lineTo(x+15,y+15);g.lineTo(x+30,y+2);g.lineTo(x+15,y+8);g.fill();
+    g.fillStyle=hsl(32,13,40);g.fillRect(X,Y,W,H);
+    for(let j=0;j<900;j++){
+      const x=X+rr(0,W),y=Y+rr(0,H),h=rr(5,22),col=hsl(rr(26,38),rr(10,18),rr(32,49),.5),w=rr(.8,1.8),b=rr(-2,2);
+      wrapped(Y,H,()=>line(x,y,x+b,y+h,w,col));
+    }
+    const rows=13;
+    for(let q=0;q<rows;q++)for(let c=0;c<4;c++){
+      const w=W/3.4*rr(.8,1.25),x=X+((c+(q%2)*.5+rr(-.16,.16))/4)*W,y=Y+(q+rr(-.22,.22))*H/rows,d=rr(4,9);
+      const lip=hsl(rr(28,38),rr(12,18),rr(46,54),rr(.35,.7)),dark=hsl(rr(20,28),14,rr(25,31),rr(.35,.6)),lw=rr(1.5,3.2);
+      for(const dx of [-W,0,W])wrapped(Y,H,()=>{
+        for(const [oy,col,k] of [[2.6,dark,lw],[0,lip,lw*.8]]){
+          g.strokeStyle=col;g.lineWidth=k;g.lineCap='round';
+          g.beginPath();g.moveTo(x+dx-w/2,y+oy);g.quadraticCurveTo(x+dx,y+oy+d,x+dx+w/2,y+oy);g.stroke();
+        }
+      });
     }
   }
   g.restore();g.save();
@@ -426,12 +433,14 @@ function paintAtlas(){
 }
 
 // ---------------------------------------------------------------- geometry
-const V3=T.Vector3;
+const V3=T.Vector3,CARD_STEPS=48;
 class Shape{
   constructor(cls){this.cls=cls;this.p=[];this.n=[];this.uv=[];this.c=[];this.w=[];this.idx=[];}
   vert(p,n,u,v,c,w){
     this.p.push(p.x,p.y,p.z);this.n.push(n.x,n.y,n.z);this.uv.push(u,v);
-    this.c.push(c[0],c[1],c[2]);this.w.push(this.cls*2+Math.min(.98,Math.max(0,w)));
+    this.c.push(c[0],c[1],c[2]);// The weight's low digits carry the card's place in the band fade
+    // (CARD_STEPS), so whole leaf clusters come and go in turn.
+    this.w.push(this.cls*2+(Math.floor(Math.min(.95,Math.max(0,w))*CARD_STEPS)+(this.card??0)*.94)/CARD_STEPS);
     return this.p.length/3-1;
   }
   tri(a,b,c){this.idx.push(a,b,c);}
@@ -451,6 +460,7 @@ class Shape{
 // A leaf card. `right` and `up` are half extents. Normals lean away from the
 // crown centre by `bend` so the crown shades as one volume.
 function card(s,centre,right,up,R,col,crown,bend=.75,sway=0,swayTop=sway){
+  s.card=hash(centre.x*7.3+centre.y*3.1,centre.z*5.7+right.x*9.1);
   const n0=new V3().crossVectors(right,up).normalize();
   const out=new V3().subVectors(centre,crown);
   if(n0.dot(out)<0)n0.negate();
@@ -464,6 +474,7 @@ function card(s,centre,right,up,R,col,crown,bend=.75,sway=0,swayTop=sway){
     return s.vert(p,n,u,v,col,b>0?swayTop:sway);
   });
   s.tri(ids[0],ids[1],ids[2]);s.tri(ids[0],ids[2],ids[3]);
+  s.card=0;
 }
 // Two or three crossed cards through one point: a leaf clump.
 function clump(s,r,centre,size,R,col,crown,bend,sway,cards=2,flat=0){
@@ -479,6 +490,31 @@ function clump(s,r,centre,size,R,col,crown,bend,sway,cards=2,flat=0){
     up.addScaledVector(out,size*.12);
     card(s,centre,right,up,R,col,crown,bend,sway,sway*1.25);
   }
+}
+// The body of a rounded bush: a closed leafy hull wrapped in the opaque middle
+// of a leaf cell. It hides the far side of the bush and whatever grows behind
+// it, so a bush needs a few sprigs for its outline and not dozens of crossed
+// cards. The rim sits below the ground so a slope never shows under it.
+function dome(s,r,R,H,sides,rows,cell,col,crown,sink=.3){
+  const uc=(cell.u0+cell.u1)/2,vc=(cell.vb+cell.vt)/2,ku=(cell.u1-cell.u0)*.19,kv=(cell.vt-cell.vb)*.19;
+  const ph=r()*6.28,lump=[r()*6.28,r()*6.28],rings=[];
+  for(let k=0;k<rows;k++){
+    const t=k/rows,e=t*Math.PI/2,ring=[];
+    for(let q=0;q<=sides;q++){
+      const a=ph+(q%sides)/sides*Math.PI*2;
+      const w=1+.1*Math.sin(a*2+lump[0])+.07*Math.sin(a*3+lump[1]);
+      const rad=R*w*(k?Math.cos(e):.94);
+      const p=new V3(Math.cos(a)*rad,k?H*Math.sin(e):-sink,Math.sin(a)*rad);
+      const n=p.clone().sub(crown).normalize();
+      ring.push(s.vert(p,n,uc+(q%2?ku:-ku),vc+kv*(2*t-1),shade(col,.5+.5*Math.pow(t,.7)),.02*t));
+    }
+    rings.push(ring);
+  }
+  const top=s.vert(new V3((r()-.5)*R*.3,H,(r()-.5)*R*.3),new V3(0,1,0),uc,vc+kv,col,.03);
+  for(let k=0;k+1<rows;k++)for(let q=0;q<sides;q++){
+    s.tri(rings[k][q],rings[k+1][q],rings[k+1][q+1]);s.tri(rings[k][q],rings[k+1][q+1],rings[k][q+1]);
+  }
+  for(let q=0;q<sides;q++)s.tri(rings[rows-1][q],top,rings[rows-1][q+1]);
 }
 // Generalised cylinder along a polyline with per-point radius. Each segment
 // has its own vertices so bark repeats every `tile` metres.
@@ -581,6 +617,12 @@ const SPECIES={
     tube(near,trunk,radii,10,UV.bark,BARK,()=>0,2.2,false,flare);
     const ms=[0,2,5,10];
     tube(mid,ms.map(i=>trunk[i]),ms.map(i=>radii[i]),5,UV.bark,BARK,()=>0,4,false,{...flare,k:.5});
+    // The leader carries on into the crown, so the trunk has no cut end.
+    {
+      const lead=limb(r,trunk[10],new V3(lean*.6+(r()-.5)*.5,1,(r()-.5)*.5),1.9,2,.3);
+      tube(near,lead,[radii[10],radii[10]*.6,.02],7,UV.bark,BARK,sway,2.2);
+      tube(mid,[lead[0],lead[2]],[radii[10],.02],4,UV.bark,BARK,sway,4);
+    }
     // Limbs fan out and up from several heights to irregular, layered pads:
     // a broad, uneven roof with lower side tiers, open between them.
     const pads=[],n=4+Math.floor(r()*3);
@@ -591,15 +633,15 @@ const SPECIES={
       const start=trunk[6+Math.min(4,tier+Math.floor(r()*2))].clone();
       const dir=new V3(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el));
       const path=limb(r,start,dir,len,3,.35,new V3(0,.3,0));
-      tube(near,path,path.map((p,i)=>.15-.03*i),5,UV.bark,BARK,sway,2);
-      tube(mid,[path[0],path[3]],[.15,.07],3,UV.bark,BARK,sway,4);
+      tube(near,path,[.15,.115,.08,.045],6,UV.bark,BARK,sway,2);
+      tube(mid,[path[0],path[3]],[.15,.03],3,UV.bark,BARK,sway,4);
       const end=path[path.length-1];
       const pad={c:end.clone().add(new V3(0,.4+r()*.4,0)),rx:2+r()*1.4,ry:.95+r()*.55,rz:1.9+r()*1.3};
       pads.push(pad);
       // Thin twigs from the limb end into the pad, seen through the gaps.
       for(let t=0;t<2;t++){
         const tw=limb(r,end,new V3(r()-.5,.6,r()-.5),1.2+r()*.8,1,.2);
-        tube(near,tw,[.06,.025],3,UV.bark,BARK,sway,2);
+        tube(near,tw,[.045,.008],3,UV.bark,BARK,sway,2);
       }
     }
     pads.push({c:top.clone().add(new V3(r()-.5,1.4+r(),r()-.5)),rx:2.4+r(),ry:1.2+r()*.4,rz:2.3+r()});
@@ -615,7 +657,7 @@ const SPECIES={
       return [k*(.94+r()*.1),k,k*(.88+r()*.1)];
     };
     for(const pad of pads){
-      const area=pad.rx*pad.rz,count=Math.round(14+area*3.2);
+      const area=pad.rx*pad.rz,count=Math.round(12+area*2.5);
       const swayAt=y=>.08+.18*Math.min(1,Math.max(0,(y-crownBase)/(H-crownBase+1)));
       for(let j=0;j<count;j++){
         // Points on the shell of the pad, most on top, some beneath, a few inside.
@@ -624,7 +666,7 @@ const SPECIES={
         const inner=r()<.18?.5:.86+r()*.16;
         const p=new V3(Math.cos(a)*Math.sin(e)*pad.rx*inner,Math.cos(e)*pad.ry*inner*(under?.7:1),
           Math.sin(a)*Math.sin(e)*pad.rz*inner).add(pad.c);
-        clump(near,r,p,1.05+r()*.45,inner<.6||under?UV.pineDense:UV.pine,tone(p,Math.cos(e),inner<.6?.55:1,under),
+        clump(near,r,p,1.2+r()*.45,inner<.6||under?UV.pineDense:UV.pine,tone(p,Math.cos(e),inner<.6?.55:1,under),
           crown,.9,swayAt(p.y),2,under?-1.2:1.1);
       }
       // Middle band: fewer, larger clumps on the same shell.
@@ -687,18 +729,19 @@ const SPECIES={
     // Olive bark is grey and twisted: the same atlas cell, paler and cooler.
     tube(near,base,[rb*1.3,rb*1.15,rb,rb*.85],9,UV.bark,[.9,.88,.84],()=>0,1.5,false,oflare);
     tube(mid,[base[0],base[2],base[3]],[rb*1.3,rb,rb*.85],5,UV.bark,[.9,.88,.84],()=>0,1.5,false,{...oflare,k:.4});
+    tube(near,[base[3],base[3].clone().add(new V3(-.12,H*.16,.1)),base[3].clone().add(new V3(.05,H*.36,.02))],[rb*.85,rb*.5,.02],7,UV.bark,[.9,.88,.84],()=>0,1.5);
     const lumps=[],n=3+Math.floor(r()*3);
     for(let k=0;k<n;k++){
       const az=k/n*Math.PI*2+r(),el=.5+r()*.5;
       const path=limb(r,base[2],new V3(Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)),
         (H-split)*.55+r(),4,.9);
-      tube(near,path,path.map((p,i)=>rb*.75*(1-i/5)+.04),6,UV.bark,[.9,.88,.84],p=>.02,1.5);
+      tube(near,path,path.map((p,i)=>rb*.72*(1-i/4)+.02),6,UV.bark,[.9,.88,.84],p=>.02,1.5);
       const end=path[path.length-1];
       lumps.push({c:end.clone().add(new V3(0,.5,0)),r:1+r()*.7});
       // The middle band keeps the limb that carries each lump.
       const lm=end.clone();lm.x*=W/2.6;lm.z*=W/2.6;
       const l0=path[0].clone();
-      tube(mid,[l0,lm],[rb*.6,.06],3,UV.bark,[.9,.88,.84],()=>0,3);
+      tube(mid,[l0,lm],[rb*.6,.02],3,UV.bark,[.9,.88,.84],()=>0,3);
     }
     lumps.push({c:new V3(0,H-1.1,0),r:1.3+r()*.5});
     tube(mid,[base[3],new V3(0,H-1.4,0)],[rb*.7,.07],3,UV.bark,[.9,.88,.84],()=>0,3);
@@ -924,8 +967,8 @@ const SPECIES={
     for(let k=0;k<limbs;k++){
       const az=k/limbs*Math.PI*2+r()*.8,spread=.45+r()*.4;
       const path=limb(r,trunk[4],new V3(Math.cos(az)*spread,1,Math.sin(az)*spread),(H-fork)*(.7+.2*r()),4,.45);
-      tube(near,path,path.map((p,i)=>.21-.033*i),6,UV.bark,pale,sway,2.5);
-      tube(mid,[path[0],path[2],path[4]],[.19,.13,.08],3,UV.bark,pale,sway,5);
+      tube(near,path,[.19,.15,.11,.07,.025],6,UV.bark,pale,sway,2.5);
+      tube(mid,[path[0],path[2],path[4]],[.18,.11,.03],3,UV.bark,pale,sway,5);
       for(const j of [1,2,3,4])for(let b=0;b<(j===4?3:2);b++){
         const a2=az+(r()-.5)*2.8;
         const br=limb(r,path[j],new V3(Math.cos(a2),.6-.4*r(),Math.sin(a2)),1.8+r()*1.8,3,.35,new V3(0,-.9,0));
@@ -940,10 +983,10 @@ const SPECIES={
       const out=Math.min(1,s.p.distanceTo(crown)/4.5);
       const tone=(.58+.42*out)*(.85+.25*h);
       // Hanging cards: each card's top sits at the twig.
-      for(let j=0;j<4;j++){
-        const size=1.25+r()*.6;
+      for(let j=0;j<3;j++){
+        const size=1.45+r()*.6;
         const c=s.p.clone().add(new V3((r()-.5)*1.2,-size*.36+(r()-.5)*.5,(r()-.5)*1.2));
-        clump(near,r,c,size,UV.eucalyptus,[tone,tone,tone*.97],crown,.82,.1+.08*h,j===3?1:2,.15);
+        clump(near,r,c,size,UV.eucalyptus,[tone,tone,tone*.97],crown,.82,.1+.08*h,j===2?1:2,.15);
       }
       if(s.mid)clump(mid,r,s.p.clone().add(new V3(0,-.65,0)),2.2,UV.eucalyptus,[tone,tone,tone],crown,.8,.1+.06*h,2,.15);
     }
@@ -1011,16 +1054,21 @@ const SPECIES={
     }
     return {near,mid};
   }},
-  lentisk:{cls:1,variants:3,build(r){
+  // The rounded bush of the Attic maquis: a leafy body with sprigs breaking
+  // its outline. Deep green mastic, yellow-olive, and grey-green wild olive.
+  lentisk:{cls:1,variants:3,far:'cushion',build(r,v){
     const near=new Shape(1),mid=new Shape(1);
-    const W=.9+r()*.7,H=.8+r()*.8,crown=new V3(0,H*.45,0);
-    const N=Math.round(12+W*8);
+    const W=.95+r()*.6,H=.95+r()*.7,crown=new V3(0,H*.1,0);
+    const hue=[[.84,.96,.7],[1.14,1.08,.62],[.98,1.02,.92]][v%3];
+    dome(near,r,W*.88,H*.86,8,3,UV.broad,shade(hue,.98),crown);
+    dome(mid,r,W*.95,H*.92,6,2,UV.broad,shade(hue,.98),crown);
+    const N=9;
     for(let j=0;j<N;j++){
-      const d=new V3(r()-.5,r()*.8-.15,r()-.5).normalize();
-      const p=crown.clone().add(new V3(d.x*W*.85,d.y*H*.55,d.z*W*.85));
-      const k=.66+.3*Math.max(0,d.y*.5+.5)+r()*.08;
-      clump(near,r,p,.75+r()*.35,UV.broad,[k*.95,k,k*.8],crown,.85,.03);
-      if(j%5===0)clump(mid,r,p,1.25,UV.broad,[k*.95,k,k*.8],crown,.85,.03);
+      const top=j>=6,a=j*2.399+r()*.5,e=top?.95+r()*.45:.18+r()*.45;
+      const p=new V3(Math.cos(a)*Math.cos(e)*W*.86,H*.86*Math.sin(e),Math.sin(a)*Math.cos(e)*W*.86);
+      const k=.72+.3*Math.sin(e)+r()*.08,size=(top?.8:.9)+r()*.3;
+      clump(near,r,p,size,UV.broad,shade(hue,k),crown,.88,.03,top||j%2?1:2,top?.5:0);
+      if(j%3===0)clump(mid,r,p,1.15,UV.broad,shade(hue,k),crown,.88,.03,1);
     }
     return {near,mid};
   }},
@@ -1028,19 +1076,38 @@ const SPECIES={
     const near=new Shape(1),mid=new Shape(1);
     const R=.32+r()*.38,crown=new V3(0,R*.1,0);
     const tint=[[1,1,.95],[.92,1,.88],[1.02,1.0,.8],[1.04,1.0,.9]][v%4];
-    const N=7+Math.floor(R*8);
+    dome(near,r,R*.86,R*.8,6,2,UV.cushion,shade(tint,.95),crown,.12);
+    const N=5;
     for(let j=0;j<N;j++){
-      const a=j/N*Math.PI*2+r()*.4,e=.35+r()*.6;
-      const p=new V3(Math.cos(a)*R*.62*Math.cos(e),R*.55*Math.sin(e),Math.sin(a)*R*.62*Math.cos(e));
-      const k=.7+.3*Math.sin(e);
-      const right=new V3(-Math.sin(a),0,Math.cos(a)).multiplyScalar(R*.62);
-      const up=new V3(Math.cos(a)*.4,1,Math.sin(a)*.4).normalize().multiplyScalar(R*.55);
-      card(near,p,right,up,UV.cushion,shade(tint,k),crown,.85,.01,.03);
+      const a=j/N*Math.PI*2+r()*.5,e=.3+r()*.5;
+      const p=new V3(Math.cos(a)*R*.55*Math.cos(e),R*.6*Math.sin(e),Math.sin(a)*R*.55*Math.cos(e));
+      const right=new V3(-Math.sin(a),0,Math.cos(a)).multiplyScalar(R*.55);
+      const up=new V3(Math.cos(a)*.4,1,Math.sin(a)*.4).normalize().multiplyScalar(R*.5);
+      card(near,p,right,up,UV.cushion,shade(tint,.75+.3*Math.sin(e)),crown,.85,.01,.03);
     }
-    card(near,new V3(0,R*.5,0),new V3(R*.75,0,0),new V3(0,0,R*.75),UV.cushion,tint,crown,.6,.03);
-    for(const a of [0,Math.PI/2])
-      card(mid,new V3(0,R*.35,0),new V3(Math.cos(a)*R,0,Math.sin(a)*R),new V3(0,R*.42,0),UV.cushion,shade(tint,.85),crown,.8,0,.02);
-    card(mid,new V3(0,R*.5,0),new V3(R*.8,0,0),new V3(0,0,R*.8),UV.cushion,tint,crown,.6,.02);
+    dome(mid,r,R*.95,R*.9,5,1,UV.cushion,shade(tint,.92),crown,.12);
+    return {near,mid};
+  }},
+  // A mat of phrygana: a handful of low cushions grown into each other over
+  // three or four metres, grey-green, olive and straw, as they cover the open
+  // hillsides. One plant fills the ground that a dozen single shrubs only dot.
+  // Planted flat on the slope (fits, opts.mat).
+  thicket:{cls:1,variants:4,far:'cushion',build(r,v){
+    const near=new Shape(1),mid=new Shape(1),n=4,spin=r()*6.28;
+    for(let k=0;k<n;k++){
+      const leafy=(k+v)%3===0,d=k?1+r()*.65:.15,a=spin+k*2.094+r()*.6;
+      const R=(k?.68:.85)+r()*.4,H=R*(leafy?.85:.62)+r()*.12;
+      const hue=leafy?[[.92,1,.74],[1.2,1.12,.68]][(k+v)%2]:[[1,1,.9],[.84,.92,.74],[1.1,.97,.74],[.94,.97,.9]][(k*3+v)%4];
+      const cell=leafy?UV.broad:UV.cushion,at=new V3(Math.cos(a)*d*1.15,0,Math.sin(a)*d*.95);
+      const put=(s,sides,rows,k1)=>{
+        const from=s.p.length;dome(s,r,R*k1,H*k1,sides,rows,cell,hue,new V3(0,-R*.3,0),.22);
+        for(let i=from;i<s.p.length;i+=3){s.p[i]+=at.x;s.p[i+2]+=at.z;}
+      };
+      put(near,5,2,.92);if(k<3)put(mid,6,1,1.12);
+      // A sprig or two breaks each outline.
+      const q=at.clone().add(new V3(Math.cos(a)*R*.4,H*.62,Math.sin(a)*R*.4));
+      clump(near,r,q,R*1.35,leafy?UV.broad:k%2?UV.cushion:UV.spiky,shade(hue,.95),at.clone().add(new V3(0,-.3,0)),.8,.03,1);
+    }
     return {near,mid};
   }},
   // Dry spiny garrigue (kermes oak, heather, sage) in the slice's style.
@@ -1082,13 +1149,13 @@ const SPECIES={
   }},
   grass:{cls:2,variants:3,build(r,v){
     const near=new Shape(2),mid=new Shape(2);
-    const H=.35+r()*.35,W=.5+r()*.4;
-    const R=v===2?UV.grassDense:UV.grass;
+    // A drift of grass, not one crossed tuft: four tufts apart from each other.
+    const H=.3+r()*.25;
     const tint=[[1,1,1],[1.05,.98,.85],[.9,.92,.8]][v%3];
-    for(let k=0;k<3;k++){
-      const a=k*Math.PI/3+r()*.3;
-      const right=new V3(Math.cos(a),0,Math.sin(a)).multiplyScalar(W/2);
-      card(near,new V3(0,H/2,0),right,new V3(0,H/2,0),R,tint,new V3(0,-.3,0),.6,0,.07);
+    for(let k=0;k<4;k++){
+      const a=k*2.4+r()*.8,d=k?.35+r()*.35:0,W=.9+r()*.5,h=H*(.75+.5*r());
+      const right=new V3(Math.cos(a*1.7),0,Math.sin(a*1.7)).multiplyScalar(W/2);
+      card(near,new V3(Math.cos(a)*d,h/2-.03,Math.sin(a)*d),right,new V3(0,h/2,0),k%2?UV.grassDense:UV.grass,tint,new V3(Math.cos(a)*d,-4,Math.sin(a)*d),1,0,.07);
     }
     return {near,mid};
   }},
@@ -1098,12 +1165,12 @@ const SPECIES={
 // Billboard quads for the far band. The normal attribute carries the quad's
 // local (x, y) in -1..1 so the shader can shade a camera-facing card as a
 // rounded volume.
-function billboard(box,R){
-  const s=new Shape(0);
+function billboard(box,R,cls=0,col=[1,1,1]){
+  const s=new Shape(cls);
   const w=Math.max(Math.abs(box.min.x),Math.abs(box.max.x),Math.abs(box.min.z),Math.abs(box.max.z));
   const y0=Math.min(0,box.min.y),y1=box.max.y;
   const k=[[-1,0,R.u0,R.vb],[1,0,R.u1,R.vb],[1,1,R.u1,R.vt],[-1,1,R.u0,R.vt]].map(([a,b,u,v])=>
-    s.vert(new V3(a*w,y0+b*(y1-y0),0),new V3(a,b*2-1,0),u,v,[1,1,1],0));
+    s.vert(new V3(a*w,y0+b*(y1-y0),0),new V3(a,b*2-1,0),u,v,col,0));
   s.tri(k[0],k[1],k[2]);s.tri(k[0],k[2],k[3]);
   return s;
 }
@@ -1212,13 +1279,15 @@ export function floraLibrary(){
   library={};
   for(const [name,sp] of Object.entries(SPECIES)){
     library[name]=[];
+    let bush=null;   // one shared card for every variant of a bush: one draw
     for(let v=0;v<sp.variants;v++){
       const {near,mid}=sp.build(random(variantSeed(name,v)),v);
       const box=new T.Box3();
       for(let i=0;i<near.p.length;i+=3)box.expandByPoint(new V3(near.p[i],near.p[i+1],near.p[i+2]));
       fitInside(mid,box);
       dropDegenerate(near);dropDegenerate(mid);
-      const far=sp.imp?billboard(box,UV[sp.imp[v%sp.imp.length]]):null;
+      const far=sp.imp?billboard(box,UV[sp.imp[v%sp.imp.length]])
+        :sp.far?bush??=billboard(box,UV[sp.far],1,[.56,.62,.46]):null;
       library[name].push({near,mid,far,box,cls:sp.cls,
         radius:Math.max(box.max.x,-box.min.x,box.max.z,-box.min.z),height:box.max.y});
     }
@@ -1406,6 +1475,7 @@ function multisampled(renderer){
 }
 export function update(seconds){wind.external=true;wind.time.value=seconds;}
 
+const IS_BARK='bool floraIsBark(vec2 uv){return uv.x>.25&&uv.x<.5&&uv.y>.625&&uv.y<.875;}';
 const FLORA_VERTEX=`
 uniform float floraTime;
 uniform vec4 floraBand[3];
@@ -1413,6 +1483,8 @@ attribute float sway;
 varying float vFade;
 varying float vTree;
 varying float vShrub;
+varying float vCard;
+${IS_BARK}
 `;
 function projectVertex(billboard){
   return `
@@ -1426,6 +1498,7 @@ function projectVertex(billboard){
   #endif
   float floraClass=floor(sway*.5+.001);
   float floraWeight=sway-floraClass*2.;
+  vCard=fract(floraWeight*${CARD_STEPS}.);
   vec4 band=floraClass<.5?floraBand[0]:floraClass<1.5?floraBand[1]:floraBand[2];
   vTree=floraClass<.5?1.:0.;
   vShrub=floraClass>.5&&floraClass<1.5?1.:0.;
@@ -1472,7 +1545,8 @@ const FLORA_FRAGMENT=`
 varying float vFade;
 varying float vTree;
 varying float vShrub;
-bool floraIsBark(vec2 uv){return uv.x>.25&&uv.x<.5&&uv.y>.625&&uv.y<.875;}
+varying float vCard;
+${IS_BARK}
 // The date-palm frond cell (CELLS.frond).
 bool floraIsFrond(vec2 uv){return uv.x<.5&&uv.y>.5&&uv.y<.625;}
 // Interleaved gradient noise: a fallback threshold where there is no
@@ -1493,7 +1567,24 @@ export function floraMaterial(map,band,billboardMode){
     // Multisampled target: fade by coverage. Elsewhere use a fine static
     // threshold so a far band never vanishes outright.
     const msaa=multisampled(renderer);
-    s.vertexShader=FLORA_VERTEX+s.vertexShader.replace('#include <project_vertex>',projectVertex(billboardMode));
+    s.vertexShader=FLORA_VERTEX+s.vertexShader.replace('#include <project_vertex>',projectVertex(billboardMode))
+      // Leaves take no hard shadow from the leaves just in front of them:
+      // the lookup moves toward the sun by about a crown's radius. A shadow
+      // map draws the edge of every card across the next one, which split
+      // crowns into light and dark boards; the bent normals and the painted
+      // depth shade the crown instead. Trees and walls farther up the ray
+      // still shade it.
+      .replace('#include <shadowmap_vertex>',`#include <shadowmap_vertex>
+      #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+      if(!floraIsBark(uv)){
+        float floraClear=vTree>.5?3.2:vShrub>.5?.7:.25;
+        #pragma unroll_loop_start
+        for(int i=0;i<NUM_DIR_LIGHT_SHADOWS;i++){
+          vDirectionalShadowCoord[i].z-=floraClear*length(vec3(directionalShadowMatrix[i][0].z,directionalShadowMatrix[i][1].z,directionalShadowMatrix[i][2].z));
+        }
+        #pragma unroll_loop_end
+      }
+      #endif`);
     // At a multisampled silhouette the pixel centre can be outside the
     // triangle. Extrapolating UVs there picks up neighbouring atlas cells
     // as detached dots around fan palms. Sample inside the covered area.
@@ -1510,11 +1601,23 @@ export function floraMaterial(map,band,billboardMode){
         // buildTexture), so the edge is sharpened to one pixel by its own
         // screen-space gradient and handed to alpha-to-coverage.
         {
-          float a=diffuseColor.a;
+          float a=diffuseColor.a,keep=1.;
+          #ifdef USE_MAP
+          bool floraWood=floraIsBark(vMapUv);
+          // Bands change over leaf by leaf: each card has its own moment in
+          // the fade and wears away from its thin edges inward (the atlas
+          // alpha is graded once a card is small). Lowering the alpha of the
+          // whole crown drew a mesh of dots against the sky. A billboard is
+          // one card, so clusters of its texels take turns instead.
+          if(!floraWood){
+            float turn=${billboardMode?`floraIGN(floor(vMapUv*${(ATLAS/5).toFixed(1)}))`:'vCard'};
+            keep=smoothstep(turn*.7,turn*.7+.3,vFade);
+          }
+          #endif
           // The ramp is about half a pixel and capped, so soft needle
           // tips never become faint see-through haloes (they show the sky);
           // the contour is that of the 0.5 cut, anti-aliased.
-          a=clamp((a-.5)/clamp(fwidth(a)*.4,1e-3,.16)+.5,0.,1.);
+          a=clamp((a-mix(1.1,.5,keep))/clamp(fwidth(a)*.4,1e-3,.16)+.5,0.,1.);
           #ifdef USE_MAP
           {
             // Round 3: a card turned edge-on to the view samples the atlas
@@ -1545,7 +1648,9 @@ export function floraMaterial(map,band,billboardMode){
             }
           }
           #endif
-          a*=vFade;
+          #ifdef USE_MAP
+          if(floraWood)a*=vFade;
+          #endif
           #ifdef ALPHA_TO_COVERAGE
           ${msaa?'':'if(a<floraIGN(gl_FragCoord.xy))discard;a=1.;'}
           #endif
@@ -1563,11 +1668,16 @@ export function floraMaterial(map,band,billboardMode){
           // Faded out once a texel is smaller than a pixel, to avoid sparkle.
           float h=dot(sampledDiffuseColor.rgb,vec3(.3,.59,.11));
           float texel=length(fwidth(vMapUv))*${ATLAS}.;
-          vec2 dh=vec2(dFdx(h),dFdy(h))*2.2*(1.-smoothstep(.6,2.,texel));
+          vec2 dh=vec2(dFdx(h),dFdy(h))*1.1*(1.-smoothstep(.6,2.,texel));
           vec3 p=-vViewPosition,dpx=dFdx(p),dpy=dFdy(p);
           vec3 r1=cross(dpy,normal),r2=cross(normal,dpx);
           float det=dot(dpx,r1);
           vec3 bumped=abs(det)*normal-sign(det)*(dh.x*r1+dh.y*r2);
+          #if NUM_DIR_LIGHTS>0
+          // A leaf card stands for leaves at every angle, so light creeps
+          // round a crown and does not stop where its hull turns away.
+          if(!floraBark)normal=finiteUnit(normal+directionalLights[0].direction*.3);
+          #endif
           if(floraBark)normal=dot(bumped,bumped)>1e-12?finiteUnit(bumped):normal;
         }
         #endif`)
@@ -1588,8 +1698,8 @@ export function floraMaterial(map,band,billboardMode){
           float green=.25+.75*clamp((diffuseColor.g-diffuseColor.b)*6.,0.,1.);
           // Palm fronds are leathery: a third of the glow.
           float floraThin=floraIsFrond(vMapUv)?.35:1.;
-          reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.8,1.,.55)
-            *(back*.24+through*.07)*(.3+.7*outer*outer)*green*floraThin;
+          reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(1.,1.,.55)
+            *(back*.2+through*.05)*(.3+.7*outer*outer)*green*floraThin;
         }
         // No black leaves: the dark side of a crown still sees the sky and
         // light bounced from the ground and the leaves around it.
@@ -1606,7 +1716,7 @@ export function floraMaterial(map,band,billboardMode){
     // One instanced draw per plant model (Tools/batch-groups.js).
     groupedShader(s,renderer);
   };
-  m.customProgramCacheKey=()=>'flora4'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
+  m.customProgramCacheKey=()=>'flora5'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
   return m;
 }
 export function depthMaterial(map){
@@ -1704,6 +1814,41 @@ const KIOSKS=[185,2200,2420,2580,2730];
 // Rows run along the route, so positions travel as differences. 3.1 MB of gzip becomes 1.5 MB.
 const PLAN_STEPS={x:[.005,'delta'],z:[.005,'delta'],y:[.005,'delta'],s:.002,sy:.002,yaw:.0015,lean:.0005,tilt:.0015,tint:.001,r:.005,gn:.001};
 export function floraPlan(course){return packBake('flora-plan',()=>planFlora(course),{float32:true,quantize:PLAN_STEPS});}
+// Rails, fences and walls from the audited street (course-street.js places
+// them): offsets from the centreline, keyed by point index times side.
+function roadsideBarriers(course,site,kinds){
+  const out=new Map(),n=course.points.length;
+  for(const f of course.street??[])for(const it of f.items??[]){
+    if(!kinds.test(it.type)||it.side!=='left'&&it.side!=='right')continue;
+    const sg=it.side==='right'?1:-1,m=it.type==='guard_rail'?-.05:.3;
+    for(let i=Math.max(0,Math.floor(it.s/2)-1);i<=Math.min(n-1,Math.ceil((it.s+(+it.length||0))/2)+1);i++){
+      const k=i*sg;if(!out.has(k))out.set(k,[]);
+      out.get(k).push(Math.max(Math.abs(+it.u||0),site.edge[i]+m));
+    }
+  }
+  return out;
+}
+// Shrubs that other lanes plant (dressing, hills, town, street) are checked
+// against the guard rails here, where all of them pass: one whose crown
+// would grow through a rail is left out.
+let rails=null;
+function clearOfRails(plants){
+  if(!rails)return plants;
+  const {site,points,barriers}=rails;
+  const ok=p=>{
+    const item=floraLibrary()[p.kind]?.[p.v%floraLibrary()[p.kind].length];
+    if(!item||item.cls!==1)return true;
+    const {gap,i}=site.road(p.x,p.z),rad=item.radius*p.s;
+    if(i<0||gap>rad+4||gap<-.6)return true;
+    const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const u=((x,z)=>(-(b[1]-a[1])*x+(b[0]-a[0])*z)/l)(p.x-points[i][0],p.z-points[i][1]);
+    // Plants on a bank or terrace well above the rail do not meet it.
+    if(p.y>points[i][2]+1.1)return true;
+    return !(barriers.get(u<0?-i:i)??[]).some(r=>Math.abs(Math.abs(u)-r)<rad*.92);
+  };
+  const kept=plants.filter(ok);
+  return kept.length===plants.length?plants:kept;
+}
 function planFlora(course){
   const {points,shore}=course;
   const lib=floraLibrary();
@@ -1739,12 +1884,20 @@ function planFlora(course){
     const gully=(E+W+N+S-4*y)/16;
     return {y,code:surface.code,slope,gx,gz,gully};
   }
+  // A shrub keeps its whole crown behind the roadside barriers.
+  const barriers=roadsideBarriers(course,site,/^(guard_rail|fence|wall|median_fence)$/);
+  function fouled(u,i,rad){
+    const sg=u<0?-1:1,d=Math.abs(u);
+    for(const b of barriers.get(i*sg)??[])if(d<b+rad+.15)return true;
+    // Elsewhere course-road.js runs its own rail along the seaward kerb.
+    return sg>0&&d<site.edge[i]+.25+rad;
+  }
   // Every rule a plant must pass. Returns the base height or null.
   function fits(kind,v,x,z,s,opts={}){
     const item=lib[kind][v],rad=item.radius*s,cls=item.cls;
     const {gap,i}=site.road(x,z,true);
     if(i<0||(i>=SKIP[0]&&i<=SKIP[1]))return null;
-    const trunkGap=cls===0?Math.max(2.2,rad*.45):cls===1?Math.max(.9,rad*.8+.3):.5;
+    const trunkGap=cls===0?Math.max(2.2,rad*.45):cls===1?Math.max(.9,rad+.3):opts.mat?rad*.9:.5;
     if(gap<trunkGap)return null;
     const g=ground(x,z);
     if(!g)return null;
@@ -1756,6 +1909,7 @@ function planFlora(course){
     // Waterline on the sea side.
     const {rx,rz}=frame(i),u=(x-points[i][0])*rx+(z-points[i][1])*rz;
     if(u>0&&u+rad*.5>shore[i])return null;
+    if(cls===1&&fouled(u,i,rad))return null;
     const house=site.building(x,z);
     if(house<(cls===0?1.2+rad*.25:cls===1?.35:.2))return null;
     // Kiosks and bus stops sit just off the kerb.
@@ -1767,6 +1921,15 @@ function planFlora(course){
     for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const h=groundAt(x+a*foot,z+b*foot);
       if(h>-1){y=Math.min(y,h);top=Math.max(top,h);}
+    }
+    // A mat lies on the slope: it needs even ground, not level ground.
+    if(opts.mat){
+      const reach=rad*.6;
+      for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const h=groundAt(x+a*reach,z+b*reach);
+        if(Math.abs(h-g.y-(g.gx*a+g.gz*b)*reach)>(cls===2?.12:.38))return null;
+      }
+      return {y:g.y-(cls===2?.02:.08),g,i,gap,u};
     }
     // Skip kerbs, walls and terrace steps.
     if(top-y>(cls===0?.9:cls===1?.45:.25))return null;
@@ -1817,7 +1980,7 @@ function planFlora(course){
     }
     const yaw=opts.yaw??r()*Math.PI*2;
     // Lean downhill or seaward a little.
-    const lean=opts.lean??(item.cls===0&&kind!=='cypress'&&kind!=='fan'?Math.min(.12,ok.g.slope*.15+r()*.05):0);
+    const lean=opts.lean??(opts.mat?Math.atan(Math.hypot(ok.g.gx,ok.g.gz)):item.cls===0&&kind!=='cypress'&&kind!=='fan'?Math.min(.12,ok.g.slope*.15+r()*.05):0);
     const tilt=opts.tilt??Math.atan2(-ok.g.gz,-ok.g.gx);
     // Greener where water gathers, drier and yellower on exposed ground
     // (the hills lane's relief field, Tools/course-relief.js).
@@ -1992,9 +2155,17 @@ function planFlora(course){
       const openSea=u>0&&bs>=STRETCH.openSea[0]&&bs<STRETCH.openSea[1]&&gap<70;
       const scrub=(zn.town?.12*(1-far):(.05+.42*patch+.3*stand+.25*hollow+.4*cover)*(1-.4*far)*(1-.35*ridge)*(1-.7*steep)*(1-.45*edge))*(phry?.72:1);
       const maquis=Math.min(.85,Math.max(.04,.06+.35*stand+.5*smooth(.35,.8,cover)-.2*expo))*(phry?.12:openSea?.5:1);
+      // Low mats close the ground in drifts between the bushes and the rock.
+      const mats=zn.town?0:(.16+.75*patch+.4*cover+.15*hollow)*(1-.55*stand)*(1-.35*ridge)*(1-.6*steep)*(1-.3*edge);
+      for(let j=0;j<2;j++){
+        const h=hash(X*1.7+j*9.3,Z*.6+j*4.1);
+        if(h>mats)continue;
+        const sx=X+(hash(cx-j,cz+3)-.5)*5.5,sz=Z+(hash(cz-j,cx+5)-.5)*5.5;
+        add('thicket',Math.floor(hash(sx,sz)*4),sx,sz,(.75+.55*hash(sz,sx))*(openSea?.85:1),{mat:true});
+      }
       for(let j=0;j<3;j++){
         const h=hash(X+j*13.1,Z-j*7.7);
-        if(h>scrub)continue;
+        if(h>scrub*(1-.45*Math.min(1,mats)))continue;
         const sx=X+(hash(cx+j,cz)-.5)*5.5,sz=Z+(hash(cz,cx+j)-.5)*5.5;
         let kind;
         if(zn.town)kind=h<.05?'oleander':h<.07?'bougainvillea':'lentisk';
@@ -2010,7 +2181,7 @@ function planFlora(course){
           const h=hash(X-j*3.3,Z+j*5.1);
           if(h>grass)continue;
           const gx=X+(hash(cx-j,cz+1)-.5)*6,gz=Z+(hash(cz-j,cx+2)-.5)*6;
-          add('grass',Math.floor(hash(gz,gx)*3),gx,gz,.7+.7*h,{tint:soilTint(gx,gz,.35+.4*h)});
+          add('grass',Math.floor(hash(gz,gx)*3),gx,gz,.7+.7*h,{mat:true,tint:soilTint(gx,gz,.35+.4*h)});
         }
       }
     }
@@ -2050,7 +2221,7 @@ function planFlora(course){
         }
         for(let j=0;j<4;j++){
           const gx=X+(r()-.5)*6,gz=Z+(r()-.5)*6,k=r()*.08;
-          if(r()<.85)add('grass',Math.floor(r()*3),gx,gz,1+.6*r(),{tint:[.76+k,1.1+k,.64+k]});
+          if(r()<.85)add('grass',Math.floor(r()*3),gx,gz,1+.6*r(),{mat:true,tint:[.76+k,1.1+k,.64+k]});
         }
       }
     }
@@ -2519,20 +2690,27 @@ function sharedAssets(){
   const mats={near:floraMaterial(map,BANDS.near,false),mid:floraMaterial(map,BANDS.mid,false),far:floraMaterial(map,BANDS.far,true),
     hinter:floraMaterial(map,BANDS.hinter,true),omid:floraMaterial(map,BANDS.omid,false)};
   const geos={near:new Map(),mid:new Map(),far:new Map()};
-  const list=[];
+  const list=[],built=new Map();
+  const geometry=s=>{if(!built.has(s))built.set(s,s.geometry());return built.get(s);};
   for(const band of ['near','mid','far'])
     for(const [kind,items] of Object.entries(lib))items.forEach((item,v)=>{
       const s=item[band];
-      if(s&&s.triangles)list.push([band,kind+v,s.geometry()]);
+      if(s&&s.triangles)list.push([band,kind+v,geometry(s)]);
     });
   let verts=0,index=0;
   for(const [,,g] of list){verts+=g.attributes.position.count;index+=g.index.count;}
   // All bands in one buffer, so a near plant can cast its shadow with its
   // middle-band geometry under the same instance matrix.
   const template=new T.BatchedMesh(1,verts,index,mats.near);
-  for(const [band,id,g] of list)geos[band].set(id,template.addGeometry(g));
+  const placed=new Map();
+  for(const [band,id,g] of list){
+    if(!placed.has(g))placed.set(g,template.addGeometry(g));
+    geos[band].set(id,placed.get(g));
+  }
   const shadowProxy=new Int32Array(template._geometryCount).fill(-1);
-  for(const [id,g] of geos.near)if(geos.mid.has(id))shadowProxy[g]=geos.mid.get(id);
+  // Low mats and cushions cast none: the ground beside them is as dark as
+  // their shadow, and they would double the triangles of the near cascade.
+  for(const [id,g] of geos.near)if(geos.mid.has(id)&&!/^(thicket|cushion)/.test(id))shadowProxy[g]=geos.mid.get(id);
   // Near geometries big enough to cast into the far cascade.
   const shadowBig=new Uint8Array(template._geometryCount);
   for(const [kind,items] of Object.entries(lib))items.forEach((item,v)=>{
@@ -2572,6 +2750,7 @@ export function floraKinds(){
 // Plants without i are grouped on a 300 m world grid. Placement clearance
 // is the caller's job; floraSite(course) gives road and building distances.
 export function plantFlora(group,plants,name='Flora'){
+  plants=clearOfRails(plants);
   const lod=new FloraLOD([]);
   lod.name=name;
   lod.plants=plants;
@@ -2868,6 +3047,8 @@ export function* settleFloraSteps(road){
 }
 
 export function courseFlora(road,course){
+  const site=floraSite(course);
+  rails={site,points:course.points,barriers:roadsideBarriers(course,site,/^guard_rail$/)};
   const lod=plantFlora(road,floraPlan(course));
   if(typeof window!=='undefined')window.__flora=lod;
   return lod;

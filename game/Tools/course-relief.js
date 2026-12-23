@@ -534,7 +534,7 @@ export function limestoneMaterial(){
       #endif`);
     s.fragmentShader=LIMESTONE+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec3 rP=vRelP,rN=finiteUnit(vNormalW);
-      vec2 rockHt=vec2(0.);
+      vec2 rockHt=vec2(0.);vec3 rockLean=vec3(0.);
       {
         vec3 bw=pow(abs(rN),vec3(4.));bw/=bw.x+bw.y+bw.z+1e-5;
         vec4 big=texture2D(surfaceDetail,rP.zy*.07+vec2(.13,.71))*bw.x+texture2D(surfaceDetail,rP.xz*.07+vec2(.41,.29))*bw.y+texture2D(surfaceDetail,rP.xy*.07+vec2(.77,.05))*bw.z;
@@ -580,17 +580,20 @@ export function limestoneMaterial(){
         // scrub cushions on the face's shelves and in its cracks
         float shelf=smoothstep(.55,.85,up)*smoothstep(.55,.72,mid.g+.35*(big.g-.5)+.2*(mac.a-.5))*vFace;
         c=mix(c,vec3(.15,.16,.11)*(.8+.4*fin.a),shelf*.85);
+        rockLean=(fract(big.b*vec3(17.3,31.7,53.1))-.5)*(.8*f0)+(fract(fin.b*vec3(23.1,41.9,13.7))-.5)*(.3*f1);
         rockHt+=.04*rGrad(shelf*big.g);
         rockHt+=(.07*rGrad(big.g*mix(1.,.35,vFace))-.05*rGrad(crack)*f0)*f0;
         rockHt+=(.016*rGrad(fin.g)-.02*rGrad(pit)*f1)*f1;
         diffuseColor.rgb=c;
       }`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      normal=rBump(normal,rockHt,-vViewPosition);`)
+      normal=rBump(normal,rockHt,-vViewPosition);
+      // Each joint block leans its own way: planes, not folds.
+      normal=finiteUnit(normal+(viewMatrix*vec4(rockLean,0.)).xyz);`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=.92;')
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
         material.specularColor=vec3(.03);material.specularF90=.25;`);
   };
-  m.customProgramCacheKey=()=>'relief-limestone';
+  m.customProgramCacheKey=()=>'relief-limestone2';
   limestone=m;
   return m;
 }
@@ -1013,7 +1016,7 @@ function* farCoverJob(course,f,blocked,gap,lib,farRocks,first){
     if(i<2||k<2||i>NX-3||k>NZ-3||!f.land[n-2]||!f.land[n+2]||!f.land[n-2*NX]||!f.land[n+2*NX])continue;
     const dist=f.D[n],j=f.J[n];
     if(dist<RELIEF.scrubFrom-20||dist>1700||j<0)continue;
-    if(j>=SLICE[0]-20&&j<=SLICE[1]+20&&dist<300)continue;
+    if(j>=SLICE[0]-20&&j<=SLICE[1]+20&&dist<RELIEF.scrubFrom)continue;
     const step=dist<700?2:3;
     if(i%step||k%step)continue;
     {
@@ -1022,14 +1025,16 @@ function* farCoverJob(course,f,blocked,gap,lib,farRocks,first){
       const cov=sample(f.cover,x,z),roll=r(),sz=r(),hue=r();
       // ramp in over the vegetation lane's thinning edge
       const ramp=smooth(RELIEF.scrubFrom-20,RELIEF.scrubFrom+30,dist);
-      if(roll>Math.min(1,cov*1.2)*ramp)continue;
+      if(roll>Math.min(1,.06+cov*1.5)*ramp)continue;
       if(sample(f.slope,x,z)>1.1)continue;
       if(blocked(x,z))continue;
       const o={code:-1};const y=groundAt(x,z,o);
       if(y<2||o.code===2||o.code===3||o.code===1||o.code===10||o.code===4||o.code===5)continue;
       if(dist<70&&gap(x,z)[0]<40)continue;
-      const scale=step===3?1.6:dist>400?1.25:1;
-      const rad=(1.4+2.2*sz)*scale,h=rad*(.55+.25*hue);
+      // From afar the maquis reads as dark drifts, not single dots: the more
+      // cover, the wider each clump, at a bush's height.
+      const scale=(step===3?1.6:dist>400?1.25:1)*(1+.9*cov);
+      const rad=(1.4+2.2*sz)*scale,h=Math.min(rad*(.55+.25*hue),1.7+1.6*hue);
       const col=greens[Math.floor(hue*greens.length)];
       const T0=tile(x,z);
       if(!T0.clump(x,z,rad,h,col,r,y,gridGrad(f,x,z),f))continue;
@@ -1338,6 +1343,17 @@ function tinAt(x,z,out){
 // weight, at station metres s, offset u (metres right of the centreline),
 // world x, z; `align` is how squarely the slope faces the road (gullies run
 // across the stations only there), `crest` the convexity.
+// Jointed limestone comes away in blocks: each about 3 m long and 1.5 m
+// across the slope, standing out by its own amount with a plane face.
+function jointBlock(s,u){
+  const a=s/3.1,b=u/1.5,ia=Math.floor(a),ib=Math.floor(b);
+  let best=9,h=0,da=0,db=0;
+  for(let i=ia-1;i<=ia+1;i++)for(let k=ib-1;k<=ib+1;k++){
+    const x=a-i-.5-.7*(hash2(i+11,k-7)-.5),z=b-k-.5-.7*(hash2(i-31,k+17)-.5),d=x*x+z*z;
+    if(d<best){best=d;h=hash2(i+57,k+3);da=x*(hash2(i+5,k+71)-.5);db=z*(hash2(i-13,k-41)-.5);}
+  }
+  return .8*(h-.5)+.6*da+.6*db;
+}
 function skinRelief(s,u,x,z,align,crest){
   const warp=4.5*(vnoise(s/23+5.3,u/17+1.1)-.5)+1.5*(vnoise(s/6.1-2,u/9+4)-.5);
   const g=vnoise((s+warp)/7+.37*u/55,u/48+3.7);
@@ -1346,7 +1362,8 @@ function skinRelief(s,u,x,z,align,crest){
   const sq=smooth(.25,.6,align);
   const depth=.15+(.45+.55*vnoise(s/37+9,u/29-2))*sq;
   const rib=.22*smooth(.14,.4,dg)*sq;
-  const lumps=.75*(vnoise(x/3.4,z/3.4)*.6+vnoise(x/7.9+3,z/7.9-1)*.4-.5)+.24*(vnoise(x/1.4+3,z/1.4-7)-.5);
+  const rock=smooth(.45,.8,align);
+  const lumps=.75*(1-.7*rock)*(vnoise(x/3.4,z/3.4)*.6+vnoise(x/7.9+3,z/7.9-1)*.4-.5)+.24*(vnoise(x/1.4+3,z/1.4-7)-.5)+.75*rock*jointBlock(s,u);
   const knobs=crest*1.4*Math.max(0,vnoise(x/2.6+11,z/2.6-5)-.38);
   // a gully floor stays above the ground (its colour comes from the skin)
   return {d:clamp(.62+rib+lumps+knobs-depth*groove,.1,1.3),groove};
@@ -1675,6 +1692,60 @@ function scatterMesh(skin,tally){
   return mesh;
 }
 // The ground material reads the skin attribute (zero on the Mainland).
+// The last word on open hillside, run at the end of the ground shader
+// (Tools/course-surface.js, whose variables it reads). Attica's coast hills
+// are pale grey limestone soil under knee-high phrygana, with straw between
+// the bushes; the ground shader's own tones lean to beach sand. Beaches,
+// paving, the kerb's gravel and the meadow keep theirs. Two fetches: the
+// relief map again, at coordinates already in cache, and one 3 m cell tile
+// that keeps the scrub mottled out to the skyline.
+const HILLSIDE=`
+  // Grain for rock seen from the side: the planar grain smears down it.
+  vec4 rockGrain=texture2D(surfaceDetail,(bw.x>bw.z?P.zy:P.xy)*vec2(.43,.55)+vec2(.29,.83));
+  {
+    float grain=mix(fine.a,rockGrain.a,steep);
+    vec4 hr=texture2D(reliefMap,(q-reliefBox.xy)*reliefBox.zw);
+    vec4 far3=texture2D(surfaceDetail,mat2(.8,.6,-.6,.8)*q*.024+vec2(.17,.53));
+    float open=step(1e-9,reliefBox.z)*(1.-paved)*(1.-clamp(sandW,0.,1.))*(1.-clamp(shingle,0.,1.))*(1.-shoulder)*(1.-weed)*(1.-meadow);
+    float wild=open*smoothstep(1.5,7.,gap+3.*(mid.g-.5));
+    vec3 g=diffuseColor.rgb;
+    // Mostly its own tone: the cell cracks painted below this drew polygons
+    // on bare soil.
+    float lum=mix(min(dot(g,vec3(.3,.59,.11)),.34),.215*(.75+.5*fine.a),.75);
+    groundH*=1.-.6*open*(1.-rockW);
+    // Soil: grey to buff, never orange; half as much on the dusty verge.
+    vec3 stony=lum*mix(vec3(1.13,1.,.78),vec3(1.04,1.,.90),smoothstep(.35,.65,mid.a+.2*(mac.b-.5)));
+    g=mix(g,stony*mix(1.,.86,wild),open*mix(.55,.85,wild)*(1.-rockW));
+    // Straw in the gaps.
+    float straw=smoothstep(.44,.62,mid.b+.4*(fine.a-.5)+.2*(big.r-.5));
+    g=mix(g,vec3(.30,.25,.145)*(.75+.5*fine.a),.45*straw*wild*(1.-rockW));
+    // Limestone in joint blocks, each its own tone, with dark open joints,
+    // black weathering runs and a little rust. Same cells as the bump.
+    float lichen=smoothstep(.56,.8,mix(mid.a,.35*mid.a+.65*tri.a,steep)+.35*(rockGrain.a-.5));
+    vec3 lime=mix(vec3(.47,.435,.37),vec3(.33,.315,.28),clamp(.55*bedTone*steep+.5*mix(mid.g,tri.g,.6*steep),0.,1.));
+    lime*=.80+.36*mix(.5,fract(tri.b*5.7),jointFade);
+    lime=mix(lime,vec3(.19,.185,.17),lichen*.5);
+    lime=mix(lime,vec3(.40,.27,.16),smoothstep(.66,.82,mix(mid.b,tri.a,.5*steep)+.3*(rockGrain.a-.5))*.4);
+    lime*=(1.-.5*sLine(tri.r,.055)*jointFade)*(1.-.4*seam)*(.8+.4*grain)*(1.-.35*sLine(rockGrain.r,.05)*sFade(pix,.35));
+    g=mix(g,lime,.95*rockW*open);
+    // Phrygana: a cushion in most 70 cm cells near the camera, 3 m clumps
+    // beyond, thicker in hollows, thin on ribs, rooted in the ledges too.
+    float hug=clamp(.56+.9*(mid.a-.5)+.5*(mac.g-.5)+.4*hr.a+.25*hr.r-.3*max(0.,hr.g*2.-1.)+.2*maquis,.15,.92)*(1.-.75*rockW)*(1.-.6*steep);
+    float inCell=(1.-smoothstep(.5,.8,top.g+.3*(fine.a-.5)))*smoothstep(-.06,.06,hug-top.b);
+    float clumpF=sFade(pix,3.);
+    float clumps=smoothstep(.62-.5*hug-.05,.62-.5*hug+.17,.62*(1.-far3.g)+.38*far3.a);
+    float cover=mix(mix(hug*.85,clumps*.95,clumpF),max(inCell,.55*clumps),1.-farT);
+    vec3 bushC=mix(vec3(.105,.115,.062),vec3(.175,.155,.095),fract(mix(far3.b,top.b,1.-farT)*7.3));
+    bushC=mix(bushC,vec3(.21,.20,.135),smoothstep(.5,.75,mid.r)*.45)*(.72+.5*fine.a);
+    g=mix(g,bushC,cover*wild*.9);
+    groundH=mix(groundH,.12*sGrad(1.-top.g*top.g)*sFade(pix,.7),inCell*wild*(1.-farT)*.7);
+    // The mapped promenade paths behind the sea fence at 240 to 560 m are
+    // concrete walks, not asphalt: as tarmac they read as holes in the sand.
+    float walkway=street*step(0.,vTrack.y)*step(236.,vTrack.x)*step(vTrack.x,560.);
+    g=mix(g,vec3(.42,.385,.32)*(.86+.28*fine.a)*(.9+.2*mid.g),walkway*.95);
+    diffuseColor.rgb=g;
+  }
+`;
 function skinShader(m){
   if(m.userData.reliefSkin)return;
   m.userData.reliefSkin=true;
@@ -1684,8 +1755,24 @@ function skinShader(m){
     if(this.defines?.NO_RELIEF_SKIN)return;
     s.vertexShader='attribute vec2 reliefSkin;varying vec2 vSkin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSkin=reliefSkin;');
     s.fragmentShader='#define RELIEF_SKIN\nvarying vec2 vSkin;\n'+s.fragmentShader;
+    // Rock breaks along planes: let the facets of the mesh show on it.
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+      {
+        // Rock breaks along planes. Mix in the facets of the mesh, lean
+        // each joint block its own way (its cell's random value, so the
+        // tilt averages out with the mips) and step the beds.
+        float breaks=rockW*(1.-paved);
+        vec3 facet=cross(dFdx(vViewPosition),dFdy(vViewPosition));
+        float n2=dot(facet,facet);
+        vec3 lean=(fract(tri.b*vec3(17.3,31.7,53.1))-.5)*(.9*jointFade)+(fract(rockGrain.b*vec3(23.1,41.9,13.7))-.5)*(.4*sFade(pix,.4));
+        lean.y+=(bf-.42)*.8*steep*bedFade;
+        normal=finiteUnit(normal+breaks*(.45*(n2>1e-20?facet*inversesqrt(n2)*(gl_FrontFacing?1.:-1.):normal)+(viewMatrix*vec4(lean,0.)).xyz));
+      }
+      #include <normal_fragment_maps>`);
+    const last='groundH*=1.-paved;',at=s.fragmentShader.lastIndexOf(last);
+    if(at>0)s.fragmentShader=s.fragmentShader.slice(0,at)+HILLSIDE+s.fragmentShader.slice(at);
   };
-  m.customProgramCacheKey=()=>key+'|relief-skin';
+  m.customProgramCacheKey=()=>key+'|relief-skin2';
 }
 // Plants and rocks on the skin stand on it: lift each by the skin's height
 // above the ground at its foot (the lowest of five points).

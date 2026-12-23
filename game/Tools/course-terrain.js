@@ -107,6 +107,76 @@ export function liftCliff({points}){
     const y=v[j+1]*.01,lift=y+(Math.max(y,top)-y)*k*k*(3-2*k);
     v[j+1]=Math.round(lift*100);
   }
+  trimWallFoot(points);
+}
+
+// Where the road is cut into the hill a retaining wall stands 2.3 m behind
+// the inland kerb (retaining() in Tools/course-dressing.js, the same rule for
+// where). The bake has no edge there: its triangles climb straight from the
+// kerb to the bank behind the wall and stood out in front of it as cones of
+// sand, up to 1.5 m high at 6780. Cut every triangle along the back of the
+// wall's face and lay the part in front of it down to the kerb's level.
+const WALL_AT=2.38;
+function trimWallFoot(points){
+  const n=points.length,edge=points.map(p=>Math.max(3.5,p[3]*3.25+p[4]));
+  const bare=[[0,1208],[2750,5545],[8250,9080],[590,1480]];
+  const tall=points.map((p,i)=>!(i&1)&&i>2&&i<n-3&&!bare.some(([a,b])=>2*i>=a&&2*i<b)
+    &&terrainHeight({points},i,-(edge[i]+WALL_AT+5))-p[2]>=2.1);
+  // The wall bridges single low samples; so does the cut.
+  const near=points.map((_,i)=>{let a=false,b=false;for(let k=0;k<=4;k++){a||=tall[i-k]??false;b||=tall[i+k]??false;}return a&&b;});
+  const cells=new Map(),cell=(x,z)=>Math.floor(x/16)*65536+Math.floor(z/16);
+  points.forEach((p,i)=>{if(!near[i])return;const k=cell(p[0],p[1]);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i);});
+  // Metres beyond the inland kerb, and the road's height there.
+  const memo=new Map();
+  function site(id){
+    if(memo.has(id))return memo.get(id);
+    const x=v[id*5]*.01,z=v[id*5+2]*.01;let best=-1,bd=400;
+    for(let a=-16;a<=16;a+=16)for(let b=-16;b<=16;b+=16)for(const i of cells.get(cell(x+a,z+b))??[]){
+      const d=(x-points[i][0])**2+(z-points[i][1])**2;if(d<bd){bd=d;best=i;}
+    }
+    let out=null;
+    if(best>0&&best<n-1){
+      const p=points[best],a=points[best-1],b=points[best+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const u=(-(b[1]-a[1])*(x-p[0])+(b[0]-a[0])*(z-p[1]))/l;
+      if(u<-2)out={gap:-u-edge[best],y:p[2]};
+    }
+    memo.set(id,out);return out;
+  }
+  const made=new Map();
+  const add=(x,y,z,code)=>{v.push(x,y,z,code,0);return v.length/5-1;};
+  // The two copies of the point where an edge crosses the wall line.
+  function crossing(a,b){
+    const k=a<b?a*1e6+b:b*1e6+a;
+    if(!made.has(k)){
+      const A=site(a),B=site(b),t=(WALL_AT-A.gap)/(B.gap-A.gap),m=o=>v[a*5+o]+(v[b*5+o]-v[a*5+o])*t;
+      const high=m(1),low=Math.min(high,(A.y+(B.y-A.y)*t)*100);
+      const x=Math.round(m(0)),z=Math.round(m(2));
+      made.set(k,[add(x,Math.round(low),z,v[(A.gap<B.gap?a:b)*5+3]),add(x,Math.round(high),z,v[(A.gap<B.gap?b:a)*5+3])]);
+    }
+    return made.get(k);
+  }
+  const drop=new Set();
+  for(const [q,f] of batches.entries()){
+    const buried=new Set(terrain.buried?.[q]??[]);
+    for(let t=0,end=f.length;t<end;t+=3){
+      const ids=[f[t],f[t+1],f[t+2]],at=ids.map(site);
+      if(at.some(a=>!a||a.gap<-.4)||buried.has(t))continue;
+      const inside=at.map(a=>a.gap<WALL_AT),count=inside.filter(Boolean).length;
+      if(count===0)continue;
+      ids.forEach((id,k)=>{if(inside[k])drop.add(id);});
+      if(count===3)continue;
+      // Turn the lone corner to the front, keeping the winding.
+      const lone=inside.indexOf(count===1),[a,b,c]=[0,1,2].map(k=>ids[(lone+k)%3]);
+      const [pl,ph]=crossing(a,b),[ql,qh]=crossing(a,c),front=count===1;
+      const [p1,q1,p2,q2]=front?[pl,ql,ph,qh]:[ph,qh,pl,ql];
+      f[t]=a;f[t+1]=p1;f[t+2]=q1;
+      f.push(p2,b,c,p2,c,q2);
+      // The riser, inside the wall.
+      if(front)f.push(q1,p1,p2,q1,p2,q2);else f.push(q2,p2,p1,q2,p1,q1);
+    }
+  }
+  for(const id of drop){const a=site(id);v[id*5+1]=Math.min(v[id*5+1],Math.round(a.y*100));}
+  grid.clear();
 }
 
 export function courseTerrain(road,course){
