@@ -1,7 +1,8 @@
-// A driver in the car: two arms and hands that hold, turn and let go of the
-// wheel, reach for the car's switches, and a simple seated figure for the
-// outside views. Everything is built here from code at load; nothing is
-// downloaded and nothing is allocated per frame.
+// A driver in the car: real hands and forearms that hold, turn and let go of
+// the wheel and reach for the car's switches, and the person they belong to:
+// the body is drawn by Tools/driver-figure.js, and moves here with the car
+// (leaning in bends and under braking, looking into corners and at the
+// mirrors, breathing). Nothing is allocated per frame.
 //
 //   const person=createDriver(car,{mirrors});          // after the shell is built (Tools/play.js)
 //   person.update(pose,dt,{view,steer,mode,events});    // every frame, after the Steering rotation is set
@@ -9,12 +10,10 @@
 // Axes are the car shell's (GLB): +X forward, +Y up, +Z to the passenger's
 // side. The driver sits on the left at z = -.362 (the wheel and eye line).
 //
-// Two skinned meshes share one skeleton: `arms` (upper arms, sleeves, wrists,
-// hands, lap and knees: always drawn) and `figure` (torso, neck, head, hair,
-// sunglasses: drawn outside, hidden in the cockpit).
 import * as T from 'three';
 import {rimAngle} from './gamepad.js';
-import {skinMaterial,NCAP} from './driver-skin.js';
+import {skinMaterial} from './driver-skin.js';
+import {driverFigure} from './driver-figure.js';
 
 const V=T.Vector3,Q=T.Quaternion,M=T.Matrix4;
 const TAU=Math.PI*2,DEG=Math.PI/180;
@@ -140,155 +139,6 @@ function wrapChain(path,start,lens,angles,joints){
   px=qx;pz=qz;
  }
 }
-
-// --- Geometry builder ---------------------------------------------------------
-class Builder{
- constructor(){this.p=[];this.c=[];this.f=[];this.si=[];this.sw=[];this.i=[];this.n=0;}
- vert(p,col,fin,b0,w0,b1=0,w1=0){
-  this.p.push(p.x,p.y,p.z);this.c.push(col[0],col[1],col[2]);this.f.push(fin[0],fin[1],fin[2]);
-  this.si.push(b0,b1,0,0);this.sw.push(w0,w1,0,0);return this.n++;
- }
- tri(a,b,c){this.i.push(a,b,c);}
- geometry(){
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
-  g.setAttribute('finish',new T.Float32BufferAttribute(this.f,3));
-  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(this.si,4));
-  g.setAttribute('skinWeight',new T.Float32BufferAttribute(this.sw,4));
-  g.setIndex(this.i);
-  g.computeVertexNormals();
-  return g;
- }
-}
-// A closed loft: rings of superellipse sections along a spine, with poles at
-// both ends. Each ring: {o:V (rig space, bind pose), u:V, v:V (unit section
-// axes), a, b (half sizes), e (exponent), col, fin, bones:[b0,w0,b1,w1]}.
-function loft(B,rings,seg){
- const first=B.n;
- const p=new V();
- const pole=(r,dir)=>{
-  const q=r.pole??r.o;
-  return B.vert(q,r.col,r.fin,...r.bones);
- };
- const start=pole(rings[0]);
- const base=B.n;
- for(const r of rings){
-  for(let j=0;j<seg;j++){
-   const t=j/seg*TAU,c=Math.cos(t),s=Math.sin(t);
-   const e=2/(r.e||2);
-   const cu=Math.sign(c)*Math.abs(c)**e,su=Math.sign(s)*Math.abs(s)**e;
-   p.copy(r.o).addScaledVector(r.u,r.a*cu).addScaledVector(r.v,r.b*su);
-   if(r.shape)r.shape(p,t,r);
-   B.vert(p,r.col,r.fin,...r.bones);
-  }
- }
- const end=pole(rings[rings.length-1]);
- for(let j=0;j<seg;j++){const k=(j+1)%seg;B.tri(start,base+k,base+j);}
- for(let i=0;i<rings.length-1;i++)for(let j=0;j<seg;j++){
-  const k=(j+1)%seg,a=base+i*seg+j,b=base+i*seg+k,c=base+(i+1)*seg+j,d=base+(i+1)*seg+k;
-  B.tri(a,b,d);B.tri(a,d,c);
- }
- const last=base+(rings.length-1)*seg;
- for(let j=0;j<seg;j++){const k=(j+1)%seg;B.tri(end,last+j,last+k);}
- return first;
-}
-// Capsule-like segment between two points in a bone's frame (given in rig
-// space at bind), with a radius profile and rounded ends.
-function limb(B,{from,to,ref,profile,seg=10,caps=3,steps=3,col,fin,bones,flat=1,e=2,colAt,bonesAt}){
- const axis=new V().subVectors(to,from),L=axis.length();axis.normalize();
- const u=new V().copy(ref).addScaledVector(axis,-ref.dot(axis)).normalize();
- const v=new V().crossVectors(axis,u);
- const rAt=t=>{ // profile: [[t,ra,rb],...]
-  for(let i=1;i<profile.length;i++)if(t<=profile[i][0]){const a=profile[i-1],b=profile[i],k=(t-a[0])/(b[0]-a[0]);return [lerp(a[1],b[1],k),lerp(a[2],b[2],k)];}
-  const z=profile[profile.length-1];return [z[1],z[2]];
- };
- const rings=[];
- const [a0,b0]=rAt(0),[a1,b1]=rAt(1);
- const cap0=Math.min(a0,b0),cap1=Math.min(a1,b1);
- const add=(t,along,scale)=>{
-  const [a,b]=rAt(clamp(t,0,1));
-  rings.push({o:new V().copy(from).addScaledVector(axis,along),u,v,a:a*scale,b:b*scale*flat,e,
-   col:colAt?colAt(t):col,fin,bones:bonesAt?bonesAt(t):bones});
- };
- for(let k=caps;k>=1;k--){const ang=k/(caps+1)*Math.PI/2;add(0,-cap0*Math.sin(ang),Math.cos(ang));}
- const ts=[...new Set([...profile.map(p=>p[0]),...Array.from({length:steps+1},(_,i)=>i/steps)])].sort((a,b)=>a-b);
- for(const t of ts)add(t,t*L,1);
- for(let k=1;k<=caps;k++){const ang=k/(caps+1)*Math.PI/2;add(1,L+cap1*Math.sin(ang),Math.cos(ang));}
- rings[0].pole=new V().copy(from).addScaledVector(axis,-cap0);
- rings[rings.length-1].pole=new V().copy(to).addScaledVector(axis,cap1);
- loft(B,rings,seg);
-}
-
-// --- Materials ----------------------------------------------------------------
-// Linen for the shirt (finish z = -1): slubbed threads in a plain weave
-// about 0.8 mm apart, faded out once a thread is smaller than a pixel, and
-// soft creases a few centimetres long; normals from the height's screen
-// derivatives (bind-space position, so the cloth does not swim).
-const CLOTH_GLSL=`
-float clothHash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
-float clothNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(mix(clothHash(i),clothHash(i+vec3(1,0,0)),f.x),mix(clothHash(i+vec3(0,1,0)),clothHash(i+vec3(1,1,0)),f.x),f.y),
-  mix(mix(clothHash(i+vec3(0,0,1)),clothHash(i+vec3(1,0,1)),f.x),mix(clothHash(i+vec3(0,1,1)),clothHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float clothHeight(vec3 p){
- vec3 q=p*1000.;                                   // millimetres
- float px=length(fwidth(q));
- float fade=1.-smoothstep(.35,.8,px);
- float slub=clothNoise(q*vec3(.35,.05,.05))*.6+clothNoise(q*vec3(.05,.35,.05))*.4;
- float weave=(sin(q.x*7.9+q.z*2.1)*sin(q.y*7.9-q.z*1.7))*(.6+.8*slub);
- float crease=clothNoise(q*.06)*.7+clothNoise(q*.13+3.1)*.3;
- return .00005*weave*fade+.0011*crease;
-}
-vec3 clothShade(vec3 p){vec3 q=p*1000.;float n=clothNoise(q*vec3(.4,.06,.06))*.5+clothNoise(q*vec3(.06,.4,.06))*.5;return vec3(.86+.28*n);}
-vec3 clothNormal(vec3 N,vec3 pos,vec3 p){
- float h=clothHeight(p);
- vec3 dpx=dFdx(pos),dpy=dFdy(pos);float dhx=dFdx(h),dhy=dFdy(h);
- vec3 r1=cross(dpy,N),r2=cross(N,dpx);float det=dot(dpx,r1);
- vec3 grad=sign(det)*(dhx*r1+dhy*r2);
- return normalize(abs(det)*N-grad);
-}
-`;
-// Vertex colour plus per-vertex roughness, metalness and a subsurface
-// warmth that wraps the sun's light round the terminator (skin only).
-function personMaterial(){
- const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0});
- m.name='Driver';
- m.onBeforeCompile=s=>{
-  s.vertexShader='attribute vec3 finish;\nvarying vec3 vFinish;varying vec3 vClothP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinish=finish;vClothP=position;');
-  s.fragmentShader='varying vec3 vFinish;varying vec3 vClothP;\n'+CLOTH_GLSL+s.fragmentShader
-   .replace('#include <color_fragment>','#include <color_fragment>\n if(vFinish.z<-.5)diffuseColor.rgb*=clothShade(vClothP);')
-   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(vFinish.z<-.5)normal=clothNormal(normal,-vViewPosition,vClothP);')
-   .replace('#include <roughnessmap_fragment>','float roughnessFactor=vFinish.x;')
-   .replace('#include <metalnessmap_fragment>','float metalnessFactor=vFinish.y;')
-   .replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
-void RE_Direct_Person(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in PhysicalMaterial material,inout ReflectedLight reflectedLight){
- RE_Direct_Physical(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
- float nl=dot(geometryNormal,directLight.direction);
- float wrap=clamp((nl+.55)/1.55,0.,1.)-clamp(nl,0.,1.);
- reflectedLight.directDiffuse+=max(vFinish.z,0.)*wrap*directLight.color*material.diffuseColor*vec3(.95,.34,.22);
-}
-#undef RE_Direct
-#define RE_Direct RE_Direct_Person`)
-   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
- reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.12,.96,.9),max(vFinish.z,0.));`);
- };
- m.customProgramCacheKey=()=>'driver-person-2';
- return m;
-}
-// Linear colours.
-const PALETTE={
- glove:[.012,.011,.011],gloveSeam:[.03,.028,.027],
- skin:[.30,.165,.112],skinDark:[.23,.12,.08],nail:[.42,.27,.22],
- sleeve:[.37,.43,.47],cuff:[.42,.48,.52],
- top:[.37,.43,.47],trousers:[.03,.035,.05],
- hair:[.045,.028,.017],glasses:[.006,.006,.007],lens:[.01,.012,.014],
- // The figure's face and neck, matched to the textured hands (light olive).
- face:[.33,.225,.165],collar:[.42,.48,.52],lips:[.24,.12,.1],
-};
-const FIN={
- glove:[.46,0,0],skin:[.52,0,1],nail:[.32,0,.4],sleeve:[.86,0,-1],cloth:[.86,0,-1],
- hair:[.62,0,0],glasses:[.18,.4,0],lens:[.05,0,0],trousers:[.85,0,-1],
-};
 
 // --- The driver -----------------------------------------------------------------
 // Rest-space relief follows the grip through skinning. Coordinates in mm,
@@ -458,7 +308,7 @@ function fairGrip(geo){
  }
 }
 
-export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=null,sleeve='rolled',debugColors=false}={}){
+export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
 
  const steering=car.getObjectByName('Steering');
  const shell=steering?.parent??car;
@@ -471,8 +321,6 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
  const C=new V().fromArray(CABIN.column).normalize(),N=C.clone().negate();
  const R0=new V(0,0,1),U0=new V().crossVectors(N,R0).normalize(); // (.2,1,0): up in the wheel plane
  const centre=H.clone().addScaledVector(N,CABIN.rimDepth);
- const gloved=hands!=='skin';
- const skin=gloved?PALETTE.glove:PALETTE.skin, skinFin=gloved?FIN.glove:FIN.skin;
 
  // Bones: flat children of the rig, posed directly in shell space.
  const bones=[];
@@ -483,8 +331,8 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    fingers:FINGERS.map((f,i)=>[0,1,2].map(j=>bone('f'+i+j+k))),thumb:[0,1,2].map(j=>bone('t'+j+k))};
  };
  const arms=[ARM(-1),ARM(1)];
- const pelvis=bone('pelvis'),chest=bone('chest'),head=bone('head'),shades=bone('shades');
- const legs=[-1,1].map(s=>({side:s,thigh:bone('thigh'+s),shin:bone('shin'+s)}));
+ const pelvis=bone('pelvis'),chest=bone('chest'),neck=bone('neck'),head=bone('head'),shades=bone('shades');
+ for(const s of [-1,1]){bone('thigh'+s);bone('shin'+s);}
  const B_=i=>bones[i];
 
  // ---- Per-hand state ----
@@ -1160,40 +1008,51 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
  }
 
  // ---- Figure ----
- const SEAT={pelvis:new V(-.70,.555,-.362),chest:new V(-.665,.82,-.362),neck:new V(-.672,1.0,-.362),
-  head:new V(-.66,1.15,-.362),hip:.092,knee:new V(-.335,.605,0),foot:new V(.02,.45,0),kneeOut:.125};
-
- const headYaw={v:0},headPitch={v:0},lean={v:0};
- function poseFigure(t,breath){
-  const pz=SEAT.pelvis;
-  Y_.set(0,1,0);X_.set(1,0,0);Z_.set(0,0,1);
-  setBone(pelvis,pz,X_,Y_,Z_);
-  // Chest leans with the reach and breathes.
-  P_.copy(SEAT.chest);P_.x+=lean.v*.8;P_.y+=breath*.6;
-  Y_.subVectors(P_,pz).normalize();X_.set(1,0,0).addScaledVector(Y_,-Y_.x).normalize();Z_.crossVectors(X_,Y_);
-  setBone(chest,P_,X_,Y_,Z_);
-  // Head: yaw into corners and back when reversing; pitch a touch.
-  P_.copy(SEAT.head);P_.x+=lean.v;P_.y+=breath*.7;
-  local.setFromEuler(eul.set(0,headYaw.v,headPitch.v,'YXZ'));
-  bones[head].position.copy(P_);bones[head].quaternion.copy(local);
-  bones[shades].position.copy(P_);bones[shades].quaternion.copy(local);
-  // Legs: hip → knee → ankle, static.
-  for(const l of legs){
-   jointA.set(SEAT.pelvis.x+.02,SEAT.pelvis.y,SEAT.pelvis.z+l.side*SEAT.hip);
-   jointB.set(SEAT.knee.x,SEAT.knee.y,SEAT.pelvis.z+l.side*SEAT.kneeOut);
-   limbBone(l.thigh,jointA,jointB,up);
-   P_.set(SEAT.foot.x,SEAT.foot.y,SEAT.pelvis.z+l.side*.13);
-   limbBone(l.shin,jointB,P_,fwd);
-  }
+ const eul=new T.Euler();
+ // The rest pose comes with the model; the pelvis and legs stay in the seat.
+ const figure=handsModel?driverFigure(handsModel,rig,bones):null;
+ const restOf=i=>{
+  const m=figure?figure.rest(bones[i].name):new M(),p=new V(),q=new Q();
+  m.decompose(p,q,new V());bones[i].position.copy(p);bones[i].quaternion.copy(q);
+  return {p,q};
+ };
+ const SEAT={pelvis:restOf(pelvis),chest:restOf(chest),neck:restOf(neck),head:restOf(head)};
+ for(const b of bones)if(/^(thigh|shin)/.test(b.name))restOf(bones.indexOf(b));
+ let lastView=-1,shownAlpha=-1;
+ // How the body sits now (radians, metres): chest roll and pitch, head yaw, pitch and roll, breath, shrug.
+ const sit={roll:0,pitch:0,yaw:0,nod:0,tilt:0,breath:0,shrug:0,twist:0};
+ const chestQ=new Q(),neckQ=new Q();
+ function poseFigure(){
+  if(!figure)return;
+  const P=SEAT.pelvis.p;
+  // The torso pivots at the hips.
+  // From the seat the body holds still under the camera and sits further back, below the eyes.
+  const seat=lastView===1?1-shownAlpha:0,out=1-seat;
+  own.set(-.12*seat,-.07*seat,0);
+  chestQ.setFromEuler(eul.set(sit.roll*out,sit.twist*out,sit.pitch*out,'YXZ'));
+  const c=bones[chest],n=bones[neck],h=bones[head];
+  c.quaternion.copy(chestQ).multiply(SEAT.chest.q);
+  c.position.subVectors(SEAT.chest.p,P).applyQuaternion(chestQ).add(P).add(own);c.position.y+=sit.breath*.6;
+  // The neck takes half the head's turn; the head stays level over a leaning body.
+  neckQ.setFromEuler(eul.set(sit.roll*.5+sit.tilt*.5,sit.twist*.5+sit.yaw*.4,sit.pitch*.55+sit.nod*.5,'YXZ'));
+  n.quaternion.copy(neckQ);
+  n.position.subVectors(SEAT.neck.p,P).applyQuaternion(chestQ).add(P).add(own);n.position.y+=sit.breath;
+  h.position.subVectors(SEAT.head.p,SEAT.neck.p).applyQuaternion(neckQ).add(n.position);
+  h.quaternion.setFromEuler(eul.set(sit.tilt,sit.yaw,sit.nod,'YXZ'));
+  bones[shades].position.copy(h.position);bones[shades].quaternion.copy(h.quaternion);
  }
- const eul=new T.Euler(),up=new V(0,1,0),fwd=new V(1,0,0);
+ // A shoulder joint carried by the chest.
+ const own=new V();
+ function carry(p){if(figure){p.sub(SEAT.pelvis.p).applyQuaternion(chestQ).add(SEAT.pelvis.p).addScaledVector(own,.65);p.y+=sit.shrug;}}
 
  // ---- Frame update core (used for the bind pose too) ----
  const shoulderBase=arms.map(a=>new V(CABIN.shoulder[0],CABIN.shoulder[1],CABIN.hub[2]+a.side*CABIN.shoulder[2]));
  if(steering)for(const s of shoulderBase)s.z+=H.z-CABIN.hub[2];
  function poseAll(th_,breath,lean_){
+  poseFigure();
   for(const h of handState){
    h.shoulder.copy(shoulderBase[h.side>0?1:0]);
+   carry(h.shoulder);
    h.shoulder.y+=breath;
    // Reaching hand leans its shoulder forward.
    h.shoulder.x+=lean_*(h.reach?1:.4);
@@ -1214,7 +1073,6 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    h.pos.subVectors(h.wrist,tmp.g);
    poseArm(h);
   }
-  poseFigure(0,breath);
   uploadCaps();
  }
 
@@ -1223,288 +1081,20 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
  poseAll(0,0,0);
  for(const b of bones)b.updateMatrix();
 
- // ---- Build the meshes in the bind pose ----
- const armsB=new Builder(),figB=new Builder();
- const bp=(i,x,y,z,out=new V())=>out.set(x,y,z).applyMatrix4(bones[i].matrix);
- const bdir=(i,x,y,z,out=new V())=>out.set(x,y,z).transformDirection(bones[i].matrix);
- for(const h of handState){
-  const arm=h.arm,s=-h.side;
-  const S=h.shoulder,E=h.elbow,W=h.wrist;
-  // Upper arm in the sleeve: shoulder to just past the elbow.
-  const ue=new V().subVectors(E,S).normalize();
-  limb(armsB,{from:S.clone().addScaledVector(ue,-.01),to:E.clone().addScaledVector(ue,.03),ref:bdir(arm.upper,1,0,0),
-   profile:[[0,.052,.050],[.25,.047,.045],[.7,.041,.039],[1,.039,.037]],seg:12,caps:2,steps:1,col:PALETTE.sleeve,fin:FIN.sleeve,bones:[arm.upper,1]});
-  if(real){
-   // Over the real forearm: a sleeve to mid-forearm with a turned cuff, or
-   // a sleeve rolled up just below the elbow (bare forearm).
-   const fe=new V().subVectors(W,E).normalize(),L=E.distanceTo(W);
-   const x0=bdir(arm.fore[0],1,0,0),u=x0.addScaledVector(fe,-x0.dot(fe)).normalize(),v=new V().crossVectors(fe,u);
-   // The open mesh edge runs from 14 to 21.3% down the forearm.
-   // Cover it through twist, then roll the hem back inside the skin.
-   const prof=sleeve!=='cuff'?[[-.12,.056,.060,0],[0,.058,.062,0],[.135,.059,.063,0],[.15,.062,.066,1],[.235,.061,.065,1],[.265,.058,.062,1],[.27,.052,.056,1],[.25,.037,.041,1]]
-    :[[-.12,.056,.060,0],[0,.058,.062,0],[.2,.055,.059,0],[.40,.049,.054,0],[.47,.047,.052,0],[.475,.0495,.0545,1],[.53,.0495,.0545,1],[.535,.043,.048,1]];
-   const rings=prof.map(([t,a,b,cuff])=>({o:new V().copy(E).addScaledVector(fe,t*L),u,v,a,b,e:2.2,col:cuff?PALETTE.cuff:PALETTE.sleeve,fin:FIN.sleeve,
-    bones:sleeve!=='cuff'||t<=0?[arm.fore[0],1]:t<.5?[arm.fore[0],1-t*2,arm.fore[1],t*2]:[arm.fore[1],1]}));
-   rings[0].pole=rings[0].o.clone().addScaledVector(fe,-.02);rings[rings.length-1].pole=rings[rings.length-1].o.clone();
-   loft(armsB,rings,18);
-   continue;
-  }
-  // Forearm: sleeve from the elbow to the cuff, then the bare wrist.
-  const L2=CABIN.fore,cuffT=1-.034/L2;
-
-  const fe=new V().subVectors(W,E).normalize();
-  const twistAt=t=>{
-   // Section axes interpolated between the three forearm bones.
-   const k=t<.5?[arm.fore[0],arm.fore[1],t*2]:[arm.fore[1],arm.fore[2],t*2-1];
-   const x0=bdir(k[0],1,0,0),x1=bdir(k[1],1,0,0);
-   const x=x0.lerp(x1,k[2]).normalize();
-   return {x,bones:[k[0],1-k[2],k[1],k[2]]};
-  };
-  const prof=[ // t, dorsal half, width half, colour, finish, extra
-   [-.10,.039,.043,'s'],[0,.040,.045,'s'],[.18,.041,.047,'s'],[.45,.035,.041,'s'],[.72,.029,.036,'s'],
-   [cuffT-.02,.026,.0335,'s'],[cuffT,.0262,.0338,'c'],[cuffT+.004,.0245,.032,'c'],[cuffT+.0045,.0215,.0295,'k'],
-   [cuffT+.03,.0205,.0285,'k'],[.95,.0195,.0280,'k'],[1.0,.0185,.0270,'k'],[1.07,.0175,.026,'k']];
-  const rings=[];
-  for(const [t,a,b,kind] of prof){
-   const tt=clamp(t,0,1),tw=twistAt(tt);
-   const o=new V().copy(E).addScaledVector(fe,t*L2);
-   const u=tw.x.addScaledVector(fe,-tw.x.dot(fe)).normalize(),v=new V().crossVectors(fe,u);
-   let bonesW=tw.bones;
-   if(t>.96)bonesW=[arm.fore[2],1-(t-.96)/.11*.6,arm.hand,(t-.96)/.11*.6];
-   const bare=kind==='k';
-   const col=kind==='s'?PALETTE.sleeve:kind==='c'?PALETTE.cuff:(gloved&&t>.985?PALETTE.glove:PALETTE.skin);
-   const fin=kind==='k'?(gloved&&t>.985?FIN.glove:FIN.skin):FIN.sleeve;
-   rings.push({o,u,v,a,b,e:2.2,col,fin,bones:bonesW});
-  }
-  rings[0].pole=rings[0].o.clone().addScaledVector(fe,-.02);
-  rings[rings.length-1].pole=rings[rings.length-1].o.clone().addScaledVector(fe,.01);
-  loft(armsB,rings,10);
-  // Palm: a rounded slab from the wrist to the knuckles (hand space).
-  const handRing=(z,cx,a,b,cy,col,fin,bonesW)=>({o:bp(arm.hand,cx,cy,z),u:bdir(arm.hand,1,0,0),v:bdir(arm.hand,0,1,0),a,b,e:3.2,col,fin,bones:bonesW});
-  const HC=gloved?PALETTE.glove:PALETTE.skin,HF=gloved?FIN.glove:FIN.skin;
-  const palm=[
-   [.090,-.033,.0170,.0255,0,[arm.fore[2],.5,arm.hand,.5]],
-   [.074,-.034,.0158,.0280,s*.001,[arm.hand,1]],
-   [.052,-.035,.0150,.0350,s*.002,[arm.hand,1]],
-   [.028,-.035,.0140,.0400,0,[arm.hand,1]],
-   [.006,-.034,.0128,.0420,-s*.001,[arm.hand,1]],
-   [-.008,-.031,.0115,.0405,-s*.001,[arm.hand,1]],
-  ];
-  const pr=palm.map(([z,cx,a,b,cy,bw])=>handRing(z,cx,a,b,cy,HC,HF,bw));
-  pr[0].pole=bp(arm.hand,-.033,0,.100);pr[pr.length-1].pole=bp(arm.hand,-.029,-s*.001,-.016);
-  loft(armsB,pr,10);
-  // Thenar pad: from the wrist toward the thumb's knuckle.
-  const t0=h.thumbJoints[0],t1=h.thumbJoints[1];
-  limb(armsB,{from:bp(arm.hand,t0.x-.004,t0.y*.7,t0.z+.008),to:bp(arm.hand,t1.x,t1.y,t1.z),ref:bdir(arm.hand,1,0,0),
-   profile:[[0,.015,.017],[.5,.015,.016],[1,.0115,.0115]],seg:6,caps:1,steps:1,col:HC,fin:HF,bones:[arm.hand,1]});
-  // Fingers: rigid segments with rounded ends, slightly flattened.
-  for(let i=0;i<4;i++){
-   const f=FINGERS[i];
-   for(let j=0;j<3;j++){
-    const b=arm.fingers[i][j],L=f.len[j],r0=f.r*(1-.08*j),r1=f.r*(1-.08*(j+1))*(j===2?.8:1);
-    const from=bp(b,0,0,j===0?.012:.002),to=bp(b,0,0,-L+(j===2?r1*.55:0));
-    const nailFrom=.45;
-    // Slightly flattened (palmar-dorsal), fuller at the knuckle end.
-    limb(armsB,{from,to,ref:bdir(b,1,0,0),profile:[[0,r0*.9,r0*1.06],[.45,r0*.8,(r0+r1)/2],[1,r1*.74,r1*.9]],seg:6,caps:1,steps:1,
-     col:HC,fin:HF,bones:[b,1]});
-    // Nails (bare hands only).
-    if(!gloved&&j===2){
-     limb(armsB,{from:bp(b,-r1*.62,0,-L*.38),to:bp(b,-r1*.62,0,-L+.003),ref:bdir(b,1,0,0),profile:[[0,.0012,r1*.7],[1,.0012,r1*.62]],seg:5,caps:1,steps:1,col:PALETTE.nail,fin:FIN.nail,bones:[b,1]});
-    }
-   }
-  }
-  // Thumb segments.
-  for(let j=0;j<3;j++){
-   const b=arm.thumb[j],L=THUMB_LEN[j],r0=[.0118,.0102,.0094][j],r1=[.0105,.0096,.0078][j];
-   limb(armsB,{from:bp(b,0,0,.004),to:bp(b,0,0,-L+(j===2?r1*.5:0)),ref:bdir(b,1,0,0),profile:[[0,r0,r0*1.05],[1,r1*.92,r1]],seg:6,caps:1,steps:1,col:debugColors?[.8,.02,.02]:HC,fin:HF,bones:[b,1]});
-   if(!gloved&&j===2)limb(armsB,{from:bp(b,-r1*.6,0,-L*.4),to:bp(b,-r1*.6,0,-L+.004),ref:bdir(b,1,0,0),profile:[[0,.0012,r1*.72],[1,.0012,r1*.64]],seg:5,caps:1,steps:1,col:PALETTE.nail,fin:FIN.nail,bones:[b,1]});
-  }
-  // Glove cuff: a thin band at the wrist with a strap.
-  if(gloved){
-   const o=new V().copy(E).addScaledVector(fe,L2*.985),tw=twistAt(1);
-   const u=tw.x.addScaledVector(fe,-tw.x.dot(fe)).normalize(),v=new V().crossVectors(fe,u);
-   const cuff=[0,.011].map(dz=>({o:o.clone().addScaledVector(fe,dz),u,v,a:.0205,b:.0298,e:2.2,col:PALETTE.gloveSeam,fin:FIN.glove,bones:[arm.fore[2],.6,arm.hand,.4]}));
-   loft(armsB,cuff,16);
-  }
- }
- // Lap and knees. Carry the cloth across the seat between the thighs.
- limb(armsB,{from:new V(-.693,.55,-.466),to:new V(-.693,.55,-.258),ref:up,
-  profile:[[0,.081,.099],[.5,.077,.118],[1,.081,.099]],e:2.6,seg:16,caps:2,
-  col:PALETTE.trousers,fin:FIN.trousers,bones:[pelvis,1]});
- for(const l of legs){
-  const t=bones[l.thigh],sh=bones[l.shin];
-  const hipP=t.position.clone(),kneeP=sh.position.clone();
-  const footP=new V().set(0,1,0).applyQuaternion(sh.quaternion).multiplyScalar(kneeP.distanceTo(new V(SEAT.foot.x,SEAT.foot.y,kneeP.z))).add(kneeP);
-  limb(armsB,{from:hipP,to:kneeP,ref:new V(0,1,0),profile:[[0,.085,.095],[.32,.079,.084],[.6,.068,.071],[.77,.066,.067],[.8,.062,.066],[.84,.065,.067],[1,.056,.055]],seg:12,caps:2,steps:1,col:PALETTE.trousers,fin:FIN.trousers,bones:[l.thigh,1]});
-  limb(armsB,{from:kneeP,to:footP,ref:new V(1,0,0),profile:[[0,.054,.054],[.3,.052,.05],[1,.042,.04]],seg:10,caps:2,steps:1,col:PALETTE.trousers,fin:FIN.trousers,bones:[l.shin,1]});
- }
- // Figure: torso, shoulders, neck, head, hair, sunglasses.
- {
-  const pb=bones[pelvis],cb=bones[chest],hb=bones[head];
-  const o=pb.position,top=cb.position;
-  const torsoAxis=new V().subVectors(new V(SEAT.neck.x,SEAT.neck.y,SEAT.neck.z),o);
-  const L=torsoAxis.length();torsoAxis.normalize();
-  const u=new V(1,0,0).addScaledVector(torsoAxis,-torsoAxis.x).normalize(),v=new V().crossVectors(torsoAxis,u);
-  const rows=[ // along, depth half, width half, x shift (forward)
-   [-.04,.085,.16,0],[.05,.105,.175,.0],[.15,.10,.165,.0],[.25,.105,.17,.008],[.33,.112,.185,.012],
-   [.38,.108,.205,.01],[.41,.095,.205,.0],[.43,.07,.17,-.005]];
-  const rings=rows.map(([d,a,b,sx])=>{
-   const w=clamp(d/(L*.9),0,1);
-   return {o:o.clone().addScaledVector(torsoAxis,d).addScaledVector(u,sx),u,v,a,b,e:2.6,col:PALETTE.top,fin:FIN.sleeve,bones:[pelvis,1-w,chest,w]};
-  });
-  rings[0].pole=o.clone().addScaledVector(torsoAxis,-.07);rings[rings.length-1].pole=o.clone().addScaledVector(torsoAxis,.445);
-  loft(figB,rings,18);
-  // Shoulder caps over the arm sockets.
-  for(const h of handState){
-   const S=h.shoulder;
-   limb(figB,{from:new V(S.x-.005,S.y+.005,S.z-h.side*.07),to:new V(S.x,S.y-.01,S.z+h.side*.012),ref:new V(1,0,0),profile:[[0,.05,.05],[1,.055,.055]],seg:12,caps:3,col:PALETTE.top,fin:FIN.sleeve,bones:[chest,1]});
-  }
-  // Neck, and the open collar of the linen shirt round its base.
-  limb(figB,{from:new V(SEAT.neck.x-.004,SEAT.neck.y-.05,SEAT.neck.z),to:new V(SEAT.head.x-.012,SEAT.head.y-.055,SEAT.head.z),ref:new V(1,0,0),
-   profile:[[0,.06,.064],[.5,.054,.058],[1,.051,.055]],seg:14,caps:2,col:PALETTE.face,fin:FIN.skin,bones:[head,1]});
-  {const c=new V(SEAT.neck.x-.004,SEAT.neck.y-.03,SEAT.neck.z),rs=[];
-   for(const [dy,a,b] of [[-.03,.08,.095],[.0,.066,.072],[.03,.063,.068],[.036,.059,.064]])
-    rs.push({o:c.clone().add(new V(0,dy,0)),u:new V(1,0,0),v:new V(0,0,-1),a,b,e:2,col:PALETTE.collar,fin:FIN.cloth,bones:[chest,1],
-     // Open at the front: the collar's two points part over the throat.
-     shape:(p,t)=>{const f=Math.cos(t);if(f>.6)p.y-=(f-.6)*.12;}});
-   rs[0].pole=c.clone().add(new V(0,-.04,0));rs[rs.length-1].pole=c.clone().add(new V(0,.03,0));
-   loft(figB,rs,20);}
-  const hp=hb.position;
-  const ell=(c,ax,ay,az,col,fin,bonesW,seg=16,rings=10,squash=null)=>{
-   const rs=[];
-   for(let k=1;k<rings;k++){
-    const th=k/rings*Math.PI;
-    const y=-Math.cos(th)*ay,rr=Math.sin(th);
-    rs.push({o:new V(c.x,c.y+y,c.z),u:new V(1,0,0),v:new V(0,0,-1),a:ax*rr,b:az*rr,e:2,col,fin,bones:bonesW,shape:squash});
-   }
-   rs[0].pole=new V(c.x,c.y-ay,c.z);rs[rs.length-1].pole=new V(c.x,c.y+ay,c.z);
-   loft(figB,rs,seg);
-  };
-  // Sections from chin to crown in head-local mm. Separate the jaw from
-  // the nape, flatten the midface and carry the brow over recessed orbits.
-  const at=(x,y,z)=>new V(hp.x+x*.001,hp.y+y*.001,hp.z+z*.001);
-  const skin=PALETTE.face,hair=PALETTE.hair,bind=[head,1];
-  const grad=(a,b,t)=>a.map((v,i)=>lerp(v,b[i],t));
-  const skull=[
-   [-109,76,45,24],[-104,85,11,38],[-93,88,-22,50],[-80,84,-40,57],
-   [-69,85,-50,60],[-57,89,-60,63],[-47,90,-70,64],[-36,88,-80,66],
-   [-24,89,-91,69],[-12,90,-98,71],[0,88,-104,72],[10,86,-106,73],
-   [20,91,-106,74],[29,93,-105,74],[43,90,-101,74],[59,85,-95,72],
-   [74,78,-86,68],[90,64,-72,58],[104,45,-52,42],[113,22,-30,24]
-  ];
-  const gaussian=(x,w)=>Math.exp(-((x/w)**2));
-  function section([y,front,back,width],cap){
-   const centre=(front+back)/2;
-   return {o:at(centre,y,0),u:new V(1,0,0),v:new V(0,0,-1),
-    a:(front-centre)*.001,b:width*.001,e:2,col:skin,fin:cap?FIN.hair:FIN.skin,bones:bind,
-    shape(p,t,r){
-     const f=Math.cos(t),z=Math.abs(p.z-hp.z)*1000;
-     if(cap){
-      // A low taper at the nape, sideburns in front of the ears, swept
-      // volume on top. Bury the hidden part of the shell below the skin.
-      const line=-58+86*smooth((f+.65)/.55)-32*gaussian(f-.25,.12)+
-       47*smooth((f-.28)/.32)-10*smooth((f-.65)/.35);
-      const cover=smooth((y-line+7)/14);
-      const wave=Math.sin(t*23+3*y/55+2*f);
-      const lift=smooth((y-45)/65)*(11+4*f+2*wave);
-      const thick=lerp(-17,4+1.3*wave+lift*.35,cover);
-      p.x+=.001*(thick*f+lift*.23);
-      p.z-=.001*(thick*Math.sin(t)+lift*.3);
-      p.y+=.001*(lift-5*(1-cover));
-      r.col=grad(hair,[.105,.068,.042],(.55+.4*wave)*smooth((y+20)/120));
-      return;
-     }
-     const orbit=gaussian(y-9,11)*gaussian(z-32,19);
-     const cheek=gaussian(y+15,19)*gaussian(z-43,19);
-     const beard=smooth((-y-22+z*.32)/45);
-     if(f>0)p.x+=.001*(11*Math.sin(t)**2*Math.sqrt(f)+5*cheek-4*orbit+
-      4*gaussian(z,12)*gaussian(y-6,21));
-     r.col=grad(skin,[.131,.089,.065],.65*beard+.38*orbit);
-     r.col[0]+=.032*cheek;
-    }};
-  }
-  for(const cap of [false,true]){
-   const rings=skull.slice(cap?4:0).map(row=>section(row,cap));
-   rings[0].pole=at(cap?0:60,cap?-45:-110,0);
-   rings.at(-1).pole=at(0,cap?130:116,cap?-4:0);
-   loft(figB,rings,cap?46:40);
-  }
-  // Features share the head bone and the same draw call as the torso.
-  const feature=(x,y,z,w,h,d,col,shape,finish=FIN.skin)=>
-   ell(at(x,y,z),w*.001,h*.001,d*.001,col,finish,bind,12,5,shape);
-  const shadow=[.073,.033,.023];
-  const nose=[[ -36,91,5,8],[-31,96,10,14],[-25,102,12,12],[-18,100,11,10],
-   [-6,96,10,9],[10,90,8,8],[23,87,6,9]].map(([y,x,a,b])=>({
-    o:at(x,y,0),u:new V(1,0,0),v:new V(0,0,-1),a:a*.001,b:b*.001,e:2,
-    col:y<-25?[.27,.152,.106]:skin,fin:FIN.skin,bones:bind}));
-  loft(figB,nose,12);
-  for(const s of [-1,1]){
-   feature(95,-29,s*11,8,6,7,skin);
-   feature(101,-32,s*9,3,1.8,3,shadow);
-   // Earlobe, helix and concha.
-   feature(-4,-9,s*73,15,30,10,skin,p=>{p.x-=(p.y-hp.y)*.18;});
-   feature(-3,-8,s*81,9,18,2,[.205,.108,.073]);
-   feature(2,-11,s*82,5,11,2,skin);
-   // Sclera under a shaded upper lid. Wrap features back at the temples.
-   const curve=p=>{const dz=Math.abs(p.z-hp.z)-.031;p.x-=dz*(.46+dz*8);};
-   feature(81,8,s*31,5,4.7,14,[.47,.38,.30],curve);
-   feature(86,8,s*31,1.2,4.4,4.6,[.025,.016,.009],curve);
-   feature(85,12,s*31,2,1.8,15,shadow,curve);
-   feature(86,23,s*32,4,4.6,23,hair,p=>{
-    curve(p);p.y+=.003*gaussian(Math.abs(p.z-hp.z)-.039,.012);
-   },FIN.hair);
-  }
-  const mouth=p=>{const z=(p.z-hp.z)*1000;p.x-=.000012*z*z;p.y-=.000004*z*z;};
-  feature(88,-51,0,4,4,23,PALETTE.lips,mouth);
-  feature(88,-58,0,4,4,20,[.30,.151,.117],mouth);
-  feature(91,-54,0,2,1.2,23,shadow,mouth);
-  // Sunglasses on their own bone: two dark lenses curving round the face
-  // in a thin frame, a bridge, temples back over the ears.
-  for(const s of [-1,1]){
-   // Continuous acetate surround, bevel and curved lens in one loft.
-   const lens=[[91,1],[95,1],[97,.94],[97,.88],[98,.86],[99,.5]].map(([x,k],i)=>({
-    o:at(x,12,s*35),u:new V(0,1,0),v:new V(0,0,1),a:.021*k,b:.031*k,e:2.75,
-    col:i<4?PALETTE.glasses:PALETTE.lens,fin:i<4?FIN.glasses:FIN.lens,bones:[shades,1],
-    shape(p){
-     const y=p.y-hp.y-.012;
-     p.z+=s*.002*y/.021;
-     const dz=Math.abs(p.z-hp.z)-.035;
-     p.x-=.33*dz+5*dz*dz;
-    }}));
-   lens.at(-1).pole=at(100,12,s*35);
-   loft(figB,lens,22);
-   limb(figB,{from:at(82,25,s*66),to:at(-27,13,s*81),ref:up,
-    profile:[[0,.004,.0028],[.37,.003,.0024],[1,.003,.002]],seg:6,caps:1,
-    col:PALETTE.glasses,fin:FIN.glasses,bones:[shades,1]});
-  }
-  limb(figB,{from:at(101,20,-11),to:at(101,20,11),ref:fwd,
-   profile:[[0,.0025,.0025],[1,.0025,.0025]],seg:6,caps:1,col:PALETTE.glasses,fin:FIN.glasses,bones:[shades,1]});
- }
-
- // ---- Meshes ----
  rig.updateMatrixWorld(true);
  const skeleton=new T.Skeleton(bones);
- const material=personMaterial(),figureMaterial=personMaterial();
- const make=(builder,mat,name)=>{
-  const g=builder.geometry();
-  const m=new T.SkinnedMesh(g,mat);
-  m.name=name;m.frustumCulled=false;m.castShadow=false;m.receiveShadow=true;
-  rig.add(m);
-  m.updateMatrixWorld(true);m.bind(skeleton,m.matrixWorld);
-  return m;
- };
- const armsMesh=make(armsB,material,'DriverArms');
- const figureMesh=make(figB,figureMaterial,'DriverFigure');
+ if(figure&&real)figure.hands(real.mesh);
 
  // ---- Live state ----
  // Scalar state in a typed array: closure variables holding doubles would
  // box a new number on every write.
  const ST=new Float64Array(12);
- let lastView=-1,lastMode,lastLight=null,lastFinished=false;
+ const BD=new Float64Array(24);
+ let lastMode,lastLight=null,lastFinished=false;
  let parkHeld=false;
  const queue=[];
- const api={handsMesh:real?.mesh??null,real,group:rig,arms:armsMesh,figure:figureMesh,skeleton,bones,hands:handState,cabin:CABIN,
-  debug:{steer:null},info:null,trigger,update,setView,fade,reset,gloved};
+ const api={handsMesh:real?.mesh??null,real,group:rig,figure,sit,skeleton,bones,hands:handState,cabin:CABIN,
+  debug:{steer:null},info:null,trigger,update,setView,fade,reset};
  // Both hands back on the wheel at once, nothing queued.
  function reset(){
   queue.length=0;ST[9]=0;
@@ -1513,6 +1103,7 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    h.paddleOn=h.thumbOn=false;h.landed=ST[3];
   }
   ST[5]=0;
+  BD.fill(0);
  }
 
  // After a shuffle the requested paddle may be on the opposite side.
@@ -1538,15 +1129,17 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
  // The figure's opacity: 1 drawn, 0 not drawn at all (the cockpit: the camera is in its head), and
  // in between blended, as the start sequence brings the camera over the boot into the seat
  // (Tools/start-camera.js). The blended variant is its own program, compiled in the start's rehearsal.
- let shownAlpha=-1;
  // Returns the opacity it replaced.
  function fade(alpha){
   const a=alpha>=.995?1:alpha<=.005?0:alpha,was=shownAlpha;
   if(a===shownAlpha)return was;
-  const blended=a>0&&a<1;
-  if(figureMaterial.transparent!==blended){figureMaterial.transparent=blended;figureMaterial.needsUpdate=true;}
-  figureMaterial.opacity=blended?a:1;
-  figureMaterial.colorWrite=figureMaterial.depthWrite=a>0;
+  if(figure){
+   const m=figure.figure.material,blended=a>0&&a<1;
+   if(m.transparent!==blended){m.transparent=blended;m.needsUpdate=true;}
+   m.opacity=blended?a:1;
+   m.colorWrite=m.depthWrite=a>0;
+   figure.alpha=a;
+  }
   shownAlpha=a;
   return was;
  }
@@ -1569,6 +1162,9 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
  const reachT={out:.34,press:.11,hold:.12,back:.34};
  const reachPos=new V(),reachQuat=new Q(),pressDir=new V(),tipAt=new V(),gripPos=new V(),gripQuat=new Q();
 
+ // Past a comfortable reach the leather slides through a hand rather than
+ // carrying it over the top, so the forearm stays low and off the road view.
+ function lowArc(psi){const k=25*DEG;return psi>k?k+Math.min(psi-k,83*DEG)*.33:psi<-k?-k+Math.max(psi+k,-65*DEG)*.55:psi;}
  // Clear of the rim: back toward the driver and out from the wheel centre.
  const offA=new V(),offB=new V(),pathA=new V(),pathB=new V(),viaV=new V();
  function clearOff(phi,out){const b=.05,o=.045;return out.copy(N).multiplyScalar(b).addScaledVector(R0,o*Math.cos(phi)).addScaledVector(U0,o*Math.sin(phi));}
@@ -1642,7 +1238,7 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    }else if(ev==='mute'||ev==='volume-up'||ev==='volume-down'){
     const h=handState[0];if(h.mode==='grip'){h.thumbT=0;h.thumbOn=true;}
    }else if(ev==='finish'){
-    const h=handState[1];if(h.mode==='grip'&&!steering_){h.mode='wave';h.t=0;h.fromPos.copy(h.pos);h.fromQuat.copy(h.quat);}
+    const h=handState[1];if(h.mode==='grip'&&!steering_){h.mode='wave';h.t=0;BD[17]=2.2;h.fromPos.copy(h.pos);h.fromQuat.copy(h.quat);}
    }else{
     const key=ev==='light'?'light':ev==='screen'?'screen':ev==='mode'?'mode':ev==='park'?'park':null;
     // A busy hand (mid-regrip) takes the request a moment later; give up after a second.
@@ -1720,7 +1316,7 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
      else if(Math.abs(rel(h.side,h.anchor-previous)-REST)<5*DEG)h.feed=fast;
      else h.feed=Math.max(h.feed,Math.min(fast,h.feed+dt*6));
      const psi=rel(h.side,h.anchor-ST[0]);
-     const c=lerp(clamp(psi,-90*DEG,94*DEG),clamp(psi,0,46*DEG),h.feed);
+     const c=lerp(lowArc(psi),clamp(psi,0,36*DEG),h.feed);
      h.contact=ST[0]+(h.side>0?c:Math.PI-c);
     }else h.contact=h.anchor;
     gripFrame(h,h.contact-ST[0]-h.side*(real?.04:.056)*h.paddle,h.pos,h.quat);
@@ -1767,11 +1363,19 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
    }else if(h.mode==='reach'||h.mode==='wave'){
     h.t+=dt;
     const r=h.reach,wave=h.mode==='wave';
-    const out=wave?.3:reachT.out,press=wave?.45:reachT.press,hold=wave?0:reachT.hold,back=wave?.3:reachT.back;
+    const raised=wave&&lastView!==1&&!!figure; // seen from outside: a fist in the air
+    const out=raised?.5:wave?.3:reachT.out,press=raised?1.3:wave?.45:reachT.press,hold=wave?0:reachT.hold,back=raised?.6:wave?.3:reachT.back;
     const t1=out,t2=t1+press,t3=t2+hold,t4=t3+(wave?0:press),t5=t4+back;
     // Steering input arrives: go straight back the way it came.
     if(steering_&&h.t<t4)h.t=h.t<t1?t4+(1-h.t/t1)*back:t4;
-    if(wave){
+    if(raised){
+     // Over the top of the windscreen, beside the head, pumped twice.
+     tipAt.set(-.47,1.47,H.z+.27);
+     tipAt.y+=.035*Math.sin(clamp((h.t-t1)/press,0,1)*TAU*2)*smooth((h.t-t1)/.15);
+     pressDir.set(-.12,1,.05);
+     pointFrame(h,tipAt,pressDir,reachPos,reachQuat);
+     offB.copy(pressDir).normalize().multiplyScalar(-.03);
+    }else if(wave){
      tipAt.copy(H).addScaledVector(R0,.21).addScaledVector(U0,.21).addScaledVector(N,.07);
      pressDir.set(.35,1,.15);
      pointFrame(h,tipAt,pressDir,reachPos,reachQuat);
@@ -1794,23 +1398,17 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
     if(r?.via)viaV.fromArray(r.via);
     transit(h,u,gripPos,gripQuat,offA,reachPos,reachQuat,offB,r?.via?viaV:null);
     const b=smooth((u-.25)/.5);
-    h.open=wave?(u<.12?smooth(u/.12):1):(h.side<0?.7:1)*smooth(u/.12)*(1-b);h.point=wave?0:b;
+    h.open=wave?(u<.12?smooth(u/.12):1):(h.side<0?.7:1)*smooth(u/.12)*(1-b);h.point=wave?0:b;h.fist=raised?b:0;
     if(!wave)leanTarget=Math.max(leanTarget,b*clamp(tipAt.distanceTo(h.shoulder)-.48,0,.08));
     if(h.t>=t5){h.mode='grip';h.feed=0;h.slide=false;h.reach=null;h.landed=ST[3];h.point=0;}
    }
   }
   ST[5]+=(leanTarget-ST[5])*(1-Math.exp(-dt/.12));
-  lean.v=ST[5]*.8;
-  // Head: into the corner, and over the right shoulder when reversing.
-  const reversing=(pose.speed||0)<-.3?1:0;
-  // Rotation about +Y by a negative angle turns the face to the right (+Z).
-  const yawT=clamp(-ST[0]*.12,-.3,.3)*(1-reversing)-reversing*.45;
-  headYaw.v+=(yawT-headYaw.v)*(1-Math.exp(-dt/.35));
-  headPitch.v+=((reversing?.08:-.02)-headPitch.v)*(1-Math.exp(-dt/.5));
+  live(pose,dt,breath,steering_);
   poseAll(ST[0],breath,ST[5]);
   // The rolled sleeve rides up on the inside of a bent elbow. Tilt
   // only the cloth around the roll, keeping the open arm edge covered.
-  if(real&&sleeve==='rolled'){
+  if(real){
    const left=handState[0];
    const bend=smooth((left.wrist.y-H.y-.14)/.065);
    if(bend){
@@ -1827,12 +1425,71 @@ export function createDriver(car,{mirrors=null,hands='skin',model:handsModel=nul
   const day=lightName==='day'||lightName==='golden'||lightName==='sunrise';
   bones[shades].scale.setScalar(day?1:1e-4);
  }
+
+ // ---- The body in the moving car ----
+ // Read from the pose alone (speed, heading), so replays move the driver as the drive did.
+ // BD: 0 speed, 1 heading, 2 primed, 3 forward and 4 sideways acceleration, 5/6 roll and its
+ // rate, 7/8 pitch, 9/10 head pitch, 11/12 head tilt, 13 yaw, 14 glance clock, 15 which mirror,
+ // 16 flinch, 17 cheer, 18 idle clock, 19 nod, 20 calm time.
+ const motion=()=>{const m=globalThis.document?.documentElement?.dataset?.motion;return m==='minimal'?.15:m==='reduced'?.5:1;};
+ // A damped spring in slot i (rate in i+1), stepped finely enough for a slow frame.
+ function sway(i,target,w,z,dt){
+  const n=Math.ceil(dt/.02),h=n?dt/n:0;
+  for(let k=0;k<n;k++){BD[i+1]+=(w*w*(target-BD[i])-2*z*w*BD[i+1])*h;BD[i]+=BD[i+1]*h;}
+  return BD[i];
+ }
+ // Seconds between looks at a mirror, and which: 1 the driver's door, 2 the inside mirror.
+ const GLANCE=[[7,2],[11,1],[8,2],[14,2],[9,1]];
+ function live(pose,dt,breath,busy){
+  const speed=pose.speed||0,yaw=pose.yaw||0,k=motion();
+  if(dt>0){
+   const turn=wrapAngle(yaw-BD[1])/dt,push=(speed-BD[0])/dt;
+   // A jump (a reset, a recover, a cut in a replay) is not a movement.
+   const cut=!BD[2]||Math.abs(turn)>9||Math.abs(push)>400;
+   const f=1-Math.exp(-dt/.05);
+   BD[3]+=((cut?0:clamp(push,-60,25))-BD[3])*f;
+   BD[4]+=((cut?0:clamp(turn*speed,-15,15))-BD[4])*f;
+   BD[0]=speed;BD[1]=yaw;BD[2]=1;
+   // Hitting something: the head ducks and the shoulders come up.
+   if(BD[3]<-22)BD[16]=1;else BD[16]*=Math.exp(-dt/.45);
+   BD[17]=Math.max(0,BD[17]-dt);BD[18]+=dt;
+   // Glance at a mirror now and then on a calm straight, and at the start line.
+   const calm=!busy&&Math.abs(ST[0])<.25&&speed>-.3;
+   BD[20]=calm?BD[20]+dt:0;BD[14]+=dt;
+   const next=GLANCE[BD[15]%GLANCE.length];
+   if(BD[14]>=next[0]+.9){BD[14]=0;BD[15]++;}
+   else if(BD[14]>next[0]&&BD[14]-dt<=next[0]&&BD[20]<1)BD[14]=next[0]-.5; // not now
+  }
+  const ax=BD[3],ay=BD[4],flinch=BD[16];
+  // Thrown outward in a bend and forward under braking; the belt and the seat back stop the chest.
+  sit.roll=clamp(sway(5,-.0034*ay*k,9,.62,dt),-.07,.07);
+  sit.pitch=clamp(sway(7,(ax<0?.0052:.0012)*ax*k,10,.6,dt),-.17,.012)-ST[5]*1.3;
+  // The head tips into the bend to stay level with the horizon and nods with the brakes and the gears.
+  sit.tilt=clamp(sway(11,.0075*ay*k,7,.7,dt),-.13,.13);
+  sit.nod=clamp(sway(9,((ax<0?.009:.006)*ax-.16*flinch)*k,11,.5,dt),-.42,.14);
+  // Eyes on the exit: the wheel and the car's own turn; over the shoulder in reverse.
+  const reversing=speed<-.3?1:0;
+  const mirror=GLANCE[BD[15]%GLANCE.length],g=BD[14]-mirror[0],glance=g>0&&g<.9?1:0;
+  let yawT=-clamp(ST[0]*.13+(speed>2?ay/Math.max(speed,8)*.55:0),-.52,.52),fast=.22;
+  if(reversing)yawT=-.95;
+  else if(glance){yawT=mirror[1]===1?.5:-.46;fast=.09;}
+  // Standing still the head is never quite still.
+  const idle=(1-smooth(Math.abs(speed)/6))*k,c=BD[18];
+  yawT+=(.012*k+.04*idle)*(Math.sin(c*.43)+.6*Math.sin(c*1.07+1));
+  BD[13]+=(yawT-BD[13])*(1-Math.exp(-dt/fast));sit.yaw=BD[13];
+  sit.twist=reversing?sit.yaw*.16:sit.yaw*.05;
+  const cheer=smooth(BD[17]/.4)*k;
+  BD[19]+=((reversing?.05:glance&&mirror[1]===2?.07:0)+(.006*k+.014*idle)*Math.sin(c*.61)+.1*cheer-BD[19])*(1-Math.exp(-dt/.2));
+  sit.nod+=BD[19];
+  sit.breath=breath*(1+.7*idle);
+  sit.shrug=(.018*flinch+.006*cheer)*k;
+  // Hair in the airflow over the windscreen; a breath of sea air when parked.
+  if(figure){figure.wind.x=BD[18]%600;figure.wind.y=k*(.16+.84*smooth(Math.abs(speed)/34));}
+ }
  let sceneRef=null;
  function findScene(){if(sceneRef)return sceneRef;let o=car;while(o.parent)o=o.parent;if(o.isScene)sceneRef=o;return sceneRef;}
 
- // Count triangles.
- const tris=m=>m.geometry.index.count/3;
- api.info={arms:tris(armsMesh),figure:tris(figureMesh),bones:bones.length};
+ api.info={...figure?.tris,bones:bones.length};
  // Review tools (#debug) reach the driver through this.
  if(typeof location!=='undefined'&&location.hash.includes('debug'))globalThis.__driver=api;
 
