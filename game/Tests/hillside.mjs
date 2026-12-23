@@ -27,4 +27,13 @@ for(const degrees of [25,45,65])for(const speed of [10,20,30]){
   assert.ok(out<-20,'reached the cut');
   assert.ok(least>-.3,`${degrees} degrees at ${speed} m/s: ${(-least).toFixed(2)} m under the hill`);
 }
+// Climbing costs the height gained, on a steep hill as on a gentle one.
+for(const degrees of [20,40,60]){
+  const {d}=hill(degrees);
+  d.offset=-24;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=36;d.tick(1/120,{});
+  const z=d.pose().z,v=d.speed;
+  for(let i=0;i<60;i++)d.tick(1/120,{});
+  const paid=(v*v-d.speed*d.speed)/2/(9.81*(d.pose().z-z));
+  assert.ok(paid>.85&&paid<1.6,`${degrees} degrees: ${paid.toFixed(2)} of the climb paid for`);
+}
 console.log('PASS a car on a hillside stands on the ground');

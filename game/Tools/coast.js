@@ -58,8 +58,9 @@ export function coastStep(car,world,dt){
       c.up=Math.min(LIFT,c.up+(RIDE*RIDE*(target-c.z-climb*dt)-2*RIDE*c.up)*dt);
       c.z=water?target:c.z+(climb+c.up)*dt;
       c.vz=Math.min(0,climb);
-      // The drivetrain already carries the road's own grade.
-      const dv=-9.81*(Math.sin(pitch)-Math.sin(tilt))*dt;
+      // The drivetrain already carries the road's own grade. Going up, the height gained is paid for in full,
+      // however steep; the lean alone stops at 37 degrees.
+      const up=(ahead-grade)*blend,dv=-9.81*(up*car.speed>0?up:Math.sin(pitch)-Math.sin(tilt))*dt;
       car.speed+=dv;car.wheelSpeed+=dv;
       if(water){
         c.wet=dt;
