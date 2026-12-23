@@ -9,12 +9,13 @@ export function titlePose(t,aspect,table,runs=false,aside=false){
   height:1.65+.045*Math.sin(t*.07),offset:aside?.25:-.18};
 }
 
-// Once the roadside replay ends, rotate at a fixed distance. Preserve
-// horizontal clearance between the full car and the result sheet.
+// Once the roadside replay ends, open close behind the driver, whose hand is
+// up, then ease back and rotate at a fixed distance. Preserve horizontal
+// clearance between the full car and the result sheet.
 export function finishPose(t,aspect){
- const phase=Math.min(1,t/50),drop=Math.min(1,t/30);
+ const phase=Math.min(1,t/50),drop=Math.min(1,t/30),back=Math.min(1,t/6),near=1-back*back*(3-2*back);
  return {angle:Math.PI-.24-1.76*phase*phase*(3-2*phase)+.08*Math.sin(t*.1),
-  radius:7.6,height:2.15-.9*drop*drop*(3-2*drop),offset:.27,
+  radius:7.6-2.5*near,height:2.15-.9*drop*drop*(3-2*drop)-.2*near,aimY:.55+.25*near,offset:.27,
   fov:360/Math.PI*Math.atan(Math.tan(22*Math.PI/180)*16/9/aspect)};
 }
 

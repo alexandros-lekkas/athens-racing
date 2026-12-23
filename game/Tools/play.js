@@ -1045,7 +1045,7 @@ async function play(){
  trial.onRun(r=>driverFile.record(r));
  const garage=trial.game.garage=garageScreen({trial,look:carStyle,profile:driverFile,touch});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
- let splashed=false;
+ let splashed=false,sinceReplay=0;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  const rims=wheelBatches(wheels,quality,wheelLibrary,phantom,tyre);
  carStyle.wheels=rims;
@@ -1269,7 +1269,12 @@ async function play(){
   sprung.position.y=.42; // The car root already includes suspended road motion.
   sprung.rotation.set(p.bodyRoll,0,p.bodyPitch,'ZXY');
   steering.quaternion.setFromAxisAngle(column,rimAngle(p.steer));
+  // The raised hand waits for the finish replay to end and the wheel to settle, so the results open on it.
+  sinceReplay=replay.active?0:sinceReplay+dt;
+  // The pose's own `finished` is the end of the road, past the finish line, so the run's state says it.
+  const ended=p.finished;p.finished=state==='finished'&&sinceReplay>.3;
   person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode});
+  p.finished=ended;
   wheels.forEach((w,i)=>{const r=stage.replay.active?stage.wheel(i):null;
    w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll-p.ahead*(i<2?drive.speed:drive.wheelSpeed)/.335,'YXZ');});
   dents.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);
