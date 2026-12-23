@@ -1,6 +1,7 @@
 // Rivals lane: AI drivers for Race mode. Pure: no DOM, no three.js; reads
 // the car's own steering lock from rear-drive.js.
 import {lockAt} from './rear-drive.js';
+import {wetMu} from './wet-grip.js';
 //
 // An AI car is an ordinary `Drive` (browser-drive.js) given the inputs a
 // player gives it (throttle and brake 0..1, steer -1..1 of the speed-
@@ -57,6 +58,9 @@ const stationOf = (s, top) => { const f = s / DS; return f < 0 ? 0 : f > top ? t
 //  lat      share of the ~1.0 g skidpad used at the apex of a fast bend;
 //           boost: how much more of it in a slow one (at 12 m/s)
 //  brake    share of the car's full braking used to slow for a bend
+//  wet      margin kept in the rain: the share of `lat` and `brake` still used,
+//           on top of the wet road's lower grip. Set so each level is as far
+//           from the player over the course as in the dry
 //  accel    throttle share on the way out of a bend
 //  vmax     open-road speed, m/s
 //  attack   how far over vmax it drives when held up by a slower car
@@ -70,9 +74,9 @@ const stationOf = (s, top) => { const f = s / DS; return f < 0 ? 0 : f > top ? t
 //           by, in car lengths (negative: even a little ahead)
 //  rubber   whether the race may offer its rubber band (`pace`) at this level
 export const LEVELS = Object.freeze({
-  easy:   Object.freeze({use: .55, lat: .63, boost: .18, brake: .50, accel: .70, vmax: 25.74, attack: .03, noise: .30, jitter: .02, late: .10, every: 1400, react: .45, gap: 1.0, room: .6, swerve: 1.5, yieldAt: -.3, rubber: true}),
-  medium: Object.freeze({use: .80, lat: .64, boost: .14, brake: .62, accel: .85, vmax: 30.6, attack: .03, noise: .20, jitter: .015, late: .07, every: 2500, react: .32, gap: .8, room: .6, swerve: 1.8, yieldAt: -.3, rubber: true}),
-  hard:   Object.freeze({use: 1, lat: .70, boost: 0, brake: .75, accel: 1, vmax: 34.45, attack: .03, noise: .12, jitter: .01, late: .05, every: 4500, react: .22, gap: .65, room: .6, swerve: 2, yieldAt: .5, rubber: false}),
+  easy:   Object.freeze({use: .55, lat: .63, boost: .18, brake: .50, wet: .86, accel: .70, vmax: 25.74, attack: .03, noise: .30, jitter: .02, late: .10, every: 1400, react: .45, gap: 1.0, room: .6, swerve: 1.5, yieldAt: -.3, rubber: true}),
+  medium: Object.freeze({use: .80, lat: .64, boost: .14, brake: .62, wet: .875, accel: .85, vmax: 30.6, attack: .03, noise: .20, jitter: .015, late: .07, every: 2500, react: .32, gap: .8, room: .6, swerve: 1.8, yieldAt: -.3, rubber: true}),
+  hard:   Object.freeze({use: 1, lat: .70, boost: 0, brake: .75, wet: .92, accel: 1, vmax: 34.45, attack: .03, noise: .12, jitter: .01, late: .05, every: 4500, react: .22, gap: .65, room: .6, swerve: 2, yieldAt: .5, rubber: false}),
 });
 
 // The course `Drive`, set up exactly as play.js sets the player's.
@@ -123,6 +127,9 @@ export function measureEnvelope(Drive) {
 // the measured range.
 const FULL = Float32Array.from({length: 71}, (_, i) => i < ENVELOPE.full.length ? ENVELOPE.full[i]
   : Math.max(.05, ENVELOPE.full.at(-1) * (1 - (i - ENVELOPE.full.length + 1) / 15)));
+// A wet road: the drive two rear tyres put down there, m/s² (times mu).
+const WET_DRIVE = 6.6;
+const wetLevel = P => ({...P, lat: P.lat * P.wet, boost: P.boost * P.wet, brake: P.brake * P.wet});
 const fullAt = v => at(FULL, clamp(v, 0, 69.99));
 // Rolling, air and engine drag with the foot off (measured on the flat:
 // 0.54 m/s² at 25 m/s, 0.71 at 40, 1.07 at 55).
@@ -193,7 +200,8 @@ export function racingLine(course, drive) {
     vertical: new Float32Array(n), profiles: new Map(), ms: 0};
   for (let i = 0; i < n; i++) line.vertical[i] = (grade[Math.min(n - 1, i + 2)] - grade[Math.max(0, i - 2)]) / 8;
   // The fastest any level may ever be asked to go, rubber band included.
-  line.limit = speedProfile(line, {use: 1, lat: .95, brake: .9, accel: 1, vmax: 60});
+  line.limit = speedProfile(line, LIMIT);
+  line.wet = new Map(); // the same for a wet road, by its friction (wetLine)
   // Every level's path and speeds now, so no car pays for them mid-race.
   for (const name of Object.keys(LEVELS)) line.profiles.set(name, levelProfile(line, LEVELS[name]));
   line.ms = (globalThis.performance?.now() ?? 0) - started;
@@ -201,17 +209,28 @@ export function racingLine(course, drive) {
   return line;
 }
 
+const LIMIT = {use: 1, lat: .95, brake: .9, accel: 1, vmax: 60};
+// The limit and one level's speeds on a road with `mu` of the dry friction,
+// made the first time it rains.
+function wetLine(line, name, mu) {
+  let wet = line.wet.get(mu);
+  if (!wet) line.wet.set(mu, wet = {limit: speedProfile(line, LIMIT, mu), profiles: new Map()});
+  let profile = wet.profiles.get(name);
+  if (!profile) wet.profiles.set(name, profile = levelProfile(line, wetLevel(LEVELS[name]), mu));
+  return {...profile, limit: wet.limit};
+}
+
 // One level's path (its lane blended towards the racing line by `use`),
 // that path's curvature, its speed limits and the open road ahead of each
 // station (metres to the next station it slows for). Shared by every car of
 // the level.
-function levelProfile(line, P) {
+function levelProfile(line, P, mu = 1) {
   const n = line.n, path = new Float32Array(n), bend = new Float32Array(n), clear = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     path[i] = line.lane[i] + (line.u[i] - line.lane[i]) * P.use;
     bend[i] = line.kappaLane[i] + (line.kappaLine[i] - line.kappaLane[i]) * P.use;
   }
-  const speed = speedProfile(line, P);
+  const speed = speedProfile(line, P, mu);
   for (let i = n - 2; i >= 0; i--) clear[i] = speed[i + 1] < P.vmax * .96 ? 0 : clear[i + 1] + DS;
   return {path, bend, speed, clear};
 }
@@ -237,16 +256,17 @@ function curvatureOf(cx, cy, nx, ny, u) {
 // the curvature of the path that level takes (crests take grip away, dips
 // add some), then a forward pass with the car's acceleration and a backward
 // pass with its braking, both on the grade and inside the friction circle.
-export function speedProfile(line, {use, lat, boost = 0, brake, accel, vmax}) {
+// `mu`: the road's friction over the dry road's.
+export function speedProfile(line, {use, lat, boost = 0, brake, accel, vmax}, mu = 1) {
   const {n, kappaLine, kappaLane, vertical, grade} = line;
-  const v = new Float32Array(n), k = new Float32Array(n), g = new Float32Array(n), decel = brake * ENVELOPE.brake;
+  const v = new Float32Array(n), k = new Float32Array(n), g = new Float32Array(n), decel = brake * ENVELOPE.brake * mu;
   for (let i = 0; i < n; i++) {
     k[i] = Math.abs(kappaLane[i] + (kappaLine[i] - kappaLane[i]) * use);
     // A driver uses more of the grip in a slow, tight bend than in a fast
     // one: `boost` more at 12 m/s, fading out towards open-road speed.
     let u = vmax;
     for (let it = 0; it < 4; it++) {
-      g[i] = (lat + boost * clamp((vmax - u) / (vmax - 12), 0, 1)) * ENVELOPE.grip;
+      g[i] = (lat + boost * clamp((vmax - u) / (vmax - 12), 0, 1)) * ENVELOPE.grip * mu;
       const load = g[i] * vertical[i] / G, denominator = k[i] - Math.min(0, load) - .5 * Math.max(0, load);
       u = denominator > 1e-5 ? Math.min(vmax, Math.sqrt(g[i] / denominator)) : vmax;
     }
@@ -254,7 +274,7 @@ export function speedProfile(line, {use, lat, boost = 0, brake, accel, vmax}) {
   }
   const circle = i => { const a = v[i] * v[i] * k[i] / g[i]; return Math.sqrt(Math.max(.05, 1 - a * a)); };
   for (let i = 1; i < n; i++) {
-    const a = accel * fullAt(v[i - 1]) * circle(i - 1) - G * grade[i - 1];
+    const a = accel * Math.min(fullAt(v[i - 1]), mu < 1 ? WET_DRIVE * mu : Infinity) * circle(i - 1) - G * grade[i - 1];
     v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * DS * Math.max(.3, a)));
   }
   for (let i = n - 2; i >= 0; i--) {
@@ -277,7 +297,8 @@ function random(seed) {
 
 // Full lock for a full input, from rear-drive.js itself, every 0.5 m/s to
 // 80 (a table: a call into another module per step would box its result).
-const LOCK = Float32Array.from({length: 161}, (_, i) => lockAt(i / 2));
+const lockTable = mu => Float32Array.from({length: 161}, (_, i) => lockAt(i / 2, mu));
+const LOCK = lockTable(1);
 
 // Mistakes, all recoverable, each waiting for its moment once drawn: a late
 // brake at the next braking point (past the apex, wide, and a lift and a
@@ -320,13 +341,42 @@ export class AIDriver {
     const P = this.level = LEVELS[level];
     // (A per-car pace factor of .9 to 1.05; anything else reads as 1.)
     this.skill = clamp(+skill || 1, .9, 1.05); this.seed = Number.isFinite(+seed) ? +seed : 1; this.paceFactor = 1;
-    // This level's path, curvature and speed limits (made with the line).
-    let cached = line.profiles.get(this.levelName);
-    if (!cached) line.profiles.set(this.levelName, cached = levelProfile(line, P));
-    this.path = cached.path; this.bendK = cached.bend; this.clear = cached.clear;
-    const profile = this.profile = cached.speed;
     this.top = line.n - 1.001; // last fractional station index
-    const rand = random(this.seed * 7919 + 13), bendK = this.bendK;
+    if (!line.profiles.has(level)) line.profiles.set(level, levelProfile(line, P));
+    const rand = random(this.seed * 7919 + 13);
+    this.setRoad(rand);
+    // Personal waves (wavenumber, phase): three for line wander, one for
+    // the braking point drifting earlier and later.
+    this.waves = Float64Array.from({length: 8}, (_, i) => i % 2 ? TAU * rand() : TAU / (160 + 400 * rand()));
+    this.out = {throttle: 0, brake: 0, steer: 0, keySteer: 0, handbrake: false};
+    this.info = {targetOffset: 0, targetSpeed: 0, mistake: '', passing: 0, blocked: false};
+    // What it knows of each other car, by slot (one per car, keyed as the
+    // field contract says): where and when last read, offset, smoothed and
+    // average offset and its wander, sideways speed, speed, deceleration
+    // and how long braking, pace over a few seconds, how long it has held
+    // this car up. Typed arrays: nothing is boxed.
+    const f64 = () => new Float64Array(FIELD);
+    this.slotKey = new Array(FIELD).fill(undefined); this.slotHint = new Int32Array(FIELD); this.slotStep = new Int32Array(FIELD); this.fieldSlot = new Int32Array(FIELD);
+    this.slotSeen = f64(); this.seenS = f64(); this.seenAge = f64();
+    this.seenOffset = f64(); this.seenSmooth = f64(); this.seenLow = f64(); this.seenHigh = f64(); this.seenLat = f64();
+    this.seenSpeed = f64(); this.seenDecel = f64(); this.seenBraking = f64(); this.seenPace = f64(); this.seenHeld = f64();
+    // The bands of offsets cars ahead block this step (see ahead()).
+    this.blockLo = f64(); this.blockHi = f64(); this.blockReach = f64();
+    this.blockCar = new Int32Array(FIELD); this.blockSlot = new Int32Array(FIELD); this.blockSlow = new Uint8Array(FIELD);
+    this.reset();
+  }
+
+  // The road as the weather leaves it: this level's path, curvature, speed
+  // limits, bends and lock for the friction there is.
+  setRoad(rand = random(this.seed * 7919 + 13)) {
+    const P = this.level, line = this.line;
+    this.sky = this.drive.weather;
+    const mu = this.mu = wetMu(this.sky), dry = mu === 1;
+    const cached = dry ? line.profiles.get(this.levelName) : wetLine(line, this.levelName, mu);
+    this.path = cached.path; this.bendK = cached.bend; this.clear = cached.clear;
+    this.limit = dry ? line.limit : cached.limit; this.lock = dry ? LOCK : lockTable(mu);
+    const profile = this.profile = cached.speed, bendK = this.bendK;
+    this.bend = 0;
     // Bends: local minima of this level's speed limit well under its
     // open-road speed, each with its own speed and braking point.
     const apexes = [];
@@ -348,25 +398,6 @@ export class AIDriver {
       return {entry: entry * DS, turnIn: turnIn * DS, apex: apex * DS, exit: exit * DS, side: Math.sign(bendK[apex]),
         speed: 1 + P.jitter * (2 * rand() - 1), shift: (2 * rand() - 1) * 6};
     });
-    // Personal waves (wavenumber, phase): three for line wander, one for
-    // the braking point drifting earlier and later.
-    this.waves = Float64Array.from({length: 8}, (_, i) => i % 2 ? TAU * rand() : TAU / (160 + 400 * rand()));
-    this.out = {throttle: 0, brake: 0, steer: 0, keySteer: 0, handbrake: false};
-    this.info = {targetOffset: 0, targetSpeed: 0, mistake: '', passing: 0, blocked: false};
-    // What it knows of each other car, by slot (one per car, keyed as the
-    // field contract says): where and when last read, offset, smoothed and
-    // average offset and its wander, sideways speed, speed, deceleration
-    // and how long braking, pace over a few seconds, how long it has held
-    // this car up. Typed arrays: nothing is boxed.
-    const f64 = () => new Float64Array(FIELD);
-    this.slotKey = new Array(FIELD).fill(undefined); this.slotHint = new Int32Array(FIELD); this.slotStep = new Int32Array(FIELD); this.fieldSlot = new Int32Array(FIELD);
-    this.slotSeen = f64(); this.seenS = f64(); this.seenAge = f64();
-    this.seenOffset = f64(); this.seenSmooth = f64(); this.seenLow = f64(); this.seenHigh = f64(); this.seenLat = f64();
-    this.seenSpeed = f64(); this.seenDecel = f64(); this.seenBraking = f64(); this.seenPace = f64(); this.seenHeld = f64();
-    // The bands of offsets cars ahead block this step (see ahead()).
-    this.blockLo = f64(); this.blockHi = f64(); this.blockReach = f64();
-    this.blockCar = new Int32Array(FIELD); this.blockSlot = new Int32Array(FIELD); this.blockSlow = new Uint8Array(FIELD);
-    this.reset();
   }
 
   // Back to the grid state (a retry): same seed, same race.
@@ -404,7 +435,7 @@ export class AIDriver {
   // skill and pace, never past what the car can really do there.
   speedAt(s) {
     const f = stationOf(s, this.top);
-    return Math.min(at(this.profile, f) * this.skill * this.paceFactor, at(this.line.limit, f));
+    return Math.min(at(this.profile, f) * this.skill * this.paceFactor, at(this.limit, f));
   }
 
   get debug() { return this.info; }
@@ -419,6 +450,7 @@ export class AIDriver {
   // times a second per car.
   control(step = STEP, field) {
     const bends = this.bends, s = this.drive.s;
+    if (this.drive.weather !== this.sky) this.setRoad();
     this.go += step; this.steps++;
     while (this.bend < bends.length && s > bends[this.bend].exit + 20) this.bend++;
     this.planMistake(step);
@@ -503,12 +535,12 @@ export class AIDriver {
     this.attack = Math.min(Math.max(this.attack + (this.attacking ? 1 / 1.5 : -1 / 3) * STEP, 0), 1);
     const f = stationOf(s, this.top);
     if (this.attack > 0 && at(this.profile, f) > P.vmax * .97)
-      target = Math.min(target * (1 + P.attack * this.attack), at(this.line.limit, f));
+      target = Math.min(target * (1 + P.attack * this.attack), at(this.limit, f));
     // Ahead of a car squeezing across: press on, foot down (up to ESCAPE
     // over this driver's speed, never past the car's real limit), until
     // clear.
     this.escape = Math.min(Math.max(this.escape + (this.escaping ? 1 / .15 : -1) * STEP, 0), 1);
-    if (this.escape > 0) target = Math.min(target * (1 + ESCAPE * this.escape), at(this.line.limit, f));
+    if (this.escape > 0) target = Math.min(target * (1 + ESCAPE * this.escape), at(this.limit, f));
     // Facing well off the road's direction (spun, hit): roll round gently,
     // then settle onto the line at a moderate speed before going on.
     const yaw = Math.abs(d.relativeYaw);
@@ -570,7 +602,7 @@ export class AIDriver {
       this.own = this.speedAt(s);
       // This car's steady open-road speed, held up (with its attack),
       // never past the car's real limit here.
-      this.ownTop = Math.min(P.vmax * this.skill * this.paceFactor * (1 + P.attack), L.limit[j]);
+      this.ownTop = Math.min(P.vmax * this.skill * this.paceFactor * (1 + P.attack), this.limit[j]);
     }
     // Bounds from the cars (beside, coming across, just passed) and from the
     // road (where this car is and where each car it may pass is), kept apart
@@ -1114,11 +1146,11 @@ export class AIDriver {
     // speed and near the limit (measured steady state: about twice the
     // kinematic angle at 35 m/s), so the feedforward carries that and a slow
     // yaw-rate loop trims what is left.
-    const ay = Math.min(1.1, Math.abs(curvature) * v * v / G), over = Math.max(0, ay - .75), vs = Math.max(0, v - 14);
+    const ay = Math.min(1.1, Math.abs(curvature) * v * v / (G * this.mu)), over = Math.max(0, ay - .75), vs = Math.max(0, v - 14);
     const angle = Math.atan(WHEELBASE * curvature) * (1 + .016 * vs + .0015 * vs * vs) * (1 + .15 * ay * ay + 6 * over * over);
     const yawError = v * curvature - d.yawRate;
     this.integral = Math.min(Math.max(this.integral + yawError * step * .02, -.02), .02);
-    const input = Math.min(Math.max((angle + this.integral + .006 * yawError) / at(LOCK, Math.min(Math.max(v * 2, 0), 159.99)), -1), 1);
+    const input = Math.min(Math.max((angle + this.integral + .006 * yawError) / at(this.lock, Math.min(Math.max(v * 2, 0), 159.99)), -1), 1);
     // Hands: smoothed over 50 ms, at most three full inputs a second.
     this.steer += Math.min(Math.max((input - this.steer) * Math.min(1, step / .05), -3 * step), 3 * step);
   }
@@ -1162,8 +1194,10 @@ export class AIDriver {
     if (this.mistake === LOCKUP && this.mistakeT < .45) { brake = 1; throttle = 0; }
     // Inside the friction circle: no more drive than the rear can take with
     // the cornering it is doing (or any, sliding).
-    const ay = Math.abs(v * d.yawRate) / (.95 * G);
-    if (ay > .3 || sliding) throttle = Math.min(throttle, Math.max(sliding ? .1 : .2, .95 * G * Math.sqrt(Math.max(0, 1 - ay * ay)) / full));
+    const grip = .95 * G * this.mu, ay = Math.abs(v * d.yawRate) / grip;
+    if (ay > .3 || sliding) throttle = Math.min(throttle, Math.max(sliding ? .1 : .2, grip * Math.sqrt(Math.max(0, 1 - ay * ay)) / full));
+    // (Wet: the foot also stays inside what the bend leaves of the brakes.)
+    if (this.mu < 1) brake = Math.min(brake, Math.max(.15, this.mu * Math.sqrt(Math.max(0, 1 - ay * ay))));
     // Pointing well off the road at a crawl: gentle throttle while it turns.
     if (Math.abs(d.relativeYaw) > 1.1 && v < 12) { throttle = Math.min(throttle, .35); if (v > 2) brake = 0; }
     this.throttle += Math.min(Math.max(throttle - this.throttle, -6 * step), 4 * step);

@@ -112,6 +112,8 @@ export function installRace({course, drive, scene, exterior, quality, T, hud, pa
       acc -= STEP;
       contactStep();
       drive.tick(STEP, fn ? controls(acc, STEP) : controls);
+      // One road for all: the player's weather and the player's puddles.
+      for (const d of rivals) { d.weather = drive.weather; d.puddles = drive.puddles ?? drive.puddleCache?.zones; }
       for (let i = 0; i < n; i++) {
         if (running) { catchup(i); rivals[i].tick(STEP, ai[i].control(STEP, fields[i])); }
         else rivals[i].tick(STEP, held);

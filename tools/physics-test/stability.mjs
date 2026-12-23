@@ -172,6 +172,7 @@ export function unsound(x){
     need(!l.fault&&Number.isFinite(l.time),`${who}: did not finish (${l.fault??'s '+l.s.toFixed(0)})`);
     const ref=l.world&&l.seed===1&&laps[`${l.level} ${l.weather}`]?.reference;
     if(ref&&l.time)need(Math.abs(l.time/ref-1)<=laps.within,`${who}: ${l.time.toFixed(2)} s, reference ${ref} s: the cars' pace moved (targets.json)`);
+    need(l.wild<1,`${who}: slides more than 8 degrees for ${l.wild.toFixed(1)} s`);
     if(l.weather==='clear')need(!l.contacts&&!l.tows&&l.stuck<3,`${who}: ${l.contacts} contacts, ${l.tows} tows, still for ${l.stuck.toFixed(1)} s`);
   }
   return out;

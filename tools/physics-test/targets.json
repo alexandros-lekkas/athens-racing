@@ -25,8 +25,8 @@
   "laps": {
     "about": "The AI alone, standing start to finish, with the solid world: seconds. npm test allows 1% either way of `reference`, so a physics change that moves lap times has to say so here. `first` is commit 7130a255.",
     "within": 0.01,
-    "hard clear": {"reference": 336.02, "first": 336.02},
-    "hard rain": {"reference": 349.61, "first": 349.61}
+    "hard clear": {"reference": 335.79, "first": 336.02},
+    "hard rain": {"reference": 365.55, "first": 349.61}
   },
   "rows": [
     {"id":"accel.0_50","label":"0-50 km/h","unit":"s","target":[1.6,1.8],"gate":[1.4,2.1],"kind":"measured","source":["ams0219","ams0419","ams0722"]},

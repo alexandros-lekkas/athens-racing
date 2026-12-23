@@ -34,3 +34,5 @@ assert.deepEqual([...broken(road),...unsound(sound)],[]);
 console.log('PASS road test gates, frame rates, energy, small inputs, random driving, AI laps');
 // Weather lane: wet grip, DSC in the wet and puddles.
 await import('./wet.mjs');
+// Rivals and player on one road, through changes of weather (a race without its drawn cars).
+await import('../../game/Tests/race-grip.mjs');
