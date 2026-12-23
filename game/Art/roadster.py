@@ -55,6 +55,33 @@ def nose_wrap(x, y):
     return .50+.76*atan2(y-.50,x-1.50)/(pi/2)
 
 
+# Bonnet, from above, cast from four owner photos (IMG_1387, IMG_1478, IMG_4475
+# and the seafront one) onto this sheet. Shut line: distance out, forward.
+SHUT = [(0,1.956),(.20,1.956),(.40,1.952),(.52,1.944),(.63,1.926)]
+# The V: forward, then its inner fold, valley floor and outer fold.
+VALLEY = [(.53,.480,.570,.655),(1.0,.380,.478,.615),(1.2,.325,.446,.606),(1.35,.285,.420,.602),(1.5,.245,.394,.562),(1.6,.226,.375,.497),
+          (1.72,.236,.345,.407),(1.80,.266,.322,.351),(1.862,.298,.301,.304)]
+DEPTH = .0125
+
+
+def valley(x, y):
+    """Depth of the bonnet's V and its slope along and across the car."""
+    def height(x,v):
+        inner,floor,outer=ease(VALLEY,x)
+        if not inner<v<outer:return 0
+        t=(v-inner)/(floor-inner) if v<floor else (outer-v)/(outer-floor)
+        # The floor is a soft fold 2 cm wide, inside the strip cut for it, so
+        # both faces stay even whatever mesh crosses them.
+        r=.010/((floor-inner) if v<floor else (outer-floor))
+        if t>1-r:t=1-r/2-(1-t)**2/(2*r)
+        return -DEPTH*min(1,max(0,(1.862-x)/.22))**.8*ramp(.53,.68,x)*t
+    v,e=abs(y),.0015
+    d=height(x,v)
+    if not d:return 0,0,0
+    return (d,(height(x+e,v)-height(x-e,v))/(2*e) if height(x+e,v) and height(x-e,v) else 0,
+            (height(x,v+e)-height(x,v-e))/(2*e)*(1 if y>=0 else -1))
+
+
 # Lower edge of the painted bumper: around the corner, over the tailpipes.
 SKIRT = [(0,.338),(.38,.338),(.47,.335),(.54,.330),(.64,.316),(.72,.280),(.80,.238),
          (.90,.214),(1.08,.200),(1.2,.190)]
@@ -213,7 +240,7 @@ def build():
     amber = finish('Key', (.97,.06,.01),0,.33,light=1.6)
     glass = finish('Windscreen', (.027,.064,.08), .25,.1,alpha=.32)
     shell, cabin, screen = Part(), Part(), Part()
-    cover = finish('OpticCover', (.105,.126,.15), .08,.14,coat=.76,alpha=.135)
+    cover = finish('OpticCover', (.035,.042,.052), .08,.14,coat=.76,alpha=.135)
     valance = finish('RearValance', (.007,.008,.011), .38,.47)
     # X, half beam, crown height, outer shoulder height, waist and sill.
     stations = [
@@ -256,8 +283,6 @@ def build():
         return w - waist*(1-.81*fillet) - roll
     cross = [0,.12,.20,.24,.28,.32,.36,.39,.42,.45,.485,.504,.528,.55,.57,.592,.624,
              .648,.67,.691,.71,.733,.748,.765,.807,.841,.884,.916,.94,.958,.962,.966,.981,.993,.998,1.]
-    def bonnet_crest(x):
-        return .66-.352*max(0,min(1,(x-.51)/1.412))
     def top(x,v,side=1):
         w,c,h,b,s = ease(stations,x)
         y = side*(w*v+.006*ramp(-.91,-.57,x)*ramp(.902,.654,x)*ramp(.95,1,v))
@@ -269,11 +294,6 @@ def build():
         z+=deck*(.012*(1-ramp(.08,.635,v))-.006*exp(-((v-.636)/.083)**2))
         # The kicked-up boot lip dies away inboard of the lamp tips.
         z += ramp(-2.056,-2.151,x)*(.012-.024*ramp(.65,.84,v))
-        # Twin hood power creases progressively diverge at the windscreen.
-        f = ramp(.575,.986,x)*ramp(1.923,1.487,x)
-        k = bonnet_crest(x)
-        # Shallow, broad folds taper into the nose above the grille (owner IMG_1478).
-        z += f*(.0085*exp(-((v-k)/.060)**2)+.0065*exp(-((v-k)/.021)**2)-.0078*exp(-((v-k-.105)/.085)**2))
         z -= .002*ramp(.698,.71,v)*ramp(.724,.71,v)*ramp(-.95,-1.05,x)*ramp(-1.48,-1.42,x)
         # Elliptic roll off. At v=1 the tangent is vertical.
         t = max(0,(v-.845)/.155)
@@ -306,14 +326,11 @@ def build():
     def body_row(x,side):
         w,c,h,b,s = ease(stations,x)
         low = bottom(x,s)
-        # Hold the spacing across both flanks of the crease as it narrows
-        # towards the grille. Absorb the width change in the flatter panels.
         vs = cross[:-1]
         if .512 < x < 1.953:
-            k = bonnet_crest(x)
+            # Even columns over the bonnet, whose creases are cut in later.
             blend = ramp(.512,.71,x)*ramp(1.953,1.785,x)
-            bands = (line(0,k-.09,5)[:-1]+[k+t for t in (-.09,-.056,-.034,-.019,-.009,0,.009,.019,.034,.056)]
-                     +line(k+.09,.807,9))
+            bands = line(0,.807,24)
             vs = [lerp(v,t,blend) for v,t in zip(vs,bands)]+vs[len(bands):]
         return [top(x,v,side) for v in vs]+[
             sidepoint(x,lerp(b,low,t),side) for t in [0,.036,.095,.18,.27,.38,.49,.6,.698,.785,.85,.915,.968,1]]
@@ -323,13 +340,27 @@ def build():
         xs += [a+.368*cos(t) for t in line(0,pi,38)] + [a-.389,a+.389]
     xs = sorted(set(round(x,6) for x in xs))
     xs = [x for i,x in enumerate(xs) if not i or x-xs[i-1]>.0001]
+    # Bonnet stations: every other one, all of them where it drops to the nose.
+    spine=[round(x,6) for x in line(-2.16,2.16,84) if x>.55]
+    calm={x for i,x in enumerate(spine) if i%2==0 or x>1.5}|{x for x in xs if x==.512 or x>1.95}
+    WING=24   # column where the bonnet's stations end
     skin=[]
     for side in [-1,1]:
         a0=len(shell.vertices)
         rows = [body_row(x,side) for x in xs]
         cockpit = cross.index(.765)
-        for start,stop,j in [(-2.16,-1.05,0),(-1.05,.512,cockpit),(.512,2.16,0)]:
+        for start,stop,j in [(-2.16,-1.05,0),(-1.05,.512,cockpit),(.512,2.16,WING)]:
             shell.grid(paint,[r[j:] for x,r in zip(xs,rows) if start<=x<=stop],side<0)
+        # The close stations over the wheel are for its opening. The bonnet
+        # keeps a few and meets the wing's in a row of triangles.
+        ahead=[(x,r) for x,r in zip(xs,rows) if x>=.512]
+        few=[i for i,(x,_) in enumerate(ahead) if x in calm]
+        shell.grid(paint,[ahead[i][1][:WING] for i in few],side<0)
+        for a,b in zip(few,few[1:]):
+            mid=(a+b)//2
+            edge=[ahead[i][1][WING] for i in range(a,b+1)]
+            shell.emit(paint,[ahead[a][1][WING-1],ahead[b][1][WING-1]]+edge,
+                       [(int(k>=mid),k-a+3,k-a+2) for k in range(a,b)]+[(0,1,mid-a+2)],True,side<0)
         skin.append((a0,len(shell.vertices)))
         def lip(x):
             return body_row(x,side)[-1]
@@ -352,7 +383,7 @@ def build():
                 steps=max(1,int(1+max(abs(xb-xa),abs(zb-za))/.019))
                 for j in range(steps):
                     pts.append(sidepoint(lerp(xa,xb,j/steps),lerp(za,zb,j/steps),side,.0008))
-            shell.tube(gap,pts+[sidepoint(*xz[-1],side,.0008)],r,6,axis=(0,1,0))
+            shell.tube(gap,pts+[sidepoint(*xz[-1],side,.0008)],r,4,axis=(0,1,0))
         # The base of the door climbs towards the rear quarter. Panel lines
         # continue over the belt, meeting the actual windscreen and cabin rim.
         rear_edge,front_edge=-.745,.51
@@ -381,19 +412,12 @@ def build():
                 p=cos(a);q=sin(a)
                 flap.append(sidepoint(-.97+.103*p*(abs(p)+.0001)**(-.454),
                                       .803+.084*q*(abs(q)+.0001)**(-.454),side,.001))
-            shell.tube(gap,flap,.0024,6,True,axis=(0,1,0))
-        # The bonnet opens at a single transverse joint above both grilles.
-        # Compensate for the bumper sweep so the joint runs almost straight
-        # across the crown, ending at the inner brow (owner high quarter).
-        joint_x = [(0,2.018),(.16,2.02),(.32,2.028),(.45,2.045),
-                   (.535,2.071),(.6,2.102),(.665,2.133),(.72,2.145)]
-        shell.tube(gap,[top(ease(joint_x,u)[0],u,side)
-                        for u in line(0,.72,54)],.00185,6)
+            shell.tube(gap,flap,.0024,4,True,axis=(0,1,0))
         # The boot joint turns outward to meet the lamp on the haunch.
         joint = .81
         shell.tube(gap,[top(lerp(-1.455+.144*joint**3,-1.60,t),
                             lerp(.735*joint,.93,t),side)
-                        for t in line(0,1,48)],.0018,6)
+                        for t in line(0,1,48)],.0018,4)
         # Dark folded-roof cover, curved horseshoe rail and wind deflector.
         tonneau=[]
         for u in line(0,1,30):
@@ -405,7 +429,7 @@ def build():
         shell.tube(ink,[top(-1.052,u,side) for u in line(.0,.765,19)],.006,7)
         for lo,hi in [(rear_edge,-.827),(front_edge,.483)]:
             shell.tube(gap,[top(lerp(lo,hi,t),lerp(.904,.765,t),side)
-                            for t in line(0,1,14)],.0024)
+                            for t in line(0,1,14)],.0024,4)
     # Close the lower edge of the chassis, staying inside the wheel wells.
     shell.block(gap,(.19,0,.166),(3.66,1.28,.046))
 
@@ -467,7 +491,7 @@ def build():
         for j,char in enumerate('TR3X0'):
             for stroke in glyphs[char]:
                 shell.tube(gap,[(X+front*.044,front*(.024+(j-2)*.074+(y-.5)*.044),pz+(z-.5)*.071)
-                                for y,z in stroke],.0057,8,axis=(1,0,0))
+                                for y,z in stroke],.0057,6,axis=(1,0,0))
         # Rigid backing for the rectangular metal plate.
         for j in range(start,len(shell.vertices)):
             x,y,z=shell.vertices[j]
@@ -750,7 +774,6 @@ def build():
     for j,ring in around.items():
         x,y,z=shell.vertices[j]
         if len(ring)!=4 or set(ring)!=set(ring.values()) or (abs(x)<.54 and z>.80):continue
-        if x>0 and z>.65 and abs(y)<.68 and .7<x<1.85:continue
         if x<0 and z>.84 and abs(y)>.85:continue  # shoulder crease
         a=next(iter(ring))
         pairs[j]=((a,ring[ring[a]]),(ring[a],ring[ring[ring[a]]]))
@@ -792,8 +815,6 @@ def build():
                 agreement=n.dot(normals[j])
                 weight=ramp(.82,.99,agreement)
                 if x<0 and z>.84 and abs(y)>.85:weight*=ramp(.965,.998,agreement)
-                if x>0 and z>.66 and abs(y)<.68:
-                    weight*=lerp(1,ramp(.005,.022,abs(pts[j].x-x)),ramp(.55,.88,x))
                 total+=weight*normals[j]
             refined[i]=total.normalized()
         normals=refined
@@ -805,8 +826,6 @@ def build():
     refined=normals.copy()
     for j,p in pts.items():
         reach=ramp(1.5,1.76,abs(p.x))
-        if p.x>0 and p.z>.65 and abs(p.y)<.68:
-            reach=max(ramp(1.72,1.93,p.x),ramp(.87,.52,p.x))
         # Doors and wings: one long reflection across the stations.
         reach=max(reach,ramp(.84,.79,p.z)*ramp(1.62,1.5,abs(p.x)))
         if not reach or set(around[j])!=set(around[j].values()):continue
@@ -834,23 +853,31 @@ def build():
         for _,k,d in surface.find_range(p,.13):
             total+=refined[k]*(ramp(.13,0,d)*ramp(.93,.995,refined[k].dot(refined[j])))
         normals[j]=refined[j].lerp(total.normalized(),blend).normalized()
-    # Bonnet: run the reflections along the two power folds, never across
-    # them, so the station spacing cannot ripple them.
-    def lane(p):
-        return abs(p.y)/ease(stations,p.x)[0]-bonnet_crest(p.x)
-    folds={j:lane(p) for j,p in pts.items() if .505<p.x<2.10 and p.z>.62 and abs(p.y)<.87}
-    for _ in range(2):
+    # Bonnet and wing tops: one calm crown, whatever the station spacing. The
+    # creases are laid over it below.
+    crown_top={j for j,p in pts.items() if .50<p.x<2.12 and p.z>.60}
+    for _ in range(3):
         smooth={}
-        for j,q in folds.items():
-            p=pts[j]
-            blend=ramp(2.08,1.98,p.x)*ramp(.85,.78,abs(p.y))
+        for j in crown_top:
+            p,n=pts[j],normals[j]
+            blend=ramp(.50,.62,p.x)*ramp(2.12,2.02,p.x)*ramp(.60,.68,p.z)
             if not blend:continue
             total=Vector()
-            for co,k,_d in surface.find_range(p,.17):
-                if k not in folds or co.y*p.y<-1e-6:continue
-                w=1-((co.x-p.x)/.17)**2-((folds[k]-q)/.014)**2
-                if w>0:total+=normals[k]*w*w
-            smooth[j]=normals[j].lerp(total.normalized(),blend).normalized()
+            for _c,k,d in surface.find_range(p,.105):
+                total+=normals[k]*(ramp(.105,0,d)*ramp(.90,.985,normals[k].dot(n)))
+            if total.length:smooth[j]=n.lerp(total.normalized(),blend).normalized()
+        normals.update(smooth)
+    # The bumper's corner under the lamp, round to the wheel: one even turn.
+    turned={j for j,p in pts.items() if 1.50<p.x<2.02 and .42<p.z<.76 and abs(p.y)>.52}
+    for _ in range(4):
+        smooth={}
+        for j in turned:
+            p,n=pts[j],normals[j]
+            blend=ramp(1.50,1.60,p.x)*ramp(.42,.48,p.z)*ramp(.52,.62,abs(p.y))
+            total=Vector()
+            for _c,k,d in surface.find_range(p,.095):
+                total+=normals[k]*(ramp(.095,0,d)*ramp(.72,.93,normals[k].dot(n)))
+            if total.length:smooth[j]=n.lerp(total.normalized(),blend).normalized()
         normals.update(smooth)
     # The door's hollow closes at both ends, so it mirrored the road in rings.
     # Let the reflections run straight from wing to haunch instead: one tilt
@@ -913,8 +940,8 @@ def build():
     # patch onto its tangent plane and intersect the original triangles
     # with a 3.4 mm ribbon sampled at equal chord intervals.
     from mathutils.geometry import delaunay_2d_cdt, barycentric_transform, intersect_point_tri_2d
-    def joint(axis,controls):
-        along=Vector((0,0,1)).cross(axis)
+    def joint(axis,controls,wide=.0017,fill=None):
+        along=Vector((0,0,1)).cross(axis) if axis.z<.5 else None
         controls=[(along.dot(Vector(p[:2]).to_3d()),p[2]) if len(p)==3 else p for p in controls]
         knots=[(0,*controls[0])]
         for a,b in zip(controls,controls[1:]):
@@ -925,22 +952,27 @@ def build():
         for i,p in enumerate(path):
             d=(path[min(i+1,len(path)-1)]-path[max(0,i-1)]).normalized()
             for rail,sign in zip(rails,(-1,1)):
-                rail.append(p+Vector((-d.y,d.x))*(.0017*sign))
-        carve(axis,rails[0]+rails[1][::-1],gap)
-    def carve(axis,loop,fill):
+                rail.append(p+Vector((-d.y,d.x))*(wide*sign))
+        carve(axis,rails[0]+rails[1][::-1],fill or gap)
+    def carve(axis,loop,fill,facing=.38,reach=.08):
         # Cut an outline into the sheet, filled with a finish or left open.
-        along=Vector((0,0,1)).cross(axis)
+        # Seen from above, an outline is given in x and y.
+        flat=axis.z>.5
+        along=Vector((1,0,0)) if flat else Vector((0,0,1)).cross(axis)
+        base=len(shell.vertices)
         # The triangulator takes the inside to be on the left of each edge.
         if sum(a.x*b.y-a.y*b.x for a,b in zip(loop,loop[1:]+loop[:1]))<0:loop=loop[::-1]
-        def project(p):return Vector((along.dot(p),p.z))
+        def project(p):return Vector((p.x,p.y)) if flat else Vector((along.dot(p),p.z))
         lo,hi=[Vector([fn(a) for a in zip(*loop)]) for fn in (min,max)]
-        candidates={j for j,p in pts.items() if axis.dot(p)>.65 and
-                    lo.x-.08<along.dot(p)<hi.x+.08 and lo.y-.08<p.z<hi.y+.08}
+        candidates=set()
+        for j,p in pts.items():
+            q=project(p)
+            if axis.dot(p)>.65 and lo.x-reach<q.x<hi.x+reach and lo.y-reach<q.y<hi.y+reach:candidates.add(j)
         patches={}
         for i,f in enumerate(shell.faces):
             if f[0] in sheet and candidates.intersection(f) and all(j in sheet for j in f):
                 # Reject the back of the rolled corner in this projection.
-                if all((pts[a]-pts[f[0]]).cross(pts[b]-pts[f[0]]).normalized().dot(axis)>.38
+                if all((pts[a]-pts[f[0]]).cross(pts[b]-pts[f[0]]).normalized().dot(axis)>facing
                        for a,b in zip(f[1:],f[2:])):patches[i]=f
         ids=sorted({j for f in patches.values() for j in f})
         index={j:i for i,j in enumerate(ids)}
@@ -962,6 +994,8 @@ def build():
             j=lookup[i]=len(shell.vertices)
             shell.vertices.append(tuple(interpolate(pts)))
             normals[j]=interpolate(normals).normalized()
+            pts[j]=Vector(shell.vertices[j])
+            sheet.add(j)
             return j
         # Leave untouched quads intact, particularly the narrow strips
         # where the rolled wheel opening meets the quarter.
@@ -976,7 +1010,8 @@ def build():
             if tri is None:continue
             row=tuple(vertex(i,tri) for i in face)
             pieces.append((parent[tri],row,bool(sources)))
-            if sources or any(j not in sheet for j in row):affected.add(parent[tri])
+            if sources or any(j>=base for j in row):affected.add(parent[tri])
+        kept={i:shell.ids[i] for i in affected}
         for i in sorted(affected,reverse=True):
             for data in (shell.faces,shell.ids,shell.smooth):data.pop(i)
         # A projected patch can touch an existing triangular corner.
@@ -987,7 +1022,7 @@ def build():
                 retained.add(frozenset(row))
                 if dark and fill is None:continue
                 shell.faces.append(row)
-                shell.ids.append(shell.materials.index(fill if dark else paint))
+                shell.ids.append(shell.materials.index(fill) if dark else kept[source])
                 shell.smooth.append(True)
     for side in (-1,1):
         # In the side projection, horizontal distance runs opposite X on the left.
@@ -1004,7 +1039,24 @@ def build():
     roadster_flank.build(shell,flank,dict(paint=paint,ink=ink,gap=gap,satin=satin,blue=blue,red=red,silver=silver))
     for side,axis,loop in roadster_nose.openings():
         along=Vector((0,0,1)).cross(axis)
-        carve(axis,[Vector((along.dot(ahead(abs(u),z,0,side or (1 if u>=0 else -1))),z)) for u,z in loop],None)
+        carve(axis,[Vector((along.dot(ahead(abs(u),z,0,side or (1 if u>=0 else -1))),z)) for u,z in loop],None,*(() if axis.x>.6 else (.2,.02)))
+    # The bonnet's shut line, straight across and into the lamps.
+    above=Vector((0,0,1))
+    joint(above,[(x,y) for y,x in SHUT[:0:-1]]+[(x,-y) for y,x in SHUT],.0019)
+    # Each side of the bonnet carries a shallow V, opening from a point above
+    # the kidneys to the windscreen, between two crisp folds.
+    for s in (-1,1):
+        for edge in (0,2):
+            joint(above,[(x,s*ease(VALLEY,x)[edge]) for x in line(.55,1.845,40)],.0035,paint)
+        joint(above,[(x,s*ease(VALLEY,x)[1]) for x in line(.55,1.80,34)],.012,paint)
+    for j,p in pts.items():
+        if .53<p.x<1.87 and p.z>.62 and abs(p.y)<.68:
+            d,dx,dy=valley(p.x,p.y)
+            if not (d or dx or dy):continue
+            pts[j]=p+Vector((0,0,d))
+            shell.vertices[j]=tuple(pts[j])
+            n=normals[j]
+            normals[j]=(n-Vector((dx,dy,0))*n.z).normalized()
     front_energies=roadster_nose.build(shell,ahead,dict(paint=paint,ink=ink,gap=gap,satin=satin,valance=valance,
                                          silver=silver,metal=metal,cover=cover,led=led,running=running,
                                          core=finish('ShadowMesh',(.001,.0015,.002),.84,.48)))

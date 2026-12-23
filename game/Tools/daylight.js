@@ -193,23 +193,27 @@ vec3 finiteUnit(vec3 v) {
 #if defined( CAR_LIGHT ) && defined( RE_IndirectDiffuse )
   // Low sun on sand and verges sends orange up into the car's shaded side,
   // and black paint, tyres and grey rims went brown. The eye balances that
-  // away: keep part of it, the sun side keeps its own warm light.
-  #define SHADE_GREY( c, share ) c = mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( .97, 1., 1.08 ), share*( 1. - night[ ${SKY} ].x )*( 1. - air[ 0 ].w ) )
-  SHADE_GREY( irradiance, .85 );
+  // away: keep part of it, the sun side keeps its own warm light. Clouds lit
+  // orange by the towns do the same to every face that looks up on a wet
+  // night (black boot lids went beige), so that share returns under a deck.
+  float shadeDay = ( 1. - night[ ${SKY} ].x )*( 1. - air[ 0 ].w ), shadeDeck = night[ ${SKY} ].x*night[ ${WEATHER} ].x;
+  #define SHADE_GREY( c, share, deck ) c = mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( .97, 1., 1.08 ), max( share*shadeDay, deck*shadeDeck ) )
+  SHADE_GREY( irradiance, .85, .9 );
   #if defined( RE_IndirectSpecular )
-    SHADE_GREY( iblIrradiance, .85 );
+    SHADE_GREY( iblIrradiance, .85, .9 );
     // What mirrors the lit ground loses most of it, the golden sky keeps more.
-    float groundShare = mix( .5, .88, smoothstep( .12, -.06, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y ) );
-    SHADE_GREY( radiance, groundShare );
+    float groundward = smoothstep( .12, -.06, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y );
+    float groundShare = mix( .5, .88, groundward ), deckShare = mix( .92, .4, groundward );
+    SHADE_GREY( radiance, groundShare, deckShare );
     #ifdef USE_CLEARCOAT
-      SHADE_GREY( clearcoatRadiance, groundShare );
+      SHADE_GREY( clearcoatRadiance, groundShare, deckShare );
     #endif
   #endif
 #endif
 #if defined( CAR_LIGHT ) && defined( RE_IndirectDiffuse )
   // Under a cloud deck the whole sky is the lamp: dark paint and trim show
   // its soft grey from above instead of going to a silhouette.
-  float deckLight = 1. + .7*night[ ${WEATHER} ].x*smoothstep( -.4, .6, ( vec4( geometryNormal, 0. )*viewMatrix ).y );
+  float deckLight = 1. + .7*( 1. - night[ ${SKY} ].x )*night[ ${WEATHER} ].x*smoothstep( -.4, .6, ( vec4( geometryNormal, 0. )*viewMatrix ).y );
   irradiance *= deckLight;
   #if defined( RE_IndirectSpecular )
     radiance *= deckLight;

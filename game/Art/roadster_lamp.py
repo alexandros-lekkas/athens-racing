@@ -9,9 +9,9 @@ from mathutils import Vector
 from roadster_parts import ease, lerp, line, ramp
 
 # Outline: distance around, lower edge, upper edge.
-LENS = [(.556,.624,.644),(.568,.600,.657),(.588,.583,.671),(.630,.569,.695),(.730,.577,.729),(.787,.585,.743),
-        (.885,.606,.761),(.966,.640,.771),(1.010,.662,.775),(1.101,.708,.776),(1.150,.729,.764),(1.186,.741,.745)]
-HEX = [(.752,.669),(.785,.673),(.814,.646),(.792,.614),(.758,.617),(.742,.643)]
+LENS = [(.552,.634,.645),(.566,.600,.658),(.586,.5765,.671),(.620,.5670,.691),(.730,.577,.729),(.787,.585,.743),
+        (.885,.606,.761),(.966,.640,.768),(1.010,.662,.770),(1.101,.708,.768),(1.150,.729,.758),(1.186,.740,.744)]
+HEX = [(.728,.668),(.783,.673),(.807,.645),(.783,.612),(.739,.613),(.723,.641)]
 
 
 def outline():
@@ -30,7 +30,8 @@ def build(at, eye, m, skin, hole, luminous):
     hole(at,outline(),eye,[(gap,[(0,.0002),(.0012,-.003),(.0018,-.030)])])
     skin(ink,[[pt(r,f,d) for f,d in ((.012,-.020),(.022,-.0045),(.040,-.0040),(.060,-.012))] for r in rows],eye)
     skin(ink,[[pt(r,f,d) for f,d in ((.935,-.010),(.955,-.0030),(.980,-.0035),(.992,-.020))] for r in rows],eye)
-    skin(ink,[[pt(r,f,d) for f,d in ((.060,-.012),(.13,-.034),(.30,-.052),(.52,-.056),(.74,-.048),(.90,-.026),(.935,-.010))] for r in rows],eye)
+    skin(ink,[[pt(r,f,d) for f,d in ((.060,-.012),(.13,-.034),(.30,-.052),(.52,-.056))] for r in rows],eye)
+    skin(satin,[[pt(r,f,d) for f,d in ((.52,-.056),(.56,-.044),(.74,-.036),(.90,-.022),(.935,-.010))] for r in rows],eye)
     skin(m['cover'],[[pt(r,f,-.0015+.0055*sin(pi*f)) for f in line(.018,.985,9)] for r in rows],eye)
 
     def ribbon(mat,path,widths,d,profile=None,crest=.0025,smooth=True):
@@ -62,10 +63,12 @@ def build(at, eye, m, skin, hole, luminous):
     ring=bend(HEX+HEX[:1],.02)[:-1]
     def cone(k,d):
         return [at(lerp(c[0],u,k),lerp(c[1],z,k),d) for u,z in ring]
-    skin(metal,[cone(1.10,-.050),cone(1.06,-.024),cone(1.0,-.021)],eye,True)
-    skin(silver,[cone(1.0,-.021),cone(.93,-.024)],eye,True)
-    skin(ink,[cone(.93,-.024),cone(.80,-.050),cone(.40,-.052)],eye,True)
-    skin(m['led'],[cone(.40,-.052),cone(.24,-.046),cone(.02,-.044)],eye,True)
+    skin(ink,[cone(1.22,-.052),cone(1.16,-.026),cone(1.10,-.022)],eye,True)
+    skin(silver,[cone(1.10,-.022),cone(1.05,-.020),cone(.99,-.024)],eye,True)
+    skin(ink,[cone(.99,-.024),cone(.92,-.036),cone(.74,-.030)],eye,True)
+    skin(metal,[cone(.74,-.030),cone(.70,-.027),cone(.60,-.029)],eye,True)
+    skin(ink,[cone(.60,-.029),cone(.30,-.024)],eye,True)
+    skin(m['led'],[cone(.30,-.024),cone(.17,-.0225),cone(.02,-.022)],eye,True)
     # Second projector, half hidden behind the outer guides.
     c2=(.868,.668)
     def bowl(r,d):
@@ -73,17 +76,22 @@ def build(at, eye, m, skin, hole, luminous):
     skin(satin,[bowl(1.1,-.052),bowl(1.02,-.034),bowl(.92,-.036)],eye,True)
     skin(ink,[bowl(.92,-.036),bowl(.6,-.050),bowl(.05,-.046)],eye,True)
     # Bright wedges behind the guides catch the sky.
-    for quad in ([(.900,.674),(.906,.645),(.978,.656),(1.030,.694)],[(1.000,.723),(1.004,.733),(1.052,.745),(1.062,.733)]):
-        skin(satin,[[at(*quad[0],-.024),at(*quad[1],-.030)],
+    for quad in ([(.900,.674),(.906,.645),(.978,.656),(1.030,.694)],[(.984,.744),(.982,.7275),(1.044,.7300),(1.052,.746)]):
+        skin(silver,[[at(*quad[0],-.024),at(*quad[1],-.030)],
                      [at(lerp(quad[0][0],quad[3][0],.5),lerp(quad[0][1],quad[3][1],.5),-.020),
                       at(lerp(quad[1][0],quad[2][0],.5),lerp(quad[1][1],quad[2][1],.5),-.027)],
                      [at(*quad[3],-.018),at(*quad[2],-.025)]],eye)
+    # A clear step under the brow, and the tray that carries the lower guide.
+    ribbon(satin,bend([(.572,.627),(.640,.637),(.728,.648)]),[.0012,.0018]+[.0022]*20,-.014)
+    tray=[(.592,.589,.606),(.640,.5745,.584),(.740,.5815,.584),(.800,.5905,.592)]
+    skin(satin,[[at(u,ease(tray,u)[0],-.013),at(u,ease(tray,u)[1],-.020)] for u in line(.592,.800,10)],eye)
     # Daytime guides: one long hook under each projector.
-    guides=[([(.634,.599),(.645,.592),(.662,.588),(.762,.590),(.800,.596),(.821,.606),(.845,.645)],.0064,-.017),
-            ([(.822,.711),(.838,.707),(.905,.709),(.922,.713),(.961,.740)],.0056,-.017)]
+    guides=[([(.634,.599),(.645,.592),(.662,.588),(.762,.590),(.800,.596),(.821,.606),(.845,.645)],.0080,-.017),
+            ([(.822,.711),(.838,.707),(.905,.709),(.922,.713),(.961,.740)],.0068,-.017)]
     # Unlit clear legs beside them.
-    for path in ([(.674,.611),(.684,.599),(.698,.593)],[(.862,.612),(.900,.647),(.888,.674)],[(.957,.713),(.985,.733),(1.036,.738)]):
-        ribbon(satin,bend(path),.0034,-.020)
+    ribbon(satin,bend([(.674,.611),(.684,.599),(.698,.593)]),.0034,-.020)
+    for path,w in (([(.818,.5985),(.846,.607),(.878,.652),(.872,.676)],.0050),([(.940,.706),(.964,.715),(.986,.735)],.0042)):
+        ribbon(silver,bend(path),w,-.021,crest=.0040)
     for path,w,d in guides:
         path=bend(path)
         n=len(path)
