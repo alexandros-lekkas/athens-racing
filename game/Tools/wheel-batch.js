@@ -187,6 +187,11 @@ export function wheelBatches(wheels,quality,library,phantom,data){
  const far=new T.Mesh(undefined,material);
  far.name='Far wheels';far.visible=false;far.receiveShadow=true;
  root.add(far);
+ // And the near ones: with the camera far off when the warm-up comes by, they are not on the car, and
+ // a door mirror was the first to draw them, on a shader built there and then.
+ const near=new T.Mesh(undefined,own.material);
+ near.name='Near wheels';near.visible=false;near.receiveShadow=true;
+ root.add(near);
  return {frame,far,
   refresh(w){
    if(w===last)return;
@@ -194,7 +199,7 @@ export function wheelBatches(wheels,quality,library,phantom,data){
    own.low=quality.tier==='potato';
    fit(own);
    for(const mesh of ghost)mesh.geometry=geometry(w,mesh.parent.name[6],true);
-   far.geometry=geometry(w,'F',true);
+   far.geometry=geometry(w,'F',true);near.geometry=geometry(w,'F',own.low);
   },
   dress(copy,w){
    const meshes=mount(wheels.map(h=>copy.getObjectByName(h.name)));

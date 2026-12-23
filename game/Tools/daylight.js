@@ -500,7 +500,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   // Mix share `alpha` of the fresh cube into the shown one, every texel onto
   // itself. A capture under a crown or beside a wall keeps some of the open
   // sky the car is about to drive back into, or the paint would go dead.
-  function dissolve(cube, target, alpha) {
+  function mixing(target) {
     if (!mixer) {
       const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
         name: 'Sky probe mix', transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
@@ -531,7 +531,15 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
       quad.frustumCulled = false;
       mixer = {quad, scene: new T.Scene().add(quad), camera: new T.Camera()};
       mixer.scene.matrixWorldAutoUpdate = false;
+      // Built when the probe is first looked at, long before the first fade while driving needs it.
+      const current = renderer.getRenderTarget();
+      renderer.setRenderTarget(target, 0);
+      renderer.compile(mixer.scene, mixer.camera);
+      renderer.setRenderTarget(current);
     }
+  }
+  function dissolve(cube, target, alpha) {
+    mixing(target);
     const u = mixer.quad.material.uniforms, current = renderer.getRenderTarget(), mips = target.texture.generateMipmaps;
     const clear = renderer.autoClear;
     renderer.autoClear = false;
@@ -557,6 +565,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     if (!Number.isFinite(position.lengthSq())) return false;
     const target = cube.renderTarget;
     freshCube(target);
+    mixing(target);
     if (fadeFrom >= 0 && (face !== null || !scene.environment)) fadeFrom = -1;
     // A paused preset change uses the rolling path with no environment
     // bound, so each face matches a full capture without a six-draw task.

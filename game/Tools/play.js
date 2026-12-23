@@ -862,7 +862,9 @@ async function play(){
  // then the trial's clock starts and the 3 appears. The rest of the route's warm-up is given
  // 2.5 s more to finish first, and is paused through the count and the first three seconds. On /play the loading screen stays up until then
  // (body[data-gate], Tools/player.html); from the title the red strip shows the wait.
- const GATE_LIMIT=Number(params.get('gate'))||(software?8000:12000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
+ // It waits 12 s at most, on High and Medium 30: their shaders take longer, and those still being built after GO
+ // stop the picture for up to seconds at a time. A computer that is ready sooner starts sooner.
+ const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
  const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,recent:[],
   // The usual frame on this machine: the median of the last frames that were not hitches.
   note(elapsed){if(elapsed>0&&elapsed<250){grid.recent.push(elapsed);if(grid.recent.length>24)grid.recent.shift();}},
@@ -874,7 +876,7 @@ async function play(){
    if(!grid.from)grid.from=t;
    grid.waited=t-grid.from;
    if(grid.phase==='warm'){
-    if(grid.waited<GATE_LIMIT){
+    if(grid.waited<gateLimit()){
      if(!ready)return;
      // The start is ready: let the rest of the route finish warming if that is close.
      if(!grid.readyAt)grid.readyAt=t;
@@ -887,7 +889,7 @@ async function play(){
    // The frame before this one was drawn from the start camera.
    if(grid.drawn){grid.settled++;grid.good=elapsed>0&&(software||elapsed<Math.max(34,1.6*grid.usual()))?grid.good+1:0;}
    grid.drawn=true;
-   if(grid.good>=2||grid.settled>=30||grid.waited>GATE_LIMIT+3000){
+   if(grid.good>=2||grid.settled>=30||grid.waited>gateLimit()+3000){
     grid.open=true;grid.phase='';
     warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now())};
     if(grid.covering){grid.covering=false;show(1,'Ready');delete document.body.dataset.gate;}
@@ -1361,11 +1363,12 @@ async function play(){
   // Capture the sky probe after a jump or state change, and refresh it face by face along the route.
   // The warm-up asks for a full capture once its programs are ready.
   if(viewReady&&!norender){
-   if(probeDue){probeDue=false;scene.environment=null;}
+   // A full capture draws six sides at once: only when their programs have linked (the old picture stays until then).
+   if(probeDue&&(!scene.environment||(warm.probeReady?.(reversed?Math.max(0,along(drive.s)-1000):drive.s)??true))){probeDue=false;scene.environment=null;}
    if(!scene.environment)renderer.shadowMap.needsUpdate=true;
   }
   // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
-  const mirrorsWarm=!norender&&!params.has('nomirrors')&&(warm.offReady?.(300)??true);
+  const offWarm=!norender&&(warm.offReady?.(300)??true),mirrorsWarm=offWarm&&!params.has('nomirrors');
   // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
   const cabin=mode===1&&(!intro.active||intro.close);
   // One mirror, far shadow or side of the sky probe a frame, never two. On Low and Potato a copy of the
@@ -1375,7 +1378,7 @@ async function play(){
   let extra='';
   switchLight.cascade.now=t;
   if(sharing){
-   waits.probe=switchLight.probe.waited(a);waits.shadow=switchLight.cascade.waited;
+   waits.probe=offWarm||!scene.environment?switchLight.probe.waited(a):0;waits.shadow=switchLight.cascade.waited;
    waits.screens=smallTier&&mode===1&&!frozen?updateScreens.waited(t):0;
    waits.rear=cabin&&mirrorsWarm?(t-lastMirror)/period:0;waits.doors=cabin&&mirrorsWarm?(t-lastSide)/period:0;
    extra=frameTurn(waits);

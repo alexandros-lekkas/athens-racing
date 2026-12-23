@@ -1769,6 +1769,19 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  let total=jobs.length+queue.length;
  // mirrors.js guardGlass already compiles the shared lens preview at
  // target discovery. Calling its scene hooks here would change lens state.
+ // Resolves once every program of these meshes' materials has linked. compileAsync alone (r170) asks
+ // each material's current program, and the next picture sets that back to the screen's: a mirror's or
+ // the probe's program then counts as ready while it links, and its first draw stops the page.
+ const linked=meshes=>new Promise(done=>{
+  const left=new Set();
+  for(const m of meshes)for(const mat of [m.material,m.customDepthMaterial].flat())if(mat)
+   for(const p of renderer.properties?.get(mat).programs?.values()??[])left.add(p);
+  const poll=()=>{
+   for(const p of left)if(!info.programs?.includes(p)||p.isReady())left.delete(p);
+   left.size?setTimeout(poll,10):done();
+  };
+  poll();
+ });
  // Compile a batch of jobs that share a target variant.
  function compile(batch){
   const {variant}=batch[0];
@@ -1780,6 +1793,9 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   try{
    if(parallel)promise=renderer.compileAsync(root,camera,scene);
    else renderer.compile(root,camera,scene);
+   // High and Medium, whose start waits long enough for it. On Low and Potato the mirrors would stay empty for
+   // some 12 s more after a start that ran out of time.
+   if(promise&&/^(high|medium)$/.test(control.tier))promise=Promise.all([promise,linked(batch.flatMap(j=>j.unit.compileMeshes??j.unit.meshes))]);
   }
   finally{
    renderer.setRenderTarget(previous);
@@ -2076,6 +2092,13 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    if(done)return true;
    for(const j of pending)if(j.variant===1&&j.need<=metres&&j.state<2)return false;
    return true;
+  },
+  // The programs a full capture of the sky probe draws with at station s: play.js holds the capture until then.
+  probeReady(s){
+   if(done)return true;
+   const c=station(s);
+   if(at<0||Math.abs(c-at)>20)plan(c);
+   return !pending.some(j=>j.stage===1&&j.need===0&&j.state<2);
   },
   // Before the first frame: what the title view at the grid draws.
   // Before the first frame. `capture` draws the sky probe at the grid;
