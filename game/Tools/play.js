@@ -1098,7 +1098,7 @@ async function play(){
  const detail=await carDetail(car,quality,{phantom,plain:rims.far.material});
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
- const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,off:(params.get('nodraw')??'').split(',')});
+ const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,small:()=>/^(low|potato)$/.test(quality.tier)?stats.mirrorTargets:null,off:(params.get('nodraw')??'').split(',')});
  const presentTitle=titleScene(shell);
  if(params.get('damage'))drive.damageSetting=params.get('damage');
  if(window.__debug)Object.assign(window.__debug,{dents,wreck,puffs:sparkle});

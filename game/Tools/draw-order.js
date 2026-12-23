@@ -43,10 +43,16 @@ const UNSEEN={
   Interior:/^Z4_(LED|Lens)$/
 };
 
+// Too small for the mirrors of Low and Potato, whose glass is at most 230 by 58
+// pixels: a draw each, and some 20,000 triangles (Low, counted 23 December).
+const MIRROR_FINE=/^(Flora contact|Aegean collars|Contact shade|Contact marks|Parked contact|Street paint|Dressing wires|Speed_|Bin_trim|Bins|Porcelain_diffuser|Loose_gravel)/;
+const MIRROR_TRIM=/^Z4_(TailSmoke|Graphite|GlossBlack)$/;
+
 // `off` names parts to leave out, for comparing on a device: the page takes
 // #nodraw=order,hidden,depthFirst (Tools/play.js).
-export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
-  const switches={order:true,hidden:true,depthFirst:true,...globalThis.__drawOrder};
+// `small` gives the set of mirror targets while the level's glass is that small, else null.
+export function drawOrder({renderer,camera,car,cockpit=()=>false,small:smallMirrors=()=>null,off=[]}){
+  const switches={order:true,hidden:true,depthFirst:true,mirrorFine:true,...globalThis.__drawOrder};
   for(const name of off)if(name in switches)switches[name]=false;
   // ---- ranks ---------------------------------------------------------------
   const parts=[],hidden=new WeakSet(),point=new T.Vector3();
@@ -109,10 +115,17 @@ export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
 
   // ---- the main view's own draws ---------------------------------------------
   const draw=renderer.renderBufferDirect;
-  let inside=false;
+  let inside=false,mirrors=null;
+  const fine=new WeakMap();
+  function tooFine(object,material){
+    let is=fine.get(object);
+    if(is===undefined)fine.set(object,is=MIRROR_FINE.test(object.name||object.parent?.name||'')||MIRROR_TRIM.test(material.name));
+    return is;
+  }
   renderer.renderBufferDirect=function(view,scene,geometry,material,object,group){
     // The head-up readout away from the driver's eye: fully clear, so not drawn (Tools/instruments.js).
     if(object.userData.unseen)return;
+    if(mirrors!==null&&view!==camera&&mirrors.has(this.getRenderTarget())&&tooFine(object,material))return;
     const pair=material.userData.depthFirst;
     if(!pair&&!(inside&&hidden.has(object)))return draw.apply(this,arguments);
     // The screen only: mirrors, the probe and shadows keep one plain draw.
@@ -126,6 +139,7 @@ export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
     // Before the main render.
     frame(now=performance.now()){
       inside=switches.hidden&&!!cockpit();
+      mirrors=switches.mirrorFine?smallMirrors():null;
       if(switches.order)rankCar(now);
     },
     sort,switches,

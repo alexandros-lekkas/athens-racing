@@ -26,7 +26,8 @@ const body=new T.Group();body.name='Body';car.add(body);
 const tail=box('Z4_TailCore',-2,body);tail.name='Body_2';
 car.updateMatrixWorld(true);
 let inside=false;
-const order=drawOrder({renderer,camera,car,cockpit:()=>inside});
+const glass=new Set();let small=null;
+const order=drawOrder({renderer,camera,car,cockpit:()=>inside,small:()=>small});
 assert.equal(order.hiddenParts,2);
 camera.position.set(0,0,0);camera.updateMatrixWorld(true);
 order.frame(1000);
@@ -69,6 +70,20 @@ assert.deepEqual(draw(other,tyre),['Wheel_FL_1']); // mirror, probe, shadow
 target={};
 assert.deepEqual(draw(camera,tyre),['Wheel_FL_1']); // an unrelated target
 target=null;inside=false;order.frame(2002);
+
+// Specks are left out of the small mirrors, and only there.
+{
+ const bin=world('Bin_trim'),road=world('Course asphalt 0'),mirrorView={};
+ glass.add(mirrorView);
+ target=mirrorView;
+ assert.equal(draw(other,bin).length,1); // Medium and High
+ small=glass;order.frame(2003);
+ assert.deepEqual(draw(other,bin),[]);
+ assert.equal(draw(other,road).length,1);
+ target={};assert.equal(draw(other,bin).length,1); // probe or warm-up
+ target=null;assert.equal(draw(camera,bin).length,1);
+ small=null;order.frame(2004);
+}
 
 // Vegetation: depth first, then lit, in the main view; one draw elsewhere.
 const leaf=world('Flora near:1');
