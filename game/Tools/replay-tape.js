@@ -113,7 +113,7 @@ export class Tape {
     for(let k=0;k<WIDTH;k++){
       const [,scale]=CHANNELS[k];
       let v;
-      if(k===2)v=a[k]+wrap(b[k]-a[k])*u;
+      if(k===2||k===4||k===5)v=a[k]+wrap(b[k]-a[k])*u;   // yaw, and a car that rolls over
       else if(k===19||k===21||k===30)v=u<.5?a[k]:b[k];
       else v=a[k]+(b[k]-a[k])*u;
       this.data[o+k]=Math.round(v*scale);

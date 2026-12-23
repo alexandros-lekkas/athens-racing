@@ -197,7 +197,9 @@ export class Drive {
   contactPose() {
     const R = this.ride;
     if (!this.world || !R) return {groundRoll:0, groundPitch:0, groundLift:0, wheelLift:null, impact:null, shake:0};
-    return {groundRoll:-R.r-(this.coast?.roll||0), groundPitch:R.p, groundLift:R.z, wheelLift:R.lift, impact:this.impact, shake:this.shake,
+    return {groundRoll:-R.r-(this.coast?.roll||0), groundPitch:R.p, groundLift:R.z, wheelLift:this.coast?.airborne?this.flight.lift:R.lift, impact:this.impact, shake:this.shake,
+      // Off its wheels (null on them), and how it met the water (null when dry): Tools/flight.js.
+      air:this.coast?.airborne?this.flight.out:null, entry:this.coast?.wet?this.flight.entry:null,
       surface:R.surf, kerbs:this.kerbs, hits:this.hits, knocked:this.knocked,
       damage:this.damage, rub:this.damage?.rub ?? 0, stuck:this.stuckTime ?? 0, touching:this.inContact, edge:this.onEdge ? this.edgeKind : ''};
   }
@@ -243,18 +245,10 @@ export class Drive {
     if (!Number.isFinite(this.yawRate)) this.yawRate = 0;
     if (!Number.isFinite(this.speed)) this.speed = 0;
     const origin = this.at(this.s);
-    if(this.coast?.wet||this.coast?.airborne){
-      // Momentum dies out in the water. Keep the race clock running.
-      const drag=this.coast.wet?Math.exp(-2.6*step):1;
-      const scale=Math.max(.5,1-wrap(this.at(this.s+.5).yaw-this.at(this.s-.5).yaw)*this.offset);
-      this.speed*=drag;this.lateral*=drag;this.wheelSpeed*=drag;this.yawRate*=drag;
-      this.s=clamp(this.s+(Math.cos(this.relativeYaw)*this.speed-Math.sin(this.relativeYaw)*this.lateral)*step/scale,0,this.length);
-      this.offset+=(Math.sin(this.relativeYaw)*this.speed+Math.cos(this.relativeYaw)*this.lateral)*step;
-      this.relativeYaw=wrap(this.relativeYaw+origin.yaw-this.at(this.s).yaw);
+    if(this.coast?.airborne){
+      // Off its wheels or in the water (Tools/flight.js). Keep the race clock running.
       this.clock+=step;
-      this.impact.age+=step;
-      this.shake*=Math.exp(-step/.35);
-      coastStep(this,this.world,step);
+      coastStep(this,this.world,step,controls);
       return;
     }
     // Switches (paddles, lever, modes, DSC, the parking brake switch) and the

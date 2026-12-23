@@ -108,6 +108,16 @@ function link(open,receive,closed,servers=STUN){
 // and the sender's clock in host milliseconds, so a receiver can age the pose.
 const STRIDE=25, ANGLE=32768/Math.PI;
 export const FLAG={horn:1,ghost:2,paused:4};
+// A pose has room for 73 degrees of lean each way. A car past that (Tools/flight.js) is sent lying as far over as
+// fits, its middle where it is, so on the other screens it lies on its side and never hovers.
+const LEAN=1.27,round=x=>x-2*Math.PI*Math.round(x/(2*Math.PI)),lying={yaw:0,pitch:0,roll:0,z:0};
+export function lie(p){
+  let yaw=p.yaw,pitch=round(p.pitch),roll=round(p.groundRoll);
+  if(Math.abs(pitch)>Math.PI/2){yaw+=Math.PI;pitch=round(pitch+Math.PI);roll=round(Math.PI-roll);}
+  lying.yaw=round(yaw);lying.pitch=Math.max(-LEAN,Math.min(LEAN,pitch));lying.roll=Math.max(-LEAN,Math.min(LEAN,roll));
+  lying.z=p.air.z-.47*Math.cos(lying.pitch)*Math.cos(lying.roll);
+  return lying;
+}
 const i16=n=>Math.max(-32768,Math.min(32767,Math.round(n)));
 const i8=n=>Math.max(-128,Math.min(127,Math.round(n)));
 function writePose(v,i,slot,p){
@@ -590,7 +600,8 @@ export class PeerRoom {
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),speed=p.speed||0,lateral=p.lateral||0;
     // The packet is stamped now, so send where the car is now, not at the last physics step.
     const vx=speed*c-lateral*s,vy=speed*s+lateral*c,ahead=p.ahead||0;
-    writePose(v,4,me.paint,[++this.sequence,p.x+ahead*vx,p.y+ahead*vy,p.z,p.yaw+ahead*(p.yawRate||0),p.pitch,p.groundRoll,p.s,
+    const q=p.air?lie(p):null;
+    writePose(v,4,me.paint,[++this.sequence,p.x+ahead*vx,p.y+ahead*vy,q?q.z:p.z,(q?q.yaw:p.yaw)+ahead*(p.yawRate||0),q?q.pitch:p.pitch,q?q.roll:p.groundRoll,p.s,
       vx,vy,p.yawRate||0,this.flags,this.now()]);
     // A parked car only needs a periodic refresh for losses and reconnects.
     // In bigger rooms the host must still forward the other cars' movement.

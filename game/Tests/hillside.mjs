@@ -37,7 +37,8 @@ for(const degrees of [20,40,60]){
   assert.ok(paid>.85&&paid<1.6,`${degrees} degrees: ${paid.toFixed(2)} of the climb paid for`);
 }
 // Across the slope: standing, the tyres hold it at 25 degrees and not at 55.
-for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{},4,99],[55,{brake:1},4,99]]){
+// (At 55 degrees a car that slides on its tyres goes 1.3 to 5 m in 1.5 s; one in free fall would go further.)
+for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{},1.3,5],[55,{brake:1},1.3,5]]){
   const {d}=hill(degrees);
   d.offset=-40;d.relativeYaw=0;d.speed=d.wheelSpeed=0;
   for(let i=0;i<180;i++)d.tick(1/120,controls);
@@ -56,9 +57,10 @@ for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{
 console.log('PASS a car on a hillside stands on the ground');
 // Off its wheels a car still meets what stands there: a wall in a short hop, a house however high it
 // flies. A low wall it clears.
-// The drop is how far the ground falls away 2.5 m before the thing; h its height, where it is known.
+// The drop is how far the ground falls away 2.5 m before the thing; h its height, where it is known;
+// `up` how high the car is when it gets there.
 for(const [name,kind,drop,stops,h] of [['a wall in a hop','wall',.35,true],['a low wall 3 m down','wall',3,false],
-  ['a 1.75 m wall from 1.2 m up','wall',1.45,true,1.75],['a 0.8 m wall from 1.2 m up','wall',1.45,false,.8],
+  ['a 1.75 m wall from 1.2 m up','wall',1.25,true,1.75],['a 0.8 m wall from 1.2 m up','wall',1.25,false,.8],
   ['a house in a hop','building',.35,true],['a house 3 m down','building',3,true],['a rock face 6 m down','rock',6,true]]){
   const points=Array.from({length:90},(_,i)=>[i*10,0,4,4.5]),w=new ContactWorld(points,{urban:()=>false});
   w.terrain=(x,y)=>14-(y<-20?drop:0);w.shore=points.map(()=>1e3);
@@ -66,7 +68,7 @@ for(const [name,kind,drop,stops,h] of [['a wall in a hop','wall',.35,true],['a l
   w.finish();
   const d=new Drive(points);d.attachWorld(w);d.reset();d.s=300;d.offset=-15;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=17;
   let air=false,up=0;
-  for(let i=0;i<60;i++){d.tick(1/120,{});if(d.offset<-20&&d.offset>-22.5&&d.coast?.airborne){air=true;up=d.coast.z-(14-drop);}}
+  for(let i=0;i<60;i++){d.tick(1/120,{});if(d.offset<-20&&d.offset>-22.5&&d.coast?.airborne&&d.impact.strength<.3){air=true;up=d.pose().z-(14-drop);}}
   assert.ok(air,name+': in the air before it');
   if(h)assert.ok(up>1&&up<1.3,`${name}: ${up.toFixed(2)} m up`);
   assert.equal(d.offset>-22.5,stops,`${name}: at ${d.offset.toFixed(1)} m`);

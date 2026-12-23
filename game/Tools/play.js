@@ -820,7 +820,7 @@ async function play(){
  await yieldToPage();
  warmStreet(renderer,scene,camera);
  const patches=wheels.map(()=>new V());
- const spot=new V();
+ const spot=new V(),spin=new V();
  const OFFSETS=[[-6.55,1.82,.19],[-.765,1.095,-.362],[5.8,1.31,-3.6],[-5.7,1.35,-3.15]];
  // One line for the owner to read out, shown over the game and copied to
  // the clipboard (Tools/lap.js).
@@ -1295,14 +1295,17 @@ async function play(){
   }
   replay.frame(p,state==='finished'?dt:0);
   stage.pose(p);
+  if(staged||replay.active)p.air=p.entry=null; // a recording's car, not the one being driven
   p.lift=drive.lift;p.offset=drive.offset;p.brake=brake;
   // The physics advances in 1/120 s steps, so a frame falls between two of them. Draw the car where
   // it is at the frame's own time: drawn at the last step it hopped 28 cm at 120 km/h.
   // Recordings keep the step's own pose.
   p.ahead=staged||replay.active||drive.stuckTime>0?0:race&&!practice.sector?race.ahead:drive.remainder;
-  const nose=p.yaw+p.ahead*p.yawRate,go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
-  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+p.groundLift+p.ahead*p.speed*Math.sin(p.pitch),p.y+p.ahead*(p.speed*turn+p.lateral*go));
+  const nose=p.yaw+(p.air?0:p.ahead*p.yawRate),go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
+  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+p.groundLift+p.ahead*(p.air?p.air.climb:p.speed*Math.sin(p.pitch)),p.y+p.ahead*(p.speed*turn+p.lateral*go));
   car.rotation.set(p.groundRoll,-nose,p.pitch+p.groundPitch,'YXZ');
+  // Off its wheels it turns about any axis (Tools/flight.js).
+  if(p.air&&p.ahead){const [x,y,z]=p.air.spin,w=Math.hypot(x,y,z);if(w>.01)car.rotateOnWorldAxis(spin.set(x/w,y/w,z/w),w*p.ahead);}
   // Contact lane: each wheel on its own ground (a kerb, the verge).
   for(let i=0;i<4;i++)wheels[i].position.y=hubHeight(wheels[i])+(p.wheelLift?.[i]??0);
   if(p.submerged&&!splashed){
@@ -1405,14 +1408,15 @@ async function play(){
    const fov=inspecting?2*Math.atan(Math.tan(horizontal*Math.PI/360)/camera.aspect)*180/Math.PI:mode===1?cockpitFov+(follow.cockpitWide??0):56;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    camera.position.copy(mode===1?shell.localToWorld(spot.fromArray(offset).add(head)):place(...offset));
+   if(mode===1)follow.upright(p,car,motionDt);
    camera.lookAt(mode===1?place(12,T.MathUtils.lerp(-1.00,-.38,framing),-.05):place(mode===0?3.5:0,.72,0));
+   camera.up.set(0,1,0);
    if(mode===1&&!inspecting)look.head(camera,car);
   }
   if(p.submerged&&!inspecting){
    // Watch the car disappear from above the waterline, even in cockpit view.
-   camera.position.set(a.x-6*Math.cos(p.yaw),3.2,a.z-6*Math.sin(p.yaw));
-   camera.lookAt(a.x,0,a.z);
-  }
+   follow.outside(p,car,motionDt,mode!==0);
+  }else if(mode===1&&!inspecting&&follow.tumbling(p,car,motionDt))follow.outside(p,car,motionDt,true);
   if(inspecting){
    const bearing=heading*Math.PI/180;
    // Keep the original centreline view available for matching dated panoramas.

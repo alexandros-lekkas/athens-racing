@@ -304,7 +304,7 @@ export class WorldSound {
       this.shot('pulse','contact',.45,.78,0);
     }
     this.inWater=!!p.submerged;
-    const speed = unit(v/60), moving = p.submerged?0:ramp(v,0,4);
+    const speed = unit(v/60), moving = p.submerged?0:ramp(v,0,4)*(p.air?p.air.touch:1); // silent off the ground
     let gravel = 0, dirt = 0, kerb = 0, front = 0, rear = 0;
     let gSide = 0, dSide = 0, kSide = 0;
     // ContactWorld wheel order FL FR RL RR. Paving still rolls, sand and

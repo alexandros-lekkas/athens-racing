@@ -706,7 +706,11 @@ export function effects(scene,{software}={}) {
       // Water keeps the rubber off the road and cool.
       w.want*=1-.85*wet;
       w.hx=Math.cos(heading);w.hz=Math.sin(heading);
+      // Off the ground it marks, smokes and throws up nothing (Tools/flight.js).
+      const off=!!p.air&&!p.air.down[i];
+      if(off)w.want=0;
       track(w,pos,i);
+      if(off){w.carry=w.grit=w.chips=0;continue;}
       // Smoke: thin at the limit, thick in a held slide.
       // A locked tyre smokes less than one spinning or sliding sideways.
       // Sideways, smoke follows how fast the rubber slides over the road,

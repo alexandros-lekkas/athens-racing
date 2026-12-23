@@ -67,7 +67,9 @@ export class ReplayPlayer {
     p.s=s;p.offset=offset;
     p.x=f.x-Math.sin(f.yaw)*offset;p.y=f.y+Math.cos(f.yaw)*offset;
     p.z=chord.z+v(CH.z);p.yaw=f.yaw+yawRel;
-    p.pitch=chord.pitch+v(CH.pitch);p.groundPitch=0;p.groundRoll=v(CH.roll);
+    // The short way round, for a car that rolled over.
+    const lean=k=>{const a=value(T,k,i);return a+wrap(value(T,k,j)-a)*u;};
+    p.pitch=chord.pitch+lean(CH.pitch);p.groundPitch=0;p.groundRoll=lean(CH.roll);
     p.bodyPitch=v(CH.bodyPitch);p.bodyRoll=v(CH.bodyRoll);
     p.axleUp=v(CH.axleUp);p.axlePitch=v(CH.axlePitch);p.axleForward=v(CH.axleForward);
     p.groundLift=v(CH.groundLift);p.wheelLift=this.lift;
