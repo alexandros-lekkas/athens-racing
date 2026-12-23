@@ -17,7 +17,7 @@
 // is exported for a lead who prefers to drive the wind clock explicitly.
 import * as T from 'three';
 import {floraAllowed,FLORA,baked,current} from './road-real.js';
-import {baked as packBake} from './bake.js';
+import {baked as packBake,bakedSteps,fingerprint} from './bake.js';
 import town from '../Content/Town.json' with {type:'json'};
 import {groundAt} from './course-terrain.js';
 import {reliefAt} from './course-relief.js';
@@ -3156,16 +3156,30 @@ export function* settleFloraSteps(road){
   const t0=performance.now();
   poolCourseBatches(road,lods);
   yield;
-  const blocked=yield* floraObstacleSteps(road,lods.flatMap(l=>l.plants??[])),zero=new T.Matrix4().makeScale(0,0,0);
+  // Which plants to hide or lift is worked out at pack time (Tools/bake.js).
+  const plants=lods.flatMap(l=>l.plants??[]),zero=new T.Matrix4().makeScale(0,0,0);
+  // They are used only for exactly these plants, to the centimetre.
+  const print=fingerprint(plants.map(p=>[Math.round(p.x*100),Math.round(p.y*100),Math.round(p.z*100),p.cls]));
+  const {moved}=yield* bakedSteps('flora-settle-'+plants.length,function*(){
+    const blocked=yield* floraObstacleSteps(road,plants),moved=[];
+    for(let i=0;i<plants.length;i++){
+      if(i%2048===2047)yield;
+      const why=blocked(plants[i]);
+      if(why)moved.push(why.lift===undefined?{i,why}:{i,why:'',lift:why.lift});
+    }
+    return {print,moved};
+  },{use:v=>v.print===print});
+  const verdicts=new Map(moved.map(m=>[plants[m.i],m]));
   for(const lod of lods){
     lod.settled=true;
     for(const p of lod.plants??[]){
       if(++result.checked%2048===0)yield;
-      const why=blocked(p);
-      if(!why)continue;
-      if(why.lift!==undefined){
+      const verdict=verdicts.get(p);
+      if(!verdict)continue;
+      const {why,lift}=verdict;
+      if(lift!==undefined){
         // Raise every band (and the contact patch) onto the plinth.
-        const dy=why.lift-p.y+.04;p.y+=dy;p.lifted=+dy.toFixed(2);
+        const dy=lift-p.y+.04;p.y+=dy;p.lifted=+dy.toFixed(2);
         result.lifted=(result.lifted||0)+1;
         const m=matrixOf(p),b=new T.Matrix4();
         for(const [mesh,k,blob] of p.refs??[]){
