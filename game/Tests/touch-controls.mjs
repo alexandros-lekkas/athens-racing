@@ -96,6 +96,10 @@ check('tilt: level in both landscapes, clockwise steers right, flat phones ignor
   assert.equal(tiltSteer(1),0);near(tiltSteer(30),1);near(tiltSteer(-45),-1);near(tiltSteer(15,2),1);
   // Low-pass: a step reaches most of the way in a tenth of a second; no reading decays slowly.
   let v=0;for(let i=0;i<6;i++)v=smooth(v,1,1/60);assert.ok(v>.8&&v<1);
+  // A 10 degree turn arrives within 50 ms; a still hand's shake is cut to a third.
+  const turn=tiltSteer(10);let n=0;for(v=0;v<.9*turn;n++)v=smooth(v,turn,1/60);assert.ok(n<=3,`${n} frames to turn`);
+  let hi=-1,lo=1;v=tiltSteer(5);for(let i=0;i<300;i++){v=smooth(v,tiltSteer(5+.6*Math.sin(i/60*54)),1/60);if(i>60){hi=Math.max(hi,v);lo=Math.min(lo,v);}}
+  assert.ok(hi-lo<.45*(tiltSteer(5.6)-tiltSteer(4.4)),'shake is smoothed');
   const held=smooth(.5,null,1/60);assert.ok(held<.5&&held>.48);
 });
 

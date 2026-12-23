@@ -94,9 +94,12 @@ export function tiltSteer(deg,sens=1,dead=1.5){
   return Math.sign(deg)*Math.min(1,(a-dead)/(full-dead));
 }
 // A light low-pass towards the target; with no target (flat) the last value decays to centre.
+// The hand's shake stays within 2% of lock and gets the full 50 ms. A real turn moves further and
+// is let through in about 12 ms: the delay made the car weave around its lane.
 export function smooth(value,target,dt){
   if(target==null)return value*Math.exp(-dt/.8);
-  return value+(target-value)*(1-Math.exp(-dt/.05));
+  const turn=clamp((Math.abs(target-value)-.02)/.04,0,1);
+  return value+(target-value)*(1-Math.exp(-dt/(.05-.038*turn)));
 }
 
 // ---- Layout ---------------------------------------------------------------------------------
