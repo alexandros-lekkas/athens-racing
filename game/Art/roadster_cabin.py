@@ -157,6 +157,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             distance-=(b-a).length
 
     liner=finish('Headliner',(.014,.014,.016),0,.78)
+    dash_pad=finish('DashPad',(.012,.013,.016),0,.61)
+    # The wheel's metal is a smoked satin, darker than the console's (4472).
+    smoked=finish('WheelSatin',(.21,.205,.205),.86,.36)
     # Open interior tub, door caps and twin rollover hoops.
     cabin.block(gap,(-.395,0,.238),(1.5,1.405,.124))
     cabin.block(leather,(-1.044,0,.566),(.141,1.49,.528))
@@ -167,9 +170,15 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         # A long fall, so it narrows into the corner with no blunt end.
         def sink(x):
             return .052*ramp(.0,.44,x)
-        cabin.grid(leather,[[(v[0],lerp(v[1],s*.638,f),v[2]+dz-min(1,8*f)*sink(v[0])) for f,dz in
+        card=[[(v[0],lerp(v[1],s*.638,f),v[2]+dz-min(1,8*f)*sink(v[0])) for f,dz in
                              [(0,0),(.1,.0045),(.3,.006),(.55,.001),(.78,-.012),(.92,-.03),
-                              (.985,-.052),(1,-.078)]]+[(v[0],s*.63,.255)] for v in edge],s>0)
+                              (.985,-.052),(1,-.078)]]+[(v[0],s*.63,.255)] for v in edge]
+        # Ahead of the shut line the matt end of the dash takes over.
+        cut=next(k for k,row in enumerate(card) if row[0][0]>=.13)
+        cabin.grid(leather,card[:cut+1],s>0)
+        cabin.grid(dash_pad,card[cut:],s>0)
+        cabin.tube(gap,card[cut][1:],.0013,5)
+        edge_cut=card[cut][0][0]-.002
         cabin.tube(rubber,edge,.0062,7)
         # Window slot and its matt outer seal along the belt, so little paint
         # shows from the seat (4506).
@@ -229,7 +238,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 (.663,.846+.6*rise-.012*ramp(-.02,.2,x)),(.636,seam+.023),(.622,seam+.01),
                 (.619,seam+.006),(.619,seam-.006),(.618,fold+.008),
                 (.62,fold+.002),(.627,fold-.003),(.641,fold-.005)]])
-        cabin.grid(leather,pad,s>0)
+        cut=next(k for k,row in enumerate(pad) if row[0][0]>=edge_cut)
+        cabin.grid(leather,pad[:cut+1],s>0)
+        cabin.grid(dash_pad,pad[cut:],s>0)
         door_seam([(x,s*(abs(y)-.0007),z-.006) for x,y,z in
                    (row[3] for row in pad[9:75])])
         # Roll the lower insert over the stitched edge. Its upper edge
@@ -763,7 +774,6 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     cabin.block(tail,(-.473,.005,.588),(.002,.014,.001))
     # Soft-touch fascia. Wrap the pad down into the door tops and raise a
     # shallow instrument hood behind the steering wheel.
-    dash_pad=finish('DashPad',(.012,.013,.016),0,.61)
     def binnacle(y):
         return .097*ramp(.16,.273,y)*ramp(.564,.451,y)
     fascia=[]
@@ -1064,8 +1074,8 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 (.06,.026),(-.065,.026),(-.07,.024),(-.073,.019),
                 (-.073,-.019),(-.07,-.024)]]
         lips=[outlet(*section) for section in [
-            (-.118,1.02,1.05),(-.129,1,1),(-.131,.985,.95),
-            (-.131,.958,.865,.009),(-.128,.942,.817,.0105),(-.12,.93,.8,.011)]]
+            (-.118,1.02,1.05),(-.129,1,1),(-.131,.992,.965),
+            (-.131,.965,.905,.009),(-.128,.95,.865,.0105),(-.12,.94,.85,.011)]]
         for j,m in enumerate((resin,iron,alloy,alloy,satin)):
             cabin.grid(m,lips[j:j+2],side<0,True)
         cabin.emit(gap,lips[-1],[tuple(range(len(lips[-1])))],reverse=side>0)
@@ -1082,12 +1092,12 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             cabin.block(amber,(-.1348,side*.0372,.7488+.0046*j),(.0006,.0011,.003))
     # Hazard and central locking keys centred between the outlets.
     for y in (-.0145,.0145):
-        cabin.block(satin,(-.123,y,.7715),(.012,.026,.013),radius=.003)
-    cabin.tube(tail,[(-.1295,y,z) for y,z in [(.0099,.7675),(.0145,.7755),(.0191,.7675)]],.0011,6,True,(1,0,0))
+        cabin.block(ink,(-.1195,y,.7715),(.012,.026,.013),radius=.0015)
+    cabin.tube(tail,[(-.126,y,z) for y,z in [(.0099,.7675),(.0145,.7755),(.0191,.7675)]],.0011,6,True,(1,0,0))
     status=finish('SafetyRing',(.32,.91,.018),0,.34,light=1.25)
-    cabin.tube(status,[(-.1295,-.0145+.0045*cos(t),.7715+.0045*sin(t)) for t in
+    cabin.tube(status,[(-.126,-.0145+.0045*cos(t),.7715+.0045*sin(t)) for t in
                        line(0,TAU,20)[:-1]],.001,6,True,(1,0,0))
-    cabin.block(amber,(-.1295,-.0145,.7715),(.001,.0028,.0048))
+    cabin.block(amber,(-.126,-.0145,.7715),(.001,.0028,.0048))
 
     # Millimetre pen strokes for backlit keycaps. Keep these in the single
     # interior mesh so the legends survive both FBX and GLB export.
@@ -1152,14 +1162,14 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         console_text(-.353+side*.013,.02,.5834,label)
     cabin.block(status,(-.353,-.004,.5835),(.004,.003,.001))
     # Small dual-zone readout below the hazard and locking switches.
-    cabin.block(ink,(-.124,0,.744),(.012,.063,.034),radius=.004)
+    cabin.block(ink,(-.1195,0,.744),(.012,.063,.034),radius=.0015)
     keys['0']='147896321'
     for side in (-1,1):
-        text_key(.019*side,.748,'20',.1306,1.35)
-        mark(.019*side-.007,.751,[(1,0),(0,1),(-1,0),(0,-1),(1,0)],.1306,.52)
+        text_key(.019*side,.748,'20',.1261,1.35)
+        mark(.019*side-.007,.751,[(1,0),(0,1),(-1,0),(0,-1),(1,0)],.1261,.52)
         for i in range(4):
             y=side*(.012+i*.003)
-            mark(y,.736,[(0,0),(0,i+1)],.1306,1.6)
+            mark(y,.736,[(0,0),(0,i+1)],.1261,1.6)
     # Climate strip on the gloss panel: thirteen keys at 18.5 mm pitch with
     # five bright rockers in the middle; pictograms drawn at real size.
     def key_mark(y,z,path,mat=amber,width=.75):
@@ -1337,7 +1347,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         steer.tube(gap,seam,.00065,5,True,axis=normal)
         for a,b in zip(seam,seam[1:]+seam[:1]):
             for t in (0,.5):
-                steer.tube(trim,[a.lerp(b,t+d)+normal*.00059 for d in (.05,.38)],
+                steer.tube(iron,[a.lerp(b,t+d)+normal*.00059 for d in (.05,.38)],
                            .00024,4,axis=normal)
     # Moulded horn symbols either side of the badge, near the edge.
     for side in (-1,1):
@@ -1382,7 +1392,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 y+=t*(v-y)
                 ring.append(switch_point(x,y,d-.105*abs(x)-climb(y)))
             bezel.append(ring)
-        steer.grid(metal,bezel,True,True)
+        steer.grid(smoked,bezel,True,True)
         wheel_panel(gap,mirror(keypad),29,34,.6,.105)
         # Fit the key edges to the slanted rows, leaving thin shut lines.
         keys=[
@@ -1410,18 +1420,18 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         w=3+8*(1-ramp(6,62,y))
         band.append([wheel(x+nx*(1.4+f*w),y+ny*(1.4+f*w),d) for f,d in
                      [(0,-4),(0,20.5),(.1,22.4),(.3,23.2),(.75,22.6),(.95,21),(1,18.5),(1,-4)]])
-    steer.grid(metal,band,True)
+    steer.grid(smoked,band,True)
     # Lower spoke: a satin-aluminium face with a centre crease, 44 mm wide
     # under the cover narrowing to 30 mm at the rim, on the black carrier.
     def blade(y):
         return lerp(22,15,ramp(-76,-158,y))
     outline=[(blade(y),y) for y in (-158,-120,-90,-73)]+[(19,-70),(-19,-70)]+\
             [(-blade(y),y) for y in (-73,-90,-120,-158)]
-    wheel_panel(metal,outline,6,17.8,1.2,point=wheel)
+    wheel_panel(smoked,outline,6,17.8,1.2,point=wheel)
     ys=line(-155.5,-72.5,9)
     crease=[[wheel(f*(blade(y)-1.2),y,d) for f,d in ((-1,17.75),(0,21),(1,17.75))] for y in ys]
-    steer.grid(metal,crease,True,False)
-    steer.emit(metal,[*crease[0],*crease[-1]],[(0,1,2),(5,4,3)],reverse=True)
+    steer.grid(smoked,crease,True,False)
+    steer.emit(smoked,[*crease[0],*crease[-1]],[(0,1,2),(5,4,3)],reverse=True)
     # Heated rim key near the top, the M badge at the rim.
     wheel_panel(ink,[(-6.5,-89.5),(6.5,-89.5),(7.5,-88.5),(7.5,-79.5),(6.5,-78.5),
                      (-6.5,-78.5),(-7.5,-79.5),(-7.5,-88.5)],17,22.6,1)
@@ -1555,13 +1565,14 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             return lerp(p[2],q[2],(x-p[0])/(q[0]-p[0]))
         return Vector((x,y,lerp(sample(a),sample(b),(y-a[-1][1])/(b[-1][1]-a[-1][1]))+.0016))
     mesh=[]
-    for i in range(-8,9):
-        x=.015+i*.0067
-        half=.112*(1-abs(i/8.15)**2.4)**(1/2.4)
-        row=[grille(x,y) for y in line(-half,half,9)]
+    # A wide lens of cross ribs that runs to a point beside the binnacle (4512).
+    for i in range(-9,10):
+        x=.024+i*.0074
+        t=abs(i)/9.15
+        row=[grille(x,y) for y in line(-.135*(1-t**2.6)**(1/2.6),.165*(1-t**1.25),10)]
         mesh.append(row)
-        if abs(i)<8:
-            cabin.tube(satin,[p+Vector((0,0,.0006)) for p in row],.0013,4)
+        if abs(i)<9:
+            cabin.tube(satin,[p+Vector((0,0,.0006)) for p in row],.0014,4)
     cabin.grid(gap,mesh,False)
     rim_line=[row[0] for row in mesh]+[row[-1] for row in reversed(mesh)]
     cabin.tube(liner,rim_line,.0019,5,True)
@@ -1570,7 +1581,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         # Soft interior shell over the painted pillar. Follow the glass
         # border around the bend and roll back under the header seal.
         lining=[]
-        for i in range(30,len(inner)):
+        for i in range(27,len(inner)):
             a,b=Vector(outer[i]),Vector(inner[i])
             lining.append([a.lerp(b,t)+Vector((dx,0,dz)) for t,dx,dz in [
                 (0,-.018,-.012),(.02,-.037,-.024),(.28,-.04,-.032),

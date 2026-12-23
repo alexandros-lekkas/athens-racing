@@ -7,8 +7,8 @@ import * as T from 'three';
 // pixel in the car's frame from the shared night block (Tools/night-light.js),
 // so it adds no light, pass or texture and is skipped by day.
 //  x: warm return   y: screens   z: violet wash
-export const GLOW = new T.Vector3(.11, .15, .5);
-const TRIM = /^Z4_(Nappa|DashPad|Graphite|SwitchPanel|CabinAluminium|Brushed|Turned|Stitch|Rotor|KeySatin)$/;
+export const GLOW = new T.Vector3(.05, .08, .42);
+const TRIM = /^Z4_(Nappa|DashPad|Graphite|SwitchPanel|CabinAluminium|Brushed|WheelSatin|Turned|Stitch|Rotor|KeySatin)$/;
 const declare = `
 uniform vec3 cabinGlow;
 // Distance to a line of light and the direction to its nearest point.
@@ -42,10 +42,21 @@ if ( night[ 0 ].w > 0. && air[ 0 ].w < .5 ) {
     vec4 m = glowLine( p, vec3( -.145, .82, -.145 ), vec3( -.14, .90, -.12 ) );
     vec4 o = glowLine( p, vec3( -.145, .82, -.575 ), vec3( -.14, .90, -.60 ) );
     float wash = max( 0., .3 + .7*dot( n, l.xyz ) )*.0016/( l.w*l.w + .0016 )
-      + max( 0., .3 + .7*dot( n, m.xyz ) )*.0012/( m.w*m.w + .0012 )
-      + max( 0., .3 + .7*dot( n, o.xyz ) )*.0012/( o.w*o.w + .0012 );
+      + max( 0., .1 + .9*dot( n, m.xyz ) )*.0012/( m.w*m.w + .0012 )
+      + max( 0., .1 + .9*dot( n, o.xyz ) )*.0012/( o.w*o.w + .0012 );
     light += cabinGlow.z*vec3( .30, .11, 1. )*wash;
     light *= inside;
+    // The body keeps most of the night sky out, more so lower down (4512).
+    float open = mix( 1., mix( .38, .72, smoothstep( .80, 1., p.y ) ), inside );
+    #ifdef RE_IndirectDiffuse
+      irradiance *= open; iblIrradiance *= open;
+    #endif
+    #ifdef RE_IndirectSpecular
+      radiance *= open;
+      #ifdef USE_CLEARCOAT
+        clearcoatRadiance *= open;
+      #endif
+    #endif
     #ifdef STANDARD
       reflectedLight.indirectDiffuse += light*min( material.diffuseColor, vec3( .06 ) );
       reflectedLight.indirectSpecular += light*min( material.specularColor, vec3( .30 ) )*.22*smoothstep( .1, .4, material.roughness );
