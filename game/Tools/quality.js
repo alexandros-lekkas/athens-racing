@@ -1350,6 +1350,7 @@ export function triangleBounds(box,p,index,from,to){
  box.min.set(x0,y0,z0);box.max.set(x1,y1,z1);
  return box;
 }
+const SLACK=3; // metres
 function shadowBlocks(mesh){
  const g=mesh.geometry,p=g.attributes.position,sources=new WeakMap();
  const stride=3*16,point=new T.Vector3(),clip=new T.Matrix4(),planes=new T.Frustum();
@@ -1402,9 +1403,22 @@ function shadowBlocks(mesh){
   if(light.isOrthographicCamera&&material.side===T.BackSide)direction.set(e[2],e[6],e[10]);
   else direction.set(0,0,0);
   let changed=map.version!==version||map.direction.distanceToSquared(direction)>1e-16;
+  // The near map moves a little every frame. Gather blocks up to SLACK
+  // outside the light's window (the card clips them), and keep the list
+  // until the window has moved that far.
+  const c=clip.elements,slack=light.isOrthographicCamera&&!changed?map.clip:null;
+  let same=!!slack;
+  for(let row=0;row<3&&same;row++){
+   if(Math.abs(c[row]-slack[row])+Math.abs(c[row+4]-slack[row+4])+Math.abs(c[row+8]-slack[row+8])>1e-9)same=false;
+   else if(Math.abs(c[row+12]-slack[row+12])>SLACK*Math.hypot(c[row],c[row+4],c[row+8]))same=false;
+  }
+  if(light.isOrthographicCamera&&!same){
+   (map.clip??=new Float64Array(16)).set(c);
+   for(const plane of planes.planes)plane.constant+=SLACK;
+  }
   // An outside group rejects every child. Inside it, retain the exact
   // block test and store the result in one bit per block, per cascade.
-  for(let k=0;k<groups.length;k++){
+  if(!same)for(let k=0;k<groups.length;k++){
    const side=classify(groups[k]);
    let mask=0;
    if(side>=0){
@@ -1477,7 +1491,8 @@ function shadowBlocks(mesh){
 function carShadowBatches(root){
  const batches=[];
  root.traverse(parent=>{
-  if(!/^(Body|Interior|Steering|Wheel_[FR][LR]|Paddle_[LR])$/.test(parent.name))return;
+  // The steering wheel's parts sit in an unnamed group under Steering.
+  if(!/^(Body|Interior|Steering|Wheel_[FR][LR]|Paddle_[LR])$/.test(parent.name||parent.parent?.name||''))return;
   const groups=new Map();
   for(const o of parent.children){
    if(!o.userData.steadyDepth||o.isSkinnedMesh||o.isInstancedMesh||o.isBatchedMesh||o.morphTargetInfluences)continue;
