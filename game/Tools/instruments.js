@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {clusterFont, tabular, clusterPainter, centrePainter, CLUSTER_SIZE, CENTRE_SIZE, TRACKS, PAGES} from './screens.js';
+import {clusterFont, tabular, clusterPainter, centrePainter, surface, CLUSTER_SIZE, CENTRE_SIZE, LOW_CLUSTER_SIZE, LOW_CENTRE_SIZE, TRACKS, PAGES} from './screens.js';
 import {cabinGlow} from './cabin-glow.js';
 
 // The car's two screens: canvases painted by Tools/screens.js on planes that
@@ -35,13 +35,16 @@ const OUTSIDE = {sunrise: '+22.5', day: '+29.5', golden: '+26.0', dusk: '+24.0',
 // digit is 70 tall, 42 mm) and painted at twice its drawn size in a 1080
 // row window, so the first mip level lands on the pixels.
 function windshieldHUD(body) {
-  const UNIT = .0006, W = 304, H = 128, BASE = 104, px = 1.375;
-  const canvas = document.createElement('canvas');
-  canvas.width = W * px; canvas.height = H * px;
-  const g = canvas.getContext('2d');
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  const material = new T.MeshBasicMaterial({map, transparent: true, depthWrite: false, toneMapped: false, fog: false});
+  const UNIT = .0006, W = 304, H = 128, BASE = 104;
+  let px, g, view = null, speed = -1;
+  const material = new T.MeshBasicMaterial({transparent: true, depthWrite: false, toneMapped: false, fog: false});
+  // `small`: Low and Potato, see screenTexture().
+  function size(small) {
+    view?.map.dispose();
+    px = small ? .6875 : 1.375; speed = -1;
+    view = screenTexture([W * px, H * px], small);
+    material.map = view.map; g = view.g;
+  }
   // It grows from its foot, so it never reaches down to the bonnet.
   const mesh = new T.Mesh(new T.PlaneGeometry(W * UNIT, H * UNIT).translate(0, H * UNIT / 2, 0), material);
   mesh.name = 'WindshieldHUD';
@@ -53,7 +56,7 @@ function windshieldHUD(body) {
   // The projection can only be seen from near the driver's eye. Fade on
   // the way into the seat and keep the image out of exterior views.
   const eye = new T.Vector3(-.765, 1.095, -.362), local = new T.Vector3();
-  let speed = -1, letter, number, leds = -1;
+  let letter, number, leds = -1;
   mesh.onBeforeRender = (renderer, scene, camera) => {
     body.worldToLocal(camera.getWorldPosition(local));
     const seen = 1 - T.MathUtils.smoothstep(local.distanceToSquared(eye), .01, .04);
@@ -78,7 +81,7 @@ function windshieldHUD(body) {
     if (speed === s.kmh && letter === s.gear && number === s.gearNo && lit === leds) return false;
     speed = s.kmh; letter = s.gear; number = s.gearNo; leds = lit;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.clearRect(0, 0, W * px, H * px);
     // A soft shade, fading to nothing, keeps white figures clear of pale
     // road and headlight spill. It follows the number of digits.
     const text = String(speed), left = 178 - 53 * text.length, wide = 280 - left;
@@ -97,31 +100,39 @@ function windshieldHUD(body) {
     tabular(g, letter, 218 * px, BASE * px, `700 ${Math.round(54 * px)}px Inter`, '#dff3ff', 'center');
     tabular(g, number, 257 * px, BASE * px, `600 ${Math.round(58 * px)}px "Cluster Semi Condensed"`, '#dff3ff', 'center');
     g.shadowBlur = 0; g.shadowColor = 'transparent';
-    map.needsUpdate = true;
+    view.dirty(0, 0, W * px, H * px);
     return true;
   }
-  return {draw, canvas, map};
+  return {draw, size, get view() { return view; }};
 }
 
-// Accumulate until the mesh actually renders (it may be culled for several
-// ticks). Merge nearby patches only if the bounding box wastes little space.
-// Three owns initial allocation, context restore and full refreshes.
-function screenUpdates(mesh, map, canvas) {
-  const {width: W, height: H} = canvas;
-  const boxes = Array.from({length: 10}, () => ({x: 0, y: 0, r: 0, b: 0}));
+// A screen's canvas, its texture, and what of it still has to be sent.
+// Changes add up until the texture is next used (it may be culled for several
+// ticks). Three owns initial allocation, context restore and full refreshes.
+//
+// `small` (Low and Potato): on a phone every copy from a canvas can make the
+// GPU wait. The canvas stays in ordinary memory, a redraw is one rectangle of
+// plain pixels, and it is small enough to need no smaller sizes (mipmaps).
+function screenTexture([W, H], small) {
+  const [canvas, g] = surface(W, H, small);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  if (small) { map.generateMipmaps = false; map.minFilter = T.LinearFilter; }
+  const boxes = Array.from({length: small ? 1 : 10}, () => ({x: 0, y: 0, r: 0, b: 0}));
   let count = 0, full = false;
   function dirty(x, y, w, h) {
     if (full) return;
     let r = Math.min(W, Math.ceil(x + w)), b = Math.min(H, Math.ceil(y + h));
     x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y));
+    // Merge nearby patches only if the bounding box wastes little space.
     for (let i = count - 1; i >= 0; i--) {
       const q = boxes[i];
       const l = Math.min(x, q.x), t = Math.min(y, q.y), u = Math.max(r, q.r), v = Math.max(b, q.b);
-      if ((u - l) * (v - t) > (r - x) * (b - y) + (q.r - q.x) * (q.b - q.y) + 4096) continue;
+      if (!small && (u - l) * (v - t) > (r - x) * (b - y) + (q.r - q.x) * (q.b - q.y) + 4096) continue;
       x = l; y = t; r = u; b = v;
       boxes[i] = boxes[--count]; boxes[count] = q;
     }
-    if (count === boxes.length || (r - x) * (b - y) >= W * H * .9) {
+    if (!small && (count === boxes.length || (r - x) * (b - y) >= W * H * .9)) {
       full = true;
       map.needsUpdate = true;
       return;
@@ -130,7 +141,7 @@ function screenUpdates(mesh, map, canvas) {
     q.x = x; q.y = y; q.r = r; q.b = b;
   }
   map.onUpdate = () => { count = 0; full = false; };
-  const flush = mesh.onBeforeRender = renderer => {
+  const flush = renderer => {
     if (!count || full) return;
     const texture = renderer.properties.get(map).__webglTexture;
     if (!texture) { map.needsUpdate = true; return; }
@@ -141,22 +152,27 @@ function screenUpdates(mesh, map, canvas) {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W);
-    for (let i = 0; i < count; i++) {
-      const {x, y, r, b} = boxes[i];
-      // WebGL applies the row skip to the flipped canvas.
-      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
-      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, H - b);
-      gl.texSubImage2D(target, 0, x, H - b, r - x, b - y, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    if (small) {
+      const {x, y, r, b} = boxes[0];
+      gl.texSubImage2D(target, 0, x, H - b, r - x, b - y, gl.RGBA, gl.UNSIGNED_BYTE, g.getImageData(x, y, r - x, b - y).data);
+    } else {
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W);
+      for (let i = 0; i < count; i++) {
+        const {x, y, r, b} = boxes[i];
+        // WebGL applies the row skip to the flipped canvas.
+        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, H - b);
+        gl.texSubImage2D(target, 0, x, H - b, r - x, b - y, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      }
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+      gl.generateMipmap(target);
     }
-    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    gl.generateMipmap(target);
     renderer.state.unbindTexture();
     count = 0;
   };
-  return {dirty, flush};
+  return {canvas, g, map, dirty, flush};
 }
 
 export function instruments(body, knots, finish, opts = {}) {
@@ -167,15 +183,8 @@ export function instruments(body, knots, finish, opts = {}) {
   const routeXY = new Float32Array(knots.length * 2);
   knots.forEach((k, i) => { routeXY[2 * i] = k.y; routeXY[2 * i + 1] = -k.x; });
 
-  function screen(y, z, w, h, [cw, ch], radius = 0) {
-    const canvas = document.createElement('canvas');
-    canvas.width = cw; canvas.height = ch;
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    // Mipmaps and anisotropy: the texture is 3 to 4 times larger than the
-    // screen at 1280 × 720, and the centre display is seen at an angle.
-    map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; map.anisotropy = 16;
-    const material = new T.MeshBasicMaterial({map, toneMapped: false, alphaTest: radius ? .5 : 0});
+  function screen(y, z, w, h, radius = 0) {
+    const material = new T.MeshBasicMaterial({toneMapped: false, alphaTest: radius ? .5 : 0});
     // A half-level LOD bias: trilinear filtering at 2.6 : 1 otherwise blends
     // towards the next mip down and softens the type.
     material.onBeforeCompile = shader => {
@@ -198,7 +207,7 @@ export function instruments(body, knots, finish, opts = {}) {
     glass.position.copy(mesh.position); glass.position.x -= .0015;
     glass.name = 'ScreenGlass';
     body.add(glass);
-    return {canvas, map, material, mesh, glass, ...screenUpdates(mesh, map, canvas)};
+    return {material, mesh};
   }
   // BMW's switch legends glow red-orange and the owner's ambient line is a
   // blue violet. The film curve bends both toward yellow and pink, so these
@@ -212,11 +221,32 @@ export function instruments(body, knots, finish, opts = {}) {
     if (key) { m.emissive.setRGB(1, .085, .03); m.emissiveIntensity = .9; }
     else { m.emissive.setRGB(.17, .055, 1); ambient.add(m); }
   });
-  const cluster = screen(.362, .8792, .190, .0717, CLUSTER_SIZE, .0125);
-  const centre = screen(-.0215, .8685, .2432, .0912, CENTRE_SIZE);
+  const cluster = screen(.362, .8792, .190, .0717, .0125);
+  const centre = screen(-.0215, .8685, .2432, .0912);
   const hud = windshieldHUD(body);
-  const dial = clusterPainter(cluster.canvas, {course, routeXY, dirty: cluster.dirty});
-  const display = centrePainter(centre.canvas, {course, routeXY, dirty: centre.dirty});
+  const {renderer, low = () => false} = opts;
+  // The pictures on them: one set for Low and Potato, one for the other tiers.
+  function pictures(small) {
+    const a = screenTexture(small ? LOW_CLUSTER_SIZE : CLUSTER_SIZE, small), b = screenTexture(small ? LOW_CENTRE_SIZE : CENTRE_SIZE, small);
+    // Mipmaps and anisotropy: the texture is 3 to 4 times larger than the
+    // screen at 1280 × 720, and the centre display is seen at an angle.
+    if (!small) for (const {map} of [a, b]) { map.generateMipmaps = true; map.minFilter = T.LinearMipmapLinearFilter; }
+    a.map.anisotropy = b.map.anisotropy = 16;
+    const dial = clusterPainter(a.canvas, {course, routeXY, memory: small, dirty: a.dirty});
+    const display = centrePainter(b.canvas, {course, routeXY, memory: small, dirty: b.dirty});
+    const set = {small, cluster: a, centre: b, dial, display, done: false, ready: Promise.all([dial.ready, display.ready])};
+    set.ready.then(() => { set.done = true; });
+    return set;
+  }
+  let now, next = null;
+  function show(set) {
+    now?.cluster.map.dispose(); now?.centre.map.dispose();
+    now = set; next = null;
+    cluster.material.map = set.cluster.map; cluster.mesh.onBeforeRender = set.cluster.flush;
+    centre.material.map = set.centre.map; centre.mesh.onBeforeRender = set.centre.flush;
+    hud.size(set.small);
+  }
+  show(pictures(low()));
 
   // State handed to the painters, reused every update.
   const dialState = {shift: 0, limiter: false, flash: false, kmh: 0, krpm: 0, gear: 'D', gearNo: '1', sport: 0, lap: '0:00.0', clock: '00:00', range: '0', outside: '+24.0', fuel: .78, coolant: .5};
@@ -249,11 +279,11 @@ export function instruments(body, knots, finish, opts = {}) {
   let dueDial = -Infinity, dueMap = -Infinity, dueCentre = -Infinity, lastFrame = -Infinity;
   // Uploads go out before the frame's first pass: in the middle of the main
   // picture one makes a phone's GPU finish what it has drawn so far.
-  const {renderer, low = () => false} = opts, sent = new Map();
-  function send(map, flush) {
+  const sent = new WeakMap();
+  function send({map, flush}) {
     if (!renderer) return;
     if (sent.get(map) !== map.version) { renderer.initTexture(map); sent.set(map, map.version); }
-    flush?.(renderer);
+    flush(renderer);
   }
   let hudDue = false, still = false;
   const due = (at, t, hz) => Math.max(at + 1000 / hz, t - 1000 / hz / 2);
@@ -286,17 +316,21 @@ export function instruments(body, knots, finish, opts = {}) {
     const rk = Math.round(fuel * 52 / 9.5 * 100);
     if (rk !== rangeKey) { rangeKey = rk; rangeText = String(rk); }
 
+    // After a change of tier the other pictures are made, and shown once they are ready.
+    if (small === now.small) next = null; else if (!next) next = pictures(small);
     if (outside && !rates.outside) { still = true; stats.mode = mode; return; }
+    const fresh = !!next?.done;
+    if (fresh) { show(next); still = true; }
     // Back in the seat after standing still: everything is current in the first frame.
     const spread = small && !still;
     if (still) { still = hudDue = false; dueDial = dueMap = dueCentre = -Infinity; }
     // Low: the head-up readout follows the dials by a frame, the centre screen waits for a free one.
     let busy = false;
-    if (hudDue) { hudDue = false; if (hud.draw(dialState)) { busy = true; send(hud.map); } }
+    if (hudDue) { hudDue = false; if (hud.draw(dialState)) { busy = true; send(hud.view); } }
     if (t >= dueDial - .5 && !busy) {
       const t0 = performance.now();
       dueDial = due(dueDial, t, outside ? rates.outside : rates.cluster);
-      if (!outside && t >= dueMap - .5) { dueMap = due(dueMap, t, rates.clusterMap); if (dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
+      if (!outside && t >= dueMap - .5) { dueMap = due(dueMap, t, rates.clusterMap); if (now.dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
       const s = dialState;
       s.kmh = Math.round(Math.abs(p.speed) * 3.6);
       s.krpm = Math.max(0, Math.min(7.4, motor.rpm / 1000));
@@ -318,13 +352,13 @@ export function instruments(body, knots, finish, opts = {}) {
       else s.lap = lapString(drive?.clock ?? 0);
       s.clock = clock; s.range = rangeText; s.outside = OUTSIDE[light] ?? OUTSIDE.dusk;
       s.fuel = fuel; s.coolant = Math.min(.5, .32 + (t - start) / 600000);
-      if (dial.draw(s) !== false) { stats.clusterDraws++; busy = spread; if (!outside) send(cluster.map, cluster.flush); }
+      if (now.dial.draw(s) !== false) { stats.clusterDraws++; busy = spread; if (!outside) send(now.cluster); }
       if (busy) hudDue = true;
-      else if (hud.draw(s)) { busy = spread; if (!outside) send(hud.map); }
+      else if (hud.draw(s)) { busy = spread; if (!outside) send(hud.view); }
       stats.cluster++;
       stats.clusterMs += performance.now() - t0;
     }
-    if (!outside && !busy && t >= dueCentre - .5) {
+    if ((!outside || fresh) && !busy && t >= dueCentre - .5) {
       const t0 = performance.now();
       dueCentre = due(dueCentre, t, rates.centre);
       const c = centreState;
@@ -342,18 +376,21 @@ export function instruments(body, knots, finish, opts = {}) {
       c.range = rangeText; c.outside = OUTSIDE[light] ?? OUTSIDE.dusk;
       // Made-up limits: 50 through Vouliagmeni and Varkiza, 70 on the open coast.
       c.limit = p.s < 1600 || p.s > 9600 ? 50 : 70;
-      if (display.draw(c, p)) { stats.centreUploads++; send(centre.map, centre.flush); }
+      if (now.display.draw(c, p)) { stats.centreUploads++; send(now.centre); }
       stats.centre++;
       stats.centreMs += performance.now() - t0;
     }
     stats.mode = mode;
   };
   update.stats = stats;
-  update.regions = display.stats;
   update.state = {dial: dialState, centre: centreState};
-  update.canvases = {hud: hud.canvas, cluster: cluster.canvas, centre: centre.canvas};
-  update.textures = {hud: hud.map, cluster: cluster.map, centre: centre.map};
-  update.ready = Promise.all([dial.ready, display.ready]);
+  const views = pick => ({hud: pick(hud.view), cluster: pick(now.cluster), centre: pick(now.centre)});
+  Object.defineProperties(update, {
+    regions: {get: () => now.display.stats},
+    canvases: {get: () => views(v => v.canvas)},
+    textures: {get: () => views(v => v.map)},
+    ready: {get: () => (next ?? now).ready},
+  });
   update.setMode = m => { mode = ((m % PAGES.length) + PAGES.length) % PAGES.length; };
   update.pages = PAGES;
   if (typeof location !== 'undefined' && /debug|screens/.test(location.hash)) globalThis.__screens = update;

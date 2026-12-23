@@ -5,14 +5,14 @@
 // fonts are available (an SVG image cannot reach document fonts).
 
 // Rasterise an SVG string (viewBox in logical units) into a new canvas of
-// w × h pixels. Resolves to the canvas.
-export function rasterise(svg, w, h) {
+// w × h pixels. Resolves to the canvas. `memory`: see surface() in Tools/screens.js.
+export function rasterise(svg, w, h, memory = false) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const img = new Image();
   img.width = w; img.height = h;
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  return img.decode().then(() => { c.getContext('2d').drawImage(img, 0, 0, w, h); return c; });
+  return img.decode().then(() => { c.getContext('2d', memory ? {willReadFrequently: true} : undefined).drawImage(img, 0, 0, w, h); return c; });
 }
 
 export const svg = (vw, vh, w, h, body, defs = '') =>

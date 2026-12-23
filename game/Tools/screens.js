@@ -31,15 +31,26 @@ export const clusterFont = (() => {
 // At the driver's eye at 1920 × 1080: cluster 3.3 and centre display 4.4
 // canvas pixels per screen pixel (docs/screens.md).
 export const CLUSTER_SIZE = [1280, 480], CENTRE_SIZE = [1920, 720];
+// Low and Potato: a phone shows them some 140 and 160 pixels wide.
+export const LOW_CLUSTER_SIZE = [320, 120], LOW_CENTRE_SIZE = [480, 180];
 const UI = 'Inter,system-ui,sans-serif', COND = '"Barlow Condensed",Inter,sans-serif';
 const TAU = 2 * Math.PI, SIDES = [false, true];
 const NUM = Array.from({length: 1000}, (_, i) => String(i));
 const PAD2 = Array.from({length: 60}, (_, i) => String(i).padStart(2, '0'));
 
-export function surface(w, h) {
+// `memory`: a canvas in ordinary memory, for pictures sent to the GPU as plain
+// pixels (Low and Potato). What is drawn into one must be in memory as well.
+export function surface(w, h, memory = false) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', memory ? {willReadFrequently: true} : undefined)];
+}
+
+// A finished layer in memory becomes plain pixels, or a browser may keep the
+// drawing (an SVG with its filters) and draw it again at every copy.
+function settle(canvas, memory) {
+  if (memory) { const c = canvas.getContext('2d'), {width: w, height: h} = canvas; c.putImageData(c.getImageData(0, 0, w, h), 0, 0); }
+  return canvas;
 }
 
 // Rounded polyline through `points` (px), corner radius per interior vertex,
@@ -164,9 +175,13 @@ function routeBounds(course) {
   return [offset(course.start), offset(course.finish)];
 }
 
-export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {}}) {
+// Laid out in the full size's pixels; a smaller canvas (1/2, 1/4) gets the same picture scaled.
+export function clusterPainter(canvas, {course, routeXY, memory = false, dirty: upload = () => {}}) {
   const [routeStart, finish] = routeBounds(course);
-  const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
+  const [W, H] = CLUSTER_SIZE, g = canvas.getContext('2d');
+  const k = canvas.width / W, dot = 1 / k; // canvas pixels per unit, units per canvas pixel
+  g.scale(k, k);
+  const layerSurface = () => { const s = surface(W * k, H * k, memory); s[1].scale(k, k); return s; };
   const F = (x, y) => [x * W, y * H];
   // Outer frame of the speedometer, from the base line round to the top end.
   // The tachometer is its mirror image.
@@ -202,8 +217,8 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   const side = (right, body) => right ? `<g transform="${MIRROR}">${body}</g>` : body;
   // Whole-pixel rule.
   const rule = (x0, x1, y, w = .004 * H, color = '#9c9c9c') => {
-    const t = Math.max(1, Math.round(w));
-    return `<rect x="${Math.round(x0 * W)}" y="${Math.round(y * H - t / 2)}" width="${Math.round((x1 - x0) * W)}" height="${t}" fill="${color}" shape-rendering="crispEdges"/>`;
+    const t = k < 1 ? Math.max(w, .6 * dot) : Math.max(1, Math.round(w)); // on a small canvas soft, or it falls between two rows
+    return `<rect x="${Math.round(x0 * W)}" y="${Math.round(y * H - t / 2)}" width="${Math.round((x1 - x0) * W)}" height="${t}" fill="${color}"${k < 1 ? '' : ' shape-rendering="crispEdges"'}/>`;
   };
   // The model lettering's three colour bars: as tall as the capitals, on
   // whole pixels, centred, slanted with the lettering (drawn in canvas text).
@@ -260,7 +275,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
         ${['#3aa7e8', '#1d2f8c', '#e3262e'].map((c, i) => `<rect x="${-Math.round(bars / 2) + i * (barW + 1)}" y="${-cap}" width="${barW}" height="${cap}" fill="${c}"/>`).join('')}
       </g>
       <rect width="${W}" height="${H}" fill="url(#glassSheen)"/>`;
-    return A.svg(W, H, W, H, body, defs);
+    return A.svg(W, H, W * k, H * k, body, defs);
   }
 
   // Type: light scale numerals, one size and weight all round both arcs; a
@@ -275,7 +290,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   // Text over the artwork: units, fuel marks, model lettering. Rebuilt once
   // the face has loaded (it is registered from bytes and normally ready
   // first). Text stays in canvas calls: an SVG image cannot use page fonts.
-  const [labels, lb] = surface(W, H);
+  const [labels, lb] = layerSurface();
   function buildLabels() {
     lb.clearRect(0, 0, W, H);
     lb.textBaseline = 'alphabetic'; lb.fontKerning = 'normal';
@@ -309,10 +324,12 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
 
   // Centre: a heading-up street map in perspective, drawn to its own canvas
   // at a lower rate and composited under the gauges with soft edges.
-  const [map, mg] = surface(Math.round(MW), Math.round(MH));
-  const mapOrigin = [map.width / 2, map.height * .74];
+  const [map, mg] = surface(Math.round(MW * k), Math.round(MH * k), memory);
+  mg.scale(k, k);
+  const mapW = map.width * dot, mapH = map.height * dot;
+  const mapOrigin = [mapW / 2, mapH * .74];
   function drawMap(p) {
-    const c = mg, cw = map.width, ch = map.height;
+    const c = mg, cw = mapW, ch = mapH;
     c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#171d2c'; c.fillRect(0, 0, cw, ch);
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw), k = H / 272, k1 = k;
@@ -385,21 +402,22 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   const art = {};
   const ready = clusterFont.then(() => {
     CELLS.clear(); buildLabels();
-    return Promise.all(Object.keys(MODES).map(k => A.rasterise(clusterSvg(k), W, H).then(c => { art[k] = c; })));
+    return Promise.all(Object.keys(MODES).map(key => A.rasterise(clusterSvg(key), W * k, H * k, memory).then(c => { art[key] = c; })));
   });
   const layers = {};
   function layer(key) {
     if (layers[key]) return layers[key];
     const m = MODES[key];
-    const [base, c] = surface(W, H);
-    c.drawImage(art[key], 0, 0);
-    c.drawImage(labels, 0, 0);
+    const [base, c] = layerSurface();
+    c.drawImage(art[key], 0, 0, W, H);
+    c.drawImage(labels, 0, 0, W, H);
     numerals(c);
     // Needle glow sprite.
-    const [glow, s] = surface(128, 128);
+    const [glow, s] = surface(128, 128, memory);
     const grad = s.createRadialGradient(64, 64, 0, 64, 64, 64);
     grad.addColorStop(0, `rgba(${m.glow},.38)`); grad.addColorStop(.45, `rgba(${m.glow},.10)`); grad.addColorStop(1, `rgba(${m.glow},0)`);
     s.fillStyle = grad; s.fillRect(0, 0, 128, 128);
+    settle(base, memory); settle(glow, memory);
     return (layers[key] = {base, glow, m});
   }
 
@@ -483,13 +501,13 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   // extent so a rev-only sweep can skip the opposite dial entirely.
   let minX, maxX, maxY;
   function dirty(x, y, w, h) {
-    const l = Math.floor(x), t = Math.floor(y);
-    const width = Math.ceil(x + w) - l, height = Math.ceil(y + h) - t;
+    const l = Math.floor(x * k) * dot, t = Math.floor(y * k) * dot;
+    const width = Math.ceil((x + w) * k) * dot - l, height = Math.ceil((y + h) * k) * dot - t;
     minX = Math.min(minX, l);
     maxX = Math.max(maxX, l + width);
     maxY = Math.max(maxY, t + height);
     g.rect(l, t, width, height);
-    upload(l, t, width, height);
+    upload(l * k, t * k, width * k, height * k);
   }
   // Bound both tips, the glow and the swept ribbon. A large jump (reset,
   // downshift) can cross several bends, so invalidate the whole gauge then.
@@ -563,7 +581,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
       // Both tracks and their glow/needle stay within their own half.
       // Leave a margin at the centre and around text for antialiasing.
       const speedSide = minX < .51 * W, revSide = maxX > .49 * W;
-      if (maxX > MX - 2 && minX < MX + MW + 2) g.drawImage(map, MX, MY);
+      if (maxX > MX - 2 && minX < MX + MW + 2) g.drawImage(map, MX, MY, mapW, mapH);
       const b = s.sport, A = b < 1 ? layer('comfort') : null, B = b > 0 ? layer('sport') : null;
       for (const right of SIDES) {
         if (right ? !revSide : !speedSide) continue;
@@ -572,8 +590,8 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
         if (b > 0) band(u, right, B.m, b);
       }
       g.globalAlpha = 1;
-      if (b < 1) g.drawImage(A.base, 0, 0);
-      if (b > 0) { g.globalAlpha = b; g.drawImage(B.base, 0, 0); g.globalAlpha = 1; }
+      if (b < 1) g.drawImage(A.base, 0, 0, W, H);
+      if (b > 0) { g.globalAlpha = b; g.drawImage(B.base, 0, 0, W, H); g.globalAlpha = 1; }
       if (minX < .15 * W) level(left / steps, false, '#6e6e73');
       if (maxX > .85 * W) level(right / steps, true, '#6e6e73');
       if (b < 1) {
@@ -638,7 +656,7 @@ const MAP = {land: '#1f2a38', land2: '#253243', scrub: '#20303a', water: '#0b1a3
 // Centre display pages, cycled by I.
 export const PAGES = ['CarPlay dashboard', 'CarPlay map', 'iDrive home', 'iDrive navigation'];
 
-export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
+export function centrePainter(canvas, {course, routeXY, memory = false, dirty = () => {}}) {
   const W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
   const K = W / LW;
   const SX = Math.round(SAFE * LW), SY = Math.round(SAFE * LH);
@@ -668,6 +686,45 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
     const a = coast[0], b = coast.at(-1);
     sea.lineTo(b[0] + 6000, b[1] - 3000); sea.lineTo(a[0] + 6000, a[1] + 3000); sea.closePath();
   }
+  const whole = {...layers, road, route, sea, coastLine};
+  // A canvas in memory is drawn by the processor, where the whole coast costs
+  // up to some 20 ms: it gets only what is within `reach` metres of the car, renewed
+  // every 100 m.
+  let near = null, nearU, nearV, nearReach;
+  function nearby(u0, v0, reach) {
+    if (near && reach === nearReach && Math.hypot(u0 - nearU, v0 - nearV) < 100) return near;
+    nearU = u0; nearV = v0; nearReach = reach;
+    const inside = (u, v) => Math.hypot(u - u0, v - v0) < reach + 120;
+    const line = (n, at) => {
+      const path = new Path2D();
+      let last = null, on = false;
+      for (let i = 0; i < n; i++) {
+        const q = at(i), here = inside(q[0], q[1]);
+        if (here && !on && last) path.moveTo(last[0], last[1]);
+        if (here || on) path.lineTo(q[0], q[1]);
+        on = here; last = q;
+      }
+      return path;
+    };
+    const along = (a, b) => line(Math.ceil((b - a) / 12) + 1, i => { const j = Math.min(b, a + 12 * i); // every 12 m, 3 pixels
+      return [routeXY[j], routeXY[j + 1]]; });
+    near = {road: along(0, routeXY.length - 2), route: along(start, finish), coastLine: line(coast.length, i => coast[i]), sea: new Path2D()};
+    for (const [key, ways] of Object.entries(local)) {
+      const path = near[key] = new Path2D();
+      for (const pts of ways) {
+        let any = false;
+        for (let i = 0; i < pts.length && !any; i += 2) any = inside(pts[i], pts[i + 1]);
+        if (any) for (let i = 0; i < pts.length; i += 2) i ? path.lineTo(pts[i], pts[i + 1]) : path.moveTo(pts[0], pts[1]);
+      }
+    }
+    // The sea keeps its whole outline, coarse where it is out of sight.
+    if (coast.length > 1) {
+      const a = coast[0], b = coast.at(-1);
+      coast.forEach((q, i) => { if (i % 16 === 0 || q === b || inside(q[0], q[1])) near.sea.lineTo(q[0], q[1]); });
+      near.sea.lineTo(b[0] + 6000, b[1] - 3000); near.sea.lineTo(a[0] + 6000, a[1] + 3000); near.sea.closePath();
+    }
+    return near;
+  }
   // Place names in Greek along the real course, inland of the road for the
   // towns and on the sea side for the beach.
   const place = (s, right) => {
@@ -679,8 +736,9 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
   const PLACES = [['Βουλιαγμένη', place(course.start + 300, -380), 1], ['Βάρκιζα', place(course.finish - 1300, -240), 1], ['Λομβάρδα', place(course.finish, 160), 0]];
   // Whole-route overview from the game's own minimap (Tools/minimap.js).
   const overview = minimap(course);
-  const overviewCanvas = overview.element.querySelector('canvas');
   const [ovW, ovH] = overview.size;
+  let overviewCanvas = overview.element.querySelector('canvas');
+  if (memory) { const [c, o] = surface(ovW, ovH, true); o.drawImage(overviewCanvas, 0, 0); overviewCanvas = settle(c, true); }
 
   // ---- layout (logical units)
   const SB = 98, GAP = 13, TOP = SY, BOT = LH - SY, CH = BOT - TOP;
@@ -768,8 +826,8 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
   }
   const pages = [], covers = [];
   const ready = Promise.all([
-    ...PAGES.map((_, i) => A.rasterise(pageSvg(i), W, H).then(c => { pageText(c.getContext('2d'), i); pages[i] = c; })),
-    ...TRACKS.map((t, i) => A.rasterise(A.cover(t.hue[0], t.hue[1]), 256, 256).then(c => { covers[i] = c; })),
+    ...PAGES.map((_, i) => A.rasterise(pageSvg(i), W, H, memory).then(c => { pageText(c.getContext('2d'), i); pages[i] = settle(c, memory); })),
+    ...TRACKS.map((t, i) => A.rasterise(A.cover(t.hue[0], t.hue[1]), 256, 256, memory).then(c => { covers[i] = settle(c, memory); })),
   ]);
 
   // ---- helpers (no allocation on the update path)
@@ -797,23 +855,24 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
     bg.addColorStop(0, pal.land2); bg.addColorStop(1, pal.land);
     g.fillStyle = bg; g.fillRect(x, y, w, h);
     const px = x + w * cx, py = y + h * cy;
+    const m = memory ? nearby(p.y, -p.x, Math.hypot(w * Math.max(cx, 1 - cx), h * Math.max(cy, 1 - cy)) / scale) : whole;
     g.save();
     g.translate(px, py); g.rotate(-p.yaw); g.scale(scale, scale); g.translate(-p.y, p.x);
     g.lineJoin = g.lineCap = 'round';
-    g.fillStyle = pal.scrub; g.fill(layers.scrub);
-    g.fillStyle = pal.water; g.fill(sea); g.fill(layers.water);
-    g.strokeStyle = pal.shore; g.lineWidth = 1.6 / scale; g.stroke(coastLine);
-    g.fillStyle = pal.block; g.fill(layers.blocks); g.fill(layers.parking);
-    g.strokeStyle = pal.streetCase; g.lineWidth = 6 / scale; g.stroke(layers.street);
-    g.strokeStyle = pal.street; g.lineWidth = 3.4 / scale; g.stroke(layers.street);
-    g.strokeStyle = pal.avenueCase; g.lineWidth = 8 / scale; g.stroke(layers.avenue);
-    g.strokeStyle = pal.avenue; g.lineWidth = 5 / scale; g.stroke(layers.avenue);
+    g.fillStyle = pal.scrub; g.fill(m.scrub);
+    g.fillStyle = pal.water; g.fill(m.sea); g.fill(m.water);
+    g.strokeStyle = pal.shore; g.lineWidth = 1.6 / scale; g.stroke(m.coastLine);
+    g.fillStyle = pal.block; g.fill(m.blocks); g.fill(m.parking);
+    g.strokeStyle = pal.streetCase; g.lineWidth = 6 / scale; g.stroke(m.street);
+    g.strokeStyle = pal.street; g.lineWidth = 3.4 / scale; g.stroke(m.street);
+    g.strokeStyle = pal.avenueCase; g.lineWidth = 8 / scale; g.stroke(m.avenue);
+    g.strokeStyle = pal.avenue; g.lineWidth = 5 / scale; g.stroke(m.avenue);
     // The coast road, then the route on it with a soft glow.
-    g.strokeStyle = pal.streetCase; g.lineWidth = 9 / scale; g.stroke(road);
-    g.strokeStyle = pal.road; g.lineWidth = 6.5 / scale; g.stroke(road);
+    g.strokeStyle = pal.streetCase; g.lineWidth = 9 / scale; g.stroke(m.road);
+    g.strokeStyle = pal.road; g.lineWidth = 6.5 / scale; g.stroke(m.road);
     g.lineCap = 'butt';
-    g.strokeStyle = pal.glow; g.lineWidth = 11 / scale; g.stroke(route);
-    g.strokeStyle = pal.route; g.lineWidth = 4.5 / scale; g.stroke(route);
+    g.strokeStyle = pal.glow; g.lineWidth = 11 / scale; g.stroke(m.route);
+    g.strokeStyle = pal.route; g.lineWidth = 4.5 / scale; g.stroke(m.route);
     g.restore();
     // Greek place names, upright.
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw);
