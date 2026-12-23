@@ -75,17 +75,18 @@ export function rivalDetails(Part,{body,cabin,wheels,hubs}){
     }
    }};
  }
- const marks=new Part(),plates=new Part();
+ const marks=new Part(),plates=new Part(),named=new Part();
  REGIONS.forEach((r,j)=>{
   if(found[j].length<4)return;
   const on=sheet(marks,r,found[j]),[hw,hh]=on.half;
   if(r.kind==='plate'){
-   for(const s of [on,sheet(plates,r,found[j])]){
+   const near=sheet(named,r,found[j]);
+   for(const s of [on,near,sheet(plates,r,found[j])]){
     s.quad(-hw,-hh,hw,hh,BLACK,GLOSS,0);
     s.quad(-hw+.044,-hh+.005,hw-.005,hh-.005,WHITE,SATIN,.0015);
     s.quad(-hw+.005,-hh+.005,-hw+.044,hh-.005,BLUE,SATIN,.0015);
    }
-   on.text(PLATE,-hw+.070,-hh+.022,2*hw-.095,2*hh-.044,.0105,BLACK,SATIN,.003);
+   for(const s of [on,near])s.text(PLATE,-hw+.070,-hh+.022,2*hw-.095,2*hh-.044,.0105,BLACK,SATIN,.003);
   }else if(r.kind==='roundel'){
    const R=Math.max(hw,hh),S=20,fan=(radius,out,tint,finish)=>{
     for(let k=0;k<S;k++){
@@ -139,12 +140,14 @@ export function rivalDetails(Part,{body,cabin,wheels,hubs}){
   return part.seal();
  }
  return {
+  // Near: the car's own badges stay, only the player's plate goes.
+  unplated:index=>keep(index,i=>REGIONS[regions[i]]?.kind==='plate'),
   body:index=>keep(index,i=>regions[i]>=0),
   // Past the near level nobody sees the footwells: their triangles go to the seats and hoops.
   cabin:index=>keep(index,i=>cabin.position[3*i+1]<.66),
   wheel:(src,index)=>keep(index,i=>TYRE(src.finish[4*i])),
   tyres:segments=>wheels.map((w,i)=>tyre(w,segments,hubs[i])).filter(Boolean),
-  marks:marks.seal(),plates:plates.seal(),liners:liners.seal()
+  marks:marks.seal(),named:named.seal(),plates:plates.seal(),liners:liners.seal()
  };
 }
 
