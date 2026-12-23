@@ -94,6 +94,7 @@ body[data-intro] #touch-drive#touch-drive .utility [data-tip]::after{top:calc(10
 /* The handbrake stands on the brake, so the pedals carry their names inside. */
 body[data-intro] #touch-drive .pedal[data-tip]::after{top:calc(50% - 7px)}
 body[data-intro] #touch-drive .pedal:not(.held) .gauge{opacity:0}
+body[data-intro] #touch-drive .pedal.held::after{opacity:0}
 
 /* Setup: a live preview under the panel; then every group can be dragged to a new place. */
 #touch-drive.preview{z-index:7}
