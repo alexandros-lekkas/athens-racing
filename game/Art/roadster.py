@@ -47,6 +47,14 @@ def tail_wrap(x, y):
     return .55+.35*atan2(y-.55, -1.78-x)/(pi/2)
 
 
+def nose_wrap(x, y):
+    """Distance around the nose: straight ahead, a fan at the corner, the side."""
+    y=abs(y)
+    if y<=.50:return y
+    if x<=1.50:return 2.76-x
+    return .50+.76*atan2(y-.50,x-1.50)/(pi/2)
+
+
 # Lower edge of the painted bumper: around the corner, over the tailpipes.
 SKIRT = [(0,.338),(.38,.338),(.47,.335),(.54,.330),(.64,.316),(.72,.280),(.80,.238),
          (.90,.214),(1.08,.200),(1.2,.190)]
@@ -204,14 +212,6 @@ def build():
     glass = finish('Windscreen', (.027,.064,.08), .25,.1,alpha=.32)
     shell, cabin, screen = Part(), Part(), Part()
     cover = finish('OpticCover', (.105,.126,.15), .08,.14,coat=.76,alpha=.135)
-    guide_energy={}
-    def luminous(mat,rows,reverse,profile):
-        # The frosted shoulders scatter less light than the centre of the pipe.
-        start=len(shell.vertices)
-        for i,row in enumerate(rows):
-            for j,value in enumerate(profile):
-                guide_energy[start+i*len(row)+j]=value
-        shell.grid(mat,rows,reverse)
     valance = finish('RearValance', (.007,.008,.011), .38,.47)
     # X, half beam, crown height, outer shoulder height, waist and sill.
     stations = [
@@ -322,7 +322,6 @@ def build():
     xs = sorted(set(round(x,6) for x in xs))
     xs = [x for i,x in enumerate(xs) if not i or x-xs[i-1]>.0001]
     skin=[]
-    borders=[]
     for side in [-1,1]:
         a0=len(shell.vertices)
         rows = [body_row(x,side) for x in xs]
@@ -436,255 +435,10 @@ def build():
             for a,b in zip(bands,bands[1:]):
                 shell.emit(paint,[a[-1],crown[-1],b[-1]],[(0,2,1)],smooth=True,reverse=s!=front)
             skin.append((a0,len(shell.vertices)))
-            shell.grid(satin,[rows[-1],[(x-front*.205,y,.144) for x,y,z in rows[-1]]],rev=s!=front)
-            def face(y,z,d=.009):
-                return (end_x(X,y)+front*d,y*s,z)
-            def panel(m,yz,depth=.009,outline=None,t=.006):
-                # Interpolate in panel space before wrapping the ends.
-                samples=[p for p in yz]
-                fine=[]
-                for a,b in zip(samples,samples[1:]):
-                    for u in line(0,1,max(2,int((b[0]-a[0])/.023)+1))[:-1]:
-                        fine.append(tuple(lerp(v,w,u) for v,w in zip(a,b)))
-                fine.append(samples[-1])
-                shell.grid(m,[[face(y,lerp(lo,hi,u),depth) for u in line(0,1,6)]
-                              for y,lo,hi in fine],rev=s!=front)
-                if outline:
-                    through=yz[0][0]==0.
-                    border = [face(y,lo,depth+.002) for y,lo,hi in fine]
-                    border += [face(y,hi,depth+.002) for y,lo,hi in fine[::-1]]
-                    shell.tube(outline,border,t,8,not through,axis=(1,0,0))
-            def slash(m,yz,r,d=.022):
-                vv=[]
-                for a,b in zip(yz,yz[1:]):
-                    steps=1+int(max(abs(b[0]-a[0]),abs(b[1]-a[1]))/.025)
-                    vv.extend([face(lerp(a[0],b[0],u),lerp(a[1],b[1],u),d)
-                               for u in line(0,1,steps)[:-1]])
-                shell.tube(m,vv+[face(*yz[-1],d)],r,8,axis=(1,0,0))
-            if front>0:
-                # Rounded kidney apertures. Underlying gridwork sits behind a
-                # staggered array of overlapping gloss black chevrons.
-                if s>0: core=finish('ShadowMesh',(.001,.0015,.002),.84,.48)
-                kidney=[(.009,.497,.555),(.013,.474,.572),(.022,.46,.586),
-                        (.041,.449,.594),(.081,.444,.599),(.178,.444,.599),
-                        (.288,.446,.598),(.336,.448,.597),(.386,.464,.591),
-                        (.418,.489,.578),(.433,.51,.566),(.437,.529,.549)]
-                grille_start=len(shell.vertices)
-                panel(core,kidney,.005,ink,.011)
-                for j in range(7):
-                    z=.458+.021*j
-                    for k in range(12):
-                        y=.03+.033*k+.0165*(j%2)
-                        lo,hi=ease(kidney,y)
-                        if z<lo+.011 or z>hi-.009:continue
-                        # A projecting Y with a separate top bevel and a
-                        # centre rib that reaches behind the next course.
-                        rows=[[face(y+a,z+b+lift,d+(.004 if a==0 else 0)) for a,b in
-                               [(-.015,.006),(0,-.003),(.015,.006)]]
-                              for lift,d in [(-.007,.006),(-.003,.017),(0,.019),(.003,.008)]]
-                        shell.grid(ink,rows[:3],s>0,smooth=False)
-                        shell.grid(satin,rows[2:],s>0,smooth=False)
-                        shell.grid(ink,[[face(y+u,z+v,d-abs(u)*1.7) for u in (-.0035,0,.0035)]
-                                       for v,d in [(-.004,.022),(-.012,.019),(-.017,.009)]],
-                                   s>0,smooth=False)
-                # Follow the nose curvature as the kidneys flare towards the lamps.
-                for index in range(grille_start,len(shell.vertices)):
-                    gx,gy,gz=shell.vertices[index]
-                    gy2=gy*1.135
-                    shell.vertices[index]=(gx+end_x(X,gy2)-end_x(X,gy),gy2,.539+(gz-.522)*1.09)
-                # The upper lip sweeps over the fender. Keep the gradient
-                # continuous where the upright bumper rolls onto the hood.
-                bounds=[(.446,.534,.544),(.463,.512,.561),(.485,.5,.576),
-                        (.515,.495,.596),(.564,.494,.626),(.609,.497,.651),
-                        (.645,.502,.67),(.693,.513,.691),(.735,.536,.706),
-                        (.774,.558,.717),(.806,.597,.718),(.827,.643,.708),
-                        (.842,.682,.69)]
-                # Cross sections on the finished fender, traced against the
-                # high and low fitted front views. Each row gives XYZ at the
-                # lower edge, halfway, three quarters and the upper edge.
-                shoulder=[
-                    (.446,2.018,.580,.636, 2.018,.579,.641, 2.017,.579,.644, 2.017,.579,.646),
-                    (.463,2.008,.603,.603, 2.003,.598,.634, 2.001,.595,.650, 1.999,.593,.665),
-                    (.485,1.990,.630,.583, 1.984,.621,.630, 1.981,.617,.653, 1.974,.610,.675),
-                    (.515,1.956,.671,.579, 1.951,.656,.637, 1.949,.648,.666, 1.936,.631,.691),
-                    (.564,1.921,.713,.583, 1.915,.693,.648, 1.914,.683,.682, 1.893,.657,.707),
-                    (.609,1.889,.752,.587, 1.881,.726,.662, 1.877,.713,.699, 1.847,.677,.725),
-                    (.645,1.857,.791,.593, 1.846,.763,.674, 1.834,.743,.712, 1.801,.703,.741),
-                    (.693,1.821,.834,.608, 1.808,.806,.695, 1.780,.772,.728, 1.743,.730,.759),
-                    (.735,1.777,.871,.635, 1.750,.834,.711, 1.728,.808,.745, 1.687,.767,.772),
-                    (.774,1.703,.900,.676, 1.689,.865,.734, 1.665,.834,.757, 1.639,.800,.778),
-                    (.806,1.637,.911,.710, 1.634,.881,.750, 1.624,.858,.766, 1.609,.831,.781),
-                    (.827,1.581,.910,.735, 1.582,.890,.758, 1.579,.877,.768, 1.574,.863,.778),
-                    (.842,1.530,.907,.752, 1.529,.906,.753, 1.528,.906,.754, 1.528,.905,.755)]
-                optic_start=len(shell.vertices)
-                def optic(y,z,d):
-                    lo,hi=ease(bounds,y)
-                    row=ease(shoulder,y)
-                    section=[(t,*row[i:i+3]) for t,i in [(0,0),(.5,3),(.75,6),(1,9)]]
-                    x,v,h=ease(section,(z-lo)/(hi-lo))
-                    # Separate layers along the diagonal through the corner.
-                    return x+.36*d,s*(v+.31*d),h+.23*d
-                curve=[(y,*ease(bounds,y)) for y in line(.446,.842,56)]
-                # Rolled perimeter with deep black returns and a raised
-                # bedding surround. Taper its depth at each pointed end.
-                def bed(row,u,d):
-                    y,lo,hi=row
-                    return optic(y,lerp(lo,hi,u),.008+(d-.008)*min(1,(hi-lo)/.071))
-                for mat,section in [
-                        (gap,[(0,-.004),(0,.014),(.014,.019)]),
-                        (satin,[(.014,.019),(.035,.021),(.053,.02)]),
-                        (ink,[(.053,.02),(.09,.009),(.18,.006),(.42,.005),
-                              (.68,.006),(.88,.008),(.943,.019)]),
-                        (satin,[(.943,.019),(.963,.022),(.984,.02)]),
-                        (gap,[(.984,.02),(1,.015),(1,-.004)])]:
-                    shell.grid(mat,[[bed(row,u,d) for u,d in section] for row in curve],s<0)
-                for u in (0,1):
-                    borders.append(len(shell.vertices))
-                    shell.tube(gap,[bed(row,u,.014) for row in curve],.0032,6,axis=(1,0,0))
-                    borders.append(len(shell.vertices))
-                # One convex clear cover bridges both projector wells.
-                shell.grid(cover,[[bed(row,t,.021+.029*sin(pi*t)**.72)
-                                   for t in line(.018,.982,12)] for row in curve],s<0)
-                def light_strip(m,guide,depth):
-                    if m==running:
-                        luminous(m,[[optic(y,z+1.75*w*t,depth+.003*(1-t*t))
-                                     for t in (-1,-.72,-.38,0,.38,.72,1)]
-                                    for y,z,w in guide],s<0,(.06,.34,.86,1,.86,.34,.06))
-                        return
-                    shell.grid(m,[[optic(y,z+w*u,depth+.001*(1-u*u))
-                                   for u in (-1.,0.,1.)] for y,z,w in guide],s<0)
-                # Angular silver trays below each projector. Fold one edge
-                # down into the housing to give the guide a shadow line.
-                for tray in [
-                        [(.466,.523,.537),(.501,.506,.533),(.551,.504,.533),
-                         (.614,.51,.525),(.636,.518,.54),(.662,.536,.565)],
-                        [(.642,.516,.523),(.685,.531,.576),(.718,.55,.582),
-                         (.76,.586,.601),(.793,.626,.629)],
-                        [(.747,.622,.641),(.77,.63,.663),(.791,.646,.681),(.807,.67,.684)]]:
-                    shell.grid(iron,[[optic(y,lerp(lo,hi,u),d) for u,d in
-                                     [(0,.009),(.2,.015),(.74,.019),(1,.011)]]
-                                     for y,lo,hi in tray],s<0,smooth=False)
-                # The lower guide turns up against a fluted reflector.
-                # Follow the bend in two dimensions so each short silver
-                # facet runs across the channel instead of along it.
-                flutes=[(0,.635,.520,.647,.517),(.23,.648,.535,.666,.532),
-                        (.57,.661,.555,.677,.554),(.83,.667,.565,.683,.568),
-                        (1,.667,.570,.679,.578)]
-                def facet(t,k,d):
-                    y,z,u,v=ease(flutes,t)
-                    return optic(lerp(y,u,k),lerp(z,v,k),d)
-                ribs=[]
-                for i in range(10):
-                    for offset,depth in ((0,.025),(.33,.032),(.72,.031)):
-                        ribs.append([facet((i+offset)/10,k,depth-drop)
-                                     for k,drop in ((0,.004),(.2,0),(.83,0),(1,.005))])
-                ribs.append([facet(1,k,.024) for k in (0,.2,.83,1)])
-                shell.grid(silver,ribs,s>0,smooth=False)
-                # Fold a tapered blade back under the upper projector.
-                blade=[(.682,.561,.575),(.702,.571,.588),(.736,.583,.601),
-                       (.766,.608,.618),(.784,.626,.628)]
-                shell.grid(metal,[[optic(y,lerp(lo,hi,t),d) for t,d in
-                                   ((0,.021),(.12,.031),(.68,.032),(1,.023))]
-                                  for y,lo,hi in blade],s<0,smooth=False)
-                # Angular metal cups, with a short forward edge and a
-                # swept outer corner. Blend into round glass behind the lip.
-                rim=[(1,.14),(.52,.96),(-.77,.9),(-.98,.54),(-.88,-.78),
-                     (-.52,-.93),(.55,-.9),(1,.14)]
-                for cy,cz,ry,rz in [(.611,.56,.036,.029),(.724,.635,.043,.017)]:
-                    def bowl(a,b,f,d):
-                        blend=ramp(.44,.9,f)
-                        r=sqrt(a*a+b*b)
-                        scale=lerp(1/r,1,blend)*f
-                        return optic(cy+ry*scale*a,cz+scale*(rz*b+.006*a),d)
-                    outline=[(lerp(a,c,t),lerp(b,e,t))
-                             for (a,b),(c,e) in zip(rim,rim[1:])
-                             for t in line(0,1,4)[:-1]]+[rim[0]]
-                    for m,a,b,da,db in [(satin,1.22,1.04,.006,.024),
-                                        (metal,1.04,.98,.024,.028),
-                                        (silver,.98,.94,.028,.027),
-                                        (satin,.94,.82,.027,.015),
-                                        (ink,.82,.745,.015,.013),
-                                        (metal,.745,.70,.013,.019),
-                                        (running,.70,.53,.019,.024),
-                                        (led,.53,.02,.024,.030)]:
-                        rows=[[bowl(x,y,a,da),bowl(x,y,b,db)] for x,y in outline]
-                        if m==running:
-                            luminous(m,rows,s<0,(.08,1))
-                        else:
-                            shell.grid(m,rows,s<0)
-                    light_strip(metal,[(cy-.016,cz+.005,.0006),(cy-.01,cz+.009,.002),
-                               (cy+.004,cz+.011,.001)],.026)
-                # Sweep the continuous brow along the upper cutline.
-                brow=[(y,hi-.018,min(.004,(hi-lo)*.073)*ramp(.457,.498,y)*ramp(.812,.747,y))
-                      for y,lo,hi in curve if .46<y<.812]
-                light_strip(metal,[(y,z,w*1.58) for y,z,w in brow],.019)
-                light_strip(silver,brow,.022)
-                # Twin angular daytime light guides and the upper return.
-                light_strip(running,[(.484,.528,.001),(.509,.516,.004),(.539,.513,.004),
-                            (.593,.516,.004),(.623,.522,.004),(.638,.534,.005),
-                            (.657,.555,.005),(.662,.567,.003)],.036)
-                light_strip(running,[(.650,.521,.001),(.669,.538,.003),
-                             (.682,.559,.003),(.686,.573,.002),(.709,.580,.001)],.035)
-                light_strip(running,[(.669,.622,.002),(.687,.613,.004),(.738,.619,.004),
-                             (.756,.631,.006),(.77,.651,.004),(.8,.67,.001)],.03)
-                untouched.update(range(optic_start,len(shell.vertices)))
-                # Three bumper intakes, diagonal vanes and deep lower lip.
-                panel(core,[(0,.163,.365),(.235,.16,.369),(.318,.166,.37),
-                           (.377,.175,.383),(.437,.241,.387),(.468,.333,.381),
-                           (.476,.359,.369)],.008,ink,.008)
-                for j in range(5):
-                    z=.192+.032*j
-                    slash(satin,[(0,z),(.17,z),(.351+.019*j,z+.005)],.003,.015)
-                panel(paint,[(.27,.239,.291),(.28,.227,.305),(.389,.239,.315),
-                             (.431,.302,.324)],.026,ink,.005)
-                panel(paint,[(.267,.321,.35),(.275,.321,.36),(.387,.336,.366),
-                             (.431,.337,.357),(.439,.343,.35)],.026,ink,.004)
-                duct_start=len(shell.vertices)
-                panel(core,[(.523,.247,.251),(.615,.218,.37),(.657,.219,.403),
-                           (.712,.225,.409),(.746,.237,.396),(.793,.263,.31),
-                           (.802,.274,.284)],.011,ink,.008)
-                for j in range(8):
-                    z=.241+.018*j
-                    slash(satin,[(.566+.013*j,z),(.69,z+.004),(.771-.006*j,z+.006)],.0028,.016)
-                # Bevel the inlet perimeter into a projecting corner blade.
-                # Sampled densely and projected less, so the surface under the
-                # top bar reads as one soft roll (review z4-4, item 3).
-                inlet=[[(.453,.385,.018),(.492,.395,.036),(.617,.411,.039),(.686,.413,.037),(.752,.418,.029),(.793,.398,.018)],
-                       [(.482,.341,.021),(.508,.355,.04),(.598,.389,.048),(.667,.405,.044),(.746,.406,.032),(.789,.386,.019)],
-                       [(.492,.304,.02),(.521,.323,.038),(.584,.371,.045),(.658,.397,.04),(.746,.398,.028),(.787,.378,.018)]]
-                soft=[]
-                for t in line(0,1,6):
-                    knots=[tuple((1-t)**2*a+2*t*(1-t)*b+t*t*c for a,b,c in zip(p0,p1,p2))
-                           for p0,p1,p2 in zip(*inlet)]
-                    soft.append([(y,)+tuple(ease(knots,y))
-                                 for y in line(knots[0][0],knots[-1][0],15)])
-                shell.grid(paint,[[face(y,z,.018+.7*(d-.018)) for y,z,d in row] for row in soft],s<0)
-                slash(ink,[(.524,.248),(.551,.291),(.589,.348),(.646,.403)],.011,.031)
-                panel(ink,[(.424,.424,.431),(.522,.395,.427),(.688,.401,.432),
-                           (.764,.406,.431),(.79,.391,.416),(.798,.395,.402)],.025)
-                slash(paint,[(.43,.429),(.54,.428),(.714,.433),(.765,.429),(.795,.405)],.006,.028)
-                # Recess and folded return on the outboard duct wall.
-                panel(ink,[(.686,.381,.39),(.712,.332,.398),(.737,.281,.39),
-                           (.768,.259,.365),(.793,.257,.31)],.021)
-                shell.grid(paint,[[face(y,z,d) for y,z,d in row] for row in [
-                    [(.693,.396,.025),(.725,.397,.029),(.746,.387,.022)],
-                    [(.714,.367,.032),(.748,.376,.038),(.761,.353,.025)],
-                    [(.764,.285,.031),(.779,.301,.038),(.79,.282,.023)],
-                    [(.786,.27,.026),(.792,.277,.028),(.796,.271,.022)]]],s<0)
-                slash(satin,[(.691,.404),(.727,.398),(.74,.367),(.785,.275)],.012,.026)
-                panel(ink,[(.41,.191,.199),(.529,.156,.24),(.583,.151,.231),
-                           (.69,.157,.227),(.737,.176,.242),(.791,.226,.268)],.011)
-                shell.tube(ink,[face(y,z,d) for y,z,d in [
-                    (0,.148,.027),(.24,.146,.027),(.38,.151,.035),(.443,.173,.035),
-                    (.513,.152,.031),(.593,.146,.025),(.7,.156,.021),(.752,.184,.017),
-                    (.777,.225,.002)]],[.013,.013,.013,.013,.013,.012,.01,.008,.004],8)
-                # Broaden the duct entry and carry the entire return with it.
-                for index in range(duct_start,len(shell.vertices)):
-                    gx,gy,gz=shell.vertices[index]
-                    gy2 = gy+s*.049*ramp(.395,.54,abs(gy))*ramp(.828,.674,abs(gy))
-                    shell.vertices[index]=(gx+end_x(X,gy2)-end_x(X,gy),gy2,gz)
+            if front<0:
+                shell.grid(satin,[rows[-1],[(x-front*.205,y,.144) for x,y,z in rows[-1]]],rev=s!=front)
         # Fictional plate with model lettering, never owner identifiers.
-        pz = PLATE[1] if front<0 else .356
+        pz = PLATE[1] if front<0 else .367
         start = len(shell.vertices)
         shell.block(ink,(X+front*(.028 if front<0 else .012),0,pz),(.02,.536,.127) if front<0 else (.049,.54,.128),radius=.005 if front<0 else .011)
         shell.block(white,(X+front*.038,0,pz),(.004,.515,.107))
@@ -917,7 +671,7 @@ def build():
     seals=windscreen(cabin,screen,glass,ink,gap,satin,paint,hoop_shell)
     # The interior lives in roadster_cabin.py. It meets the body at the belt
     # line (top at each station xs) and at the windscreen seals.
-    import roadster_cabin
+    import roadster_cabin, roadster_flank, roadster_nose, roadster_tail
     roadster_cabin.build(cabin,root,top,xs,wind,seals,dict(
         gap=gap, ink=ink, satin=satin, iron=iron, rubber=rubber, metal=metal, trim=trim, leather=leather,
         silver=silver, blue=blue, white=white, red=red, violet=violet,
@@ -974,6 +728,10 @@ def build():
     # leaving the cockpit, screen, doors and mirrors where the owner's
     # driver's-eye photos put them, and lift the valance with its outlets.
     shell.vertices=[(x,y,z+(shoulder_lift(x,z) if x>0 else 0)) for x,y,z in shell.vertices]
+    # Lift the lower edge of the nose to the height in the owner's photos.
+    shell.vertices=[p if j in untouched or p[0]<1.55 or p[2]>.34 else
+                    (p[0],p[1],roadster_nose.hem(nose_wrap(p[0],p[1]),p[2]))
+                    for j,p in enumerate(shell.vertices)]
     remap=shell.weld_skin(skin)
     # Fair only the welded sheet metal. Average the two opposite samples
     # on each grid line by chord length so the tightly spaced arch stations
@@ -985,15 +743,10 @@ def build():
             for i,j in enumerate(face_indices):
                 around[j][face_indices[i-1]]=face_indices[(i+1)%len(face_indices)]
     from mathutils.kdtree import KDTree
-    border=[shell.vertices[remap[i]] for a,b in zip(borders[::2],borders[1::2]) for i in range(a,b,6)]
-    pinned=KDTree(len(border))
-    for i,p in enumerate(border):pinned.insert(p,i)
-    pinned.balance()
     pairs={}
     for j,ring in around.items():
         x,y,z=shell.vertices[j]
         if len(ring)!=4 or set(ring)!=set(ring.values()) or (abs(x)<.54 and z>.80):continue
-        if pinned.find((x,y,z))[2]<.009:continue
         if x>0 and z>.65 and abs(y)<.68 and .7<x<1.85:continue
         if x<0 and z>.84 and abs(y)>.85:continue  # shoulder crease
         a=next(iter(ring))
@@ -1080,7 +833,6 @@ def build():
         normals[j]=refined[j].lerp(total.normalized(),blend).normalized()
     bpy.data.meshes.remove(mesh)
     # Rays from outside place every rear part on this uncut sheet.
-    import roadster_flank, roadster_tail
     from mathutils.bvhtree import BVHTree
     rear=[(f[0],a,b) for f in shell.faces if f[0] in sheet
           for a,b in zip(f[1:],f[2:])]
@@ -1097,6 +849,14 @@ def build():
         else:
             return flank(u-2.68,z,d,side)
         return lay(start,ray,d)
+    def ahead(u,z,d,side):
+        if u<=.50:
+            return lay(Vector((4,side*u,z)),Vector((-1,0,0)),d)
+        if u>=1.26:
+            return flank(2.76-u,z,d,side)
+        a=(u-.50)/.76*pi/2
+        ray=Vector((-cos(a),-side*sin(a),0))
+        return lay(Vector((1.50,side*.50,z))-ray*2,ray,d)
     def flank(x,z,d,side):
         return lay(Vector((x,side*3,z)),Vector((0,-side,0)),d)
     def lay(start,ray,d):
@@ -1190,8 +950,8 @@ def build():
                 shell.smooth.append(True)
     for side in (-1,1):
         # In the side projection, horizontal distance runs opposite X on the left.
-        for path in [[(1.74,.657),(1.724,.605),(1.686,.554),(1.595,.524),(1.557,.513)]]:
-            joint(Vector((0,side,0)),[(-side*x,z+shoulder_lift(x,z)) for x,z in path])
+        for path in [[(1.560,.742),(1.515,.718),(1.47,.693),(1.434,.673)]]:
+            joint(Vector((0,side,0)),[(-side*x,z) for x,z in path])
         # Bumper to quarter panel, behind the wheel.
         joint(Vector((0,side,0)),[(-side*x,z) for x,z in
               [(-1.742,.782),(-1.66,.722),(-1.57,.664),(-1.47,.610)]])
@@ -1201,6 +961,12 @@ def build():
         axis,loop=roadster_flank.opening(side)
         carve(axis,[Vector((-side*x,z)) for x,z in loop],None)
     roadster_flank.build(shell,flank,dict(paint=paint,ink=ink,gap=gap,satin=satin,blue=blue,red=red,silver=silver))
+    for side,axis,loop in roadster_nose.openings():
+        along=Vector((0,0,1)).cross(axis)
+        carve(axis,[Vector((along.dot(ahead(abs(u),z,0,side or (1 if u>=0 else -1))),z)) for u,z in loop],None)
+    front_energies=roadster_nose.build(shell,ahead,dict(paint=paint,ink=ink,gap=gap,satin=satin,valance=valance,
+                                         silver=silver,metal=metal,cover=cover,led=led,running=running,
+                                         core=finish('ShadowMesh',(.001,.0015,.002),.84,.48)))
     for name,axis,loop in roadster_tail.openings():
         along=Vector((0,0,1)).cross(axis)
         if name!='plate':
@@ -1219,9 +985,7 @@ def build():
         [normals.get(i,(0,0,0)) for i in range(len(mesh.vertices))])
     # A scalar follows the optical surfaces through bumper shaping and welding.
     energy=body.data.attributes.new('_guide','FLOAT','POINT')
-    for index,value in guide_energy.items():
-        energy.data[remap[index]].value=value
-    for index,value in energies.items():
+    for index,value in {**front_energies,**energies}.items():
         energy.data[index].value=value
     cabin.object('Interior',root)
     screen.object('Windshield',root)
