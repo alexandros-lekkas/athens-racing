@@ -383,8 +383,13 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   far.shadow.autoUpdate = false;
   scene.add(far, far.target);
   const cascade = {
-    // Refresh the far map every Nth main frame, and at once after a jump.
-    every: 2, frame: 0, last: new T.Vector3(Infinity,0,0), dirty: true,
+    // Refresh the far map every `period` ms (half a frame early is in time), and at once
+    // after a jump. Without a period (software drawing) every Nth main frame.
+    period: 0, now: 0, at: -Infinity, every: 2, frame: 0, last: new T.Vector3(Infinity,0,0), dirty: true,
+    // `hold` (play.js): not in this frame, another redraw has it (frame-turns.js).
+    // `waited`: in periods, at the next update.
+    hold: false,
+    get waited() { return this.dirty ? Infinity : this.period ? (this.now - this.at + 4)/this.period : (this.frame + 1)/this.every; },
     near: {half: sun.shadow.camera.right, ahead: 10, back: (sun.shadow.camera.far + sun.shadow.camera.near)/2},
     far, reach,
     // Extra cost of the far map per refresh, for the performance lane.
@@ -482,7 +487,14 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   // drawn. 0 turns the rolling refresh off.
   // Faces are drawn into a cube of their own and dissolved into the one the
   // materials use over `fade` ms, so paint and ambient light never jump.
-  const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0, fade: 550, step: 45};
+  const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0, fade: 550, step: 45,
+    // As the far shadow's: a side of the probe, or a step of its fade.
+    hold: false,
+    waited(position) {
+      if (!scene.environment) return Infinity;
+      if (fadeFrom >= 0 || this.face >= 0) return (performance.now() - lastStep)/(2*this.step);
+      return this.every && this.at.distanceTo(position) >= this.every ? 1 : 0;
+    }};
   next.probe = probe;
   let fresh = null, mixer = null, fadeFrom = -1, mixed = 0, lastStep = 0;
   // Mix share `alpha` of the fresh cube into the shown one, every texel onto
@@ -568,6 +580,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
       probe.captures++;
       return true;
     }
+    if (probe.hold && face === null) return false;
     if (fadeFrom >= 0) {
       const now = performance.now();
       if (now - lastStep < probe.step) return false;
@@ -585,6 +598,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
       cube.updateMatrixWorld();
       probe.face = 0;
     }
+    lastStep = performance.now();
     const current = renderer.getRenderTarget();
     car.visible = false;
     renderer.setRenderTarget(fresh, probe.face);
@@ -619,13 +633,13 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     center.copy(camera.position).addScaledVector(ahead, reach.ahead);
     center.y = sun.target.position.y;
     const moved = center.distanceTo(cascade.last) > reach.half*.25;
-    if (cascade.dirty || moved || ++cascade.frame >= cascade.every) {
+    if (cascade.dirty || moved || cascade.waited >= 1 && !cascade.hold) {
       fit(far, lightward, center, reach.half, reach.back);
       far.shadow.needsUpdate = true;
       cascade.last.copy(center);
-      cascade.frame = 0;
+      cascade.frame = 0; cascade.at = cascade.now;
       cascade.dirty = false;
-    }
+    } else cascade.frame++;
   };
   return next;
 }

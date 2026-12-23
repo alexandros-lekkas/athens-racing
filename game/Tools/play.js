@@ -17,6 +17,7 @@ import {surfaces} from './surfaces.js';
 import {daylight} from './daylight.js';
 import {gamepadControls,rimAngle} from './gamepad.js';
 import {sideMirrors} from './mirrors.js';
+import {frameTurn} from './frame-turns.js';
 import {createDriver} from './driver.js';
 import {lamps} from './lamps.js';
 import * as T from 'three';
@@ -577,7 +578,7 @@ async function play(){
    far.shadow.camera.updateProjectionMatrix();
    // .32 m of normal offset at 210 m over 2048 texels; keep it per texel.
    far.shadow.normalBias=.32*(2*half/farSize)/(210/2048);
-   cascade.every=s.farShadowEvery;
+   cascade.every=s.farShadowEvery;cascade.period=software?0:s.farShadowPeriod??s.farShadowEvery*1000/60;
    cascade.dirty=true;
   }
   renderer.shadowMap.needsUpdate=true;
@@ -812,6 +813,7 @@ async function play(){
  const rehold=(now=performance.now())=>{for(const code of physical)driver.edge(code,true,now);};
  let bench=null;
  let lastMirror=-Infinity,lastSide=-Infinity,lastLights=0;
+ const waits={probe:0,shadow:0,screens:0,rear:0,doors:0}; // what may take this frame's one extra redraw (Tools/frame-turns.js)
  await yieldToPage();
  const fx=effects(scene,{software}),follow=chaseCamera(camera,{world});
  // Weather lane: lightning in the deck, the sea state, falling rain.
@@ -1357,8 +1359,25 @@ async function play(){
   if(viewReady&&!norender){
    if(probeDue){probeDue=false;scene.environment=null;}
    if(!scene.environment)renderer.shadowMap.needsUpdate=true;
-   switchLight.capture(cube,a,car);
   }
+  // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
+  const mirrorsWarm=!norender&&!params.has('nomirrors')&&(warm.offReady?.(300)??true);
+  // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
+  const cabin=mode===1&&(!intro.active||intro.close);
+  // One mirror, far shadow or side of the sky probe a frame, never two. On Low and Potato a copy of the
+  // screens counts too: a phone waits for each, a computer does not.
+  const sharing=!software&&viewReady&&!norender,smallTier=/^(low|potato)$/.test(quality.tier),period=quality.settings.mirrorPeriod;
+  const frozen=params.has('freezescreens')&&state==='running';
+  let extra='';
+  switchLight.cascade.now=t;
+  if(sharing){
+   waits.probe=switchLight.probe.waited(a);waits.shadow=switchLight.cascade.waited;
+   waits.screens=smallTier&&mode===1&&!frozen?updateScreens.waited(t):0;
+   waits.rear=cabin&&mirrorsWarm?(t-lastMirror)/period:0;waits.doors=cabin&&mirrorsWarm?(t-lastSide)/period:0;
+   extra=frameTurn(waits);
+  }
+  switchLight.probe.hold=sharing&&extra!=='probe';switchLight.cascade.hold=sharing&&extra!=='shadow';
+  if(viewReady&&!norender)switchLight.capture(cube,a,car);
   const place=(x,y,z)=>spot.set(x,y,z).applyQuaternion(car.quaternion).add(a);
   const offset=OFFSETS[mode];
   if(active||cycle||restart)inspecting=false;
@@ -1424,23 +1443,14 @@ async function play(){
   mirror.visible=mode===1;
   // From outside the dials still show over the seats: the needles only, a few times a second.
   // Debug: #freezescreens stops the dash, centre screen and head-up display once the run is on, #nomirrors leaves the mirrors undrawn.
-  if(!norender&&!(params.has('freezescreens')&&state==='running'))updateScreens(t,p,motor,mode!==1);
-  // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
-  const mirrorsWarm=!norender&&!params.has('nomirrors')&&(warm.offReady?.(300)??true);
-  // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
-  const cabin=mode===1&&(!intro.active||intro.close);
-  if(cabin&&viewReady&&mirrorsWarm){
-   // If a door mirror is also due and older, it goes first (see below).
-   const doorFirst=!software&&t-lastSide>=quality.settings.mirrorPeriod&&lastSide<lastMirror;
-   if(movingPreview ? t-lastMirror>=100 : t-lastMirror>(software?500:Math.max(60,quality.settings.mirrorPeriod))&&!doorFirst){
-    rearView(t);
-   }
-  }
-  // Lower tiers refresh the door mirrors less often than their own 50 ms.
+  const sent=!norender&&!frozen&&updateScreens(t,p,motor,mode!==1,sharing&&smallTier&&extra!=='screens');
+  // The screens' turn, but nothing on them had changed: a mirror may have it.
+  if(extra==='screens'&&!sent)extra=waits.rear>=1&&waits.rear>=waits.doors?'rear':waits.doors>=1?'doors':'';
+  if(extra==='rear')rearView(t);
+  // Software drawing: both on their own clocks.
+  if(cabin&&viewReady&&mirrorsWarm&&!sharing&&t-lastMirror>=(movingPreview?100:500))rearView(t);
   if(!cabin)lastSide=-Infinity;
-  // Never draw the rear view and a door mirror in the same frame: the door
-  // waits one frame, which keeps the worst frame to a single mirror pass.
-  if(viewReady&&mirrorsWarm&&(software||!cabin||t-lastSide>=quality.settings.mirrorPeriod&&lastMirror!==t)){
+  if(viewReady&&mirrorsWarm&&(software||!cabin||extra==='doors')){
    updateMirrors(t,cabin,camera,movingPreview,elapsed);
    if(cabin)lastSide=t;
   }

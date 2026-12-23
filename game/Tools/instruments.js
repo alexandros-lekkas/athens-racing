@@ -280,8 +280,10 @@ export function instruments(body, knots, finish, opts = {}) {
   // Uploads go out before the frame's first pass: in the middle of the main
   // picture one makes a phone's GPU finish what it has drawn so far.
   const sent = new WeakMap();
+  let uploads = 0;
   function send({map, flush}) {
     if (!renderer) return;
+    uploads++;
     if (sent.get(map) !== map.version) { renderer.initTexture(map); sent.set(map, map.version); }
     flush(renderer);
   }
@@ -290,7 +292,8 @@ export function instruments(body, knots, finish, opts = {}) {
   let clockEl = null, lastShown = '';
   let heat = 0, start = null, fuelUsed = 0, lastS = null, light = '', level = -1;
   // `outside`: seen over the seats from the chase camera. The dials alone, a few times a second.
-  const update = (t, p, motor, outside = false) => {
+  // `hold`: nothing drawn or sent in this frame (Tools/frame-turns.js). Returns whether something was sent.
+  const update = (t, p, motor, outside = false, hold = false) => {
     const small = low(), rates = small ? LOW_RATES : RATES;
     const dt = Math.min(.25, Math.max(0, (t - lastFrame) / 1000 || 0));
     lastFrame = t;
@@ -318,7 +321,9 @@ export function instruments(body, knots, finish, opts = {}) {
 
     // After a change of tier the other pictures are made, and shown once they are ready.
     if (small === now.small) next = null; else if (!next) next = pictures(small);
-    if (outside && !rates.outside) { still = true; stats.mode = mode; return; }
+    if (outside && !rates.outside) { still = true; stats.mode = mode; return false; }
+    if (hold && !still) return false;
+    const before = uploads;
     const fresh = !!next?.done;
     if (fresh) { show(next); still = true; }
     // Back in the seat after standing still: everything is current in the first frame.
@@ -381,7 +386,10 @@ export function instruments(body, knots, finish, opts = {}) {
       stats.centreMs += performance.now() - t0;
     }
     stats.mode = mode;
+    return uploads !== before;
   };
+  // How long the next screen has waited, in its own periods (1: due). Low and Potato only.
+  update.waited = t => still ? Infinity : Math.max(1 + (t - dueDial)*LOW_RATES.cluster/1000, 1 + (t - dueCentre)*LOW_RATES.centre/1000, hudDue ? 1 + (t - lastFrame)*LOW_RATES.cluster/1000 : 0);
   update.stats = stats;
   update.state = {dial: dialState, centre: centreState};
   const views = pick => ({hud: pick(hud.view), cluster: pick(now.cluster), centre: pick(now.centre)});
