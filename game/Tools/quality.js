@@ -1225,6 +1225,12 @@ export function courseBlocks(renderer,scene,road,control){
  const clip=new T.Matrix4(),view=new T.Matrix4(),frustum=new T.Frustum(),point=new T.Vector3();
  const stride=3*32;
  const {classify,intersects}=blockTests(frustum);
+ // The view just tested, a fifth wider and 6 m larger all round.
+ const wider=new T.Matrix4().makeScale(1/1.2,1/1.2,1);
+ function beside(){
+  frustum.setFromProjectionMatrix(clip.premultiply(wider));
+  for(const plane of frustum.planes)plane.constant+=6;
+ }
  // Index identity matters: street furniture has separate near/far lists.
  function build(index,p){
   const boxes=[];
@@ -1239,7 +1245,7 @@ export function courseBlocks(renderer,scene,road,control){
    groups.push(box);
   }
   const blocks={p,version:p.version,revision:index.version,boxes,groups,originalDrawn:false,
-   masks:new Uint16Array(groups.length),compact:cache.get(index)?.compact};
+   masks:new Uint16Array(groups.length),sent:new Uint16Array(groups.length),need:0,compact:cache.get(index)?.compact};
   cache.set(index,blocks);
   return blocks;
  }
@@ -1274,7 +1280,7 @@ export function courseBlocks(renderer,scene,road,control){
    e[10]=-(far+n)/(far-n);e[14]=-2*far*n/(far-n);
    frustum.setFromProjectionMatrix(clip.multiply(view));
   }else frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,view));
-  let first=-1,last=-1,n=0,changed=false;
+  let first=-1,last=-1,n=0,missing=false;
   for(let k=0;k<b.groups.length;k++){
    const start=k*16,end=Math.min(start+16,b.boxes.length);
    const side=classify(b.groups[k]);
@@ -1291,21 +1297,31 @@ export function courseBlocks(renderer,scene,road,control){
      last=i;n++;
     }
    }
-   if(b.masks[k]!==mask){b.masks[k]=mask;changed=true;}
+   b.masks[k]=mask;
+   if(mask&~b.sent[k])missing=true;
   }
   if(!n)return;
   // Contiguous runs need no new buffer. For separated runs preserve
-  // triangle order and a single draw; upload only on a visibility change.
+  // triangle order and a single draw. The list also takes in the blocks
+  // beside those in view, so it is sent again only when one is missing or
+  // too many have gone out of view, not in nearly every frame.
   if(last-first+1===n){
    g.setDrawRange(first*stride,Math.min((last+1)*stride,index.count)-first*stride);
   }else{
-   if(changed){
+   if(missing||n<b.need*.7-4){
     const dst=b.compact??=new T.BufferAttribute(new index.array.constructor(index.count),1).setUsage(T.DynamicDrawUsage);
     let count=0;
-    for(let i=first;i<=last;i++){
-     if(!(b.masks[i>>4] & (1<<(i&15))))continue;
+    beside();
+    for(let k=0;k<b.groups.length;k++){
+     const start=k*16,end=Math.min(start+16,b.boxes.length),side=classify(b.groups[k]);
+     let mask=side===0?(1<<(end-start))-1:b.masks[k];
+     if(side>0)for(let i=start;i<end;i++)if(intersects(b.boxes[i],side))mask|=1<<(i-start);
+     b.sent[k]=mask;
+    }
+    for(let i=0;i<b.boxes.length;i++){
+     if(!(b.sent[i>>4] & (1<<(i&15))))continue;
      const start=i*stride;
-     while(i<last&&(b.masks[(i+1)>>4] & (1<<((i+1)&15))))i++;
+     while(i+1<b.boxes.length&&(b.sent[(i+1)>>4] & (1<<((i+1)&15))))i++;
      const end=Math.min((i+1)*stride,index.count);
      if(end-start>=stride*4){
       dst.array.set(index.array.subarray(start,end),count);
@@ -1315,7 +1331,7 @@ export function courseBlocks(renderer,scene,road,control){
     dst.clearUpdateRanges();
     dst.addUpdateRange(0,count);
     dst.needsUpdate=true;
-    b.count=count;
+    b.count=count;b.need=n;
    }
    g.setIndex(b.compact);
    g.setDrawRange(0,b.count);
