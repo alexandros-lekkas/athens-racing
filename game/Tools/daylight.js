@@ -195,12 +195,14 @@ vec3 finiteUnit(vec3 v) {
   // and black paint, tyres and grey rims went brown. The eye balances that
   // away: keep part of it, the sun side keeps its own warm light.
   #define SHADE_GREY( c, share ) c = mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( .97, 1., 1.08 ), share*( 1. - night[ ${SKY} ].x )*( 1. - air[ 0 ].w ) )
-  SHADE_GREY( irradiance, .7 );
+  SHADE_GREY( irradiance, .85 );
   #if defined( RE_IndirectSpecular )
-    SHADE_GREY( iblIrradiance, .7 );
-    SHADE_GREY( radiance, .5 );
+    SHADE_GREY( iblIrradiance, .85 );
+    // What mirrors the lit ground loses most of it, the golden sky keeps more.
+    float groundShare = mix( .5, .88, smoothstep( .12, -.06, inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ).y ) );
+    SHADE_GREY( radiance, groundShare );
     #ifdef USE_CLEARCOAT
-      SHADE_GREY( clearcoatRadiance, .5 );
+      SHADE_GREY( clearcoatRadiance, groundShare );
     #endif
   #endif
 #endif
