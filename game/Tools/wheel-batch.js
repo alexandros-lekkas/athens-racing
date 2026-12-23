@@ -161,13 +161,20 @@ export function wheelBatches(wheels,quality,library,phantom,data){
  // Lit and shaded as the rest of the car (Tools/daylight.js dress): a clone loses the mark.
  own.material.defines={...own.material.defines,CAR_LIGHT:''};
  cars.add(own);
- return {frame,
+ // The far wheels, never shown: the warm-up (Tools/quality.js) finds them here and prepares them for
+ // the screen and the mirrors. The start camera comes in from beyond the near wheels' 16 m, and the
+ // first door mirror can still draw the far ones.
+ const far=new T.Mesh(undefined,material);
+ far.name='Far wheels';far.visible=false;far.receiveShadow=true;
+ root.add(far);
+ return {frame,far,
   refresh(w){
    if(w===last)return;
    last=w;own.w=w;
    own.low=quality.tier==='potato';
    fit(own);
    for(const mesh of ghost)mesh.geometry=geometry(w,mesh.parent.name[6],true);
+   far.geometry=geometry(w,'F',true);
   },
   dress(copy,w){
    const meshes=mount(wheels.map(h=>copy.getObjectByName(h.name)));

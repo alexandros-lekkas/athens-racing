@@ -69,6 +69,11 @@ for(const w of WHEEL_OPTIONS){
  assert.deepEqual(driverProfile(store).look,look,'persists through fresh profile');
  assert.deepEqual(readWire(lookOK(wireLook(look))),look,'room round trip');
  batch.refresh(w);
+ // The hidden stand-in the warm-up prepares the far wheels from, for the screen and the mirrors.
+ quality.tier='potato';batch.frame(camera);
+ assert.ok(!batch.far.visible&&batch.far.parent===wheels[0].parent.parent);
+ assert.equal(batch.far.material,wheels[0].children[0].material,'warms the far wheels\' own material');
+ assert.equal(batch.far.geometry,wheels[0].children[0].geometry);
  for(const tier of ['high','potato','high']){
   quality.tier=tier;batch.frame(camera);
   const low=tier==='potato',triangles=[];

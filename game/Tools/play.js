@@ -1627,7 +1627,7 @@ async function play(){
   // On slow compilers begin polling inputs while Boot stays up.
   // Reveal Start with the first draw, without a fade from an empty canvas.
   const wait=Number(params.get('titlewait')??2500);
-  const title=warm.title(reversed?Math.max(0,along(drive.s)-1000):drive.s,{capture,progress:f=>show(.85+.11*f),poses,fov:46,aspect:innerWidth/innerHeight,hidden:[car,phantom],later:[phantom,mirror]});
+  const title=warm.title(reversed?Math.max(0,along(drive.s)-1000):drive.s,{capture,progress:f=>show(.85+.11*f),poses,fov:46,aspect:innerWidth/innerHeight,hidden:[car,phantom],later:[phantom,mirror,rims.far]});
   if(await Promise.race([title.then(()=>true),new Promise(r=>setTimeout(r,wait,false))]))profile.step('compile (title view)');
   else{
    viewReady=false;

@@ -33,8 +33,10 @@ const runs=[['play','play',{}],['title','title',{}],['chase','title',{hash:'chas
  .filter(([name])=>(only?only.includes(name):true)&&!(software&&name==='throttle'));
 const results={};
 for(const [name,path,extra] of runs){
+ // The trace server has no offline worker (/sw.js): on a slow machine the page would ask for it mid-run.
+ const hash=(extra.hash?extra.hash+'&':'')+'swdelay=9999999';
  // Software GL: a small window, and the start gate waits for the whole warm-up however long it takes.
- const options=software?{width:480,height:270,timeout:1200000,...extra,hash:'gate=900000'+(extra.hash?'&'+extra.hash:'')}:{gpu:1,...extra};
+ const options=software?{width:480,height:270,timeout:1200000,...extra,hash:'gate=900000&'+hash}:{gpu:1,...extra,hash};
  const {summary}=await traceStart(page,path,options);
  console.log(describe(summary));
  const f=summary.frames,soft=/swiftshader|llvmpipe|software/i.test(summary.gpu),label=`${name} (${soft?'software GL':summary.gpu.replace(/^ANGLE \(|\)$/g,'').slice(0,60)})`;
