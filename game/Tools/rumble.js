@@ -8,18 +8,27 @@
 //   pad.level=1;                  Settings › Controls › Vibration, 0 to 1
 //
 // Each signal has its own place so the hands can tell them apart:
-//   strong (low) motor  the car's body: impacts, kerb strips, loose ground, a rail scrape
-//   weak (high) motor   the drivetrain: wheelspin, the limiter, a gear change, ABS
+//   strong (low) motor  the car's body: impacts, kerb strips, loose ground, a rail scrape,
+//                       and a low growl when the rear tyres slide sideways
+//   weak (high) motor   the drivetrain: wheelspin, the limiter, a gear change, ABS;
+//                       and a fine scrub when the front tyres slide past their grip
+// Loose ground has its own grain (GROUND): gravel spits, sand drags evenly,
+// grass rolls slowly under the car, paving ticks.
 //   left trigger        the brakes: ABS pulsing, a locked wheel
 //   right trigger       the throttle: wheelspin and the traction cut
 // It sends at most 20 effects a second, each 120 ms long so they overlap into
 // a steady buzz, and a stop when everything has died away. update() allocates
 // nothing.
+// By Tools/contact.js SURFACES index: strong and weak level with all four wheels
+// on it, how much of it comes and goes, and the length of one grain in metres.
+const GROUND=[null,null,[.05,.12,.8,1.2],[.34,.24,.75,.9],[.30,.03,.12,3],[.22,.06,.6,5]];
+// A repeatable 0 to 1 for each grain.
+const grain=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x);};
 export function feelRumble({pads=()=>globalThis.navigator?.getGamepads?.()??[]}={}){
   const effect={startDelay:0,duration:120,strongMagnitude:0,weakMagnitude:0,leftTrigger:0,rightTrigger:0};
   const noop=()=>{};
   const out={strong:0,weak:0,left:0,right:0,sends:0,type:''};
-  let seen=-1,kerbs=-1,gear=0,kick=0,kerb=0,shift=0,clock=0,sent=-1,last=[0,0,0,0];
+  let seen=-1,kerbs=-1,gear=0,kick=0,kerb=0,shift=0,clock=0,run=0,sent=-1,last=[0,0,0,0];
   function actuator(){
     const list=pads();
     for(let i=0;i<(list?.length||0);i++){
@@ -63,25 +72,32 @@ export function feelRumble({pads=()=>globalThis.navigator?.getGamepads?.()??[]}=
     const g=p.gear|0;
     if(g!==gear){if(gear>0&&g>0&&live)shift=.35;gear=g;}
     if(!live){stop();return out;}
-    clock+=dt;
+    clock+=dt;run+=Math.abs(p.speed||0)*dt;
     const decay=Math.exp(-dt/.12);
     kick*=decay;kerb*=decay;shift*=Math.exp(-dt/.08);
     const speed=Math.abs(p.speed||0),pace=Math.min(1,speed/15);
     // Wheels on a kerb strip ridge at a rate that rises with speed; the 20 Hz
     // send rate can only show it as a coarse beat, so beat at a quarter of it.
-    let onKerb=0,loose=0;
+    let onKerb=0,low=0,high=0;
     const surface=p.surface;
     if(surface&&surface.length>=4)for(let i=0;i<4;i++){
       const k=surface[i];
-      if(k===1)onKerb+=.25;else if(k>=3)loose+=.25;
+      if(k===1)onKerb+=.25;
+      else if(GROUND[k]){
+        const [a,b,grit,size]=GROUND[k],now=1-grit*grain(Math.floor(run/size)*4+i);
+        low+=.25*a*now;high+=.25*b*now;
+      }
     }
     const ridge=onKerb>0?(((clock*Math.min(12,1+speed/3))%1)<.5?1:.45):0;
     const scrape=Math.min(1,p.scrape||0);
-    out.strong=Math.min(1,Math.max(kick,kerb,.5*onKerb*ridge*pace,.16*loose*pace,.55*scrape));
+    // Tyres sliding across the road, from 7 degrees. Cornering grip peaks below that.
+    const across=a=>Math.min(1,Math.max(0,(Math.abs(a||0)-.12)/.3))*pace;
+    const tail=across(p.rearSlipAngle),nose=across(p.frontSlipAngle),chatter=.7+.3*grain(Math.floor(clock*18));
+    out.strong=Math.min(1,Math.max(kick,kerb,.5*onKerb*ridge*pace,low*pace,.3*tail*chatter,.55*scrape));
     const spin=Math.max(0,((p.rearSlip||0)-.25)/.75);
     const limiter=p.limiter?(((clock*22)%1)<.5?.42:.08):0;
     const abs=p.abs?(p.absPulse?.42:.12):0;
-    out.weak=Math.min(1,Math.max(abs,.35*spin,limiter,shift,.1*loose*pace,.3*scrape));
+    out.weak=Math.min(1,Math.max(abs,.35*spin,limiter,shift,high*pace,.3*nose*chatter,.3*scrape));
     out.left=Math.min(1,p.abs?(p.absPulse?.7:.2):Math.max(0,((p.lockup||0)-.12)*1.2));
     out.right=Math.min(1,.8*spin);
     out.strong*=level;out.weak*=level;out.left*=level;out.right*=level;

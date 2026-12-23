@@ -24,6 +24,19 @@ o=run({gear:4},.01);
 assert.ok(o.weak>=.25,'a gear change ticks');
 o=run({scrape:.8},.1);
 assert.ok(o.strong>.4,'a rail scrape grinds');
+// Loose ground feels different by kind; a sliding axle is felt where it slides.
+const soil=k=>{const a=[],b=[];for(let i=0;i<120;i++){const q=run({surface:[k,k,k,k]},.01);a.push(q.strong);b.push(q.weak);}
+  const mean=x=>x.reduce((s,v)=>s+v,0)/x.length;return {strong:mean(a),weak:mean(b),swing:Math.max(...a)-Math.min(...a)};};
+run({scrape:0},1);
+const [paving,gravel,sand,grass]=[2,3,4,5].map(soil);
+assert.ok(gravel.swing>.08&&sand.swing<gravel.swing/2,'gravel spits, sand drags evenly');
+assert.ok(sand.strong>grass.strong&&sand.weak<gravel.weak/2&&paving.strong<.05,'each at its own level');
+run({},.3);
+o=run({rearSlipAngle:-.4},.1);assert.ok(o.strong>.15&&o.weak<.05,'the tail sliding growls');
+run({},.3);
+o=run({frontSlipAngle:.4},.1);assert.ok(o.weak>.15&&o.strong<.05,'the nose washing out scrubs');
+run({},.3);
+o=run({frontSlipAngle:.08,rearSlipAngle:.08},.1);assert.ok(o.weak<.02&&o.strong<.02,'gripping corners are quiet');
 // Strength scales everything; zero sends nothing and stops the motors.
 o=run({rearSlip:.9},.1,.5);
 assert.ok(o.right>.25&&o.right<.45);
