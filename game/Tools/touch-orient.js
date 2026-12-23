@@ -56,6 +56,8 @@ export function orientGuard(trial){
     const key=s?`${s.kind}${s.rotate}${s.full}`:'';
     if(key===shown)return;
     shown=key;el.hidden=!s;
+    // The loading bar stands on the upright screen too (Tools/player.html); a small card has no room for it.
+    document.body.toggleAttribute('data-turn',s?.kind==='portrait');
     if(!s){goOn();return;}
     kind=s.kind;
     el.querySelector('.phone').toggleAttribute('hidden',!s.rotate);
