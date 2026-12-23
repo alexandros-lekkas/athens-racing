@@ -88,6 +88,13 @@ export const Z4={
   // Selector S (Sport program) holds gears: its shift points, and the rpm
   // it brings the engine to when it downshifts under braking.
   sport:{up:[4000,6900],down:[2500,4000],brakeTo:5000},
+  // What the gearbox takes the driver to want (P.demand), by mode. It rises
+  // with the pedal at once and stays for `demandHold` s after it comes up,
+  // then falls over `demandFall` s: an on-off pedal (the W key) keeps its
+  // gear, as the 8HP does, instead of a kickdown and three upshifts a tap.
+  // Within `slipHold` s of DSC stepping in it falls over `slipFall` s at once:
+  // a low gear held on a wet road keeps the rears spinning.
+  demandHold:[1.2,1.5,1.8], demandFall:[1.6,1.8,2.4], slipHold:.5, slipFall:.4, coastGap:1, // coastGap: s in a gear before an upshift with the pedal up
   dampGear:[1,1,.7,.4,.3,.3,.3,.3], dampFall:.06,
   dBrakeTo:[0,3800,4500], // D's braking downshift target by mode (Comfort: none)
   // Cornering harder than `cornerG` m/s², SPORT and SPORT+ in D (and S)
@@ -142,7 +149,7 @@ export function resetPowertrain(car){
     locked:false, rpm:E.idle, boost:0, torque:0, synced:false, limiter:false, fuelCut:false,
     launch:0, launchT:0, parked:false, hold:false, hillHold:0, ebrake:0, abs:0, absPhase:0,
     paddle:0, paddleT:0, prev:{}, dscT:0, forced:false, kick:0, lastA:0, liftT:9, brakeT:9,
-    plusHeld:0, reverse:false, backing:false, diff:0, brakeDown:true, restPress:false, foot:0,
+    plusHeld:0, reverse:false, backing:false, diff:0, brakeDown:true, restPress:false, foot:0, demand:0, easeT:0, slipT:9, absOpen:false,
   };
 }
 
@@ -150,7 +157,7 @@ export function resetPowertrain(car){
 // the road at speed (tests, resets) without a shift.
 function sync(car,u,throttle){
   const P=car.pt;
-  P.synced=true; P.foot=clamp(throttle,0,1);
+  P.synced=true; P.foot=clamp(throttle,0,1); P.demand=pedal(P,throttle); P.easeT=0; P.slipT=9;
   if(u<1){P.gear=1;P.locked=false;P.rpm=E.idle;return;}
   // The gear the mode's D (or S) holds at a light pedal.
   const map=sportProgram(P)?Z4.sport:mode(P), a=Math.max(.15,pedal(P,throttle));
@@ -339,9 +346,14 @@ function gearbox(car,dt,throttle,brake){
     if(P.shift.t>=P.shift.dur){P.gear=P.shift.to;P.shift=null;if(P.locked)P.rpm=rpmAt(u,P.gear);}
   }
   P.since+=dt;
+  const ask=pedal(P,throttle);
+  P.slipT=car.dsc>.05 ? 0 : P.slipT+dt;
+  if(ask>=P.demand){P.demand=ask;P.easeT=0;}
+  else if(P.slipT<Z4.slipHold)P.demand=Math.max(ask,P.demand-dt/Z4.slipFall);
+  else if((P.easeT+=dt)>Z4.demandHold[P.mode])P.demand=Math.max(ask,P.demand-dt/Z4.demandFall[P.mode]);
   if(P.reverse){P.shift=P.pending=null;return;}
   if(P.shift||P.pending)return;
-  const g=P.gear, rpm=rpmAt(u,g), a=pedal(P,throttle);
+  const g=P.gear, rpm=rpmAt(u,g), a=ask;
   const manual=P.selector==='M' || P.manual>0;
   const gap=P.mode===2?.15:.3;
   if(manual){
@@ -356,7 +368,7 @@ function gearbox(car,dt,throttle,brake){
   }
   if(u<.5){if(g!==1)begin(car,1);return;}
   const S=sportProgram(P), map=S?Z4.sport:mo;
-  const up=mix(map.up[0],map.up[1],Math.pow(a,1.3)), down=mix(map.down[0],map.down[1],a);
+  const up=mix(map.up[0],map.up[1],Math.pow(P.demand,1.3)), down=mix(map.down[0],map.down[1],a);
   // Kickdown: the pedal pressed to the floor picks the lowest gear under
   // the mode's kickdown rpm, up to four gears down, after the reaction time.
   const press=a>.95 && P.lastA<.9;
@@ -373,7 +385,8 @@ function gearbox(car,dt,throttle,brake){
   // throttle in SPORT+ and S.
   const ay=Math.abs(u*car.yawRate);
   const hold=(P.mode>0||S) && ay>Z4.cornerG || S && a<.05 && P.liftT<4;
-  if(g<8 && rpm>up && rpmAt(u,g+1)>down+150 && (!hold || rpm>map.up[1]-50) && P.since>gap){begin(car,g+1);return;}
+  // Never under the brakes either: it only shifts back down for the exit.
+  if(g<8 && rpm>up && (brake<.05 || rpm>E.limiter-100) && rpmAt(u,g+1)>mix(map.down[0],map.down[1],P.demand)+150 && (!hold || rpm>map.up[1]-50) && P.since>(a<.05 ? Z4.coastGap : gap)){begin(car,g+1);return;}
   // Braking: S and SPORT/SPORT+ in D downshift as the car slows, blipping
   // the throttle to match revs, so the engine is ready on the exit.
   const brakeTo=S?Z4.sport.brakeTo:Z4.dBrakeTo[P.mode];
@@ -447,8 +460,10 @@ export function driveline(car,w,u,throttle,h,braking){
   const nt=Math.max(0,w)*k*toRpm;
   // Converter lock-up: from 1,250 rpm of turbine speed once it has nearly
   // caught the engine, never in a launch; let go below 950 rpm.
-  if(!P.locked && nt>B.lockRpm && nt>.94*P.rpm && !shifting && P.launch!==1 && !(car.held))P.locked=true;
-  if(P.locked && (nt<B.unlockRpm || car.held)){P.locked=false;}
+  // While ABS works it opens, so the rear tyres need not stop the engine too.
+  P.absOpen=braking && !!(P.absOpen || P.abs);
+  if(!P.locked && nt>B.lockRpm && nt>.94*P.rpm && !shifting && P.launch!==1 && !(car.held) && !P.absOpen)P.locked=true;
+  if(P.locked && (nt<B.unlockRpm || car.held || P.absOpen)){P.locked=false;}
   spool(P,P.locked?nt:P.rpm,a,h);
   const torque=n=>engineTorque(P,n,a)*(P.launch===2 && n<E.limiter ? 1 : 1);
   const eff=B.efficiency;
