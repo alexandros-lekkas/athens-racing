@@ -536,7 +536,8 @@ try{
  assert.deepEqual(errors,[]);
  // A slow solo run pauses for the timed offer. The new settings persist
  // and the ten seconds after resuming supply a separate performance sample.
- await load('norender&debug&quality=low&resolution=540');
+ // Both are on automatic here; a choice made by hand stays: Tests/low-fps-offer.mjs.
+ await load('norender&debug');
  const offerResult=await p.evaluate(()=>{
   const samples=[];
   window.report=(kind,data)=>{if(kind==='tuning')samples.push({...data});};
@@ -550,7 +551,7 @@ try{
   advance(11);
   return [view,saved.quality,saved.resolution,samples.at(-1)?.choice,samples.at(-1)?.after];
  });
- assert.deepEqual(offerResult,['confirm','potato','480','timer',30]);
+ assert.deepEqual(offerResult,['confirm','potato','360','timer',30]);
  assert.deepEqual(errors,[]);
  console.log('flow ok');
 }finally{await b.close()}

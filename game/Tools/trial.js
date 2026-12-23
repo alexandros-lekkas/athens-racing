@@ -1575,9 +1575,10 @@ export function trialMenu(course,onReset,hooks={}){
       if(overlay!=='confirm'){resolveOffer('kept');return;}
       if(active&&offer.last!=null)offer.left-=Math.min(1000,t-offer.last);
       offer.last=active?t:null;
-      if(offer.left<=0){resolveOffer('timer');leave();return;}
+      // Leaving the question keeps the settings: that is no answer's meaning over a choice made by hand.
+      if(offer.left<=0){if(!offer.keep)resolveOffer('timer');leave();return;}
       const second=Math.ceil(offer.left/1000);
-      if(second!==offer.second){
+      if(!offer.keep&&second!==offer.second){
         offer.second=second;
         const dial=get('erase').querySelector('.dial');
         dial.querySelector('b').textContent=second;
@@ -1612,12 +1613,14 @@ export function trialMenu(course,onReset,hooks={}){
       pause();
     }
     waiting=false;
-    offer={q,left:10000,last:t};
+    offer={q,left:10000,last:t,keep:settings.quality!=='auto'||settings.resolution!=='auto'};
     window.report?.('tuning',sample);
     const name=formatSetting(SETTINGS.find(r=>r.id==='quality'),sample.to);
     const label=sample.target<sample.height?name+' · <b>'+sample.target+'</b>p':name;
     get('cancel').querySelector('.lab').textContent='Keep settings';
     ask('Lower graphics?',()=>resolveOffer('applied'),label,'paused','set-quality','',sample.before);
+    // The countdown stands on the button that would press itself.
+    if(offer.keep)get('erase').querySelector('.countdown').remove();
   }
 
   // ---- Title -------------------------------------------------------------------
