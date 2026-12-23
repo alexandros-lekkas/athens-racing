@@ -884,12 +884,13 @@ const roadFragment=`
   // Weathering. The base tone is fresh binder; Attica's roads bleach to a
   // mid grey within a few years. Each stretch of 200 to 700 m was laid at its
   // own time, the two carriageways separately, with a butt joint between.
+  // Uneven tone runs along the road: round blotches foreshorten into bands across it.
   // Never cooler than neutral: pale asphalt in shade already takes the sky's blue.
   float secN=floor(rS/460.),secAt=secN*460.+90.+280.*sHash(vec2(secN,41.));
   float secId=secN+step(secAt,rS);
   float secH=sHash(vec2(secId,rSide*3.+57.)),laneH=sHash(vec2(secId+.5*laneId,rSide*5.+23.));
   float bleach=mix(1.25,1.7,secH)*mix(1.,.84,step(.8,laneH))*(.94+.06*laneH*2.);
-  rc*=bleach*(.88+.24*midR.x)*mix(vec3(1.01,1.,.985),vec3(1.035,1.,.95),secH);
+  rc*=bleach*(.90+.2*along.x)*mix(vec3(1.01,1.,.985),vec3(1.035,1.,.95),secH);
   float butt=sLine(rS-secAt+(midR.y-.5)*.12,.035);
   rc*=1.-.45*butt*step(.12,abs(secH-sHash(vec2(secId-1.+2.*step(rS,secAt),rSide*3.+57.))));
 
@@ -994,12 +995,13 @@ const roadFragment=`
   // The strip between the wheels stays dark with drips, all along the lane.
   rc*=1.-.13*centre*(.45+.55*along.x);
   // Skid marks: a pair of streaks that build up over 10 to 25 m and stop
-  // short. Common before junctions, rare elsewhere.
+  // short. Common before junctions and tight bends, rare elsewhere.
+  float brake=max(vRoadSite.z*rSide,0.);
   float kId=floor(rS/58.);
   vec2 kk=vec2(kId,laneId+rSide*7.+3.);
   float kh=sHash(kk+4.),kT=(rS-kId*58.-4.-20.*sHash(kk+2.))/(9.+18.*kh);
   kT=rSide>0.?kT:1.-kT;
-  float kEnv=smoothstep(0.,.45,kT)*(1.-smoothstep(.96,1.,kT))*step(sHash(kk+1.),.16+.5*junction)*carriage;
+  float kEnv=smoothstep(0.,.45,kT)*(1.-smoothstep(.96,1.,kT))*step(sHash(kk+1.),.16+.5*junction+.8*brake)*carriage;
   float kU=abs(abs(inLane-1.625-.5*(kh-.5)-.4*(fract(kh*7.)-.5)*kT*kT)-.78);
   float skid=kEnv*(1.-smoothstep(.07,.1+fwidth(kU),kU))*(.55+.45*agg.a);
   rc*=1.-.42*skid;
@@ -1030,7 +1032,7 @@ const roadFragment=`
   // their profiles above, shade only where the mask contributes.
   float inG=0.;
   if(urban!=0.){
-    float hasM=urban*step(sHash(mk),.45)*step(mU+.6,rLaneW-rDiv);
+    float hasM=urban*step(sHash(mk),.6)*step(mU+.6,rLaneW-rDiv);
     float lid=hasM*(1.-smoothstep(.33,.34+lidWidth,mr));
     float rim=hasM*sCoverage(mr-.36,.05,rimWidth);
     vec2 gp=abs(fract(md*14.)-.5);
@@ -1038,7 +1040,7 @@ const roadFragment=`
     rc=mix(rc,vec3(.05,.046,.042)*(1.+.6*agg.a)*(1.-.35*grid),lid);
     rc=mix(rc,rc*.5,rim);
     rRough-=.3*lid*(1.-grid);
-    float hasG=urban*step(sHash(gk+2.),.6);
+    float hasG=urban*step(sHash(gk+2.),.8);
     inG=hasG*(1.-smoothstep(.49-gw,.49+gw,gd.x))*smoothstep(.06-gw,.06+gw,gd.y)*(1.-smoothstep(.515-gw,.515+gw,gd.y));
     float bars=mix(smoothstep(.22,.38,abs(fract((rS-gS)*11.)-.5)),.55,smoothstep(.15,.5,barWidth));
     rc=mix(rc,mix(vec3(.004),vec3(.06,.055,.05),bars),inG);
@@ -1054,6 +1056,18 @@ const roadFragment=`
   float edgeIn=rW-rA;
   float gutter=1.-smoothstep(.05,.5+.25*midR.y,edgeIn);
   rc=mix(rc,vec3(.27,.235,.18)*(.8+.4*agg.a),gutter*.55*(1.-inG));
+  // Where side roads and driveways join, the mouth was cut in later: a tar
+  // joint along the edge and a strip of newer, darker mix outside it.
+  float mouthOn=smoothstep(.90,.96,junction)*carriage;
+  float mouthD=edgeIn-1.15+.05*(along.z-.5);
+  rc*=1.-.14*mouthOn*(1.-smoothstep(-.03,.03,mouthD));
+  rc*=1.-.35*mouthOn*sLine(mouthD,.03)*smoothstep(.3,.5,agg.a+.5*(midR.z-.4));
+  // Beach sand blown over the kerb on the sea side of the two bays, thinned
+  // to streaks by the traffic.
+  float beach=urban*step(0.,rU)*smoothstep(.46,.62,along.y);
+  float sand=beach*(1.-smoothstep(.15,.5+1.7*along.x,edgeIn+.5*(midR.y-.5)))*smoothstep(.2,.65,.6*agg.a+.6*midR.z);
+  rc=mix(rc,vec3(.42,.35,.25)*(.85+.3*agg.a),.7*sand*(1.-inG));
+  rRough+=.06*sand;
   float ravel=(1.-urban)*(1.-smoothstep(.1,.35+.25*along.y,edgeIn))*smoothstep(.45,.6,agg.a+.3*(midR.z-.5));
   rc=mix(rc,vec3(.24,.22,.185)*(.6+.8*agg.g),ravel);
   roadH-=.008*sGrad(ravel)*fSmall;
@@ -1071,10 +1085,10 @@ function installRoad(m){
   register(m,'asphalt',s=>{
     Object.assign(s.uniforms,wetUniforms);
     // Both the course bed and the slice receive explicit shoulder widths.
-    s.vertexShader='attribute vec4 lane;attribute vec2 roadSite;attribute float roadShoulder;\nvarying vec4 vLane;varying vec2 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
+    s.vertexShader='attribute vec4 lane;attribute vec3 roadSite;attribute float roadShoulder;\nvarying vec4 vLane;varying vec3 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
       s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vLane=lane;vRoadSite=roadSite;vShoulder=roadShoulder;vRoadP=(modelMatrix*vec4(transformed,1.)).xyz;`);
-    s.fragmentShader=header+wetHeader+'varying vec4 vLane;varying vec2 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
+    s.fragmentShader=header+wetHeader+'varying vec4 vLane;varying vec3 vRoadSite;varying vec3 vRoadP;varying float vShoulder;\n'+
       s.fragmentShader.replace('#include <roughnessmap_fragment>',roadFragment+wetRoad()+'\n#include <roughnessmap_fragment>')
         .replace('#include <metalnessmap_fragment>','roughnessFactor=clamp(roughnessFactor+rRough,.3,1.);\n'+wetRoughness+'#include <metalnessmap_fragment>')
         .replace('#include <lights_fragment_end>',wetStreaks()+'#include <lights_fragment_end>')
@@ -1096,7 +1110,7 @@ function installPaint(m){
       vec4 pn=texture2D(surfaceNoise,pq*.21);
       vec4 pd=texture2D(surfaceDetail,pq*1.3);
       float worn=texture2D(surfaceNoise,pq*.0037+.5).r;
-      float loss=.04+.26*smoothstep(.35,.85,worn);
+      float loss=.07+.30*smoothstep(.35,.85,worn);
       float keep=pn.r*.5+pd.a*.35+pd.g*.15;
       // Chip edges are filtered by the pixel footprint: the last pixel
       // before the bare asphalt blends to binder instead of stair-stepping.
@@ -1138,6 +1152,8 @@ function installKerb(m){
       float kout=(kt-.15)/.7*.44+.04;
       float kedge=.42*smoothstep(.3,.7,.65*kw.r+.35*kn.a)+.16*(kd.a-.5);
       float kover=rural*smoothstep(-.05,.05,kout-kedge);
+      // The cape's yellow kerbs are kept clear and repainted.
+      kover*=smoothstep(.3,.6,diffuseColor.b/max(diffuseColor.r,.001));
       vec3 kg=mix(vec3(.43,.38,.31),vec3(.30,.27,.22),kd.b)*(.72+.4*kd.g);
       kg=mix(kg,mix(vec3(.37,.31,.205),vec3(.215,.21,.13),kn.b)*(.55+.8*kd.a),.7*smoothstep(.5,.66,kw.b+.5*(kn.g-.5)+.3*(kd.a-.5)));
       kc=mix(kc,kg,kover);
@@ -1227,22 +1243,35 @@ export function courseSurface(road,course,{asphalt,paint,kerb,junctions:marks=tr
     }
     return w;
   };
+  // The 75 m before each bend tighter than 62 m radius, where drivers brake
+  // late: 1 for the lanes going up the stations, -1 for the opposite ones.
+  const bends=[],P=course.points;
+  for(let i=10;i<P.length-10;i++){
+    const a=P[i-10],b=P[i],c=P[i+10];
+    let turn=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);
+    turn-=2*Math.PI*Math.round(turn/2/Math.PI);
+    if(Math.abs(turn)<20/62)continue;
+    const last=bends.at(-1);
+    if(last&&i*2-last[1]<60)last[1]=i*2;else bends.push([i*2,i*2]);
+  }
+  const ramp=d=>d>0&&d<75?Math.min(1,(75-d)/20):0;
+  const braking=s=>bends.reduce((w,[a,b])=>{const r=ramp(a+8-s),l=ramp(s-b+8);return Math.max(r,l)>Math.abs(w)?(r>=l?r:-l):w;},0);
   const point=new T.Vector3();
   road.traverse(mesh=>{
     if(!mesh.isMesh)return;
     const g=mesh.geometry,p=g.attributes.position;
     if(mesh.material===asphalt){
-      const lane=new Float32Array(p.count*4),site=new Float32Array(p.count*2),shoulder=new Float32Array(p.count);
+      const lane=new Float32Array(p.count*4),site=new Float32Array(p.count*3),shoulder=new Float32Array(p.count);
       for(let i=0;i<p.count;i++){
         point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
         const r=loc.locate(point.x,point.z,1);
         if(!r)continue;
         lane.set([r.s,r.u,r.f.w,r.f.div],i*4);
         shoulder[i]=r.f.shoulder;
-        site.set([junctionWeight(r.s),urbanAt(r.s)?1:0],i*2);
+        site.set([junctionWeight(r.s),urbanAt(r.s)?1:0,braking(r.s)],i*3);
       }
       g.setAttribute('lane',new T.BufferAttribute(lane,4));
-      g.setAttribute('roadSite',new T.BufferAttribute(site,2));
+      g.setAttribute('roadSite',new T.BufferAttribute(site,3));
       g.setAttribute('roadShoulder',new T.BufferAttribute(shoulder,1));
     }else if(mesh.material===kerb){
       const uv=new Float32Array(p.count*2);

@@ -289,44 +289,36 @@ const ART={
   };
  },
  // Wall faces, 2 m by 1 m (drawn once, mapped on every 2 m of a run).
- // Field-stone facing as built along this coast: irregular honey and grey
- // limestone, fitted corner to corner in recessed pale mortar. Cells of a
- // jittered grid, wrapped left to right so the 2 m panels join.
+ // Roughly squared limestone in courses, 20 to 40 cm long, tight pale joints,
+ // as in the walls along this coast. The panel wraps left to right.
  rubble(){
   return (ctx,w,h)=>{
    let a=11;const rnd=()=>{a=a+0x6d2b79f5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
-   ctx.fillStyle='#a39a87';ctx.fillRect(0,0,w,h);
-   const nx=10,ny=5,cw=w/nx,ch=h/ny,sites=[];
-   for(let y=-1;y<=ny;y++){
-    const row=Array.from({length:nx},(_,x)=>[(x+.5+(y&1?.5:0)+.62*(rnd()-.5))*cw,(y+.5+.7*(rnd()-.5))*ch,rnd(),rnd()]);
-    for(const o of [-w,0,w])for(const p of row)sites.push([p[0]+o,p[1],p[2],p[3]]);
-   }
-   for(const [x,y,tone,warm] of sites){
-    if(x<-cw*1.2||x>w+cw*1.2)continue;
-    let poly=[[x-2*cw,y-2*ch],[x+2*cw,y-2*ch],[x+2*cw,y+2*ch],[x-2*cw,y+2*ch]];
-    for(const [u,v] of sites){
-     const dx=u-x,dy=v-y,d=Math.hypot(dx,dy);
-     if(!d||d>3*cw)continue;
-     // Half plane towards this neighbour, held back by half a joint.
-     const c=d/2-h*.0095,side=p=>((p[0]-x)*dx+(p[1]-y)*dy)/d-c,out=[];
-     for(let k=0;k<poly.length;k++){
-      const p=poly[k],q=poly[(k+1)%poly.length],sp=side(p),sq=side(q);
-      if(sp<=0)out.push(p);
-      if(sp<0!==sq<0){const t=sp/(sp-sq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}
+   ctx.fillStyle='#c0b7a4';ctx.fillRect(0,0,w,h);
+   const cuts=[0,.19,.36,.57,.75,1],m=w/2,gap=.009*m;
+   for(let r=0;r+1<cuts.length;r++){
+    const y0=cuts[r]*h,y1=cuts[r+1]*h,stones=[];
+    for(let x=0;x<1.999;){let l=.2+.2*rnd();if(2-x-l<.2)l=2-x;stones.push([x,x+l]);x+=l;}
+    const off=.4*rnd();
+    for(const [x0,x1] of stones){
+     const tone=.84+.24*rnd(),warm=rnd(),rgb=[190,179,158].map((c,k)=>c*tone*(1+(warm-.4)*[.07,0,-.13][k])),j=()=>(rnd()-.5)*.018*m;
+     // Corners a little out of square, clipped at the arrises.
+     const c=[[x0*m+gap+j(),y0+gap+j()],[x1*m-gap+j(),y0+gap+j()],[x1*m-gap+j(),y1-gap+j()],[x0*m+gap+j(),y1-gap+j()]];
+     const split=rnd()<.16?y0+(y1-y0)*(.42+.16*rnd()):0;
+     const speck=Array.from({length:9},()=>[rnd(),rnd(),rnd()]);
+     for(const o of [off*m,off*m-w]){
+      if((x1*m)+o<-2||(x0*m)+o>w+2)continue;
+      const g=ctx.createLinearGradient(0,y0,0,y1);
+      g.addColorStop(0,css2(rgb,1.08));g.addColorStop(.25,css2(rgb,1));g.addColorStop(1,css2(rgb,.86));
+      ctx.fillStyle=g;ctx.beginPath();
+      c.forEach((p,k)=>{const q=c[(k+1)%4],n=c[(k+3)%4],t=.06;ctx.lineTo(p[0]+(n[0]-p[0])*t+o,p[1]+(n[1]-p[1])*t);ctx.lineTo(p[0]+(q[0]-p[0])*t+o,p[1]+(q[1]-p[1])*t);});
+      ctx.closePath();ctx.fill();
+      for(const [u,v,t] of speck){ctx.fillStyle=t<.6?'rgba(80,68,50,.14)':'rgba(255,250,236,.16)';ctx.fillRect((x0+(x1-x0)*(.1+.75*u))*m+o,y0+(y1-y0)*(.12+.7*v),2+5*t,1+2*t);}
+      if(split){ctx.fillStyle='#b9b09c';ctx.fillRect(x0*m+gap+o,split,(x1-x0)*m-2*gap,gap*1.6);}
      }
-     poly=out;if(poly.length<3)break;
     }
-    if(poly.length<3)continue;
-    const l=.80+.24*tone,rgb=[196,184,162].map((c,k)=>Math.min(255,c*l*(1+(warm-.35)*[.09,0,-.17][k]))|0);
-    const path=(dy=0)=>{ctx.beginPath();poly.forEach((p,k)=>{const q=poly[(k+1)%poly.length],m=[(p[0]+q[0])/2,(p[1]+q[1])/2+dy];
-     if(!k)ctx.moveTo(m[0],m[1]);const r=poly[(k+2)%poly.length];ctx.quadraticCurveTo(q[0],q[1]+dy,(q[0]+r[0])/2,(q[1]+r[1])/2+dy);});ctx.closePath();};
-    ctx.fillStyle='rgba(52,44,34,.5)';path(1.5);ctx.fill();
-    const g=ctx.createLinearGradient(0,y-ch*.6,0,y+ch*.6);
-    g.addColorStop(0,css2(rgb,1.1));g.addColorStop(.6,css2(rgb,1));g.addColorStop(1,css2(rgb,.82));
-    ctx.fillStyle=g;path();ctx.fill();
    }
-   for(let k=0;k<1400;k++){ctx.fillStyle=rnd()<.6?'rgba(70,58,42,.13)':'rgba(255,248,230,.15)';ctx.fillRect(rnd()*w,rnd()*h,1+2*rnd(),1+rnd());}
-   const g=ctx.createLinearGradient(0,h*.5,0,h);g.addColorStop(0,'rgba(70,58,40,0)');g.addColorStop(1,'rgba(70,58,40,.3)');ctx.fillStyle=g;ctx.fillRect(0,h*.5,w,h*.5);
+   const g=ctx.createLinearGradient(0,h*.55,0,h);g.addColorStop(0,'rgba(70,58,40,0)');g.addColorStop(1,'rgba(70,58,40,.26)');ctx.fillStyle=g;ctx.fillRect(0,h*.55,w,h*.45);
   };
  },
  // Rendered and whitewashed masonry: a soft mottle, rising damp and grime
@@ -747,8 +739,10 @@ float streetLamp(float kind,float phase){
     vec4 broad=textureGrad(streetNoise,q*.11,qx*.11,qy*.11);
     vec4 fine=textureGrad(streetDetail,q*1.9,qx*1.9,qy*1.9);
     if(vGlow.x>-4.5){
-     diffuseColor.rgb*=(.5+.95*fine.a)*mix(vec3(.95,.95,.8),vec3(2.05,1.42,1.1),smoothstep(.32,.68,broad.r+.3*(fine.g-.5)));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.205,.135)*(.7+.6*fine.a),smoothstep(.54,.72,broad.g+.35*(fine.a-.5)));
+     // Planted beds and the bare strip along the kerb: brown earth.
+     if(diffuseColor.r>diffuseColor.g)diffuseColor.rgb=vec3(.225,.182,.128)*(.62+.7*fine.a)*(.85+.3*broad.r);
+     else diffuseColor.rgb*=(.5+.95*fine.a)*mix(vec3(.95,.95,.8),vec3(2.05,1.42,1.1),smoothstep(.32,.68,broad.r+.3*(fine.g-.5)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.245,.198,.14)*(.7+.6*fine.a),smoothstep(.54,.72,broad.g+.35*(fine.a-.5)));
     }else{
      float chip=1.-smoothstep(.3,.36,.55*fine.a+.3*broad.b+.15*fine.g);
      diffuseColor.rgb=mix(diffuseColor.rgb*(.7+.26*broad.r+.14*fine.a),vec3(.36,.345,.31)*(.7+.6*fine.a),max(chip,.22));
@@ -1256,7 +1250,7 @@ export function courseStreet(road,course,data){
     B.quad(up(p,h-.024),up(q,h-.024),d,c,kc,{world:true,out:[0,1,0],glow:KERBSTONE});
     B.quad(c,d,edge(a,b,k+1,.135),edge(a,b,k,.135),kc.map(v=>v*(.85+.05*(k%4))),{world:true,out:[0,1,0],glow:KERBSTONE});
    }
-   const lawn=fill===C.grass&&w>1.2,bed=lawn||fill===C.soil?{glow:TURF}:{},in0=lawn?.3+.05*(k*7%4):.135,in1=lawn?.3+.05*((k+1)*7%4):.135;
+   const lawn=fill===C.grass&&w>=1,bed=lawn||fill===C.soil?{glow:TURF}:{},in0=lawn?.3+.05*(k*7%4):.135,in1=lawn?.3+.05*((k+1)*7%4):.135;
    // The lawn stops short of the kerb: a worn strip of bare soil along it.
    if(lawn)for(const [a,b] of [[L,R],[R,L]])
     B.quad(edge(a,b,k,.135),edge(a,b,k+1,.135),edge(a,b,k+1,in1),edge(a,b,k,in0),C.soil,{world:true,out:[0,1,0],...bed});
@@ -2182,7 +2176,7 @@ export function courseStreet(road,course,data){
    runWall(b.solid,it,{h,t:widthOf(it,stone?.4:.25),col:face,art,kerbLevel,top:face.map(v=>v*.92),
     coping:stone?lin(has(it,/concrete (?:coping|cap)/i)?0xc4bdae:0xb7ad9c):white||has(it,/coping|cap/i)?lin(0xd9d4c8):null});
    // "... wall and hedge": a clipped hedge behind it.
-   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*.8,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
+   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*1.1,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
   },
   fence(it,b){
    const B=b.solid,h=heightOf(it,1.6),chain=has(it,/chain|wire|mesh/i),wood=has(it,/wood|timber/i);
@@ -2228,25 +2222,11 @@ export function courseStreet(road,course,data){
     if(/kerb/i.test(it.detail))runWall(b.solid,{...it,u:it.u-Math.sign(it.u)*(w/2+.3)},{h:.15,t:.2,col:C.kerb});
     return;
    }
-   const B=b.solid;
-   along(it,1.5,(s0,s1)=>{
-    const j=.9+rnd()*.2,col=C.leaf.map(v=>v*j);
-    const a0=at(s0,it.u-w/2),a1=at(s1,it.u-w/2),b0=at(s0,it.u+w/2),b1=at(s1,it.u+w/2);
-    const y0=Math.min(a0[1],b0[1])-.2,y1=Math.min(a1[1],b1[1])-.2,t0=y0+.2+h*(.95+rnd()*.1),t1=y1+.2+h*(.95+rnd()*.1);
-    const r=.18;
-    const P=(p,y)=>[p[0],y,p[2]];
-    const mid=(p,q,t)=>[p[0]+(q[0]-p[0])*t,0,p[2]+(q[2]-p[2])*t];
-    const a0i=mid(a0,b0,r),a1i=mid(a1,b1,r),b0i=mid(b0,a0,r),b1i=mid(b1,a1,r);
-    B.poly([P(a0,y0),P(a1,y1),P(a1,t1-.25),P(a0,t0-.25)],col,{world:true,out:dirTo(b0,a0,1)});
-    B.poly([P(b0,y0),P(b0,t0-.25),P(b1,t1-.25),P(b1,y1)],col,{world:true,out:dirTo(a0,b0,1)});
-    B.poly([P(a0,t0-.25),P(a1,t1-.25),P(a1i,t1),P(a0i,t0)],col,{world:true,out:[0,1,0]});
-    B.poly([P(b0i,t0),P(b1i,t1),P(b1,t1-.25),P(b0,t0-.25)],col,{world:true,out:[0,1,0]});
-    B.poly([P(a0i,t0),P(a1i,t1),P(b1i,t1),P(b0i,t0)],col.map(v=>v*1.1),{world:true,out:[0,1,0]});
-   });
-   for(const [s,sign] of [[it.s,-1],[it.s+it.length,1]]){
-    const a=at(s,it.u-w/2),c=at(s,it.u+w/2),y=Math.min(a[1],c[1]),f=frameAt(frames,s);
-    B.poly([[a[0],y-.2,a[2]],[c[0],y-.2,c[2]],[c[0],y+h-.25,c[2]],[a[0],y+h-.25,a[2]]],C.leaf,{world:true,out:[f.ry*sign,0,-f.rx*sign]});
-   }
+   // A clipped hedge: shrubs planted close enough to grow into one another,
+   // cut to about the same height, no two the same. Topiary stands apart.
+   const topiary=/topiary/i.test(it.detail);
+   for(let t=.4;t<(it.length||10)-.3;t+=topiary?2.4:.95+.2*rnd())
+    plant('lentisk',it.s+t,it.u+(rnd()-.5)*w*.25,h*(.93+rnd()*.16),Math.round((it.s+t)*41));
   },
   tree_row(it,b){
    const spacing=it.spacing??num(it.detail,/every\s*(\d+(?:\.\d+)?)\s*m/i,8);
