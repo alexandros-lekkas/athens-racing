@@ -200,7 +200,7 @@ def build():
     garnet = finish('Garnet', (.085,.002,.005), .2,.30,coat=.8)
     diffuser = finish('TailCore', (.42,.002,.004), .10,.3,light=2.2)
     script = finish('BootChrome', (.67,.65,.61), .68,.23)
-    smoke = finish('TailSmoke', (.012,.004,.006), .2,.24,coat=.9)
+    smoke = finish('TailSmoke', (.010,.003,.004), .0,.38,coat=.45)
     oxblood = finish('TailReflector', (.040,.0015,.003), .2,.26,coat=.9)
     tail = finish('Ruby', (.85,.002,.004),0,.21,light=2.3)
     # Blue-white diffuser around the two brighter projector cores.
@@ -271,7 +271,7 @@ def build():
         f = ramp(.575,.986,x)*ramp(1.923,1.487,x)
         k = bonnet_crest(x)
         # Shallow, broad folds taper into the nose above the grille (owner IMG_1478).
-        z += f*(.006*exp(-((v-k)/.060)**2)+.005*exp(-((v-k)/.021)**2)-.0054*exp(-((v-k-.105)/.085)**2))
+        z += f*(.0085*exp(-((v-k)/.060)**2)+.0065*exp(-((v-k)/.021)**2)-.0078*exp(-((v-k-.105)/.085)**2))
         z -= .002*ramp(.698,.71,v)*ramp(.724,.71,v)*ramp(-.95,-1.05,x)*ramp(-1.48,-1.42,x)
         # Elliptic roll off. At v=1 the tangent is vertical.
         t = max(0,(v-.845)/.155)
@@ -357,8 +357,8 @@ def build():
         cut([(rear_edge,top(rear_edge,.904,side)[2]),(-.758,.839),(-.763,.777),
              (-.763,.668),(-.743,.544),(-.703,.433),(-.66,.359),(-.64,.338),
              (-.592,.324),(-.32,.292),(.036,.264),(.409,.246),(.519,.25),
-             (.544,.26),(.553,.274),(.554,.331),(.549,.476),(.537,.612),
-             (.528,.698),(.526,.771),(front_edge,top(front_edge,.904,side)[2])],.0021)
+             (.544,.26),(.553,.274),(.554,.331),(.555,.476),(.556,.612),
+             (.551,.698),(.541,.771),(front_edge,top(front_edge,.904,side)[2])],.0021)
         # The horizontal pull is set into an elongated teardrop-shaped pocket.
         hx,hz=-.546,.732
         pocket=[]
@@ -519,11 +519,11 @@ def build():
 
     # IMG_4477 and IMG_4480. The shoulder rolls away from the
     # turned edge, leaving a lighter plane on the outer third.
-    alloy = finish('FerricGrey', (.125,.119,.112), .55,.42)
-    fold = finish('FerricFold', (.56,.53,.49), .78,.30)
+    alloy = finish('FerricGrey', (.082,.079,.075), .55,.40)
+    fold = finish('FerricFold', (.70,.665,.61), .66,.34)
     # A fine turned line rather than a polished ring (review z4-4).
     flange = finish('RimLip', (.66,.63,.59), .74,.30)
-    disc = finish('BrakeGrey', (.26,.265,.275), .72, .34)
+    disc = finish('BrakeGrey', (.17,.172,.178), .72, .38)
     for axle in AXLES:
         for s in [1,-1]:
             w = Part()
@@ -587,19 +587,14 @@ def build():
             w.tube(satin,[ring(valve,r,d+h) for r,h in
                           [(.232,-.024),(.224,-.021),(.211,-.014)]],[.007,.005,.004],10)
             w.tube(alloy,[ring(valve,.213,d-.015),ring(valve,.206,d-.011)],.0045,10)
-            lathe(disc,[(.182,d-.081),(.183,d-.054),(.177,d-.053),(.102,d-.053),(.083,d-.056)])
-            lathe(satin,[(.09,d-.059),(.089,d-.034),(.08,d-.026),(.06,d-.021),(.052,d-.020),(.001,d-.018)],40)
-            # Machined scoring at the inner and outer limits of pad travel.
-            for r in (.106,.174):
-                lathe(iron,[(r+.001,d-.0528),(r,d-.0524),(r-.001,d-.0528)])
-            for i in range(30):
-                angle=i*TAU/30
-                for rad,off in [(.166,.036),(.148,0),(.13,-.066)]:
-                    t=angle+off
-                    center=ring(t,rad,d-.0525)
-                    vertices=[(center[0]+.0026*cos(k),center[1],center[2]+.0026*sin(k))
-                              for k in line(0,TAU,6)[:-1]]
-                    w.emit(gap,vertices,[tuple(range(6))],reverse=s>0)
+            # Plain vented disc, 348 mm across, finely turned (the M Sport brake
+            # is not drilled: IMG_4480), on a dark hat behind the casting's boss.
+            lathe(disc,[(.173,d-.081),(.174,d-.054),(.171,d-.053),(.150,d-.0529),(.126,d-.0531),(.102,d-.053),(.083,d-.056)])
+            lathe(satin,[(.09,d-.059),(.088,d-.044),(.080,d-.040),(.070,d-.040)],40)
+            lathe(alloy,[(.078,d-.044),(.077,d-.031),(.072,d-.025),(.054,d-.0205),(.001,d-.018)],40)
+            # Machined scoring at the limits of pad travel and between them.
+            for r in (.106,.137,.167):
+                lathe(disc,[(r+.0008,d-.0529),(r,d-.0525),(r-.0008,d-.0529)])
             for i in range(5):
                 a=phase+i*TAU/5
                 # Recessed hex heads between adjacent pairs.
@@ -657,17 +652,22 @@ def build():
             crest(w,ring(0,0,d-.012),.028,(0,s,0),(1,0,0),silver,ink,blue,white)
             label=('F' if axle>0 else 'R')+('L' if s>0 else 'R')
             w.object('Wheel_'+label,root,origin)
-            # Fixed bridge follows the rotor. The two piston housings end
+            # Fixed bridge follows the rotor, behind the front axle and ahead
+            # of the rear one (IMG_4480, IMG_4491). The two piston housings end
             # 5 mm behind the rotating spokes, with a recessed centre web.
-            shell.grid(blue,[[ring(pi+t,r,d+h) for r,h in [
-                (.127,-.052),(.124,-.042),(.13,-.034),(.158,-.031),
-                (.185,-.036),(.193,-.043),(.193,-.069),(.185,-.074)]]
-                for t in line(-.37,.37,16)],s<0)
-            for t in (-.255,.255):
-                shell.ellipsoid(blue,ring(pi+t,.156,d-.041),(.032,.014,.027),16,8,t)
+            seat=pi if axle>0 else 0
+            rows=[]
+            for t in line(-.40,.40,34):
+                e=max(0,1-abs(t/.402)**7)**.5
+                rows.append([ring(seat+t,lerp(.160,r,.55+.45*e),d+lerp(-.066,h,e)) for r,h in [
+                    (.127,-.052),(.124,-.042),(.13,-.034),(.158,-.030),
+                    (.185,-.035),(.193,-.043),(.193,-.069),(.185,-.074)]])
+            shell.grid(blue,rows,s<0)
+            for t in (-.235,.235):
+                shell.ellipsoid(blue,ring(seat+t,.157,d-.040),(.026,.014,.023),16,8,t)
             for j,col in enumerate([white,blue,red]):
-                shell.block(col,ring(pi+.043*j-.043,.154,d-.030),(.014,.002,.005),.21)
-    hoop_shell=finish('RollCover',(.081,.086,.095),.54,.39)
+                shell.block(col,ring(seat+.043*j-.043,.154,d-.030),(.014,.002,.005),.21)
+    hoop_shell=finish('RollCover',(.022,.023,.026),.30,.42)
     seals=windscreen(cabin,screen,glass,ink,gap,satin,paint,hoop_shell)
     # The interior lives in roadster_cabin.py. It meets the body at the belt
     # line (top at each station xs) and at the windscreen seals.
@@ -831,6 +831,24 @@ def build():
         for _,k,d in surface.find_range(p,.13):
             total+=refined[k]*(ramp(.13,0,d)*ramp(.93,.995,refined[k].dot(refined[j])))
         normals[j]=refined[j].lerp(total.normalized(),blend).normalized()
+    # Bonnet: run the reflections along the two power folds, never across
+    # them, so the station spacing cannot ripple them.
+    def lane(p):
+        return abs(p.y)/ease(stations,p.x)[0]-bonnet_crest(p.x)
+    folds={j:lane(p) for j,p in pts.items() if .505<p.x<2.10 and p.z>.62 and abs(p.y)<.87}
+    for _ in range(2):
+        smooth={}
+        for j,q in folds.items():
+            p=pts[j]
+            blend=ramp(2.08,1.98,p.x)*ramp(.85,.78,abs(p.y))
+            if not blend:continue
+            total=Vector()
+            for co,k,_d in surface.find_range(p,.17):
+                if k not in folds or co.y*p.y<-1e-6:continue
+                w=1-((co.x-p.x)/.17)**2-((folds[k]-q)/.014)**2
+                if w>0:total+=normals[k]*w*w
+            smooth[j]=normals[j].lerp(total.normalized(),blend).normalized()
+        normals.update(smooth)
     bpy.data.meshes.remove(mesh)
     # Rays from outside place every rear part on this uncut sheet.
     from mathutils.bvhtree import BVHTree

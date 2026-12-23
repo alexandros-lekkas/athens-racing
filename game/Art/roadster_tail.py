@@ -138,7 +138,7 @@ def build(shell, on, m, plate_x, skirt):
         shell.grid(m['oxblood'],[[pt(r,lerp(.03,ease(split,r[0])[0],t),.0045) for t in line(0,1,5)]
                             for r in lens],s>0)
         # The upper edge of the red folds over a dark crease.
-        shell.grid(m['smoke'],[[pt(r,ease(split,r[0])[0]+f,d) for f,d in ((-.05,.0048),(-.02,.0085),(.015,.0048))]
+        shell.grid(m['smoke'],[[pt(r,ease(split,r[0])[0]+f,d) for f,d in ((-.05,.0046),(-.02,.0056),(.015,.0047))]
                         for r in lens if r[0]>.44],s>0)
         # The lit band runs along the lower edge and opens into the wedge.
         band=[(.436,.32,.44),(.47,.27,.46),(.62,.20,.42),(.76,.16,.43),(.82,.15,.52),(.87,.14,.70),
@@ -160,8 +160,8 @@ def build(shell, on, m, plate_x, skirt):
         # Slim corner reflector and two flush parking sensors.
         bar=[]
         for u in line(.575,.690,10):
-            h=.0062*max(0,1-((u-.6325)/.0578)**16)**.5
-            bar.append([at(u,.372+.10*(u-.6325)*0+h*t,.0015+.003*(1-t*t)) for t in (-1,-.5,0,.5,1)])
+            h=.0080*max(0,1-((u-.6325)/.0578)**16)**.5
+            bar.append([at(u,.372+h*t,.0004+.0052*(1-t**4)) for t in (-1,-.92,-.5,0,.5,.92,1)])
         shell.grid(m['red'],bar,s>0)
         for u,z in ((.345,.412),(.672,.520)):
             shell.tube(gap,[at(u+.0115*cos(t),z+.0115*sin(t),.0002) for t in line(0,TAU,18)[:-1]],
@@ -171,7 +171,7 @@ def build(shell, on, m, plate_x, skirt):
         # the tailpipe.
         rows=[]
         for y in line(0,.452,30):
-            kink=.62*max(0,y-.362)
+            kink=.36*max(0,y-.362)
             x=at(min(y,.44),.345)[0]
             y1=s*y
             rows.append([(x+.004,y1,.348),(x+.007,y1,.335),(x+.012,y1,.318-kink*.3),(x+.013,y1,.300-kink*.8),
@@ -184,8 +184,8 @@ def build(shell, on, m, plate_x, skirt):
             fin=[]
             for w in (0,.007):
                 x=at(lo,.345)[0]
-                fin.append([(x-.016,s*(lo+w),.292),(x-.017,s*(lo+w),.250),(x-.004,s*(lo+w),.226),
-                            (x+.09,s*(lo+w),.240),(x+.09,s*(lo+w),.262)])
+                fin.append([(x-.016,s*(lo+w),.292),(x-.017,s*(lo+w),.262),(x-.004,s*(lo+w),.247),
+                            (x+.06,s*(lo+w),.256),(x+.06,s*(lo+w),.268)])
             shell.grid(valance,fin,s<0,smooth=False)
             shell.emit(valance,fin[0]+fin[1],[(0,1,2,3,4),(9,8,7,6,5)],reverse=s<0)
             shell.emit(valance,[fin[0][4],fin[0][0],fin[1][0],fin[1][4]],[(0,1,2,3)],reverse=s>0)
@@ -197,7 +197,7 @@ def build(shell, on, m, plate_x, skirt):
                 q=at(u,z+.02,d)
                 return q[0],q[1],h
             q=under(-.10,z+.002)
-            bay.append([under(0,z+.004),under(.0005,z-.007),under(-.006,z-.010),under(-.030,z-.006),q,(q[0],q[1],lerp(.222,z-.012,ramp(.66,.74,u)))])
+            bay.append([under(0,z+.004),under(.0005,z-.007),under(-.006,z-.010),under(-.030,z-.006),q,(q[0],q[1],lerp(.252,z-.012,ramp(.66,.74,u)))])
         shell.grid(valance,[r[:4] for r in bay],s>0)
         shell.grid(gap,[r[3:] for r in bay],s>0)
         # Slash-cut finisher: rolled chrome-black edge, wall and sooty core.
@@ -216,8 +216,8 @@ def build(shell, on, m, plate_x, skirt):
     x=on(0,.345,0,1)[0]
     shell.block(ink,(x+.006,0,.317),(.012,.150,.017),radius=.003)
     shell.block(m['silver'],(x-.0005,0,.317),(.002,.132,.009),radius=.0005)
-    shell.emit(gap,[(-1.90,-.74,.186),(-1.90,.74,.186),(-1.92,.74,.40),(-1.92,-.74,.40)],[(0,3,2,1)])
-    shell.emit(gap,[(-1.50,-.78,.176),(-1.50,.78,.176),(-1.90,.74,.186),(-1.90,-.74,.186)],[(0,1,2,3)])
+    shell.emit(gap,[(-1.90,-.62,.236),(-1.90,.62,.236),(-1.92,.74,.40),(-1.92,-.74,.40)],[(0,3,2,1)])
+    shell.emit(gap,[(-1.50,-.60,.200),(-1.50,.60,.200),(-1.90,.62,.236),(-1.90,-.62,.236)],[(0,1,2,3)])
     for s in (-1,1):
         # The painted corner rolls under and meets the black undertray.
         rows=[]

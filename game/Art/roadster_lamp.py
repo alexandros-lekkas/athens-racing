@@ -28,8 +28,8 @@ def build(at, eye, m, skin, hole, luminous):
         return at(u,lerp(lo,hi,f),d*min(1,(hi-lo)/.07))
     # A 3 mm shadow gap all round, then the clear cover flush with the paint.
     hole(at,outline(),eye,[(gap,[(0,.0002),(.0012,-.003),(.0018,-.030)])])
-    skin(satin,[[pt(r,f,d) for f,d in ((.012,-.020),(.022,-.0045),(.040,-.0040),(.060,-.012))] for r in rows],eye)
-    skin(satin,[[pt(r,f,d) for f,d in ((.935,-.010),(.955,-.0030),(.980,-.0035),(.992,-.020))] for r in rows],eye)
+    skin(ink,[[pt(r,f,d) for f,d in ((.012,-.020),(.022,-.0045),(.040,-.0040),(.060,-.012))] for r in rows],eye)
+    skin(ink,[[pt(r,f,d) for f,d in ((.935,-.010),(.955,-.0030),(.980,-.0035),(.992,-.020))] for r in rows],eye)
     skin(ink,[[pt(r,f,d) for f,d in ((.060,-.012),(.13,-.034),(.30,-.052),(.52,-.056),(.74,-.048),(.90,-.026),(.935,-.010))] for r in rows],eye)
     skin(m['cover'],[[pt(r,f,-.0015+.0055*sin(pi*f)) for f in line(.018,.985,9)] for r in rows],eye)
 
@@ -74,17 +74,16 @@ def build(at, eye, m, skin, hole, luminous):
     skin(ink,[bowl(.92,-.036),bowl(.6,-.050),bowl(.05,-.046)],eye,True)
     # Bright wedges behind the guides catch the sky.
     for quad in ([(.900,.674),(.906,.645),(.978,.656),(1.030,.694)],[(1.000,.723),(1.004,.733),(1.052,.745),(1.062,.733)]):
-        skin(silver,[[at(*quad[0],-.024),at(*quad[1],-.030)],
+        skin(satin,[[at(*quad[0],-.024),at(*quad[1],-.030)],
                      [at(lerp(quad[0][0],quad[3][0],.5),lerp(quad[0][1],quad[3][1],.5),-.020),
                       at(lerp(quad[1][0],quad[2][0],.5),lerp(quad[1][1],quad[2][1],.5),-.027)],
                      [at(*quad[3],-.018),at(*quad[2],-.025)]],eye)
-    # Daytime guides: the lower hook around the projector, its short inner
-    # and outer legs, and the same figure again above it.
-    guides=[([(.634,.599),(.645,.592),(.662,.588),(.762,.590),(.800,.596),(.821,.606),(.843,.645),(.834,.662)],.0060,-.017),
-            ([(.674,.611),(.684,.599),(.698,.593)],.0044,-.020),
-            ([(.858,.606),(.900,.647),(.888,.674)],.0056,-.017),
-            ([(.822,.711),(.838,.707),(.905,.709),(.922,.713),(.957,.738)],.0052,-.017),
-            ([(.957,.713),(.985,.733),(1.036,.738)],.0048,-.016)]
+    # Daytime guides: one long hook under each projector.
+    guides=[([(.634,.599),(.645,.592),(.662,.588),(.762,.590),(.800,.596),(.821,.606),(.845,.645)],.0064,-.017),
+            ([(.822,.711),(.838,.707),(.905,.709),(.922,.713),(.961,.740)],.0056,-.017)]
+    # Unlit clear legs beside them.
+    for path in ([(.674,.611),(.684,.599),(.698,.593)],[(.862,.612),(.900,.647),(.888,.674)],[(.957,.713),(.985,.733),(1.036,.738)]):
+        ribbon(satin,bend(path),.0034,-.020)
     for path,w,d in guides:
         path=bend(path)
         n=len(path)

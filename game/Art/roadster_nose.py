@@ -151,12 +151,13 @@ def build(shell, on, m):
                 while hi>lo and not inside(clip,(u,hi)):hi-=.004
                 if hi-lo>.006:
                     # Upright pin: bright narrow face, dark flanks.
-                    face=[[at(u+e,h,d) for e in (-.0024,.0024)] for h,d in ((lo,-.022),(hi,-.012))]
-                    skin(satin,face,eye,smooth=False)
+                    face=[[at(u+e,h,d) for e in (-.0018,.0018)] for h,d in ((lo,-.026),(lerp(lo,hi,.55),-.018),(hi,-.013))]
+                    skin(ink,face[:2],eye,smooth=False)
+                    skin(satin,face[1:],eye,smooth=False)
                     for e in (-1,1):
-                        skin(ink,[[at(u+.0024*e,h,d),at(u+.0034*e,h,-.044)] for h,d in ((lo,-.022),(hi,-.012))],
+                        skin(core,[[at(u+.0018*e,h,d),at(u+.0026*e,h,-.044)] for h,d in ((lo,-.026),(hi,-.013))],
                              eye+Vector((0,-s*e*3 if False else s*e*3,0)),smooth=False)
-                    skin(ink,[[at(u-.0024,hi,-.012),at(u+.0024,hi,-.012)],[at(u-.0034,hi+.002,-.044),at(u+.0034,hi+.002,-.044)]],
+                    skin(core,[[at(u-.0018,hi,-.013),at(u+.0018,hi,-.013)],[at(u-.0026,hi+.002,-.044),at(u+.0026,hi+.002,-.044)]],
                          eye+Vector((0,0,3)),smooth=False)
                 if not inside(clip,(u,z)):continue
                 for e in (-1,1):
@@ -164,11 +165,11 @@ def build(shell, on, m):
                     tip=(u+e*.0318,z+.0105)
                     if not inside(clip,tip):tip=(u+e*.016,z+.0055)
                     if not inside(clip,tip):continue
-                    a=[at(u,z-.0035,-.030),at(u,z-.0005,-.0135),at(u,z+.0035,-.019),at(u,z+.005,-.040)]
+                    a=[at(u,z-.0030,-.032),at(u,z-.0008,-.0160),at(u,z+.0016,-.019),at(u,z+.0034,-.040)]
                     b=[at(tip[0],tip[1]-.0015,-.036),at(tip[0],tip[1],-.027),at(tip[0],tip[1]+.0015,-.029),at(tip[0],tip[1]+.002,-.042)]
-                    skin(ink,[a[:2],b[:2]],eye,smooth=False)
+                    skin(core,[a[:2],b[:2]],eye,smooth=False)
                     skin(ink,[a[1:3],b[1:3]],eye+Vector((0,0,2)),smooth=False)
-                    skin(ink,[a[2:],b[2:]],eye+Vector((0,0,3)),smooth=False)
+                    skin(core,[a[2:],b[2:]],eye+Vector((0,0,3)),smooth=False)
 
         # Painted panel inside the wide intake, folded once across.
         rows=[]

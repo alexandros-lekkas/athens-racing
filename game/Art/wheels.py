@@ -18,7 +18,7 @@ import tyres
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rubber = finish('Tire', (.012, .013, .015), 0, .64)
 iron = finish('Rotor', (.19, .2, .21), .74, .46)
-disc = finish('BrakeGrey', (.26, .265, .275), .72, .34)
+disc = finish('BrakeGrey', (.17, .172, .178), .72, .38)
 satin = finish('Graphite', (.028, .033, .042), .72, .33)
 ink = finish('GlossBlack', (.006, .008, .012), .35, .18, coat=.45)
 recess = finish('Recess', (.002, .0025, .003), 0, .84)
@@ -80,14 +80,12 @@ def tyre(size, axle, low):
 def hub(low):
     p = Part()
     n = 28 if low else 72
-    lathe(p, disc, [(182, -80), (183, -55), (178, -53), (99, -53), (81, -57)], n)
+    # Plain turned disc, 348 mm: BMW's M Sport brake is not drilled.
+    lathe(p, disc, [(173, -80), (174, -55), (171, -53), (99, -53), (81, -57)], n)
     lathe(p, satin, [(95, -56), (87, -34), (82, -31), (1, -31)], n)
     if not low:
-        for r in (106, 175):
-            lathe(p, iron, [(r+1, -52.9), (r, -52.5), (r-1, -52.9)], n)
-        for i in range(30):
-            for r, offset in [(166, .036), (148, 0), (130, -.066)]:
-                circle(p, recess, point(i*TAU/30+offset, r, -52.4), 2.6, 6)
+        for r in (106, 137, 167):
+            lathe(p, disc, [(r+.8, -52.9), (r, -52.5), (r-.8, -52.9)], n)
     # Shallow bowl and five dark countersinks on the 112 mm bolt circle.
     lathe(p, paint, [(78, -32), (70, -24), (45, -21), (33, -19)], 25 if low else 60)
     for i in range(5):

@@ -266,7 +266,7 @@ export function caliperMask(geometry){
  const mask=new Uint8Array(n);
  for(let i=0;i<n;i++){
   const x=p.getX(i),y=p.getY(i),z=Math.abs(p.getZ(i));
-  const hub=(x>1&&x<1.2)||(x<-1.3&&x>-1.45);
+  const hub=(x>1&&x<1.2)||(x<-.95&&x>-1.45&&Math.abs(x+1.205)>.09);
   // The M stripe blocks on each caliper keep their colours.
   mask[i]=hub&&z>.8&&y<.45&&size.get(find(i))>=100?1:0;
  }

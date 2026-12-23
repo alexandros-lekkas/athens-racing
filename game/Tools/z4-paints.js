@@ -40,7 +40,7 @@ export const Z4_WHEELS=[
 // M Sport brakes: blue-painted calipers with M lettering (2NH, standard on the
 // M40i) or red high-gloss (3M2, from 2021). BMW offered no other colour.
 export const Z4_CALIPERS=[
- {id:'blue',name:'Blue',rgb:[.012,.113,.47],hex:'#1d5db6'},
+ {id:'blue',name:'Blue',rgb:[.009,.062,.32],hex:'#1c479a'},
  {id:'red',name:'Red',rgb:[.46,.012,.014],hex:'#b81c20'},
 ];
 // Eight paints for a room's distinct cars: the room's integer paint slot
