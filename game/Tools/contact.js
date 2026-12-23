@@ -87,6 +87,10 @@ export const EDGES=[
 const END_WIDTH=2*CAR.half;
 const END_FACE={name:'wall',e:0,mu:0,sound:'wall'};
 const KIND_NAMES=Object.keys(KINDS);
+// How high a flying car must be over the foot of each to clear it, metres (typical heights, not
+// measured per body). What is not listed is never cleared: houses, rock faces, trees, lamps, poles.
+const TOP={sign:2.2,chevron:1.6,delineator:.9,kmpost:1,busstop:2.5,bollard:.9,cone:.5,bin:1,bench:.8,chair:.9,table:.8,umbrella:2.5,
+  fence:1.2,shrub:1.2,car:1.5,wall:1.5,waterBarrier:1,rail:.8,barrier:.9};
 export const SOUND={kerb:'kerb',rail:'wall',bank:'wall',seawall:'wall'};
 
 // Surfaces beyond the kerb: grip against asphalt, and rolling drag (m/s² per wheel on it).
@@ -319,7 +323,7 @@ export class ContactWorld{
     }
     this.mark(MARK.railDent,C.px,C.py,b.z,-C.nx,-C.ny,depth,broken?1:0);
   }
-  add(kind,x,y,{r=0,yaw=0,hl=0,hw=0,h=1,z=null,s=null,src=null,mass,breakJ,run=false}={}){
+  add(kind,x,y,{r=0,yaw=0,hl=0,hw=0,h=0,z=null,s=null,src=null,mass,breakJ,run=false}={}){
     const K=KINDS[kind];
     if(!K)throw Error('unknown collider kind '+kind);
     if(s==null){const near=this.nearest(x,y);s=near;}
@@ -336,10 +340,16 @@ export class ContactWorld{
     }
     const b={id:this.bodies.length,kind,k:KIND_NAMES.indexOf(kind),box:!r,x,y,r,yaw,c:Math.cos(yaw),sn:Math.sin(yaw),hl,hw,h,z,s,
       mass:mass??K.mass,breakJ:breakJ??K.breakJ,e:K.e,mu:K.mu,dynamic:!!K.dynamic,
-      s0:s,x0:x,y0:y,yaw0:yaw,vx:0,vy:0,w:0,down:false,gone:false,seen:-1,seam:0,touch:0,src,rock:0,run,
+      s0:s,x0:x,y0:y,yaw0:yaw,vx:0,vy:0,w:0,down:false,gone:false,seen:-1,seam:0,touch:0,src,rock:0,run,base:NaN,top:h||(TOP[kind]??(kind==='rock'&&r&&!run?1.5*r:Infinity)),
       reach:r||Math.hypot(hl,hw)};
     this.bodies.push(b);
     return b;
+  }
+  // Does a car whose wheels are at height z fly over this body?
+  over(b,z){
+    if(b.top===Infinity)return false;
+    if(b.base!==b.base){const h=this.terrain?this.terrain(b.x,b.y):-1;b.base=h===-1?this.frame(b.s).z:h;}
+    return z>b.base+b.top;
   }
   // A raised island (median), height h, as a box: wheels climb it.
   island(x,y,yaw,hl,hw,h=.15){
@@ -511,7 +521,9 @@ export class ContactWorld{
     let x1=f.x-f.ty*car.offset,y1=f.y+f.tx*car.offset;
     pp[5]=yaw1;
     // 1. Wheels on kerbs and surfaces (a tyre held at a kerb face sets the car back).
-    this.wheels(car,dt,f);
+    // Off the ground the wheels meet neither.
+    const fly=car.coast?.airborne?car.coast.z:-Infinity;
+    if(!(car.coast?.airborne&&car.coast.high>.3))this.wheels(car,dt,f);
     f=this.frame(car.s);fyaw=Math.atan2(f.ty,f.tx);yaw1=fyaw+car.relativeYaw;
     x1=f.x-f.ty*car.offset;y1=f.y+f.tx*car.offset;
     pp[3]=x1;pp[4]=y1;pp[5]=yaw1;
@@ -532,7 +544,7 @@ export class ContactWorld{
             if(b.down||b.seen===st.steps*3+pass)continue;
             b.seen=st.steps*3+pass;
             const dx=b.x-x1,dy=b.y-y1,reach=b.reach+2.5+travel;
-            if(dx*dx+dy*dy>reach*reach)continue;
+            if(dx*dx+dy*dy>reach*reach||this.over(b,fly))continue;
             st.tests++;
             if(this.sweep(b)){
               const H=this.hit;

@@ -213,7 +213,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
   // Straight walls in pieces of at most 3 m seamed end to end, so a long
   // wall running away from the road keeps the part a car can reach, and none
   // ever stands on the road or its first metre of shoulder.
-  const wallRun=(kind,x0,z0,x1,z1,hw)=>{
+  const wallRun=(kind,x0,z0,x1,z1,hw,h)=>{
     const len=Math.hypot(x1-x0,z1-z0);if(len<.2)return;
     const m=Math.max(1,Math.ceil(len/3)),yaw=Math.atan2(z1-z0,x1-x0);
     let last=null;
@@ -222,7 +222,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
       const [x,z]=at((k+.5)/m),s=world.nearest(x,z);
       const clear=[k/m,(k+.5)/m,(k+1)/m].every(t=>{
         const f=world.project(...at(t),s,{s:0,u:0});return Math.abs(f.u)>world.W[world.index(f.s)]+1.1+hw;});
-      const b=clear?add(kind,x,z,{yaw,hl:len/m/2,hw,run:true,s},TOWN_REACH):null;
+      const b=clear?add(kind,x,z,{yaw,hl:len/m/2,hw,h,run:true,s},TOWN_REACH):null;
       if(b&&last){last.seam|=2;b.seam|=1;}
       last=b;
     }
@@ -243,7 +243,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
   // Town lot walls, gates, terrace faces and bank feet (Tools/town-ground.js
   // lotWalls; driving review 4: the car climbed the kerb at 4126 m and was
   // drawn through the parapet beyond the pavement).
-  for(const [x0,z0,x1,z1,h] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,.2);
+  for(const [x0,z0,x1,z1,h] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,.2,h);
   // Café tables tip over; the people standing about do not (nobody is driven through).
   for(const [x,z,r,kind] of standing){
     const s=world.nearest(x,z),f=world.project(x,z,s,{s:0,u:0});

@@ -54,16 +54,21 @@ for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{
   assert.ok(last<0&&pull>-.2,`dropped by ${(-pull).toFixed(2)} m/s in one step`);
 }
 console.log('PASS a car on a hillside stands on the ground');
-// A wall at the foot of a downhill stops a car that is hopping, and one flying well over it does not touch it.
-for(const [name,drop,stops] of [['a hop',.35,true],['a flight over it',3,false]]){
+// Off its wheels a car still meets what stands there: a wall in a short hop, a house however high it
+// flies. A low wall it clears.
+// The drop is how far the ground falls away 2.5 m before the thing; h its height, where it is known.
+for(const [name,kind,drop,stops,h] of [['a wall in a hop','wall',.35,true],['a low wall 3 m down','wall',3,false],
+  ['a 1.75 m wall from 1.2 m up','wall',1.45,true,1.75],['a 0.8 m wall from 1.2 m up','wall',1.45,false,.8],
+  ['a house in a hop','building',.35,true],['a house 3 m down','building',3,true],['a rock face 6 m down','rock',6,true]]){
   const points=Array.from({length:90},(_,i)=>[i*10,0,4,4.5]),w=new ContactWorld(points,{urban:()=>false});
   w.terrain=(x,y)=>14-(y<-20?drop:0);w.shore=points.map(()=>1e3);
-  for(let x=250;x<350;x+=4)w.add('wall',x,-22.5,{hl:2,hw:.15,s:x});
+  for(let x=250;x<350;x+=4)w.add(kind,x,-22.5,{hl:2,hw:.15,s:x,h,run:true});
   w.finish();
   const d=new Drive(points);d.attachWorld(w);d.reset();d.s=300;d.offset=-15;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=17;
-  let air=false;
-  for(let i=0;i<90;i++){d.tick(1/120,{});if(d.offset<-20&&d.offset>-22.5)air||=!!d.coast?.airborne;}
-  assert.ok(air,name+': in the air before the wall');
+  let air=false,up=0;
+  for(let i=0;i<60;i++){d.tick(1/120,{});if(d.offset<-20&&d.offset>-22.5&&d.coast?.airborne){air=true;up=d.coast.z-(14-drop);}}
+  assert.ok(air,name+': in the air before it');
+  if(h)assert.ok(up>1&&up<1.3,`${name}: ${up.toFixed(2)} m up`);
   assert.equal(d.offset>-22.5,stops,`${name}: at ${d.offset.toFixed(1)} m`);
 }
-console.log('PASS a wall still stands for a car in a short hop');
+console.log('PASS off its wheels a car clears a low wall and nothing taller');

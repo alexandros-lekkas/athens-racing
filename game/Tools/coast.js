@@ -1,12 +1,17 @@
 // The road suspension handles kerbs and the first strip of verge. Beyond
 // that, follow the terrain mesh, letting gravity take over at a drop.
+// Four rules hold here, each with a case in Tests/hillside.mjs. The car is
+//  1. never under the ground, however steep and however it got there;
+//  2. never through a body, on its wheels or off them, unless it flies over its top;
+//  3. never faster down than gravity;
+//  4. never pulled up a face for free: climbing costs the height gained.
 // The car's own wheels (Tools/contact.js CAR.hubs), forward and left of the pose.
 const FRONT=1.265,REAR=-1.205,TRACK=.804,RIDE=14,LIFT=5; // 1/s, m/s
-const OVER=1; // m: above this the car clears what stands on the ground
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export function coastStep(car,world,dt){
-  // Off its wheels the car skips the tyres (Tools/browser-drive.js), but a wall is still a wall.
-  if(car.coast?.airborne&&!car.coast.wet&&car.coast.high<OVER){
+  // Off its wheels the car skips the tyres (Tools/browser-drive.js), but a wall is still a wall:
+  // contact.js lets it over only what is lower than the car flies.
+  if(car.coast?.airborne&&!car.coast.wet){
     // The flight has already aged the last hit and its shake by this step.
     car.impact.age-=dt;car.shake*=Math.exp(dt/.35);
     world.step(car,dt,car.prior);
