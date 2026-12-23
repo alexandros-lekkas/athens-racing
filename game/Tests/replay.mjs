@@ -73,13 +73,14 @@ try{
  let t=await T();
  assert.ok(t.n>20*10,'a tape of the run: '+t.n+' samples');
  const finishS=t.s;
- await p.waitForFunction(()=>localStorage['vouliagmeni.replay.v1.last']?.length>100);
+ // polling: the stubbed requestAnimationFrame above never fires, so a default wait looks only once.
+ await p.waitForFunction(()=>localStorage['vouliagmeni.replay.v1.last']?.length>100,null,{polling:100});
  const stored=await p.evaluate(()=>localStorage['vouliagmeni.replay.v1.last'].length);
  console.log('tape',t.n,'samples, stored',stored,'base64 chars');
  assert.equal(await p.evaluate(()=>document.querySelector('#trial-replay').hidden),false,'Replay offered');
  await step(1);
  await p.evaluate(()=>document.querySelector('#trial-replay').click());
- await p.waitForFunction(()=>window.game.theatre.replay.active);
+ await p.waitForFunction(()=>window.game.theatre.replay.active,null,{polling:100});
  await step(.1);
  t=await T();
  assert.equal(t.view,'replay','replay screen open');
