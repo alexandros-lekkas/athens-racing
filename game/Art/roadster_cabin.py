@@ -162,8 +162,11 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     cabin.block(leather,(-1.044,0,.566),(.141,1.49,.528))
     for s in (-1,1):
         edge=[top(x,.765,s) for x in xs if -1.05<=x<=.512]
-        cabin.grid(leather,[[v,(v[0],s*.638,v[2]-.075),(v[0],s*.63,.255)] for v in edge],s>0)
-        cabin.tube(ink,edge,.014,7)
+        # A padded roll from the slim window seal into the door card (4506).
+        cabin.grid(leather,[[(v[0],lerp(v[1],s*.638,f),v[2]+dz) for f,dz in
+                             [(0,0),(.1,.0045),(.3,.006),(.55,.001),(.78,-.012),(.92,-.03),
+                              (.985,-.052),(1,-.078)]]+[(v[0],s*.63,.255)] for v in edge],s>0)
+        cabin.tube(rubber,edge,.0062,7)
         # Inner threshold visible between the cushion and closed door.
         # Roll the two black seals around a brushed scuff plate (4504–05).
         cabin.block(ink,(-.283,s*.601,.301),(.908,.07,.042),radius=.012)
@@ -205,10 +208,10 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         for x in line(-.97,.167,62):
             rise=.043*ramp(-.786,-.11,x)
             end=ramp(-.109,.084,x)+ramp(-.777,-.948,x)
-            seam=.757+rise
+            seam=.79+rise
             fold=.686+.049*ramp(-.742,-.302,x)-.019*ramp(-.31,-.032,x)
             pad.append([(x,s*(y+.035*end),z-.023*end) for y,z in [
-                (.663,.83+.45*rise),(.636,seam+.023),(.622,seam+.01),
+                (.663,.846+.6*rise),(.636,seam+.023),(.622,seam+.01),
                 (.619,seam+.006),(.619,seam-.006),(.618,fold+.008),
                 (.62,fold+.002),(.627,fold-.003),(.641,fold-.005)]])
         cabin.grid(leather,pad,s>0)
@@ -726,10 +729,12 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # Soft-touch fascia. Wrap the pad down into the door tops and raise a
     # shallow instrument hood behind the steering wheel.
     dash_pad=finish('DashPad',(.012,.013,.016),0,.61)
+    def binnacle(y):
+        return .097*ramp(.16,.273,y)*ramp(.564,.451,y)
     fascia=[]
     for y in line(-.654,.654,74):
         edge=ramp(.475,.654,abs(y))
-        hood=.097*ramp(.16,.273,y)*ramp(.564,.451,y)
+        hood=binnacle(y)
         fascia.append([(x+.037*edge,y,z+hood*f-.012*edge)
                        for x,z,f in [(.324,.81,0),(.176,.842,.15),(.078,.846,.53),
                                      (.008,.836,.91),(-.061,.821,1),(-.079,.814,1),
@@ -738,6 +743,13 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                                      (-.039,.57,0),(-.029,.538,0),(.038,.447,0),
                                      (.091,.425,0),(.262,.422,0)]])
     cabin.grid(dash_pad,fascia)
+    def fascia_at(x,y):
+        k=(y+.654)/1.308*74
+        j=min(73,max(0,int(k)))
+        def height(row):
+            p,q=next((p,q) for p,q in zip(row,row[1:]) if q[0]<=x<=p[0])
+            return lerp(p[2],q[2],(p[0]-x)/(p[0]-q[0]))
+        return Vector((x,y,lerp(height(fascia[j]),height(fascia[j+1]),k-j)))
     # Passenger crash pad. The sewn return breaks downwards just
     # inboard of the vent and frames the glovebox shut line.
     bolster=[]
@@ -873,10 +885,12 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 (-reach+.006,.189+.009*flare),(.003,.183),(.051,.183)]])
         cabin.grid(dash_pad,[row[:4] for row in cheek],side<0)
         cabin.emit(dash_pad,cheek[0],[tuple(range(len(cheek[0])))],reverse=side<0)
-        cabin.grid(ink,[row[3:] for row in cheek],side<0)
-        cabin.tube(metal,[row[5] for row in cheek],.0021,6)
+        # The driver's blade is the outer half of the cheek. Its twin is
+        # swept from the centre screen's ledge, below.
+        cabin.grid(alloy if side>0 else ink,[row[3:5] for row in cheek],side<0)
+        cabin.grid(ink,[row[4:] for row in cheek],side<0)
         if side>0:
-            cabin.tube(violet,[row[4] for row in cheek[3:]],.0016,6)
+            cabin.tube(violet,[row[4] for row in cheek[2:]],.0016,6)
     for side in (-1,1):
         # Opposing broken arcs with thin internal scale marks.
         def gauge(t,r=.061):
@@ -931,19 +945,27 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     lit=(-100,143.2,-45.6,45.6)
     cabin.emit(gap,[pane(s,t,.2) for s,t in
                     [(lit[0],lit[2]),(lit[1],lit[2]),(lit[1],lit[3]),(lit[0],lit[3])]],[(0,1,2,3)])
-    # Ambient light line along a brushed ledge right under the glass.
-    cabin.tube(violet,[pane(s,-61.9,-.4) for s in (-175,193)],.0011,6,axis=tuple(facing))
-    ledge=[[pane(s,t,d) for t,d in [(-60.9,-4),(-62.9,-1.2),(-63.4,1.4),(-64.2,3.2),
-                                    (-65.4,4),(-71,4),(-72.4,3.1),(-73.4,.8),(-74,-8)]]
-           for s in (-183,203)]
+    # One brushed blade drops beside the cluster, turns through a tight bend
+    # and runs on under the glass as its ledge. The ambient line follows its
+    # lower edge (4466, 4507). Stations: s, t, lift toward the eye, width.
+    blade_path=[(-246,34,18,.3),(-241.5,8,17,.62),(-236,-11,15.5,.8),(-228.5,-28,13.5,.93),
+                (-219,-43,11,1),(-208,-54.5,8,1),(-195,-62.5,4.5,1),(-180,-66.6,1.4,1),(-166,-67.4,0,1)]
+    sweep=[ease([(i,*v) for i,v in enumerate(blade_path)],u) for u in line(0,len(blade_path)-1,40)]
+    sweep+=[(s,-67.4,0,1) for s in (-60,60,203)]
+    ledge=[]
+    guide=[]
+    for i,(s,h,lift,w) in enumerate(sweep):
+        p,q=sweep[max(0,i-1)],sweep[min(len(sweep)-1,i+1)]
+        ds,dt=q[0]-p[0],q[1]-p[1]
+        size=sqrt(ds*ds+dt*dt)
+        def across_blade(n,d):
+            return pane(s-dt/size*n*w,h+ds/size*n*w,d+lift)
+        ledge.append([across_blade(n,d) for n,d in [
+            (6.6,-6),(4.6,-1.2),(4.1,1.4),(3.3,3.2),(2.1,4),(-3.4,4),(-4.4,3.4),(-5,1.6),(-6.5,-8)]])
+        guide.append(across_blade(-5.5,2.6))
     cabin.grid(alloy,ledge,True)
-    cabin.emit(ink,ledge[0]+ledge[1],[tuple(range(9)),tuple(range(17,8,-1))])
-    # The silver ledge turns upwards at the driver end, framing the
-    # glass without entering the illuminated rectangle.
-    cabin.grid(alloy,[[pane(s+ds,t,d) for ds,d in
-                       [(-3,-2),(-2,2),(1,3),(3,1),(4,-2)]]
-                      for s,t in [(-181,-68),(-184,-63),(-185,-54),
-                                  (-177,11),(-171,49),(-170,54)]])
+    cabin.emit(ink,ledge[-1],[tuple(range(8,-1,-1))])
+    cabin.tube(violet,guide,.0011,6,axis=tuple(facing))
     # The dash pad closes over the glass: its face meets each edge, rolls
     # over a straight top and falls away to the passenger, wrapping the cut
     # corner, then sinks into the fascia below the driver's sightline.
@@ -958,10 +980,11 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             if a<=x<=b:return p+(q-p)*(x-a)/(b-a)
         return .821
     hood=[]
-    for s in [-232,-218,-204,-192,-183,-177.4,-171,-164.5,-160,-130,-90,-50,-10,30,70,
+    for s in [-240,-232,-225,-218,-211,-204,-198,-192,-183,-177.4,-171,-164.5,-160,-130,-90,-50,-10,30,70,
               110,140,146.6,160,175,186,196,196.6,206,218,230,242,255]:
         tl=glass_top(s)
         top=61.5-125*ramp(168,252,s)
+        top=lerp(26,top,ramp(-238,-184,s))
         top=max(top,tl+1.6)
         # Past the glass the pad face steps back into the fascia.
         back=-52*ramp(196,255,s)
@@ -971,7 +994,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         rx,_,rz=row[-1]
         for u in (.12,.26,.42,.58,.74,.88,1):
             x=lerp(rx,.215,u)
-            row.append((x,-.001*s,fascia_z(x)-.006*u+(rz-fascia_z(rx))*(1-u)**1.6))
+            z=fascia_z(x)-.006*u+(rz-fascia_z(rx))*(1-u**2.4)
+            # Beside the cluster the crown sinks into the binnacle's flank.
+            row.append((x,-.001*s,lerp(fascia_at(max(x,-.06),-.001*s).z-.004,z,ramp(-238,-184,s))))
         hood.append(row)
     cabin.grid(dash_pad,hood,True)
     # The gloss insert narrows below the outlets. Roll the moulding
@@ -1215,7 +1240,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # Satin-black switch caps and a dim legend finish of their own, so the
     # wheel reads as fine print: dim white by day, soft red-orange at night.
     key_satin=finish('KeySatin',(.009,.0095,.011),0,.42,coat=.08)
-    legend_ink=finish('WheelKey',(.62,.16,.06),0,.5,light=.55)
+    legend_ink=finish('WheelKey',(.9,.075,.02),0,.5,light=1.1)
     def wheel_panel(mat,outline,back,front,bevel=1.5,slope=0,point=switch_point):
         # CCW outline. Roll the exposed lip inwards and rake it toward the rim.
         # Offset along each edge normal, keeping the highlight the same
@@ -1239,13 +1264,13 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     def circle(radius):
         return [(radius*cos(t),radius*sin(t)) for t in line(0,TAU,48)[:-1]]
     # The airbag cover is a soft rounded trapezoid: broad shoulders, near
-    # vertical flanks and a narrower chin, 134 mm across and 133 mm tall,
+    # vertical flanks and a narrower chin, 140 mm across and 137 mm tall,
     # its top 67 mm above the badge. Ease it back to a circle round the badge.
     def shield(t):
         x,y=cos(t),sin(t)
         sy=(1 if y>=0 else -1)*abs(y)**.78
-        w=(64+6*sy-6*sy*sy) if y>0 else 64+14*sy
-        return (w*(1 if x>=0 else -1)*abs(x)**.72,(67 if y>0 else 66)*sy)
+        w=(70+5*sy-7*sy*sy) if y>0 else 70+15*sy
+        return (w*(1 if x>=0 else -1)*abs(x)**.72,(67 if y>0 else 70)*sy)
     def pad(r,blend=1):
         k=r/70.6
         return [(lerp(r*cos(t),k*shield(t)[0],blend),lerp(r*sin(t),k*shield(t)[1],blend))
@@ -1296,9 +1321,6 @@ def build(cabin, root, top, xs, wind, seals, finishes):
            (160,6),(157,16),(150,20.5),(128,18.5),(100,18.3),(85,18.3),(78.5,15)]
     keypad=[(81,-36),(104,-34.5),(124,-32),(131,-30.5),(136,-26.5),(138.6,-19),(139,-8),
             (138,4),(135,8.5),(130,11.5),(122,12.4),(95,12.6),(90,12.4),(88,10.5)]
-    # The frame wraps up the cover's flanks as a tapering arm.
-    arm=[(pad_x(y)+1.5+max(1.6,9*(1-(y-12)/40)**.6),y) for y in line(12,52,9)]+\
-        [(pad_x(y)+1.5,y) for y in line(52,12,9)]
     for side in (-1,1):
         def mirror(outline):
             return [(side*x,y) for x,y in outline[::side]]
@@ -1307,7 +1329,6 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         wheel_panel(ink,mirror(PADDLE_MOUNT),PADDLE_BACK+PADDLE_THICK,-9.5,1)
         # Black spoke body; the brushed band rises out of its face.
         wheel_panel(leather,mirror(frame),-10,30,3,.105)
-        wheel_panel(metal,mirror(arm),-6,21.5,1.2,point=wheel)
         # Roll the brushed surround down into a recessed switch bank.
         # Corresponding points follow the thumb arc on both boundaries.
         bezel=[]
@@ -1334,6 +1355,18 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         for i in range(7):
             x=side*(102+2*i)
             steer.tube(iron,[switch_point(x,y,39-.105*abs(x)) for y in (-15,-7)],.00044,4)
+    # Both frames run up the cover's flanks and meet as a slim band over its
+    # top (4472, 4508).
+    band=[]
+    for t in line(.17,pi-.17,48):
+        x,y=shield(t)
+        (x0,y0),(x1,y1)=shield(t-.02),shield(t+.02)
+        size=sqrt((x1-x0)**2+(y1-y0)**2)
+        nx,ny=(y1-y0)/size,-(x1-x0)/size
+        w=3+8*(1-ramp(6,62,y))
+        band.append([wheel(x+nx*(1.4+f*w),y+ny*(1.4+f*w),d) for f,d in
+                     [(0,-4),(0,20.5),(.1,22.4),(.3,23.2),(.75,22.6),(.95,21),(1,18.5),(1,-4)]])
+    steer.grid(metal,band,True)
     # Lower spoke: a satin-aluminium face with a centre crease, 44 mm wide
     # under the cover narrowing to 30 mm at the rim, on the black carrier.
     def blade(y):
@@ -1504,20 +1537,35 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         cabin.grid(liner,lining,s<0)
         # Stowed visors, with a radiused lower return and a narrow reveal.
         visor=[]
-        for u in line(.216,.794,15):
-            end=ramp(.248,.216,u)+ramp(.75,.794,u)
-            visor.append([Vector(wind(s*u,.965))+Vector((dx,0,dz+.01*end))
+        for u in line(.216,.248,7)[:-1]+line(.248,.75,11)+line(.75,.794,7)[1:]:
+            # Shrink the section to a soft round end instead of a cut one.
+            e=min(1,(u-.216)/.032,(.794-u)/.044)
+            f=max(.06,sqrt(max(0,1-(1-e)**2)))
+            visor.append([Vector(wind(s*u,.965))+Vector((lerp(-.02,dx,f),0,lerp(-.02,dz,f)))
                           for dx,dz in [(-.06,-.014),(-.065,-.029),(-.059,-.04),
                                         (-.045,-.046),(.013,-.036),(.022,-.028),(.006,-.016)]])
         cabin.grid(liner,visor,s>0,True)
         for row,reverse in [(visor[0],s<0),(visor[-1],s>0)]:
             cabin.emit(liner,row,[tuple(range(len(row)))],reverse=reverse)
         cabin.tube(gap,[r[2] for r in visor],.0016,5)
-    cabin.block(liner,(-.076,0,1.224),(.093,.294,.059),.16,.022)
+    # Sensor cover: one soft pebble between the visors.
+    cover=[]
+    for u in line(-1,1,24):
+        f=max(.04,(1-abs(u)**5)**.36)
+        ring=[]
+        for a in line(0,TAU,28)[:-1]:
+            p=.047*f*(1 if cos(a)>=0 else -1)*abs(cos(a))**.55
+            q=.030*f*(1 if sin(a)>=0 else -1)*abs(sin(a))**.55
+            ring.append((-.076+p*cos(.16)+q*sin(.16),.149*u,1.224-p*sin(.16)+q*cos(.16)))
+        cover.append(ring)
+    cabin.grid(liner,cover,False,True)
+    for ring,rev in ((cover[0],False),(cover[-1],True)):
+        cabin.emit(liner,ring,[tuple(range(28))],reverse=rev)
     cabin.block(resin,(-.093,0,1.201),(.061,.178,.023),.16,.008)
     for side in (-1,1):
         cabin.block(satin,(-.112,side*.058,1.198),(.021,.03,.01),.24,.003)
-    cabin.tube(ink,[wind(u,0) for u in line(-1,1,48)],.025,12)
+    # Matt trim in front of the painted scuttle lip, which mirrors the sky.
+    cabin.tube(liner,[Vector(wind(u,0))+Vector((-.009,0,.004)) for u in line(-1,1,48)],.029,12)
     for s in (-1,1):
         cabin.tube(satin,[wind(s*u,.052+.009*u) for u in line(.082,.84,12)],.006)
     # Tapered rear-view mirror, turned towards the driver. Tools/play.js
