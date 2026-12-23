@@ -560,6 +560,8 @@ async function play(){
   Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias=(software?.024*1024/58:.014*2048/58)*2*range/size;
+  // Contact shade along kerbs and rails (Tools/contact-shade.js): Medium and High.
+  for(const m of switchLight?.contact??[])m.visible=s.shadowSize>1024;
   const cascade=switchLight?.cascade;
   if(cascade){
    const far=cascade.far,farSize=software?Math.min(1024,s.farShadowSize):s.farShadowSize;

@@ -30,21 +30,21 @@ import {air as weatherAir, deck as weatherDeck} from './weather-look.js';
 export const presets = {
   dusk: {
     name: 'dusk', direction: [.77,-.045,.63], light: [.77,.18,.63], direct: 0xffb182, power: .32, daylight: 0,
-    sky: [.09,.126,.225], bounce: .38, envDiffuse: .75, environment: .82, matte: .57,
-    tint: [1,.99,1.03], chroma: .54, beams: .78, lamps: .82, cabin: .11,
-    fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 2.1, open: .7, lift: [1.6,.012],
-    twilight: {dark: 1, zenith: [.012,.037,.113], horizon: [.07,.086,.142], band: .5, width: .085,
+    sky: [.075,.118,.24], bounce: .38, envDiffuse: .78, environment: .85, matte: .57,
+    tint: [.96,.99,1.07], chroma: .7, beams: .85, lamps: 1, cabin: .11,
+    fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 1.95, open: .7, lift: [1.6,.012],
+    twilight: {dark: 1, zenith: [.01,.036,.125], horizon: [.062,.086,.158], band: .62, width: .085,
       bandColour: [1,.36,.1], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
       glint: [0,0,0], clouds: .72, grade: [.14,.025]}
   },
   night: {
-    name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .32, daylight: 0,
+    name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .25, daylight: 0,
     sky: [.018,.023,.037], bounce: .3, envDiffuse: 1, environment: .7, matte: .5,
     tint: [.92,.98,1.1], chroma: .7, beams: 1, lamps: 1, cabin: .13,
     fog: 0x0b0e16, density: .00355, islands: 0x17191f, haze: .00007, exposure: 2.7, open: .6, lift: [4.2,.005],
     twilight: {dark: 1, zenith: [.0008,.0014,.0042], horizon: [.0046,.005,.0074], band: .025, width: .035,
       bandColour: [1,.62,.32], stars: 1, moon: 3.2, halo: .05, sea: .06, seaSky: [.005,.006,.01], seaSun: .17,
-      glint: [.3,.33,.4], clouds: .7, grade: [.5,.012]}
+      glint: [.3,.33,.4], clouds: .7, grade: [.36,.012]}
   }
 };
 
@@ -60,7 +60,7 @@ export function setTwilight(light) {
   night[S+3].set(b[0], b[1], b[2], t.moon ?? 0);
   night[S+4].set(sea[0], sea[1], sea[2], t.seaSun ?? 0);
   const lift = light.lift ?? [0,1];
-  night[S+5].set(grade[0], grade[1], lift[0], lift[1]);
+  night[S+5].set(grade[0] || -(light.colour ?? 0), grade[1], lift[0], lift[1]);
   night[S+6].set(glint[0], glint[1], glint[2], t.clouds ?? 1);
 }
 
@@ -104,6 +104,12 @@ export function twilightAtmosphere(glsl) {
     code = code.replace(new RegExp(`vec3\\s+${name}\\s*\\(`), `vec3 ${name}Lit(`);
     if (code === before) missed.push('atmosphere ' + name);
   }
+  // Low sun: the horizon away from it is rose and gold, not grey, and the
+  // light through the long path toward it runs to amber.
+  const warm = code.replace('vec3(.47,.47,.56), vec3(1.2,.56,.16)', 'vec3(.6,.475,.44), vec3(1.25,.6,.2)')
+    .replace('vec3(1.,.47,.15),vec3(1.,.92,.75)', 'vec3(1.15,.56,.2),vec3(1.,.92,.75)');
+  if (warm === code) missed.push('low-sun horizon');
+  code = warm;
   const prototypes = 'vec3 horizon( float facing );\nvec3 gradient( float h, float facing );\nvec3 glow( float r );\n';
   return prototypes + code + model();
 }
@@ -228,9 +234,10 @@ export function installGrade() {
   C.tonemapping_pars_fragment = nightGlsl + C.tonemapping_pars_fragment + `
 vec3 nightGrade( vec3 c ) {
   vec4 g = night[ ${S+5} ];
-  if ( g.x + g.z <= 0. ) return c;
   float l = dot( c, vec3( .2126, .7152, .0722 ) );
   if ( g.x > 0. ) c = mix( c, l*vec3( .6, .78, 1.3 ), g.x*( 1. - smoothstep( .15*g.y, g.y, l ) ) );
+  // The film curve bleaches sunlit colour (leaves went chalky): put it back first.
+  if ( g.x < 0. ) c = max( mix( vec3( l ), c, 1. - g.x ), 0. );
   // Open the shadows the film curve's toe would crush; lit tones keep theirs.
   return c*( 1. + g.z*g.w/( g.w + l ) );
 }

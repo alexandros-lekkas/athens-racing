@@ -135,6 +135,7 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       #endif
       reflectedLight.directDiffuse *= under;
     }
+    vec3 nightFace = ( vec4( nonPerturbedNormal, 0. )*viewMatrix ).xyz;
     for ( int i = 0; i < ${POINTS}; i ++ ) {
       vec4 pool = night[ 4 + i ];
       // update() packs the lit pools first.
@@ -144,6 +145,10 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       float d2 = max( dot( toLamp, toLamp ), 1e-6 ), r2 = tint.w*tint.w;
       if ( d2 > r2 ) continue;
       vec3 l = toLamp*inversesqrt( d2 );
+      // A bump cannot catch a lamp behind the surface it sits on: bark
+      // sparkled in broken lines on the dark side of a trunk.
+      float facing = dot( nightFace, l );
+      if ( tint.w > 2. && facing < -.1 ) continue;
       // The short cabin pool also bounces off the dash and door trim.
       // Centre its falloff on the steering hub in car space (metres
       // relative to CABIN). Fade out before the door skin and scuttle.
@@ -180,7 +185,7 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       // windows, signals and the cabin spill out in the open.
       float shape = tint.w > 0. ? smoothstep( .32, .7, l.y )/max( l.y, .3 ) : 1.;
       nightLight.direction = ( viewMatrix*vec4( l, 0. ) ).xyz;
-      nightLight.color = tint.rgb*pool.w*shape*reach/( d2 + ( abs( tint.w ) < 2. ? 1.5 : 7. ) )*( abs( tint.w ) < 2. ? 1. : 1. - sheltered );
+      nightLight.color = tint.rgb*pool.w*shape*reach/( d2 + ( abs( tint.w ) < 2. ? 1.5 : 7. ) )*( abs( tint.w ) < 2. ? 1. : ( 1. - sheltered )*( tint.w > 2. ? smoothstep( -.1, .3, facing ) : 1. ) );
       if ( besideCar ) {
         float rise = max( dot( l, up ), .12 );
         vec2 through = bodyAt.xy + vec2( dot( l, forward ), dot( l, right ) )*( .62/rise );
@@ -489,7 +494,7 @@ export function nightLights(road, scene) {
     const dark = light.daylight > 0 && !(light.weather in {rain: 1, storm: 1}) ? 0 : 1;
     level.beams = 5200*dark*(light.beams ?? 0);
     level.main = light.name === 'dusk' || light.name === 'night' ? 14000 : 0;
-    level.tails = dark*(light.name === 'night' ? .42 : .22)*(light.beams ?? 0);
+    level.tails = dark*(light.name === 'night' ? .3 : .18)*(light.beams ?? 0);
     level.pools = light.lamps ?? 0;
     level.shops = light.lamps ?? 0;
     level.cabin = light.cabin ?? 0;

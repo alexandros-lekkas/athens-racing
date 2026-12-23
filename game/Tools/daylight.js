@@ -1,6 +1,7 @@
 import {shareVec4} from './shared-vec4.js';
 import * as T from 'three';
-import {night, nightLights, SKY, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
+import {contactShade} from './contact-shade.js';
+import {night, nightLights, SKY, WEATHER, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
 import {weatherLight} from './weather.js';
 import {flash as weatherFlash, wetGround} from './weather-look.js';
 import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
@@ -36,14 +37,14 @@ export const presets = {
     sky: [.4,.49,.65], bounce: .85, envDiffuse: .34, environment: .78, matte: .55,
     tint: [1,1,1], chroma: .6, beams: 0, lamps: 0,
     fog: 0xc3daeb, density: .00265, islands: 0x4f6072, haze: .00007, exposure: .9,
-    open: .62, lift: [.45,.025]
+    open: .62, lift: [.45,.025], colour: .15
   },
   golden: {
-    name: 'golden', direction: [.6,.255,.76], direct: 0xffd2a0, power: 5.3, daylight: .15,
-    sky: [.27,.3,.37], bounce: .7, envDiffuse: .85, environment: .8, matte: .6,
-    tint: [1.02,1,.98], chroma: .4, beams: .55, lamps: 0,
-    fog: 0xe3cdb2, density: .003, islands: 0x585660, haze: .00007, exposure: 1.04,
-    open: .78, lift: [1.1,.035]
+    name: 'golden', direction: [.6,.262,.755], direct: 0xffc387, power: 5.9, daylight: .12,
+    sky: [.4,.405,.455], bounce: .95, envDiffuse: .85, environment: .85, matte: .6,
+    tint: [1.04,1,.95], chroma: .3, beams: .55, lamps: 0,
+    fog: 0xe3cdb2, density: .0033, islands: 0x585660, haze: .0001, exposure: 1.02,
+    open: .9, lift: [.9,.035], colour: .08
   },
   // Weather lane: a summer sunrise. The sun clears the hills inland to the
   // east-north-east, so the coast is lit across the land and the sea lies in
@@ -188,6 +189,18 @@ vec3 finiteUnit(vec3 v) {
 
   // Headlamps, tail lamps, street lamps and shop spill (Tools/night-light.js).
   C.lights_fragment_end = `
+#if defined( CAR_LIGHT ) && defined( RE_IndirectDiffuse )
+  // Under a cloud deck the whole sky is the lamp: dark paint and trim show
+  // its soft grey from above instead of going to a silhouette.
+  float deckLight = 1. + .7*night[ ${WEATHER} ].x*smoothstep( -.4, .6, ( vec4( geometryNormal, 0. )*viewMatrix ).y );
+  irradiance *= deckLight;
+  #if defined( RE_IndirectSpecular )
+    radiance *= deckLight;
+    #ifdef USE_CLEARCOAT
+      clearcoatRadiance *= deckLight;
+    #endif
+  #endif
+#endif
 #if defined( CAR_LIGHT ) && !defined( USE_CLEARCOAT ) && defined( RE_IndirectDiffuse )
   // An open cabin takes light from the whole sky; the film curve would
   // otherwise crush its dark leather to black in every patch of shade.
@@ -431,6 +444,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   next.lamps = lamps;
   next.decor = decor;
   next.presets = presets;
+  next.contact = contactShade(road);
   // Mark the player's car, cabin and driver for the soft shade above. Called
   // once, before their programs are made.
   next.dress = car => car.traverse(o => {
