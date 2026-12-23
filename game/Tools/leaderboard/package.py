@@ -63,6 +63,17 @@ def script(match):
 html = re.sub(r'<script type="application/octet-stream" id="([\w-]+)">([^<]+)</script>', binary, html)
 html = re.sub(r'<script>((?:window.engineLoops=|window.course=).*?)</script>', script, html, flags=re.S)
 html = re.sub(r'<script id="race-app">(.*?)</script>', script, html, flags=re.S)
+# The loading screen's picture (Tools/site/start/): wide, or tall for an upright phone, each in two sizes.
+# The page names it first of all, so it arrives before the game.
+def picture(name):
+    return resource(name, Path(f'Tools/site/start/{name}.webp').read_bytes(), 'webp')
+
+shot = ('<picture class="shot"><source media="(orientation:portrait)" sizes="100vw" '
+        f'srcset="{picture("tall-720")} 720w, {picture("tall-1200")} 1200w">'
+        '<img alt="" fetchpriority="high" onerror="this.remove()" sizes="max(100vw,178vh)" '
+        f'srcset="{picture("wide-1280")} 1280w, {picture("wide-2400")} 2400w" src="{picture("wide-1280")}"></picture>')
+assert html.count('<!--start-picture-->') == 1
+html = html.replace('<!--start-picture-->', shot)
 # The world build starts from the road and the ground: fetch those two while the game's script
 # still loads, at low priority so they never hold it up. Tools/play.js (early) takes the bytes, and
 # fetches as usual if this failed. With a service worker in charge the files are already on disk.
@@ -72,7 +83,7 @@ start = ('<script>if(!navigator.serviceWorker?.controller){window.early={};for(c
 assert html.count('<body>') == 1
 html = html.replace('<body>', '<body>'+start, 1)
 for old in static.iterdir():
-    if old not in generated and re.fullmatch(r'[\w-]+-[a-f0-9]{24}\.(bin|js)', old.name):
+    if old not in generated and re.fullmatch(r'[\w-]+-[a-f0-9]{24}\.(bin|js|webp)', old.name):
         old.unlink()
 
 notices = '\n'.join(f.read_text() for f in [Path('node_modules/meshoptimizer/LICENSE.md'), *Path('Tools/fonts').glob('*OFL.txt')])
@@ -90,7 +101,10 @@ if site_py.exists():
     site.write_site(base/'assets')
     assert html.count('<title>Vouliagmeni</title>') == 1
     html = html.replace('<title>Vouliagmeni</title>', '<title>Athens Racing · Vouliagmeni</title>')
-embed = html if site is None else html.replace('<style>', site.head_tags('embed')+'<style>', 1)
+# The tags go before the first style of all, the loading screen's.
+HEAD = '<style id="boot-css">'
+assert html.count(HEAD) == 1
+embed = html if site is None else html.replace(HEAD, site.head_tags('embed')+HEAD, 1)
 (assets/'embed.html').write_text(embed+'\n<!--\n'+notices+'\n-->')
 url = 'https://athensracing.com/play'
 title = 'Athens Racing · Vouliagmeni'
@@ -99,7 +113,7 @@ meta = {'twitter:card': 'player', 'twitter:site': '@aflekkas_', 'twitter:title':
 tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}" content="{v}">\n' for k, v in meta.items())
 if site is not None:
     tags = site.head_tags('play')
-(base/'assets/play.html').write_text(html.replace('<style>', tags+'<style>', 1)+'\n<!--\n'+notices+'\n-->')
+(base/'assets/play.html').write_text(html.replace(HEAD, tags+HEAD, 1)+'\n<!--\n'+notices+'\n-->')
 # Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /play and
 # /play/embed. It and the game pages are revalidated on every load so a new release reaches them at once.
 (base/'assets/sw.js').write_text(Path('Tools/site/sw.js').read_text())

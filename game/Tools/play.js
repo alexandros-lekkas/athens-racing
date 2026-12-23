@@ -1518,12 +1518,16 @@ async function play(){
   if(!profile.first){
    warm.floraVariants?.();
    document.body.dataset.ready='1';
+   // Sound starts with the first key, click or touch, whatever it does. A browser that blocks one kind of input
+   // (an iPhone allows a finger's lift, not its press) gets the next: these go only once the sound runs.
+   const inputs=['pointerdown','pointerup','touchend','click','keydown'],wake=()=>{motor.start();if(motor.ctx?.state==='running')for(const type of inputs)removeEventListener(type,wake,true);};
+   for(const type of inputs)addEventListener(type,wake,{capture:true,passive:true});
+   // An input made while the page loaded counts too, where the browser remembers it.
+   if(navigator.userActivation?.hasBeenActive)wake();
    // The title was display:none while loading. Accept the first arrow key
    // immediately, even when the next software-rendered frame takes seconds.
    if(trial.view==='menu'&&publicEntry&&!rooms.invited){
     // The public entry skips Start: the loading screen stays up until the count can begin (the start gate).
-    // Resume suspended audio on a real gesture.
-    addEventListener('pointerup',()=>motor.start(),{once:true,capture:true});
     trial.retry();
     if(norender||trial.state!=='countdown')show(1,'Ready');else{grid.covering=true;document.body.dataset.gate='1';show(.97,'Warming up the start');}
    }

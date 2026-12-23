@@ -38,7 +38,7 @@ try{
   const pages=await (await caches.open('athens-pages-v1')).keys(),files=await (await caches.open('athens-static-v1')).keys();
   return pages.length>=1&&files.length>=8&&{pages:pages.map(r=>new URL(r.url).pathname),files:files.length};
  },null,{timeout:120000,polling:1000}).then(h=>h.jsonValue());
- const named=new Set(original.match(/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js)/g));
+ const named=new Set(original.match(/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js|webp)/g));
  assert.equal(saved.files,named.size,'every file the page names, and nothing else');
  console.log('saved',JSON.stringify(saved));
 

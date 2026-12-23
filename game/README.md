@@ -14,7 +14,7 @@ npm run build
 
 The build opens the finished page once in Chromium and ships what it worked out about the world, so players skip that work (about 20 s more). Only builds into `dist/` and on CI do this: set `PACK_WORLD=1` or `0` to choose. Without it the game is the same and loads slower.
 
-Open `dist/index.html` for offline play. To generate the public pages locally run `python3 Tools/leaderboard/package.py`. It writes the play page, embed and cover into `.scratch/play-release/assets/`. The database ID defaults to a placeholder. Supply `ATHENS_D1_ID` and your Cloudflare account configuration separately for release packaging.
+Open `dist/index.html` for offline play. To generate the public pages locally run `python3 Tools/leaderboard/package.py`. It writes the play page, embed and cover into `.scratch/play-release/assets/`. The loading screen's pictures are in `Tools/site/start/` (wide, and tall for an upright phone) and `cover.jpg` is the link preview: all are the game's own picture of the car on the start line, High, evening light. The database ID defaults to a placeholder. Supply `ATHENS_D1_ID` and your Cloudflare account configuration separately for release packaging.
 
 The runtime and course data come from Vouliagmeni revision `2097184f`. The five included models in `Generated/` are build inputs. No private photos, agent history or sibling checkout are needed. The cover is a frame from the game.
 

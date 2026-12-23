@@ -11,7 +11,7 @@
 //  - /play/api/* (leaderboard, rooms, telemetry) and other origins are not touched.
 const PAGES='athens-pages-v1',STATIC='athens-static-v1';
 const PAGE_PATHS=['/play','/play/embed'];
-const STATIC_RE=/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js)/g;
+const STATIC_RE=/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js|webp)/g;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 self.addEventListener('install',event=>{
@@ -110,7 +110,7 @@ async function staticFile(req){
 }
 // The name carries the first 24 hex digits of the file's SHA-256 (Tools/leaderboard/package.py).
 async function intact(path,res){
- const want=path.match(/-([a-f0-9]{24})\.(?:bin|js)$/)?.[1];
+ const want=path.match(/-([a-f0-9]{24})\.(?:bin|js|webp)$/)?.[1];
  if(!want)return true;
  const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',await res.arrayBuffer()));
  return Array.from(sum.subarray(0,12),b=>b.toString(16).padStart(2,'0')).join('')===want;

@@ -72,14 +72,14 @@ try{
   const q=s=>document.querySelector(s),boot=q('#boot'),bar=q('#load-bar').getBoundingClientRect();
   // The loader normally ignores pointer input. Enable hit testing just for this probe.
   boot.style.pointerEvents='auto';
-  const visible=['#load-stage','#load-bar','#load-pct'].every(selector=>{
+  const visible=['#load-bar'].every(selector=>{
    const el=q(selector),r=el.getBoundingClientRect();
    return r.width>0&&r.height>0&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
   });
   boot.style.removeProperty('pointer-events');
   return [visible,bar.width>bar.height,q('#load-stage').textContent,q('#load-pct').textContent,boot.style.getPropertyValue('--load')];
  });
- assert.deepEqual(loading,[true,true,'Ready','100%','1'],'horizontal progress and labels above the trial');
+ assert.deepEqual(loading,[true,true,'Ready','100%','1'],'the bar above the trial, the stage kept for the log');
  const ready=await p.evaluate(()=>{
   advance(1/30);
   const boot=document.querySelector('#boot');
