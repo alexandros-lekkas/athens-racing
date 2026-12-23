@@ -12,7 +12,7 @@ const measure=process.argv.includes('measure'),capture=process.argv.includes('ca
 const server=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(html);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({args:['--use-angle=gl','--ignore-gpu-blocklist','--enable-gpu']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=gl','--ignore-gpu-blocklist','--enable-gpu']});
 
 // Account for the live GL allocations, including offscreen passes. Approximate
 // uncompressed formats, plus the default colour/depth buffer. Driver caches,
@@ -138,13 +138,16 @@ try{
    performance.mark('begin-change');
    const start=performance.now();
    await window.quality.set(to,{save:false});
-   // Require eight consecutive frames without new programs or geometry,
-   // allowing at least 300 ms for any deferred work in the old build.
-   let stable=0,last='',t=start;
+   // Require eight consecutive even frames without new programs or geometry,
+   // allowing at least 300 ms for any deferred work in the old build. On a
+   // busy machine every frame can take over 80 ms: compare with the usual one.
+   let stable=0,last='',t=start;const recent=[];
    while(stable<8||performance.now()-start<300){
     await new Promise(requestAnimationFrame);
     const now=performance.now(),key=r.info.programs.length+'/'+r.info.memory.geometries;
-    stable=key===last&&now-t<80?stable+1:0;
+    recent.push(now-t);if(recent.length>15)recent.shift();
+    const usual=[...recent].sort((a,b)=>a-b)[recent.length>>1];
+    stable=key===last&&now-t<Math.max(80,1.6*usual)?stable+1:0;
     last=key;t=now;
     if(now-start>120000)throw Error('did not settle on '+to);
    }

@@ -161,6 +161,9 @@ export function wheelBatches(wheels,quality,library,phantom,data){
  // Lit and shaded as the rest of the car (Tools/daylight.js dress): a clone loses the mark.
  own.material.defines={...own.material.defines,CAR_LIGHT:''};
  cars.add(own);
+ // Leaving Potato puts the near wheels on at once, so their shader is prepared
+ // with the rest of the change (Tools/quality.js presetSteps), not in the first frame after it.
+ quality.onChange?.(()=>{if(last){own.low=quality.tier==='potato';fit(own);}});
  // The far wheels, never shown: the warm-up (Tools/quality.js) finds them here and prepares them for
  // the screen and the mirrors. The start camera comes in from beyond the near wheels' 16 m, and the
  // first door mirror can still draw the far ones.

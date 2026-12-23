@@ -1996,18 +1996,19 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
     }
    }
    for(const variant of [2,1,0]){
-    const seen=new Set(),list=[];
-    for(const u of units){
-     if(variant&&(u.object.userData.mirror===false||u.up.some(o=>o.userData.mirror===false)))continue;
-     if(variant===2&&world.probeHidden.some(o=>o===u.object||u.up.includes(o)))continue;
-     for(const m of u.compileMeshes??u.meshes){
-      const key=[Array.isArray(m.material)?m.material.map(x=>x.id).join():m.material.id,
-       m.type,!!m.isBatchedMesh,!!m._colorsTexture,!!m.isInstancedMesh,!!m.instanceColor,
-       !!m.isSkinnedMesh,!!m.geometry.attributes.color,!!m.geometry.attributes.tangent].join('/');
-      if(!seen.has(key)){seen.add(key);list.push(m);}
-     }
-    }
     steps.push(async frame=>{
+     // Listed only now, with the new level's meshes and materials in place (the wheels change theirs).
+     const seen=new Set(),list=[];
+     for(const u of units){
+      if(variant&&(u.object.userData.mirror===false||u.up.some(o=>o.userData.mirror===false)))continue;
+      if(variant===2&&world.probeHidden.some(o=>o===u.object||u.up.includes(o)))continue;
+      for(const m of u.compileMeshes??u.meshes){
+       const key=[Array.isArray(m.material)?m.material.map(x=>x.id).join():m.material.id,
+        m.type,!!m.isBatchedMesh,!!m._colorsTexture,!!m.isInstancedMesh,!!m.instanceColor,
+        !!m.isSkinnedMesh,!!m.geometry.attributes.color,!!m.geometry.attributes.tangent].join('/');
+       if(!seen.has(key)){seen.add(key);list.push(m);}
+      }
+     }
      const first=info.programs.length;
      let start=performance.now();
      const waits=[];
