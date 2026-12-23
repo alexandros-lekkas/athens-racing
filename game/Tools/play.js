@@ -1513,7 +1513,8 @@ async function play(){
   renderer.render(scene,camera);
   if(!bench)brightness?.(t,elapsed,trial.state,inspecting?-1:mode,p,!!profile.first,quality.tier,intro,sized);
   diagnostic.after();
-  if(checkProbe||probeEvery&&t-probeAt>probeEvery){doctor.check(checkProbe||'#probe',{mainDrawn:true});checkProbe='';probeAt=t;}
+  // The check reads 6 MB back on High and goes through it: not in the 3-2-1 or while driving.
+  if(checkProbe&&!(state==='running'||state==='countdown'&&grid.open)||probeEvery&&t-probeAt>probeEvery){doctor.check(checkProbe||'#probe',{mainDrawn:true});checkProbe='';probeAt=t;}
   if(!profile.first){
    warm.floraVariants?.();
    document.body.dataset.ready='1';

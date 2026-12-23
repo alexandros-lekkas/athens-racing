@@ -40,6 +40,10 @@ function doorBounds(uv,sign){
 // sent again only when a block is missing or most have gone out of view.
 const BESIDE=new T.Matrix4().makeScale(1/1.2,1/1.2,1);
 
+// A glass's own list has room for half as much again as it holds, not for the
+// whole mesh: a list is sent in full when it is made, and three glasses over the
+// town and the shore sent a megabyte more in the 3-2-1 than they drew.
+const list=(index,n)=>new T.BufferAttribute(new index.array.constructor(Math.min(index.count,Math.max(96,Math.ceil(n/2)*3))),1);
 function mirrorBlocks(stride,rigid=false){
  const boxes=[],point=new T.Vector3(),clip=new T.Matrix4(),planes=new T.Frustum();
  const views=new Map();
@@ -68,8 +72,8 @@ function mirrorBlocks(stride,rigid=false){
   if(rigid)clip.premultiply(key.bounds);
   planes.setFromProjectionMatrix(clip);
   let v=views.get(key);
-  if(!v||v.index.count!==index.count||v.index.array.constructor!==index.array.constructor){
-   v={mask:new Uint8Array(boxes.length),index:new T.BufferAttribute(new index.array.constructor(index.count),1)};
+  if(!v||v.total!==index.count||v.index.array.constructor!==index.array.constructor){
+   v={total:index.count,mask:new Uint8Array(boxes.length),index:list(index,0)};
    views.set(key,v);
   }
   if(rigid&&v.valid&&covered(v.planes,planes,radius)){
@@ -115,12 +119,17 @@ function mirrorBlocks(stride,rigid=false){
   }
   if(changed){
    let n=0;
+   for(let i=0;i<boxes.length;i++)if(v.mask[i])n+=Math.min((i+1)*stride,index.count)-i*stride;
+   v.count=n;v.valid=true;
+   // Everything is in the glass: the mesh's own list does.
+   if(n===index.count)return;
+   if(n>v.index.count)v.index=list(index,n);
+   n=0;
    for(let i=0;i<boxes.length;i++){
     if(!v.mask[i])continue;
     const end=Math.min((i+1)*stride,index.count);
     for(let j=i*stride;j<end;j++)v.index.array[n++]=index.array[j];
    }
-   v.count=n;v.valid=true;
    if(n){
     v.index.clearUpdateRanges();
     v.index.addUpdateRange(0,n);
