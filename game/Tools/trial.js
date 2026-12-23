@@ -13,7 +13,7 @@ import {predict,timingPlan,sectorSpans,FULL as COURSE_RUN,REVERSE as REVERSE_RUN
 import {minimap} from './minimap.js';
 import {modeSelect} from './mode-select.js';
 import {panelHtml as setupPanelHtml,optIcons} from './race-setup.js';
-import {recordResult} from './results.js';
+import {recordResult,resultsCss} from './results.js';
 import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
@@ -228,53 +228,8 @@ body:not([data-ready]) #trial #trial-menu{background:none}
 #trial-credit-list dt{padding:0 2.4rem 0 6rem;display:flex;align-items:center;background:var(--ink3);font:italic 800 2.5rem/1 var(--display);letter-spacing:.01em;white-space:nowrap}
 #trial-credit-list dd{margin:0;padding:.45rem 3.4rem .45rem 1.8rem;background:var(--slab);font:530 1.72rem/1.26 var(--face);text-transform:none;color:#e9eef3;clip-path:polygon(0 0,100% 0,calc(100% - 1.6rem) 100%,0 100%)}
 #trial-credit-list .link{font:italic 800 2rem/1.3 var(--display);color:#fff;letter-spacing:.02em}
-/* ---- Results: a broadcast finish. One classification bar across the screen. ---- */
-#trial .bar{position:absolute;left:0;right:0;top:4.6rem;height:17.4rem;padding-left:6rem;display:flex;align-items:center;gap:3rem;
- background:repeating-linear-gradient(100deg,rgba(255,255,255,.028) 0 .12rem,transparent .12rem .5rem),rgba(10,13,18,.95);animation:trial-bar .35s var(--out) both}
-@keyframes trial-bar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-2rem 0 -8rem 0)}}
-#trial .bar::before{content:"";position:absolute;left:0;right:0;top:-1.3rem;height:1.3rem;background:conic-gradient(#fff 25%,#0c1015 0 50%,#fff 0 75%,#0c1015 0) 0 0/1.3rem 1.3rem}
-#trial .bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:.45rem;background:var(--accent)}
-#trial-time{position:relative;flex:none;font:italic 900 14.6rem/1 var(--display);letter-spacing:-.012em;color:transparent;white-space:nowrap}
-#trial-time::before{content:attr(data-show);position:absolute;left:0;top:0;color:#fff}
-#trial-time.record::before{text-shadow:0 0 2.6rem rgba(98,217,143,.32)}
-/* Details is a separate view. Only the summary waits for the count-up. */
-#trial-results.rolling #trial-verdict{visibility:hidden}
-#trial-verdict{flex:1;align-self:stretch;min-width:0;position:relative;display:grid;grid-template-columns:max-content;grid-auto-rows:max-content;align-content:center;row-gap:.9rem;justify-items:start;padding-right:23rem}
-#trial-verdict .tag,#trial-verdict .vs{--h:4.6rem;height:var(--h);padding:0 2.6rem 0 2.2rem;display:flex;align-items:center;gap:1.4rem;background:var(--ink3);color:#fff;font:italic 900 3.2rem/1 var(--display);letter-spacing:.01em;white-space:nowrap;
- clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%);animation:trial-in .16s var(--out) .5s both}
-#trial-verdict .tag.ahead{background:var(--ahead);color:var(--ink)}
-#trial-verdict .tag.behind{background:var(--behind);color:var(--ink)}
-#trial-verdict .tag span,#trial-verdict .vs span{font:italic 800 3rem/1 var(--display);letter-spacing:0}
-#trial-verdict .tag.behind span{font:600 2rem/1 var(--display);letter-spacing:.02em;text-transform:none}
-#trial-verdict .vs{font-weight:800}#trial-verdict .vs.ahead{color:var(--ahead)}#trial-verdict .vs.behind{color:var(--behind)}
-#trial-verdict .vs span{display:flex;align-items:center;gap:.7rem;color:#fff}
-#trial-verdict .vs span::before{content:"PB";font:700 2.22rem/1 var(--face);color:var(--soft)}
-#trial-verdict .chips{display:flex;align-items:center;gap:2.6rem;font:600 2.2rem/1 var(--display);letter-spacing:.03em;color:var(--soft);white-space:nowrap}
-#trial-verdict .chips>span{display:flex;flex-direction:row-reverse;align-items:center;gap:.8rem;color:#fff;font:italic 800 2.8rem/1 var(--display);letter-spacing:0}
-#trial-verdict .chips .ic{font-size:2.6rem}
-#trial-verdict .chips>span{flex-direction:row}
-#trial-verdict .chips>.ahead{color:var(--ahead)}#trial-verdict .chips>.behind{color:var(--behind)}
-#trial-verdict .chips>.muted{font:600 2.2rem/1 var(--display);color:var(--mute)}
-/* Sectors: timing-tower blocks, a cap in the sector's colour. */
-#trial-table{position:absolute;left:6rem;top:25rem;display:flex;gap:.5rem}
-#trial-table>div{width:18.4rem;display:grid;grid-template-columns:auto 1fr;background:rgba(10,13,18,.95)}
-#trial-table>div:last-child{clip-path:polygon(0 0,100% 0,calc(100% - 9.3rem*var(--k)) 100%,0 100%)}
-#trial-table .chip,#trial-table em{height:3.2rem;display:flex;align-items:center;background:var(--ink4);color:#fff;font-style:normal}
-#trial-table .chip{grid-row:1;grid-column:1;padding:0 1.2rem 0 1.1rem;font:italic 900 2.6rem/1 var(--display)}
-#trial-table em{grid-row:1;grid-column:2;justify-content:flex-end;padding-right:1.2rem;font:italic 800 2.4rem/1 var(--display)}
-#trial-table b{grid-row:2;grid-column:1/3;padding:1.05rem 0 1.15rem 1.1rem;font:italic 800 4rem/1 var(--display)}
 /* Keep the selected action still. Details opens below the prompts. */
 #trial{--action-top:39.25rem;--result-shift:calc(var(--action-top) - 42rem)}
-#trial:has(#trial-table.single){--result-shift:calc(var(--action-top) - 32rem)}
-#trial .actions{position:absolute;left:0;top:var(--action-top);display:flex;align-items:flex-end}
-#trial .actions .item{--h:6rem;height:var(--h);gap:1.1rem;padding:0 3rem 0 2.8rem;margin-left:-.75rem;background:var(--slab);font:italic 800 3.3rem/1 var(--display);
- clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%);transition:--h var(--snap) var(--over)}
-#trial .actions .item .ico{font-size:2.3rem;color:#95a1af}
-#trial .actions .item.big{margin-left:0;padding-left:6rem;clip-path:polygon(0 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%)}
-
-#trial .actions .item:is(:focus,:focus-within){--h:9rem;padding-right:calc(9rem*var(--k) + 2.6rem);background:linear-gradient(90deg,var(--accent) 0 62%,var(--deep) 100%);color:#fff;font-weight:900;font-size:7rem;text-shadow:.26rem .26rem 0 rgba(120,10,4,.55)}
-#trial .actions .item:is(:focus,:focus-within) .ico{font-size:4.2rem;margin-right:.5rem;color:#fff}
-#trial .actions .item.big:is(:focus,:focus-within)::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1.5rem;background:#fff}
 /* Photo: hidden without losing the focused word */
 #trial.shutter>*{opacity:0!important;transition:none!important}
 /* ---- Driving HUD: a broadcast overlay and a steering-wheel dash. Plain 92% ink plates, no blur: type holds 4.5:1 over sky or trees. ---- */
@@ -385,8 +340,8 @@ body[data-trial=menu] #trial-help{display:none}
 #trial .tower .item:focus{--h:6rem;background:linear-gradient(110deg,var(--accent),#fc6759)}
 #trial .tower .item:focus .lab,#trial .tower .item:focus .ico{color:var(--ink);text-shadow:none;font-size:3.8rem}
 #trial .tower .item:focus .ico{font-size:2.5rem}
-#trial .tower .item:focus::before,#trial .list .item:is(:focus,:focus-within) .id::before,#trial .actions .item.big:focus::before{width:.32rem}
-#trial .tower .item:focus::after,#trial .list .item:focus-within .id::after,#trial .actions .item:focus::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff5,transparent 65%);animation:glint .44s ease-out both;pointer-events:none}
+#trial .tower .item:focus::before,#trial .list .item:is(:focus,:focus-within) .id::before{width:.32rem}
+#trial .tower .item:focus::after,#trial .list .item:focus-within .id::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff5,transparent 65%);animation:glint .44s ease-out both;pointer-events:none}
 @keyframes glint{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 /* Focus must already be readable on the first frame. */
 #trial .opt.on{transition:color .12s ease-out}
@@ -434,58 +389,12 @@ body[data-trial=menu] #trial-help{display:none}
  #trial-rules{font:650 2.12rem/1 var(--face);letter-spacing:0}
  #trial-history>span{height:4.04rem}
 }
-#trial-results .bar{inset:0 auto 0 0;width:55.5rem;height:auto;padding:calc(12rem + var(--result-shift)) 0 0 6rem;flex-direction:column;align-items:flex-start;gap:1.3rem;clip-path:polygon(0 0,100% 0,80% 100%,0 100%);background:linear-gradient(145deg,#7999bb40,transparent 28%),linear-gradient(105deg,#101d2cee,#090f19e8 57%,#20304db5);animation:trial-arrive .2s var(--out) both}
-#trial .bar::before,#trial .bar::after{display:none}
-#trial #trial-results .bar::after{content:"";display:block;position:absolute;inset:0;height:auto;clip-path:polygon(calc(100% - .24rem) 0,100% 0,80% 100%,calc(80% - .24rem) 100%);background:linear-gradient(transparent,#d8eeffab 24%,#adc8ea33 76%,transparent)}
-#trial-time{font-size:8.6rem}
-#trial-verdict{display:flex;align-items:center;gap:1.5rem;flex:none;padding:0;flex-wrap:wrap;width:43rem}
-#trial-verdict .tag,#trial-verdict .vs{padding:0;height:3.5rem;background:none;clip-path:none;font-size:2.8rem;animation-delay:.15s}
-#trial-verdict .tag.ahead{background:none;color:var(--ahead)}
-#trial-verdict .tag.behind{background:none;color:var(--behind);display:grid;height:auto;gap:.4rem}
-#trial-results:not(.expanded) #trial-basis{display:none}
-#trial-verdict .tag.behind span{font-size:2.45rem;color:var(--soft)}
-#trial-verdict .tag.ahead{gap:.95rem;font-weight:900}
-#trial-verdict .tag.ahead span{color:white;font-size:3.1rem}
-#trial-verdict .chips{width:100%;font-size:1.9rem;gap:2rem}
-#trial-verdict .chips>span{font-size:2.9rem}
-#trial-table{top:calc(33rem + var(--result-shift));gap:2.35rem}
-#trial-table.single{top:calc(25.5rem + var(--result-shift))}
-#trial-table.single>div{width:auto;column-gap:1.3rem}
-#trial-table.single :is(.chip,em){font-size:3.1rem;height:3.5rem}
-#trial-table>div{width:11.95rem;column-gap:1.1rem;grid-template-columns:max-content 1fr;background:none}
-#trial-table>div:last-child{clip-path:none}
-#trial-table .chip,#trial-table em{height:2.8rem;background:none;padding:0;font-size:2.7rem}
-#trial-table .purple{color:var(--purple)}#trial-table .ahead{color:var(--ahead)}#trial-table .behind{color:var(--behind)}
-#trial-table b{padding:.36rem 0;font-size:3.18rem}
-#trial-results:not(.expanded) .facts{display:none}
-/* Each column starts directly beneath the corresponding sector. */
-#trial-results .facts{position:absolute;top:45.8rem;left:6rem;display:grid;grid-template-columns:repeat(3,11.95rem);column-gap:2.35rem;row-gap:.8rem}
-#trial-results .facts>div{display:grid;grid-template-columns:max-content max-content;align-content:start;column-gap:.7rem;row-gap:.35rem;white-space:nowrap}
-#trial-results .facts span{grid-column:1/3;font:600 2.5rem/1 var(--display);color:#e5effa;letter-spacing:0}
-#trial-results .facts b{font:italic 800 3rem/1 var(--display);text-transform:none}
-#trial-results .facts small{margin-left:.5rem;font:600 2.45rem/1 var(--display);color:var(--soft)}
-#trial-results .facts em{align-self:end;font:italic 800 2.5rem/1 var(--display)}
-#trial-possible{grid-area:2/1}
-#trial-results #trial-possible span{font-size:2.55rem;letter-spacing:-.01em}
-#trial-rank-box{grid-area:2/3}
-#trial-results #trial-rank{font-size:2.6rem;letter-spacing:-.02em}
-/* Keep recoveries separate from hits, below Rank when present. */
-#trial-results #trial-recovery-box{grid-area:2/2/3/4;display:flex;align-items:baseline;gap:.7rem;align-self:start}
-#trial-results #trial-recoveries{font-size:2.5rem}
-#trial .actions,#trial .acts{background:linear-gradient(95deg,#080f19cf,#142030ad);clip-path:polygon(0 0,100% 0,calc(100% - .88rem) 100%,0 100%)}
-#trial .acts .act:not(:focus),#trial .actions .item:not(:focus){background:none}
+#trial .acts{background:linear-gradient(95deg,#080f19cf,#142030ad);clip-path:polygon(0 0,100% 0,calc(100% - .88rem) 100%,0 100%)}
+#trial .acts .act:not(:focus){background:none}
 #trial .acts .act:focus{transform:none}
-#trial .actions .item,#trial .actions .item:focus{--h:5rem;font-size:2.7rem;margin-left:.1rem;padding:0 1.15rem;flex:1 0 auto;justify-content:center;text-shadow:none}
-#trial .actions .item:focus{background:linear-gradient(172deg,#ff8072,var(--accent) 54%,#ed352c);color:var(--ink)}
-#trial .actions .item:focus .ico{color:inherit;font-size:2rem;margin:0}
-/* Match the result glass at 16:9. Taller panes leave a little inset. */
-#trial .actions{width:calc(55.5rem - var(--action-top)*.165 - 1rem);box-shadow:inset 0 .14rem #d0e7ff52,inset 0 -.16rem #040912}
-#trial .actions .item.big{padding-left:6rem}
-#trial .actions .item:not(.big) .ico{display:none}
 #trial-settings .list .item:focus-within .id::after{content:none}
 #trial-pause .tower .item:focus::after{opacity:.32}
 #trial-facts>div>.ic{font-size:2.05rem}
-
 #trial #trial-history>span.best{color:#7aeca7;text-shadow:0 .12rem .2rem #051018}
 #trial-history>span:nth-child(8n+2){user-select:text;-webkit-user-select:text;cursor:text}
 #trial-history .item{color:inherit;gap:.8rem;height:100%;padding:0 .6rem;margin-right:-.6rem}
@@ -510,7 +419,6 @@ body[data-trial=menu] #trial-help{display:none}
 #trial-pen,#trial-hold{scale:.8;transform-origin:top left}
 #trial-map{width:10.8rem;left:0;bottom:0;padding:0;clip-path:polygon(0 0,94.5% 0,100% 100%,0 100%);background:linear-gradient(135deg,#203246d9,#060a11e6)}
 body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidden}
-
 #trial .field input{text-align:right;width:14rem;padding-right:.15rem;font-size:3.05rem}
 /* The last two choices continue the same vertical path as the settings.
    A sixth instrument row still leaves room for both and the prompt bar. */
@@ -556,9 +464,6 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial #trial-settings .sheet .item:focus-within{background:var(--selection);box-shadow:inset 0 .12rem #e2f2ff61,inset 0 -.16rem #02081352;color:white}
 #trial :is(#trial-pause,#trial-modes,#trial-confirm) .item:focus::before{display:none}
 #trial #trial-confirm .item:focus :is(.lab,.ico){color:white}
-#trial .actions .item:not(.big):focus{background:linear-gradient(150deg,#314a64,#101f31 68%);box-shadow:inset 0 -.5rem var(--accent),inset 0 .13rem #d3ecff73;color:white}
-#trial .actions .item:not(.big):focus::after{opacity:.12}
-#trial-results .actions .item:not(:focus){color:#f5f9ff}
 #trial #trial-settings .acts #trial-back .pb .kb{width:2.55rem;display:flex;justify-content:center}
 #trial[data-input=pad] #trial-settings .acts #trial-back .pb .kb{display:none}
 #trial #trial-settings .acts #trial-back .pb{gap:1.45rem}
@@ -568,44 +473,9 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
  clip-path:polygon(calc(100% - .2rem) 0,100% 0,calc(100% - 11.9rem) 100%,calc(100% - 12.1rem) 100%);
  background:linear-gradient(transparent,#def1ff99 20%,#accbea55 62%,transparent 94%)}
 #trial :is(#trial-modes,#trial-pause) .stripe{background:linear-gradient(transparent,#def1ffb3 22%,#accbea55 60%,transparent 93%)}
-/* Let the road carry through under the actions. Keep the prompts on dark glass. */
-#trial #trial-results{background:none}
-/* Results and the sector breakdown occupy the same space. */
-#trial-results{--action-top:29rem;--result-shift:-3rem}
-#trial-results .bar{mask-image:linear-gradient(black 34rem,transparent 39rem)}
-#trial-results:not(.expanded) #trial-table,
-#trial-results.expanded :is(#trial-time,#trial-verdict),#trial-results.expanded .actions .item:not(#trial-details),
-#trial-results #trial-basis{display:none}
-#trial-results.expanded .actions{left:6rem;width:14rem}
-#trial-results #trial-table{top:11rem}
-#trial-results #trial-table em{display:none}
-#trial-results #trial-table .chip{color:var(--soft)}
-#trial-results #trial-table b{font-size:3.35rem}
-#trial-results.expanded .facts{top:20rem;display:flex;flex-direction:column;gap:.8rem}
-#trial-results.expanded .facts>div:not(#trial-walls-box,#trial-recovery-box),
-#trial-results.expanded #trial-walls-box:has(em:empty){display:none}
-#trial-results.expanded #trial-recovery-box,#trial-results.expanded #trial-walls-box{display:flex;align-items:baseline;margin:0}
-#trial-results.expanded .facts em:not(:empty)::after{content:"s";margin-left:.45rem;font:600 2.45rem/1 var(--display);text-transform:none}
-/* Details: one row per landmark sector, its colour on the chip and the gap. */
-#trial-results.expanded{--action-top:34rem}
-#trial-results #trial-table{top:9.6rem;flex-direction:column;gap:.5rem}
-#trial-results #trial-table>div{width:auto;display:grid;grid-template-columns:4.4rem 12rem 12.5rem 8.6rem;align-items:baseline}
-#trial-results #trial-table :is(.chip,span,b,em){grid-row:1;height:auto;padding:0}
-#trial-results #trial-table .chip{grid-column:1;font-size:2.9rem}
-#trial-results #trial-table span{grid-column:2;font:italic 700 2.7rem/1 var(--display);letter-spacing:.02em;color:#c7d4e4}
-#trial-results #trial-table b{grid-column:3;justify-self:end}
-#trial-results #trial-table em{grid-column:4;display:block;justify-self:end;font-size:2.5rem;color:var(--soft)}
-#trial-results #trial-table :is(.chip,em).purple{color:var(--purple)}#trial-results #trial-table :is(.chip,em).ahead{color:var(--ahead)}#trial-results #trial-table :is(.chip,em).behind{color:var(--behind)}
-#trial-results.expanded .facts{top:29rem}
-/* Start the best-time tag when the time settles, independent of CSS playback during the count. */
-#trial-results.rolling #trial-verdict .tag.ahead{animation:none}
-#trial-results:not(.rolling) #trial-verdict .tag.ahead{animation:trial-best-arrive .24s var(--out) both}
-@keyframes trial-best-arrive{from{opacity:0;transform:translateX(-1.6rem)}to{opacity:1;transform:none}}
-
 #trial .list .item.silent .ico{font-size:3.4rem}
 #trial .silent .read{font-size:2.45rem;color:var(--behind)}
 #trial .silent .gauge i.on{background:repeating-linear-gradient(130deg,#d9e3ea 0 .45rem,#7890a6 .45rem .72rem)}
-
 #trial .screen.dark::before{border-right:.1rem solid #a4caed73}
 /* The split is a single instrument. Move all three fields together over a
    short distance so even the first frame contains complete numerals. */
@@ -901,7 +771,6 @@ body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
  #trial #trial-lights,#trial #trial-pen,#trial #trial-banner{transition:none!important}
  #trial-banner.off,#trial-pen.off{transform:none}}
 `;
-
 // Phone menus use normal flow, including in short landscape viewports.
 // Only the active screen scrolls. Driving gestures pass through the HUD.
 const touchCss=`
@@ -937,10 +806,10 @@ html[data-touch] #trial{-webkit-text-size-adjust:100%}
 #trial :is(#trial-menu,#trial-results){background:linear-gradient(90deg,#040811cf,transparent 85%),linear-gradient(0deg,#030711ae,transparent 68%)}
 #trial-brand{display:flex;align-items:center;gap:6px;font-size:16px;letter-spacing:.04em}
 #trial-brand svg{width:20px;height:20px}
-#trial-head,#trial-results .bar{text-shadow:0 2px 8px #0009}
+#trial-head{text-shadow:0 2px 8px #0009}
 #trial-head h1{display:block;font:italic 900 clamp(32px,9vw,46px)/1 var(--display);letter-spacing:-.02em}
 #trial-event{display:block;font-size:17px;margin-top:6px}
-#trial-menu .tower,#trial-results .actions{margin-top:auto}
+#trial-menu .tower{margin-top:auto}
 #trial-facts{display:flex;flex-wrap:wrap;gap:12px;font-size:17px}
 #trial-facts>div{display:flex;align-items:center;gap:5px}
 #trial-facts b{font-size:21px}
@@ -957,20 +826,6 @@ html[data-touch] #trial{-webkit-text-size-adjust:100%}
 #trial-history svg{width:16px;height:16px}
 #trial-credit-list{font:500 15px/1.4 var(--face);text-transform:none;overflow-wrap:anywhere}
 #trial-credit-list dt{display:block;margin:12px 0 3px;color:var(--mute);font-weight:700}
-#trial-time{display:block;font-size:clamp(56px,16vw,80px);font-weight:900}
-#trial-verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:25px}
-#trial-verdict .vs span::before{content:"PB · "}
-#trial-verdict :is(.tag,.vs)>span{display:block;font-size:18px;margin-top:4px}
-#trial-results:not(.expanded) :is(#trial-table,.facts),#trial-results.expanded .bar,
-#trial-results.expanded .actions button:not(#trial-details){display:none}
-#trial-table>div,.facts>div{display:flex;gap:8px;align-items:baseline}
-#trial-table>div{padding:6px 0;font-size:24px}
-#trial-table b{margin-right:auto}
-#trial-results .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;font-size:18px}
-#trial-results .facts>div{flex-wrap:wrap}
-#trial-results .facts span{color:var(--mute)}
-#trial-results .facts small{font-size:15px;text-transform:none}
-#trial-details{grid-column:1/-1}
 @media(orientation:portrait){
  #trial :is(#trial-menu,#trial-results){background:linear-gradient(#040811b5,transparent 38%,#04081122 52%,#040811cf)}
  .screen :is(.tower,.actions){max-width:420px}
@@ -1014,7 +869,6 @@ html[data-touch] #trial{-webkit-text-size-adjust:100%}
  #trial-hud:has(#trial-pen:not(.off,.reverse)) #trial-banner{top:96px}
 }
 `;
-
 // Owner's taste: the fewest words that still say what a control does.
 // Read across each Keyboard row. Gamepad skips the five unbound
 // commands, keeping the same reading order and recovery position.
@@ -1144,9 +998,9 @@ const PROMPTS={
   volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>'+back,
   muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>'+back,
   race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical+back,
-  resultActions:pb(btn('A'),cap('Enter'),'Select')+horizontal,
-  resultRows:pb(btn('A'),cap('Enter'),'Select')+everyWay,
-  raceResult:pb(btn('A'),cap('Enter'),'Race ghost')+vertical,
+  resultActions:pb(btn('A'),cap('Enter'),'Select')+pb(btn('B'),cap('Esc'),'Menu'),
+  resultRows:pb(btn('A'),cap('Enter'),'Select')+pb(btn('B'),cap('Esc'),'Menu'),
+  raceResult:pb(btn('A'),cap('Enter'),'Race ghost')+pb(btn('B'),cap('Esc'),'Menu'),
   post:pb(btn('A'),cap('Enter'),'Post')+back,
   setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
   modeList:pb(btn('A'),cap('Enter'),'Setup')+vertical+back, // lane modes: a run in the list opens its setup
@@ -1249,7 +1103,7 @@ export function trialMenu(course,onReset,hooks={}){
   const touch=document.documentElement.hasAttribute('data-touch');
   // Lane modes: the mode-select screen's design (Tools/mode-select.js).
   const modeUi=modeSelect({icon,ico,head,back,GO,word,formatTime,touch});
-  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}${interfaceCss}${tilesTitleCss}${tilesPauseCss}${settingsCss}${tilesScreensCss}${tilesHudCss}${tilesLanesCss}</style>
+  root.innerHTML=`<style>${touch?'@layer trialBase {'+css+boardCss+modeUi.css+'}'+touchCss+boardTouchCss+modeUi.touchCss:css+boardCss+modeUi.css}${interfaceCss}${tilesTitleCss}${tilesPauseCss}${settingsCss}${tilesScreensCss}${resultsCss}${tilesHudCss}${tilesLanesCss}</style>
 <div id="trial-hud">
  <div id="trial-top">${topSvg(fractions)}<div id="trial-clock"><span class="m">0:00</span><span class="f">.000</span></div><div id="trial-gap" aria-label="Live gap to ghost"></div><i id="trial-gap-ghost">${icon('ghost')}</i></div>
  <div id="trial-hold" role="status" aria-atomic="true"></div>
@@ -1275,18 +1129,20 @@ export function trialMenu(course,onReset,hooks={}){
   ${word('resume','resume','Resume',' big')}${word('restart','restart','Restart')}${word('psettings','settings','Settings')}${word('online-pause','multiplayer','Multiplayer')}${word('skip-lesson','right','Skip lesson')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
  </nav>
  <div id="trial-pause-note" aria-hidden="true"></div></div></div>
-<div class="screen" id="trial-results">
+<div class="screen" id="trial-results"><div class="end">
  <div class="bar"><div id="trial-time"></div><div id="trial-verdict"></div></div>
+ <div id="trial-where" aria-label="Against your best" hidden></div>
  <div id="trial-table"></div>
- <div class="facts"><div id="trial-walls-box"><span>Hits</span><b id="trial-walls"></b><em id="trial-walls-pen" class="behind"></em></div>
+ <div class="end-facts"><div id="trial-walls-box"><span>Hits</span><b id="trial-walls"></b><em id="trial-walls-pen" class="behind"></em></div>
   <div id="trial-recovery-box" hidden><span>Recoveries</span><b id="trial-recoveries"></b><em id="trial-recovery-pen" class="behind"></em></div>
   <div id="trial-possible" hidden><span>Best sectors</span><b></b></div>
   <div><span>Top</span><b id="trial-top-speed"></b></div><div><span>Average</span><b id="trial-average"></b></div>
   <div id="trial-rank-box"><span>Rank</span><b id="trial-rank"></b></div></div>
- <ol class="board" id="trial-board" hidden></ol>
- <div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send">${icon('send')}<span>Post</span></button></div>
- <div class="actions sheet"><button class="item big" id="trial-retry">${ico('restart')}<span>Retry</span></button><button class="item" id="trial-replay" hidden>${ico('replay')}<span>Replay</span></button><button class="item" id="trial-photo">${ico('photo')}<span>Photo</span></button><button class="item" id="trial-share" hidden>${ico('share')}<span>Share</span></button><button class="item" id="trial-menu-button">${ico('menu')}<span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false">${ico('runs')}<span>Details</span></button></div>
-</div>
+ <div class="end-acts"><button class="item big" id="trial-retry"><span>Restart</span></button><button class="item" id="trial-replay" hidden><span>Replay</span></button><button class="item" id="trial-photo"><span>Photo</span></button><button class="item" id="trial-menu-button"><span>Menu</span></button><button class="item" id="trial-details" aria-expanded="false"><span>Details</span></button></div>
+ <div class="end-board"><div id="trial-post" hidden><label class="item" id="trial-name-box"><input id="trial-name" aria-label="Name for the leaderboard" placeholder="Name" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="send"></label><button class="item" id="trial-send"><span>Post</span></button></div>
+  <ol class="board" id="trial-board" hidden></ol>
+  <button class="item" id="trial-share" hidden><span>Race my ghost</span></button></div>
+</div></div>
 <div class="screen dark grouped grid" id="trial-settings"><div class="glass">
  <div class="top">${head('settings','<h2>Settings</h2>')}<div class="acts sheet"><button class="item act" id="trial-back">${icon('back')}${back}</button></div></div>
  ${gridHtml(rows,touch)}
@@ -1523,6 +1379,8 @@ export function trialMenu(course,onReset,hooks={}){
   const typingIn=el=>!!el&&(el===nameInput||el.matches?.('#trial-rooms input,#trial .screen input'));
   const listActions=v=>[...screens[v].querySelectorAll('.item:not([hidden]):not([data-off])')];
   const board=scoreboard({root,store,touch,icon,formatTime,sound,race:hooks.race&&(id=>hooks.race(id)),ghost:ms=>hooks.ghost?.(ms),
+    // The empty leaderboard's own button: a run from the title, back to the drive from a pause.
+    drive(){if(state==='menu')start();else{while(leave());if(state==='paused')pause();}},
     // The name plate appears after the screen opened: re-read its items, and
     // put focus back on the default when the focused one went away.
     refresh(){
@@ -2129,7 +1987,7 @@ export function trialMenu(course,onReset,hooks={}){
   on('runs-back',leave);
   on('credits-open',()=>enter('credits','trial-credits-open'));
   on('board-open',()=>{
-    get('board-screen').querySelector('h2').textContent=(run.category?run.name:'Full course')+' leaderboard';
+    get('board-screen').querySelector('h2').textContent=run.category?run.name+' leaderboard':'Leaderboard';
     enter('board','trial-board-open');
     board.openScreen(run.category);
   });
@@ -2154,7 +2012,6 @@ export function trialMenu(course,onReset,hooks={}){
     const wasOpen=screens.finished.classList.contains('expanded');
     screens.finished.classList.toggle('expanded',show);
     get('details').querySelector('span').textContent=show?'Back':'Details';
-    get('details').querySelector('.ico').innerHTML=icon(show?'back':'runs');
     get('details').setAttribute('aria-expanded',String(show));
     if(show||wasOpen){
       if(!show||touch)focusOn(get('details'));
@@ -2222,10 +2079,13 @@ export function trialMenu(course,onReset,hooks={}){
   function goBack(){
     if(added[visible()]?.back?.())return;
     if(leave())return;
-    if(state==='finished')details(false);
+    if(state==='finished'){
+      if(screens.finished.classList.contains('expanded'))return details(false);
+      // Esc meant as pause just after the line must not throw the results away.
+      if(resultsAge>=.8)get('menu-button').click();
+      return;
+    }
     if(state==='paused')pause();
-    // The results stay until the player picks Retry or Menu: Esc meant as
-    // pause just after the line must not throw them away.
   }
 
   // ---- Photo -------------------------------------------------------------------
@@ -2714,6 +2574,7 @@ export function trialMenu(course,onReset,hooks={}){
     else if(record)strap.push('<span class="tag ahead">New best'+(previous?`<span>+${formatPoints(points-previous)}</span>`:'')+'</span>');
     else if(previous)strap.push(`<span class="vs behind">${MINUS}${formatPoints(previous-points)}<span>${formatPoints(previous)}</span></span>`);
     get('verdict').innerHTML=strap.join('');
+    showWhere([]);
     get('table').classList.remove('single');
     get('table').innerHTML=[['Best chain',formatPoints(drift.best)],['Chains',String(drift.chains)],['Lost',String(drift.lost)]]
       .map(([k,v])=>`<div><i class="chip"></i><span>${k}</span><b>${v}</b><em></em></div>`).join('');
@@ -2752,6 +2613,10 @@ export function trialMenu(course,onReset,hooks={}){
     const ranked=counts&&!game.rooms?.unranked;
     const record=ranked&&(wet?!wetBest||ms(total)<ms(wetBest.at(-1)):!previous||ms(total)<ms(previous.at(-1)));
     const sectors=stage?[total]:splits.map((t,i)=>t-sectorStart(i));
+    // Where the time went: each landmark sector against the same sector of the best run (before this
+    // one replaces it), or the plain sector times while there is no best to compare with.
+    const compares=!stage&&!practising&&!invalid&&!wet,had=compares&&previous&&bestSplits&&ms(bestSplits.at(-1))===ms(previous.at(-1))?durationsOf(bestSplits):null;
+    showWhere(compares&&sectors.every(Number.isFinite)&&(had||!previous)?sectors.map((t,i)=>({name:spans[i].name,time:t,diff:had?t-had[i]:null})):[]);
     // Sector colours: purple a best sector, green faster than the last run,
     // amber slower. A run that does not count gets none. A stage is one sector.
     const compared=sectors.map((t,i)=>practising||invalid||stage?{tone:'',diff:null}:sectorCompare(i,t));
@@ -2860,6 +2725,11 @@ export function trialMenu(course,onReset,hooks={}){
     get('pen').classList.add('off');
     details(false);
     show('finished');
+  }
+  function showWhere(list){
+    const box=get('where');
+    box.hidden=!list.length;
+    box.innerHTML=list.map(({name,time,diff})=>`<div class="${diff==null||!ms(diff)?'':diff<0?'ahead':'behind'}"><i></i><span>${name}</span><b>${diff==null?formatTime(time):signed(diff,2)}</b></div>`).join('');
   }
   // "3rd of 10" among valid stored runs.
   function renderRank(run){
@@ -3014,7 +2884,7 @@ export function trialMenu(course,onReset,hooks={}){
     roomBack:leave,
     roomLabels(active){
       for(const id of ['online','online-pause'])get(id).querySelector('.lab').textContent=active?'Race room':'Multiplayer';
-      get('retry').querySelector('span:not(.ico)').textContent=active?'Race room':'Retry';
+      get('retry').querySelector('span').textContent=active?'Multiplayer':'Restart';
     },
     // force: the room changed phase (connecting, lobby, race, over, podium): light its next step again.
     roomFocus(id,force=false){

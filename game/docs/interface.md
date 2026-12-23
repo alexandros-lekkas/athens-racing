@@ -11,7 +11,9 @@ Code:
 - `Tools/interface.js`: tokens, components, and the restyle of the classes in `Tools/trial.js`
   (title, pause, practice, confirm and the low-FPS offer, prompts, key caps).
 - `Tools/settings-groups.js`: the Settings structure (groups as tab tiles, one row anatomy, controls).
-- `Tools/tiles-screens.js`: results, leaderboard, runs, credits, multiplayer room.
+- `Tools/tiles-screens.js`: runs, credits, controls, the panel every list screen shares.
+- `Tools/results.js` (`resultsCss`): the results and both leaderboards; the rows are `Tools/scoreboard.js`'s.
+- `Tools/replay-screen.js`: the replay's transport and Race my ghost, with its own styles.
 - `Tools/garage.js`, `Tools/controls-b.js`: the garage and the Controls screen, each with its own styles.
 - `Tools/tiles-hud.js`: the in-race HUD chips.
 - `Tools/ui-icons.js`: the icon set (`UI_ICONS`, `uiIcon()`); trial.js's `icon()` uses it first.

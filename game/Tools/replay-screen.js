@@ -1,11 +1,11 @@
-// The replay screen: a broadcast replay strap over the live picture.
-// One slim slanted plate along the bottom: play/pause in the red block, the
-// timeline as its spine (sector lines, hits, the run clock riding the
-// playhead), the camera and the speed as chips at the right end, then photo,
-// hide and Back. It recedes 2.5 s after the last input while playing and
-// leaves a hairline of progress; H (View, a tap on phones) hides it entirely.
+// The replay screen, as television shows it: the picture, and the run's clock in
+// the corner. A move, a tap or a key brings the transport over the foot of the
+// picture: the timeline across it (sector lines, hits), under it play, the clock
+// and, at the right, camera, speed, photo, hide and Back. It fades 2.5 s after the
+// last input while playing; H (View on a pad) takes the clock away as well.
 // Drives Tools/theatre.js's `replay` only; Tools/play.js does the camera.
 import {formatTime} from './trial.js';
+import {shareLink,api as ghostApi} from './ghost-link.js';
 
 const IDLE=2.5,SEEK=5;
 const RATE_TEXT={.25:'¼×',.5:'½×',1:'1×',2:'2×'};
@@ -24,138 +24,87 @@ const PATHS={
   drone:`<path d="M9 9h6v6H9z"/><path d="M5.500 5.500 9.400 9.400M18.500 5.500l-3.900 3.900M5.500 18.500l3.900-3.900M18.500 18.500l-3.900-3.900" stroke="currentColor" stroke-width="2.400"/><g ${STROKE} stroke-width="2"><circle cx="5" cy="5" r="3.600"/><circle cx="19" cy="5" r="3.600"/><circle cx="5" cy="19" r="3.600"/><circle cx="19" cy="19" r="3.600"/></g>`,
 };
 const svg=(name,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
-// Prompts: the pad's molded buttons or a keyboard cap, whichever was used last.
-const pad=b=>`<i class="key gp" data-button="${b}" data-k="${b}"></i>`;
-const shoulder=b=>`<i class="sh gp" data-button="${b}" data-k="${b}"></i>`;
-const cap=k=>`<i class="kc kb" data-k="${k}"></i>`;
+const P='#trial#trial#trial #trial-replay-screen',T='html[data-touch] '+P;
+const NUM='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none';
 
 const css=`
-#trial #trial-replay-screen{--bh:5.6rem;--pad:calc(var(--bh)*var(--k));background:linear-gradient(0deg,rgba(7,10,15,.6),rgba(7,10,15,0) 20%);transition:background .3s}
-#trial #trial-replay-screen:is([data-ui=receded],[data-ui=hidden]){background:none}
-#trial #trial-replay-screen[data-ui=receded]{cursor:none}
+${P}{display:block;padding:0;overflow:hidden;background:none;--rx:var(--t-s6);--rb:var(--t-s5);--rh:4.4rem;--ri:2.4rem}
 #trial:has(#trial-replay-screen:not([hidden])) #trial-prompts{display:none!important}
-#trial-replay-screen .rp-bar{position:absolute;left:6rem;right:6rem;bottom:3.4rem;height:var(--bh);display:flex;align-items:stretch;
- font:italic 800 2.5rem/1 var(--display);transition:transform .26s var(--out),opacity .2s;animation:rp-in .22s var(--out) both}
-@keyframes rp-in{from{transform:translateY(2.2rem);opacity:0}}
-#trial-replay-screen:is([data-ui=receded],[data-ui=hidden]) .rp-bar{transform:translateY(calc(var(--bh) + 4rem));opacity:0;pointer-events:none}
-#trial-replay-screen .rp-plate{position:absolute;inset:0;pointer-events:none;
- background:linear-gradient(95deg,rgba(8,15,25,.9),rgba(20,32,48,.8));box-shadow:inset 0 .14rem #d0e7ff52,inset 0 -.16rem #040912;
- clip-path:polygon(var(--pad) 0,100% 0,calc(100% - var(--pad)) 100%,0 100%);-webkit-backdrop-filter:blur(.8rem) saturate(.85);backdrop-filter:blur(.8rem) saturate(.85)}
-/* Buttons on the plate: each is a slanted cut; hover or keyboard focus lights it with a red foot. */
-#trial-replay-screen .rp-bar .item{position:relative;height:100%;gap:.8rem;padding:0 1.2rem;justify-content:center;color:var(--soft);font:inherit;
- clip-path:polygon(var(--pad) 0,100% 0,calc(100% - var(--pad)) 100%,0 100%);transition:background var(--quick),color var(--quick)}
-#trial-replay-screen .rp-bar .item .ic{font-size:2.5rem}
-#trial-replay-screen .rp-bar .item:hover,#trial-replay-screen.kbnav .rp-bar .item:focus{background:rgba(255,255,255,.1);color:#fff;box-shadow:inset 0 -.42rem var(--accent)}
-#trial-replay-screen .rp-bar .rp-play{flex:none;width:9.6rem;padding:0 var(--pad) 0 calc(var(--pad) + .6rem);background:linear-gradient(172deg,#ff6b5e,var(--accent) 52%,#e3322a);color:#fff}
-#trial-replay-screen .rp-bar .rp-play .ic{font-size:2.6rem;filter:drop-shadow(.14rem .14rem 0 rgba(120,10,4,.5))}
-#trial-replay-screen .rp-bar .rp-play:hover,#trial-replay-screen.kbnav .rp-bar .rp-play:focus{background:linear-gradient(172deg,#ff8072,var(--accent) 52%,#ed352c);box-shadow:inset 0 -.42rem #fff}
-/* The spine: rail, progress, sector lines, hits, the playhead and the clock on it. */
-#trial-replay-screen .rp-line{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:1.3rem;padding:0 1.6rem 0 2.2rem}
-#trial-replay-screen .rp-track{position:relative;flex:1;align-self:stretch;cursor:pointer;touch-action:none}
-#trial-replay-screen .rp-rail,#trial-replay-screen .rp-fill{position:absolute;left:0;top:50%;height:.5rem;margin-top:-.25rem}
-#trial-replay-screen .rp-rail{right:0;background:rgba(255,255,255,.24)}
-#trial-replay-screen .rp-fill{width:calc(var(--p)*100%);background:#fff}
-#trial-replay-screen .rp-sec,#trial-replay-screen .rp-hit,#trial-replay-screen .rp-head{position:absolute;top:50%;transform:translate(-50%,-50%) skewX(-10deg)}
-#trial-replay-screen .rp-sec{width:.26rem;height:2.6rem;background:rgba(255,255,255,.75)}
-#trial-replay-screen .rp-hit{width:.42rem;height:1.3rem;background:var(--behind);box-shadow:0 0 0 .12rem rgba(8,12,18,.7)}
-#trial-replay-screen .rp-head{left:calc(var(--p)*100%);width:.62rem;height:3.6rem;background:#fff;box-shadow:0 0 .7rem rgba(0,0,0,.55)}
-#trial-replay-screen .rp-clock{position:absolute;bottom:calc(100% + .55rem);left:clamp(6.4rem,calc(var(--p)*100%),calc(100% - 6.4rem));width:12.8rem;height:4rem;margin-left:-6.4rem;
- display:grid;place-items:center;background:var(--ink);color:#fff;font:italic 900 2.9rem/1 var(--display);letter-spacing:.01em;
- clip-path:polygon(calc(4rem*var(--k)) 0,100% 0,calc(100% - 4rem*var(--k)) 100%,0 100%);box-shadow:inset 0 -.3rem var(--accent);pointer-events:none}
-#trial-replay-screen .rp-total{flex:none;color:var(--mute);font:italic 800 2.2rem/1 var(--display)}
-#trial-replay-screen .rp-chips{flex:none;display:flex;align-items:stretch;padding-right:calc(var(--pad) * .4)}
-#trial-replay-screen .rp-chips{position:relative}
-#trial-replay-screen .rp-chips::before{content:"";position:absolute;left:0;top:1.3rem;bottom:1.3rem;width:.13rem;background:rgba(255,255,255,.18);transform:skewX(-10deg)}
-#trial-replay-screen :is(.rp-pi,.rp-ci){display:grid;place-items:center}
-#trial-replay-screen .rp-cam .lab{display:block;width:8.4rem;text-align:left;font-size:2.2rem}
-#trial-replay-screen .rp-rate .lab{display:block;min-width:3.2rem;text-align:center}
-#trial-replay-screen[data-slow] .rp-rate{color:#ff6d62}
-/* Prompts: molded face buttons (Tools/trial.js), bumpers and triggers, small keyboard caps. */
-#trial-replay-screen .key[data-button]{width:2.9rem;height:2.9rem;font-size:1.8rem}
-#trial-replay-screen .sh{display:grid;place-items:center;flex:none;min-width:3.7rem;height:2.4rem;padding:0 .55rem;box-sizing:border-box;
- border-radius:1.2rem 1.2rem .45rem .45rem;border:.12rem solid #9ca9ba;background:radial-gradient(ellipse at 44% 0%,#596573 0,#2b333f 45%,#131925 85%);
- box-shadow:inset 0 .16rem .1rem #ffffff40,0 .18rem 0 #070b11;color:#fff;font:800 1.35rem/1 var(--face);font-style:normal;letter-spacing:.02em;text-shadow:0 .1rem .14rem #000}
-#trial-replay-screen .sh::before{content:attr(data-k)}
-#trial-replay-screen .sh:is([data-button=LT],[data-button=RT]){height:2.9rem;border-radius:1.6rem 1.6rem .4rem .4rem}
-#trial-replay-screen .sh[data-button=View]{border-radius:1.2rem;height:2.3rem;font-size:1.2rem}
-#trial-replay-screen .kc{display:grid;place-items:center;flex:none;min-width:2.5rem;height:2.5rem;padding:0 .55rem;background:#dfe7f0;color:var(--ink);
- font:800 1.9rem/1 var(--display);font-style:normal;letter-spacing:.02em;clip-path:polygon(0 0,100% 0,100% calc(100% - .6rem),calc(100% - .6rem) 100%,0 100%)}
-#trial-replay-screen .kc::before{content:attr(data-k)}
-#trial-replay-screen .rp-play .kc{background:#fff}
-#trial-replay-screen .rp-track~.kb,#trial-replay-screen .rp-line>.kb{opacity:.85}
-/* Receded: a hairline of progress along the bottom edge. */
-#trial-replay-screen .rp-hair{position:absolute;left:0;right:0;bottom:0;height:.32rem;background:rgba(255,255,255,.18);opacity:0;transition:opacity .3s;pointer-events:none}
-#trial-replay-screen .rp-hair i{display:block;height:100%;width:calc(var(--p)*100%);background:rgba(255,255,255,.85)}
-#trial-replay-screen[data-ui=receded] .rp-hair{opacity:1}
-@media (prefers-reduced-motion:reduce){#trial-replay-screen .rp-bar{transition:opacity .12s}}
+${P}[data-ui=receded]{cursor:none}
+/* One shade under the transport, none while only the picture shows. */
+${P} .rp-shade{position:absolute;left:0;right:0;bottom:0;width:auto;height:24rem;background:linear-gradient(transparent,rgba(0,0,0,.44) 45%,rgba(0,0,0,.82));transition:opacity .24s var(--t-ease);pointer-events:none}
+${P} .rp-bar{position:absolute;box-sizing:border-box;left:var(--rx);right:var(--rx);bottom:var(--rb);width:auto;height:auto;display:block;font-size:var(--t-f4);line-height:1;color:var(--t-tx);transition:opacity .24s var(--t-ease)}
+${P}:is([data-ui=receded],[data-ui=hidden]) :is(.rp-shade,.rp-bar){opacity:0;pointer-events:none}
+/* The timeline: a thin rail with a tall target, moved by transforms only. */
+${P} .rp-track{position:relative;display:block;height:3.2rem;cursor:pointer;touch-action:none}
+${P} :is(.rp-rail,.rp-fill){position:absolute;left:0;right:0;top:50%;height:.4rem;margin-top:-.2rem}
+${P} .rp-rail{background:rgba(255,255,255,.3)}
+${P} .rp-fill{background:var(--t-red);transform-origin:0 50%;transform:scaleX(var(--p))}
+${P} .rp-run{position:absolute;inset:0;transform:translateX(calc(var(--p)*100%));pointer-events:none}
+${P} .rp-head{position:absolute;left:-.8rem;top:50%;width:1.6rem;height:1.6rem;margin-top:-.8rem;border-radius:50%;background:#fff}
+${P} :is(.rp-sec,.rp-hit){position:absolute;top:50%;width:.3rem;height:1.2rem;margin:-.6rem 0 0 -.15rem;background:#fff}
+${P} .rp-hit{height:.4rem;margin-top:-1.2rem;background:var(--t-bad)}
+/* Under it: play and the clock left, the rest right. Plain icons and words. */
+${P} .rp-row{display:flex;align-items:center;gap:var(--t-s2);height:var(--rh);margin:var(--t-s2) -1rem 0}
+${P} .rp-bar .item{position:relative;box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;gap:var(--t-s2);width:auto;min-width:var(--rh);height:var(--rh);min-height:0;margin:0;padding:0 1rem;border:0;border-radius:var(--t-r);clip-path:none;
+ background:none;box-shadow:none;color:var(--t-tx);text-shadow:none;cursor:pointer;font:700 var(--t-f4)/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-case);transition:background var(--t-d) var(--t-ease)}
+${P} .rp-bar .item::before,${P} .rp-bar .item::after{content:none}
+${P} .rp-bar .item .ic{display:block;width:var(--ri);height:var(--ri);color:inherit;filter:none}
+${P} .rp-bar .item:hover{background:rgba(255,255,255,.16)}
+${P}.kbnav .rp-bar .item:focus,${P} .rp-bar .item:active{background:var(--t-on);color:var(--t-onfg)}
+${P} :is(.rp-pi,.rp-ci){display:grid;place-items:center}
+${P} .rp-total{margin-right:auto;padding-left:calc(var(--clock) + 1rem);font-size:var(--t-f3);line-height:1;${NUM};color:var(--t-tx2)}
+${P} .rp-cam .lab{display:block;min-width:9.6rem;text-align:left}
+${P} .rp-rate .lab{display:block;min-width:2.8rem;text-align:center;font-size:var(--t-f3);${NUM}}
+/* The clock is the one thing that stays: it steps from the transport's row into the corner. */
+${P}{--clock:13.6rem}
+${P} .rp-clock{position:absolute;box-sizing:border-box;left:calc(var(--rx) + var(--rh) + .4rem);bottom:var(--rb);width:var(--clock);height:var(--rh);display:flex;align-items:center;font-size:var(--t-f2);line-height:1;${NUM};color:#fff;text-shadow:0 0 .8rem rgba(0,0,0,.6);transition:transform .24s var(--t-ease),opacity .24s var(--t-ease);pointer-events:none}
+${P}[data-ui=receded] .rp-clock{transform:translateX(calc(-1*var(--rh) - .4rem)) scale(1.35);transform-origin:0 100%}
+${P}[data-ui=hidden] .rp-clock{opacity:0}
+@media (prefers-reduced-motion:reduce){${P} :is(.rp-shade,.rp-bar,.rp-clock){transition:none}}
 `;
-// Phones: px, a 52 px plate; the timeline gets its own row in portrait.
-// Tapping the picture shows or hides the controls, so no hide button.
+// Phones: px. A tap on the picture shows or hides the transport, so no hide button; Back is where every screen has it.
 const touchCss=`
-html[data-touch] #trial #trial-replay-screen{display:block;padding:0;overflow:hidden;touch-action:none;font-size:16px;background:linear-gradient(0deg,rgba(7,10,15,.55),rgba(7,10,15,0) 30%)}
-html[data-touch] #trial #trial-replay-screen:is([data-ui=receded],[data-ui=hidden]){background:none}
-html[data-touch] #trial-replay-screen .rp-bar{--bh:52px;--pad:9px;display:flex;flex-wrap:nowrap;align-items:stretch;position:absolute;width:auto;
- left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));height:var(--bh);font:italic 800 19px/1 var(--display)}
-html[data-touch] #trial-replay-screen :is(.rp-plate,.rp-hair){display:block;position:absolute}
-html[data-touch] #trial-replay-screen .rp-plate{inset:0}
-html[data-touch] #trial-replay-screen .rp-bar .item{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:48px;padding:0 12px;background:none;color:var(--soft);font:inherit}
-html[data-touch] #trial-replay-screen .rp-bar .item .ic{font-size:21px}
-html[data-touch] #trial-replay-screen .rp-bar .rp-play{width:68px;padding:0 9px 0 13px;background:linear-gradient(172deg,#ff6b5e,var(--accent) 52%,#e3322a);color:#fff}
-html[data-touch] #trial-replay-screen .rp-bar .item:active{background:rgba(255,255,255,.22)}
-html[data-touch] #trial-replay-screen .rp-line{display:flex;align-items:center;gap:10px;padding:0 12px 0 16px}
-html[data-touch] #trial-replay-screen .rp-track{display:block;position:relative}
-html[data-touch] #trial-replay-screen :is(.rp-rail,.rp-fill,.rp-sec,.rp-hit,.rp-head){display:block;position:absolute}
-html[data-touch] #trial-replay-screen :is(.rp-rail,.rp-fill){height:5px;margin-top:-2.5px}
-html[data-touch] #trial-replay-screen .rp-sec{width:2.5px;height:22px}
-html[data-touch] #trial-replay-screen .rp-hit{width:4px;height:12px}
-html[data-touch] #trial-replay-screen .rp-head{width:6px;height:30px}
-html[data-touch] #trial-replay-screen .rp-clock{display:grid;position:absolute;width:96px;height:30px;margin-left:-48px;left:clamp(48px,calc(var(--p)*100%),calc(100% - 48px));bottom:calc(100% + 6px);font:italic 900 21px/1 var(--display);clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);box-shadow:inset 0 -3px var(--accent)}
-html[data-touch] #trial-replay-screen .rp-total{display:block;font-size:16px}
-html[data-touch] #trial-replay-screen .rp-chips{display:flex;position:relative;padding-right:4px}
-html[data-touch] #trial-replay-screen .rp-chips::before{content:"";display:block;position:absolute;left:0;top:13px;bottom:13px;width:1.5px;background:rgba(255,255,255,.18);transform:skewX(-10deg)}
-html[data-touch] #trial-replay-screen :is(.kb,.gp){display:none}
-html[data-touch] #trial-replay-screen :is(.rp-pi,.rp-ci){display:grid;place-items:center}
-html[data-touch] #trial-replay-screen .rp-cam .lab{display:block;width:auto;min-width:74px}
-html[data-touch] #trial-replay-screen .rp-rate .lab{display:block;min-width:26px;text-align:center}
-html[data-touch] #trial-replay-screen .rp-hide{display:none}
-html[data-touch] #trial-replay-screen .rp-ico{min-width:50px}
-html[data-touch] #trial-replay-screen .rp-hair{left:0;right:0;bottom:0;width:auto;height:3px}
-html[data-touch] #trial-replay-screen .rp-hair i{display:block}
-@media (orientation:portrait){
- html[data-touch] #trial-replay-screen .rp-bar{flex-wrap:wrap;height:auto;--pad:0px}
- html[data-touch] #trial-replay-screen .rp-line{order:-1;flex:1 0 100%;height:46px;padding:0 14px}
- html[data-touch] #trial-replay-screen .rp-bar .rp-play{height:52px;width:72px;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%)}
- html[data-touch] #trial-replay-screen .rp-chips{flex:1;justify-content:flex-end;height:52px}
- html[data-touch] #trial-replay-screen .rp-cam .lab{min-width:0}
- html[data-touch] #trial-replay-screen .rp-clock{bottom:calc(100% + 4px)}
-}
+${T}{touch-action:none;--rx:calc(18px + env(safe-area-inset-left));--rb:calc(10px + env(safe-area-inset-bottom));--rh:44px;--ri:22px;--clock:104px}
+${T} .rp-shade{height:150px}
+${T} .rp-bar{right:calc(18px + env(safe-area-inset-right))}
+${T} .rp-track{height:36px}
+${T} :is(.rp-rail,.rp-fill){height:4px;margin-top:-2px}
+${T} .rp-head{left:-8px;width:16px;height:16px;margin-top:-8px}
+${T} :is(.rp-sec,.rp-hit){width:3px;height:12px;margin:-6px 0 0 -1px}
+${T} .rp-hit{height:4px;margin-top:-12px}
+${T} .rp-row{margin:0 -10px;gap:4px}
+${T} .rp-bar .item{min-width:48px;padding:0 10px}
+${T} .rp-bar .item:hover:not(:active){background:none}
+${T} .rp-cam .lab{min-width:82px}
+${T} .rp-rate .lab{min-width:24px}
+${T} .rp-hide{display:none}
+${T} .rp-clock{left:calc(var(--rx) + 44px)}
+${T}[data-ui=receded] .rp-clock{transform:translateX(-44px) scale(1.2)}
+${T} #trial-rp-back{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));height:44px;min-width:88px;background:var(--t-tile)}
+@media(orientation:portrait){${T} .rp-total{display:none}${T} .rp-cam{margin-left:auto}}
 `;
 
 export function replayScreen({trial,theatre}){
   const R=theatre.replay;
   const el=document.createElement('div');
   el.className='screen';el.id='trial-replay-screen';el.dataset.ui='on';
-  el.innerHTML=`<div class="rp-hair"><i></i></div>
+  el.innerHTML=`<div class="rp-shade"></div>
 <div class="rp-bar">
- <div class="rp-plate"></div>
- <button class="item rp-play" id="trial-rp-play" aria-label="Play">${cap('Space')}${pad('A')}<span class="rp-pi"></span></button>
- <div class="rp-line">
-  ${cap('←')}${shoulder('LT')}
-  <div class="rp-track" id="trial-rp-track" role="slider" aria-label="Replay position" aria-valuemin="0">
-   <div class="rp-rail"></div><div class="rp-fill"></div><div class="rp-marks"></div><div class="rp-head"></div>
-   <div class="rp-clock" id="trial-rp-clock"></div>
-  </div>
-  ${cap('→')}${shoulder('RT')}
+ <div class="rp-track" id="trial-rp-track" role="slider" aria-label="Replay position" aria-valuemin="0">
+  <div class="rp-rail"></div><div class="rp-fill"></div><div class="rp-marks"></div><div class="rp-run"><div class="rp-head"></div></div>
+ </div>
+ <div class="rp-row">
+  <button class="item rp-play" id="trial-rp-play" aria-label="Play"><span class="rp-pi"></span></button>
   <span class="rp-total" id="trial-rp-total"></span>
+  <button class="item rp-cam" id="trial-rp-cam" aria-keyshortcuts="C"><span class="rp-ci"></span><span class="lab"></span></button>
+  <button class="item rp-rate" id="trial-rp-rate" aria-label="Speed" aria-keyshortcuts="S"><span class="lab"></span></button>
+  <button class="item rp-ico" id="trial-rp-photo" aria-label="Photo mode" aria-keyshortcuts="P" hidden>${trial.icon('photo')}</button>
+  <button class="item rp-ico rp-hide" id="trial-rp-hide" aria-label="Hide interface" aria-keyshortcuts="H">${svg('hide')}</button>
+  <button class="item rp-ico" id="trial-rp-back" aria-label="Back"><span>Back</span></button>
  </div>
- <div class="rp-chips">
-  <button class="item rp-cam" id="trial-rp-cam">${cap('C')}${shoulder('LB')}<span class="rp-ci"></span><span class="lab"></span>${shoulder('RB')}</button>
-  <button class="item rp-rate" id="trial-rp-rate" aria-label="Speed">${cap('S')}${pad('Y')}<span class="lab"></span></button>
-  <button class="item rp-ico" id="trial-rp-photo" aria-label="Photo mode" hidden>${cap('P')}${pad('X')}${trial.icon('photo')}</button>
-  <button class="item rp-ico rp-hide" id="trial-rp-hide" aria-label="Hide interface">${cap('H')}${shoulder('View')}${svg('hide')}</button>
-  <button class="item rp-ico" id="trial-rp-back" aria-label="Back">${cap('Esc')}${pad('B')}${trial.icon('back')}</button>
- </div>
-</div>`;
+</div>
+<div class="rp-clock" id="trial-rp-clock"></div>`;
   const style=document.createElement('style');
   style.textContent=css+(trial.touch?touchCss:'');
   document.head.append(style);
@@ -163,12 +112,12 @@ export function replayScreen({trial,theatre}){
   const track=$('track'),clockEl=$('clock'),marks=el.querySelector('.rp-marks');
 
   // ---- Visibility: on, receded (playing, no input for a while), hidden (H) --
-  let idle=0,hidden=false,scrubbing=false,over=false,drawn='';
+  let idle=0,hidden=false,away=false,scrubbing=false,over=false,drawn='';
   function ui(){
-    const next=hidden?'hidden':R.playing&&!scrubbing&&!over&&idle>=IDLE?'receded':'on';
+    const next=hidden?'hidden':away||R.playing&&!scrubbing&&!over&&idle>=IDLE?'receded':'on';
     if(el.dataset.ui!==next)el.dataset.ui=next;
   }
-  function wake(){idle=0;ui();}
+  function wake(){idle=0;away=false;ui();}
   function setHidden(v){hidden=v;idle=0;ui();}
 
   // ---- Commands -------------------------------------------------------------
@@ -212,7 +161,7 @@ export function replayScreen({trial,theatre}){
     if(!down||e.target!==el)return;
     const tap=Math.hypot(e.clientX-down.x,e.clientY-down.y)<12,type=down.type;down=null;
     if(!tap)return;
-    if(type==='touch'||trial.touch)setHidden(el.dataset.ui==='on');
+    if(type==='touch'||trial.touch){idle=0;hidden=false;away=el.dataset.ui==='on';ui();}
     else if(el.dataset.ui!=='on')setHidden(false);
     else R.toggle();
   });
@@ -271,7 +220,6 @@ export function replayScreen({trial,theatre}){
   }
 
   trial.addScreen('replay',{element:el,focus:'rp-play',keys,pad:padInput,back(){close();return true;}});
-  trial.labelButtons(el);
 
   // ---- Drawing --------------------------------------------------------------
   function frame(dt){
@@ -301,7 +249,7 @@ export function replayScreen({trial,theatre}){
     if(R.rate!==lastRate){
       lastRate=R.rate;
       $('rate').querySelector('.lab').textContent=RATE_TEXT[R.rate]??R.rate+'×';
-      el.toggleAttribute('data-slow',R.rate!==1);
+      $('rate').setAttribute('aria-label','Speed: '+(RATE_TEXT[R.rate]??R.rate+'×'));
     }
     el.toggleAttribute('data-playing',R.playing);
     el.toggleAttribute('data-ended',ended);
@@ -315,7 +263,7 @@ export function replayScreen({trial,theatre}){
   theatre.tick=dt=>{const r=tick(dt);if(live){if(R.active)frame(dt);else stop();}return r;};
   function start(){
     stop();
-    live=true;over=false;hidden=false;idle=0;el.classList.remove('kbnav');
+    live=true;over=hidden=away=false;idle=0;el.classList.remove('kbnav');
     lastIcon=lastCam='';lastRate=0;
     off=R.on(draw);
     addEventListener('pointermove',onMouse,{passive:true});
@@ -333,8 +281,30 @@ export function replayScreen({trial,theatre}){
     if(!await R.open('last'))return;
     start();
     trial.enter('replay');
-    trial.labelButtons(el);
     draw();
+  }
+
+  // ---- Race my ghost: a link to the run just finished (Tools/ghost-link.js) --
+  // The upload can outlive the press that allows a share sheet or the clipboard,
+  // so a link that came too late waits on the button for the next press.
+  const share=document.getElementById('trial-share'),said=share?.querySelector('span');
+  if(share&&ghostApi()){
+    let run=null,url=null,busy=false;
+    const say=text=>{said.textContent=text;};
+    theatre.share=async()=>{
+      if(busy)return;
+      const mine=theatre.tapes.last;
+      if(mine!==run){run=mine;url=null;}
+      if(!run)return;
+      busy=true;
+      if(!url){say('…');url=await theatre.linkFor(run).catch(()=>null);}
+      busy=false;
+      if(theatre.tapes.last!==run)return;
+      if(!url){run.ghostId=null;say('Try again');return;}
+      const done=await shareLink(url,trial.touch);
+      if(theatre.tapes.last===run)say(done==='copied'?'Link copied':done?'Race my ghost':trial.touch?'Send the link':'Copy the link');
+    };
+    theatre.shareReset=()=>say('Race my ghost');
   }
   return {open,close,wake};
 }

@@ -13,7 +13,8 @@ import {boardRules} from './modes.js';
 // The scoring rules this client posts under; bump when the timing changes.
 export const RULES_VERSION='r1';
 const NAME_KEY='vouliagmeni.name.v1';
-const ROWS=8;
+const ROWS=5,SCREEN_ROWS=10;
+const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th');
 
 const api=()=>/^https?:$/.test(location.protocol)?location.origin+'/play/api/scores':null;
 async function call(url,options={},ms=5000){
@@ -46,6 +47,8 @@ export function placed(top,own,limit,kind='time'){
   if(!rows.some(r=>r.me))rows.push({gap:true},{...own,me:true});
   return rows;
 }
+// A list that ends in the player's own row after a gap gives up its last places for it, so it stays `limit` rows long.
+const short=(rows,limit)=>rows.length>limit?[...rows.slice(0,limit-1),...rows.slice(limit)]:rows;
 const validTop=d=>d&&Array.isArray(d.top)&&d.top.every(r=>r&&typeof r.name==='string'&&Number.isFinite(valueOf(r)));
 // Points with thin-space thousands (12 480), no decimals.
 export const formatPoints=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u2009');
@@ -54,37 +57,6 @@ const query=(category,value)=>category?'?category='+encodeURIComponent(category)
 
 // Desktop (rem-scaled like the rest of the trial UI) and phone layers.
 export const boardCss=`
-/* ---- Leaderboard: the name plate, then the timing tower, under the results' actions (the car keeps the right) ---- */
-#trial #trial-post{position:absolute;left:6rem;top:calc(var(--action-top) + 7.4rem);display:flex;gap:.9rem;align-items:center}
-#trial #trial-post .item{--h:4.9rem;height:var(--h);background:var(--slab);clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%);transition:transform var(--snap) var(--over)}
-#trial #trial-name-box{width:25rem;padding:0 2.2rem 0 2.6rem;cursor:text}
-#trial #trial-name{all:unset;width:100%;font:italic 800 2.5rem/1 var(--display);color:#fff;text-transform:none;letter-spacing:.01em}
-#trial #trial-name::placeholder{color:#8e9aa8;opacity:1}
-#trial #trial-name-box:focus-within{background:var(--ink);box-shadow:inset 0 -.3rem var(--accent)}
-#trial #trial-name-box.bad{box-shadow:inset 0 -.3rem var(--behind)}
-#trial #trial-send{gap:.9rem;padding:0 2.4rem;font:600 2.1rem/1 var(--display);letter-spacing:.03em;color:var(--soft)}
-#trial #trial-send .ic{font-size:1.9rem;color:#95a1af}
-#trial #trial-send:focus{background:var(--accent);color:#fff;transform:translateY(-.45rem)}
-#trial #trial-send:focus .ic{color:#fff}
-#trial #trial-send[aria-disabled=true]{color:var(--mute);pointer-events:none}
-#trial .board{margin:0;padding:0;list-style:none;font:italic 800 2.3rem/1 var(--display);text-transform:none}
-#trial .board li{--h:2.9rem;display:grid;grid-template-columns:4.2rem minmax(0,1fr) auto 2.6rem;align-items:center;gap:1rem;height:var(--h);margin-bottom:.3rem;padding-right:1.2rem;background:var(--plate);color:var(--soft)}
-#trial .board li b{height:100%;display:grid;place-items:center;background:var(--ink3);color:#fff;font-weight:900}
-#trial .board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#trial .board li em{font-style:italic;color:#fff;letter-spacing:.01em}
-#trial .board li em .aid{display:inline-grid;vertical-align:-.15em;margin-right:.5rem;font-size:.85em;color:var(--mute)}
-#trial .board li i{display:grid;place-items:center;color:#7d8996;font-size:1.7rem}
-#trial .board li.me{background:#eef3f8;color:var(--ink)}
-#trial .board li.me em{color:var(--ink)}
-#trial .board li.me b{background:#fff;color:var(--ink)}
-#trial .board li.me i{color:#55606c}
-#trial .board li.gap{height:.9rem;background:none}
-#trial .board li.ghosted{grid-template-columns:4.2rem minmax(0,1fr) auto 2.6rem 3.4rem;padding-right:0}
-#trial .board li .race{height:100%;display:grid;place-items:center;padding:0;border:0;background:var(--ink3);color:#c9d3de;font-size:1.8rem;cursor:pointer}
-#trial .board li .race:focus{background:var(--accent);color:#fff;outline:none}
-#trial #trial-board{position:absolute;left:6rem;top:calc(var(--action-top) + 7.4rem);width:44rem;animation:trial-rise .24s var(--out) both}
-#trial #trial-board-list{position:absolute;left:6rem;top:13.5rem;width:58rem;font-size:2.4rem}
-#trial #trial-board-list li{--h:2.75rem;margin-bottom:.15rem}
 /* ---- Countdown card: what drives the car, until a run has been finished once ---- */
 #trial #trial-help.intro{left:6rem;top:50%;bottom:auto;transform:translateY(-50%);height:auto;padding:2.2rem 2.8rem;grid-template-columns:max-content max-content;gap:1.1rem 1.4rem;clip-path:none;box-shadow:inset .5rem 0 #fff;transition:opacity .6s var(--out)}
 #trial #trial-help.intro span{margin:0;color:#dfe5ec}
@@ -99,25 +71,6 @@ body[data-trial=paused] #trial #trial-rescue{display:none}
 #trial[data-input=pad] #trial-rescue .kb,#trial:not([data-input=pad]) #trial-rescue .gp{display:none}
 `;
 export const boardTouchCss=`
-.screen #trial-post{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--t-s2);max-width:340px;width:100%}
-.screen #trial-post .item{min-height:48px;background:#141e2bee}
-.screen #trial-name-box{display:flex;align-items:center;justify-content:flex-start;width:auto;padding:0 14px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);cursor:text}
-.screen #trial-name{display:block;width:100%;min-width:0;font:italic 800 20px/1 var(--display);color:#fff;text-transform:none;user-select:text;-webkit-user-select:text}
-.screen #trial-name-box:focus-within{box-shadow:inset 0 -3px var(--accent)}
-.screen #trial-name-box.bad{box-shadow:inset 0 -3px var(--behind)}
-.screen #trial-send{padding:0 16px;font-size:19px}
-.screen #trial-send[aria-disabled=true]{color:var(--mute)}
-.screen #trial-send .ic{display:none}
-.screen .board{display:block;width:100%;max-width:420px}
-.screen .board li{display:grid;align-items:center}
-.screen .board li b{display:grid;height:100%}
-.screen .board li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.screen .board li i{display:grid;place-items:center}
-.screen .board li i svg{width:14px;height:14px}
-.screen .board li .race{display:grid;place-items:center;height:100%}
-.screen .board li .race svg{width:20px;height:20px}
-.screen #trial-board,.screen #trial-board-list{position:static;width:100%}
-#trial-results:has(#trial-name:focus) #trial-verdict{display:none}
 /* The title's grid with Leaderboard in it: Credits takes the odd row; without Runs, two columns. */
 #trial-menu .tower:not(:has(#trial-runs-open[hidden])):has(#trial-board-open:not([hidden])) #trial-credits-open{grid-column:1/-1}
 #trial-menu .tower:has(#trial-runs-open[hidden]):has(#trial-board-open:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -128,19 +81,19 @@ export const boardTouchCss=`
 #trial-rescue.tp svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #trial-rescue.tp em{font-style:normal;color:var(--mute);text-transform:none}
 `;
-
 // hooks: root (the #trial section), store (localStorage or null), touch,
 // icon(name) -> svg, formatTime(seconds), sound(name), refresh() re-reads the
 // focusable items of the visible screen, menus(available) shows the
-// Leaderboard entries.
+// Leaderboard entries. drive() starts a run from the empty Leaderboard screen.
 // race(id) races a row's uploaded ghost; ghost(ms) names this run's ghost for the post (Tools/theatre.js).
-export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus,race,ghost}){
+export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus,race,ghost,drive}){
   const get=id=>root.querySelector('#trial-'+id);
   const post=get('post'),box=get('name-box'),input=get('name'),send=get('send'),list=get('board'),screenList=get('board-list');
+  // Tells the layout that the rows are there (a phone lying down puts them beside the actions).
+  const listed=on=>{list.hidden=!on;list.closest?.('.end')?.classList.toggle('listed',on);};
   const label=send.querySelector('span');
-  let run=null,token=0,probed=null,sending=false;
+  let run=null,token=0,probed=null,sending=false,place='Post';
   try{input.value=store?.getItem(NAME_KEY)??'';}catch{}
-  const DEVICE={keyboard:'keyboard',pad:'controls',touch:'phone'};
   // Feel lane: a run driven with an assist that may post (line, steering help, manual) carries a mark.
   const AIDS={line:'racing line',steer:'steering help',manual:'manual gearbox'};
   // Only known tags, and the label is set as text afterwards (fill), never as markup.
@@ -149,8 +102,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   const shown=(r,kind)=>kind==='points'?formatPoints(valueOf(r)):formatTime(valueOf(r)/1000);
   // A row whose run was uploaded offers its ghost to race (only full-course rows carry one).
   const raceable=r=>!!race&&typeof r.ghost==='string'&&GHOST_ID.test(r.ghost);
-  const rowHtml=(r,rank,me,kind)=>`<li class="${me?'me':''}${raceable(r)?' ghosted':''}"><b>${rank??'—'}</b><span></span><em>${aid(r)}${shown(r,kind)}</em><i>${icon(DEVICE[r.device]??'keyboard')}</i>${
-    raceable(r)?`<button class="item race" data-ghost="${r.ghost}">${icon('ghost')}</button>`:''}</li>`;
+  const rowHtml=(r,rank,me,kind)=>`<li class="${me?'me':''}"><b>${rank??'—'}</b><span></span><em>${aid(r)}${shown(r,kind)}</em>${
+    raceable(r)?`<button class="item race" data-ghost="${r.ghost}">Race</button>`:''}</li>`;
   // Names go in as text, never as markup.
   function fill(el,rows,kind='time'){
     el.innerHTML=rows.map(r=>r.gap?'<li class="gap"></li>':rowHtml(r,r.rank,r.me,kind)).join('');
@@ -162,8 +115,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     });
   }
   function hide(){
-    token++;run=null;sending=false;
-    post.hidden=true;list.hidden=true;
+    token++;run=null;sending=false;place='Post';
+    post.hidden=true;listed(false);
     box.hidden=send.hidden=true;
     invalid(false);
   }
@@ -187,7 +140,9 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     if(mine!==token||status!==200||!validTop(data))return;
     run=next;
     post.hidden=false;box.hidden=send.hidden=false;
-    setSend('Post',false);
+    // The place this run would take, so the button says what it is worth.
+    if(data.rank>0&&data.rank<=20)place='Post as '+ordinal(data.rank);
+    setSend(place,false);
     if(!data.open)setSend('Busy',true);
     refresh();
   }
@@ -211,8 +166,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       const had=root.contains(document.activeElement)&&post.contains(document.activeElement);
       box.hidden=send.hidden=true;post.hidden=true;
       const own={name,...category?{value:data.value}:{ms:data.ms},device:run.device,assists:run.assists,rank:data.rank};
-      fill(list,placed(data.top,own,touch?6:ROWS,kindOf(category)),kindOf(category));
-      list.hidden=false;
+      fill(list,short(placed(data.top,own,ROWS,kindOf(category)),ROWS),kindOf(category));
+      listed(true);
       sound?.('select');
       refresh(had);
       return;
@@ -231,29 +186,37 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
     return probed;
   }
   // The Leaderboard screen: the full course's board, or a category's.
-  let screenToken=0;
-  async function openScreen(category){
+  let screenToken=0,category;
+  async function openScreen(which){
+    category=which;
     let saved='';try{saved=(store?.getItem(NAME_KEY)??'').toLocaleLowerCase('en');}catch{}
     const mine=++screenToken,kind=kindOf(category);
-    const draw=(data,message='No times yet')=>{
+    const draw=(data,message='No times yet',action=drive?'<button class="item big" data-go="drive">Set the first time</button>':'')=>{
       if(mine!==screenToken)return;
-      if(data?.top.length)fill(screenList,ranked(data.top).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})),kind);
-      else screenList.innerHTML='<li class="status">'+message+'</li>';
+      if(data?.top.length){
+        // The first ten, and the player's own best place if it comes after them.
+        const all=ranked(data.top).map(r=>({...r,me:!!saved&&r.name.toLocaleLowerCase('en')===saved})),own=all.findIndex(r=>r.me);
+        fill(screenList,own<SCREEN_ROWS?all.slice(0,SCREEN_ROWS):[...all.slice(0,SCREEN_ROWS-1),{gap:true},all[own]],kind);
+        screenList.firstElementChild?.classList.add('first');
+      }else screenList.innerHTML=`<li class="status">${message}${action}</li>`;
       refresh();
+      if(!data?.top.length&&action)screenList.querySelector('.item')?.focus({preventScroll:true});
     };
-    draw(null,'Loading…');
+    draw(null,'Loading…','');
     const cached=category?null:await probed;
     if(mine!==screenToken)return;
     if(cached)draw(cached);
     const url=api();
-    if(!url)return draw(null,'Unavailable');
+    const again='<button class="item big" data-go="again">Try again</button>';
+    if(!url)return draw(null,'No connection','');
     const {status,data}=await call(url+query(category));
     if(status===200&&validTop(data))draw(data);
-    else if(!cached)draw(null,'Unavailable');
+    else if(!cached)draw(null,'No connection',again);
   }
-  input.addEventListener('input',()=>{if(input.getAttribute('aria-invalid')==='true'){invalid(false);setSend('Post',false);}});
+  input.addEventListener('input',()=>{if(input.getAttribute('aria-invalid')==='true'){invalid(false);setSend(place,false);}});
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();}});
   send.addEventListener('click',submit);
+  screenList.addEventListener('click',e=>{const go=e.target.closest?.('[data-go]')?.dataset.go;if(go==='drive')drive?.();else if(go==='again')openScreen(category);});
   for(const el of [list,screenList])el.addEventListener('click',e=>{const b=e.target.closest?.('[data-ghost]');if(b)race?.(b.dataset.ghost);});
   box.addEventListener('click',()=>input.focus());
   hide();

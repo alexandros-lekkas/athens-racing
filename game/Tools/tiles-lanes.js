@@ -58,38 +58,6 @@ html[data-touch] body #la-skip#la-skip{${hud};border-radius:var(--t-r)}
 @media (prefers-reduced-motion:reduce){${B} #la#la *,${B} #la#la .p{animation:none!important}}
 `;
 
-// ---- Replay: the transport bar (Tools/replay-screen.js) and the board's race-this-ghost button. ----
-const replay=`
-${S} #trial-replay-screen .rp-bar{${label};transform:none;animation:tl-in var(--t-d) var(--t-ease) both;transition:opacity var(--t-d) var(--t-ease)}
-${S} #trial-replay-screen:is([data-ui=receded],[data-ui=hidden]) .rp-bar{transform:none}
-${S} #trial-replay-screen .rp-plate{${tile};background:var(--t-panel);-webkit-backdrop-filter:none;backdrop-filter:none}
-${S} #trial-replay-screen .rp-bar .item{clip-path:none;margin:.5rem .25rem;height:auto;border-radius:calc(var(--t-r)*.8);background:none;color:var(--t-tfg);box-shadow:none;${fade}}
-${S} #trial-replay-screen .rp-bar .item .ic{color:var(--t-icon)}
-${S} #trial-replay-screen .rp-bar .item:hover,${S} #trial-replay-screen.kbnav .rp-bar .item:focus{${on}}
-${S} #trial-replay-screen .rp-bar .item:hover .ic,${S} #trial-replay-screen.kbnav .rp-bar .item:focus .ic{color:var(--t-onicon)}
-${D} #trial-replay-screen .rp-bar .rp-play{background:var(--t-tile);box-shadow:var(--t-tb);margin-left:.5rem}
-${D} #trial-replay-screen .rp-bar .rp-play:hover,${D} #trial-replay-screen.kbnav .rp-bar .rp-play:focus{${on}}
-${S} #trial-replay-screen .rp-bar .rp-play .ic{filter:none}
-${T} #trial-replay-screen .rp-bar .rp-play{${on};clip-path:none}
-${T} #trial-replay-screen .rp-bar .rp-play .ic{color:#fff}
-${T} #trial-replay-screen .rp-bar .item:active{${on}}
-${S} #trial-replay-screen .rp-fill{background:#fff}
-${S} #trial-replay-screen .rp-rail{background:var(--t-segbg)}
-${S} :is(#trial-replay-screen .rp-sec,#trial-replay-screen .rp-hit,#trial-replay-screen .rp-head){transform:translate(-50%,-50%);border-radius:.15rem}
-${S} #trial-replay-screen .rp-hit{background:var(--t-red)}
-${S} #trial-replay-screen .rp-clock{clip-path:none;border-radius:var(--t-kr);background:var(--t-kbg);box-shadow:var(--t-kb);${num};color:#fff}
-${S} #trial-replay-screen .rp-total{${num};color:rgba(255,255,255,.6)}
-${S} #trial-replay-screen .rp-chips::before{transform:none;background:var(--t-line)}
-${S} #trial-replay-screen[data-slow] .rp-rate{color:var(--t-red-hi)}
-${S} #trial-replay-screen .sh{${padBtn}}
-${S} #trial-replay-screen .kc,${S} #trial-replay-screen .rp-play .kc{${cap}}
-${S} #trial-replay-screen .rp-hair i{background:var(--t-red)}
-/* The board: the ghost button on a row is a small tile, red when focused. */
-${S} .board li .race{border-radius:var(--t-kr);background:var(--t-kbg);box-shadow:var(--t-kb);color:var(--t-icon);${fade}}
-${S} .board li .race:focus{${on}}
-`;
-
-
 // ---- Rivals (Tools/race.js, HUD climb), modes (Tools/mode-select.js, Tools/race-setup.js) style themselves. ----
 
 // ---- Mobile: touch setup, the rotate prompt, the lost-context cover (all on <body>), the footer band. ----
@@ -129,4 +97,4 @@ ${B} #change-note#change-note{background:var(--t-hud)!important;border-radius:va
  font:600 14px/1.2 var(--t-ui)!important;letter-spacing:var(--t-uls)!important;text-transform:uppercase!important;transition:opacity var(--t-d) var(--t-ease)!important}
 `;
 
-export const tilesLanesCss=motion+feel+replay+mobile+perf;
+export const tilesLanesCss=motion+feel+mobile+perf;

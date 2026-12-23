@@ -504,10 +504,10 @@ async function page(file){
     await p.waitForSelector('#trial-board:not([hidden]) li.me',{timeout:10000});
     const me=await p.locator('#trial-board li.me').innerText();
     assert.match(me,/^1\s+Rally Lap\s+/);assert.ok(me.includes(total),me+' '+total);
-    assert.ok(await p.evaluate(()=>document.activeElement.id==='trial-retry'),'focus returns to Retry');
+    assert.ok(await p.evaluate(()=>document.activeElement.id==='trial-retry'),'focus returns to Restart');
     await p.screenshot({path:dir+'/shots/list.jpg',quality:80});
-    // The Leaderboard screen from the title, with the player's row marked.
-    await p.locator('#trial-menu-button').click();await trial('menu');
+    // Esc leaves the results for the title. The Leaderboard screen from there, with the player's row marked.
+    await p.keyboard.press('Escape');await trial('menu');
     await p.waitForSelector('#trial-board-open:not([hidden])',{timeout:10000});
     await p.locator('#trial-board-open').click();
     await p.waitForSelector('#trial-board-list li.me');

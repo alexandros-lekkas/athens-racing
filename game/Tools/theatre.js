@@ -55,11 +55,9 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
       return;
     }
     tapes.last=run;
-    // Share only when the share card is installed (Tools/share-card.js sets api.share).
-    for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=id==='share'&&typeof api.share!=='function';}
-    // Five actions fit the results bar: with Share, the photo is P or the pad's View button.
-    const photoButton=document.getElementById('trial-photo');
-    if(photoButton)photoButton.hidden=typeof api.share==='function';
+    // Race my ghost: a whole run of the full course, where there is a server to keep it (Tools/replay-screen.js sets api.share).
+    for(const id of ['replay','share']){const b=document.getElementById('trial-'+id);if(b)b.hidden=id==='share'&&(!!practice||typeof api.share!=='function');}
+    api.shareReset?.();
     trial.refresh?.();
     if(record&&!practice)tapes.best=run;
     run.encoding=encodeTape(run);

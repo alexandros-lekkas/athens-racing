@@ -1,6 +1,6 @@
 // "Race this ghost" links: upload a finished run's tape (Tools/replay-tape.js)
 // to /play/api/ghosts (Tools/leaderboard/ghost-store.js) and fetch one back.
-// No UI here. Nothing identifies the driver: the id is random, made on the
+// The button is Tools/replay-screen.js's. Nothing identifies the driver: the id is random, made on the
 // device for each upload, so the score can name it before the upload lands.
 //
 //   const id=newGhostId();
@@ -8,6 +8,7 @@
 //   fetchGhost(id)          -> Uint8Array or null (10 s a try, three tries; any answer but a ghost is final)
 //   ghostUrl(id)            -> https://athensracing.com/play#ghost=<id>
 //   ghostIdFrom(hash)       -> the id in a #ghost= link, or null
+//   shareLink(url,sheet)    -> 'shared' | 'copied' | 'closed', or null when the browser refused
 //
 // Without the API (a file URL) uploads and fetches resolve null, like
 // Tools/scoreboard.js.
@@ -57,4 +58,11 @@ export const ghostUrl=id=>(web()?location.origin:SITE)+'/play#ghost='+id;
 export function ghostIdFrom(hash=typeof location!=='undefined'?location.hash:''){
   const id=/(?:^#|[#&])ghost=([^&]*)/.exec(hash)?.[1];
   return id&&GHOST_ID.test(id)?id:null;
+}
+
+// A phone gets its share sheet, everything else the clipboard. Closing the sheet is an answer, not a failure.
+export async function shareLink(url,sheet){
+  if(sheet&&navigator.share)try{await navigator.share({url});return 'shared';}
+  catch(e){if(e?.name==='AbortError')return 'closed';}
+  try{await navigator.clipboard.writeText(url);return 'copied';}catch{return null;}
 }

@@ -142,7 +142,7 @@ try{
  assert.deepEqual(table,{sectors:0,walls:'Hits0'},'a practice start in the last sector times no sector; no hits');
  const practice=await stored();
  assert.deepEqual(Object.keys(practice).filter(k=>/lomvarda|sectors|history|walls/.test(k)),[],'a practice run sets no record, ghost, sectors or history');
- assert.equal(await p.evaluate(()=>document.activeElement.id),'trial-retry','Retry is the default');
+ assert.equal(await p.evaluate(()=>document.activeElement.id),'trial-retry','Restart is the default');
  r=await step(12);assert.equal(r.kmh,0,'car stops itself after the line');
  assert.ok(r.progress<10307+430,'and before the road ends');
  await p.keyboard.up('w');
@@ -412,7 +412,7 @@ try{
  });
  await p.keyboard.press('ArrowRight');
  await p.keyboard.press('Enter');
- r=await step(.2);assert.equal(r.state,'countdown','Retry from the results');
+ r=await step(.2);assert.equal(r.state,'countdown','Restart from the results');
  r=await p.evaluate(()=>autopilot(1200));
  assert.equal(r.state,'finished','the autopilot reaches the line: '+JSON.stringify(r));
  const full=await p.evaluate(()=>({recoveries:__debug.drive.recovered,time:document.querySelector('#trial-time').textContent,verdict:document.querySelector('#trial-verdict').textContent,walls:+document.querySelector('#trial-walls').textContent,
@@ -432,9 +432,11 @@ try{
  assert.ok(Math.abs(sectors.reduce((a,b)=>a+b,0)-best[2])<.01,'best sectors add up to the best time');
  assert.deepEqual(JSON.parse(s[HISTORY]).map(h=>h.valid),[false,true]);
  // The next run shows the live gap to the ghost. Enter right at the line does
- // nothing (the results stay up for at least 0.8 s), then Retry.
- await p.keyboard.press('Enter');
- r=await step(.2);assert.equal(r.state,'finished','an early Enter does not skip the results');
+ // nothing (the results stay up for at least 0.8 s), then Restart.
+ await p.keyboard.press('Enter');await p.keyboard.press('Escape');
+ r=await step(.2);assert.equal(r.state,'finished','an early Enter or Esc does not skip the results');
+ const where=await p.evaluate(()=>[...document.querySelectorAll('#trial-where:not([hidden])>div')].map(e=>e.className+e.textContent));
+ assert.equal(where.length,4,'a first run shows its four sector times: '+where);
  await step(1);
  await p.keyboard.press('Enter');
  await p.keyboard.down('w');

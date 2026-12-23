@@ -133,7 +133,7 @@ async function measure(page,tag){
   const over=[...screen.querySelectorAll('.item,.lab,span,em,b,dd,dt')].filter(e=>vis(e)&&(e.scrollWidth>e.clientWidth+1)&&getComputedStyle(e).overflow!=='visible').map(e=>e.id||e.className||e.tagName);
   const off=[...screen.querySelectorAll('.item,li,h2,#trial-time')].filter(e=>vis(e)).filter(e=>{const b=e.getBoundingClientRect();return b.right>innerWidth+1||b.bottom>innerHeight+1||b.left<-1;}).map(e=>e.id||e.className||e.tagName);
   const pick=sel=>{const e=screen.querySelector(sel);return e&&vis(e)?[R(e),getComputedStyle(e).fontSize]:null;};
-  const boxes=[...screen.querySelectorAll('.bar,.actions,#trial-board,#trial-post,#trial-table,.facts')].filter(vis);
+  const boxes=[...screen.querySelectorAll('.bar,.end-acts,#trial-board,#trial-post,#trial-share,#trial-table,.end-facts')].filter(vis);
   const collisions=[];
   for(const [i,e] of boxes.entries())for(const f of boxes.slice(0,i)){
    const a=e.getBoundingClientRect(),b=f.getBoundingClientRect();
@@ -141,7 +141,7 @@ async function measure(page,tag){
   }
   const ghost=pick('.board .race');
   return {screen:screen.id,collisions,ghost,heading:screen.querySelector('h2')?.textContent,status:screen.querySelector('.board .status')?.textContent,expanded:screen.classList.contains('expanded'),focus:a&&a!==document.body?(a.id||a.dataset.ghost||a.dataset.date||a.tagName):null,lit,over,off,
-   h2:pick('h2'),time:pick('#trial-time'),verdict:pick('#trial-verdict'),actions:pick('.actions'),post:pick('#trial-post'),board:pick('.board:not([hidden])'),history:pick('#trial-history'),
+   h2:pick('h2'),time:pick('#trial-time'),verdict:pick('#trial-verdict'),actions:pick('.end-acts'),post:pick('#trial-post'),board:pick('.board:not([hidden])'),history:pick('#trial-history'),
    prompts:(e=>e&&vis(e)&&!e.hidden?[R(e),e.textContent.trim().replace(/\s+/g,' ')]:null)(document.getElementById('trial-prompts'))};
  });
  console.log('MEASURE',tag,JSON.stringify(r));
