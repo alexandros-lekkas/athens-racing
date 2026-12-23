@@ -279,12 +279,15 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
   // Unequal front braking (split surfaces, see splitMoment) turns free
   // front wheels towards the grippy side through the scrub radius.
   const scrub=tune.scrub*(car.brakePull||0)*(1-Math.abs(input));
-  // While the car grips, the lead damps only a slip that shrinks, so a turn
-  // builds as before, and by at most .15 rad/s of it, so a shove from another
-  // car does not steer. Past .06 rad at the rear it is a slide: all of it.
-  const loose=clamp((Math.abs(drift)-.06)/.06,0,1), most=mix(.15,9,loose);
-  const slipping=clamp((car.travelRate||0)-r,-most,most), wake=travel*slipping<0 ? 1 : loose;
-  const lead=u>0 ? tune.castorLead*slipping*wake*clamp((u-1)/3,0,1) : 0;
+  // The lead has two jobs. It settles the car after a turn, where that swings:
+  // from 86 to 120 km/h up, with the wheel let go (a good stick player lost 2%
+  // a lap when it also acted on a held stick, 6% in rain), by at most .15 rad/s
+  // so a shove from another car does not steer. And past .06 rad at the rear it
+  // catches the slide, at any speed; a held stick is the player's own catch.
+  const loose=clamp((Math.abs(drift)-.06)/.06,0,1), most=mix(.15,9,loose), free=Math.max(0,1-5*Math.abs(input));
+  const slipping=clamp((car.travelRate||0)-r,-most,most);
+  const settle=travel*slipping<0 ? free*clamp((u-24)/9,0,1) : 0;
+  const lead=tune.castorLead*slipping*Math.max(settle,(car.pad ? free : 1)*loose*clamp((u-1)/3,0,1));
   car.steerAssist+=(castor*(travel+lead)+scrub-car.steerAssist)*(1-Math.exp(-castorRate*dt));
   car.steer=clamp(car.steerCommand+car.steerAssist,-tune.oppositeLock,tune.oppositeLock);
   car.brakeAgo=car.braking ? 0 : (car.brakeAgo??9)+dt;
