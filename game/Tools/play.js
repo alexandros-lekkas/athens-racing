@@ -687,7 +687,7 @@ async function play(){
   }else if(m.name==='Z4_RearValance'){
    // Satin graphite catches a wider reflection on the rolled lower edge.
    // Three uses the scene intensity unless this material binds the probe.
-   m.color.setRGB(.032,.035,.04);
+   m.color.setRGB(.012,.013,.015);
    m.metalness=.14;
    m.roughness=.42;
    m.envMap=probe.texture;

@@ -521,10 +521,10 @@ def build():
 
     # IMG_4477 and IMG_4480. The shoulder rolls away from the
     # turned edge, leaving a lighter plane on the outer third.
-    alloy = finish('FerricGrey', (.082,.079,.075), .55,.40)
-    fold = finish('FerricFold', (.70,.665,.61), .66,.34)
+    alloy = finish('FerricGrey', (.074,.077,.082), .55,.40)
+    fold = finish('FerricFold', (.64,.645,.655), .66,.34)
     # A fine turned line rather than a polished ring (review z4-4).
-    flange = finish('RimLip', (.66,.63,.59), .74,.30)
+    flange = finish('RimLip', (.62,.625,.635), .74,.30)
     disc = finish('BrakeGrey', (.17,.172,.178), .72, .38)
     for axle in AXLES:
         for s in [1,-1]:
@@ -852,6 +852,17 @@ def build():
                 if w>0:total+=normals[k]*w*w
             smooth[j]=normals[j].lerp(total.normalized(),blend).normalized()
         normals.update(smooth)
+    # The door's hollow closes at both ends, so it mirrored the road in rings.
+    # Let the reflections run straight from wing to haunch instead: one tilt
+    # for each height and an even turn along the car. The metal is unchanged.
+    for j,n in normals.items():
+        x,y,z=pts[j]
+        w=ramp(.92,.66,x)*ramp(-.74,-.50,x)*ramp(.31,.37,z)*ramp(.79,.71,z)*ramp(.76,.80,abs(y))
+        if w>0 and abs(n.y)>.8:
+            s=1 if n.y>0 else -1
+            tilt=ease([(.30,0),(.38,-.018),(.46,-.045),(.54,-.068),(.62,-.080),(.68,-.058),(.72,.02),(.79,.40)],z)[0]
+            turn=lerp(-.095,.130,(.70-x)/1.2)
+            normals[j]=n.lerp(Vector((turn,s,tilt)).normalized(),w).normalized()
     # From the door handle back over the rear arch the shoulder rolls over in
     # a broad band, so it carries one soft highlight (owner rear-dusk photo).
     # Up to five degrees more lift, in the reflections only.

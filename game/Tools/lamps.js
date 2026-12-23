@@ -141,6 +141,12 @@ export function lamps(shell){
   if(!mesh.isMesh)return;
   if(mesh.material.name==='Z4_OpticCover')mesh.material.depthWrite=false;
   const name=mesh.material.name;
+  if(name==='Z4_TailSmoke'||name==='Z4_TailCore'||name==='Z4_Garnet'){
+   // The red is not tone mapped, so the sun mirrored in the lens would wash it to white.
+   const lens=mesh.material;
+   lens.roughness=Math.max(lens.roughness,.6);
+   if(lens.isMeshPhysicalMaterial){lens.specularIntensity=.35;lens.clearcoat=Math.min(lens.clearcoat,.12);}
+  }
   if(name==='Z4_CarbonBlack'){
    mesh.material.customProgramCacheKey=()=>'Z4_CarbonBlack';
    mesh.material.onBeforeCompile=blackPaint;

@@ -143,6 +143,8 @@ export function liveryShader(material,uniforms){
    .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
    // Road film thrown up behind the rear wheels: the tight corner there
    // would otherwise squeeze a zebra crossing into fine stripes.
+   // The hollow under the boot lip mirrors trees and road as a ragged edge: soften it.
+   material.clearcoatRoughness=max(material.clearcoatRoughness,.38*smoothstep(.835,.875,vLiveryP.y)*(1.-smoothstep(-1.90,-1.82,vLiveryP.x))*smoothstep(.45,.75,-normalize(vLiveryN).x));
    material.clearcoatRoughness=max(material.clearcoatRoughness,.26*(1.-smoothstep(.46,.70,vLiveryP.y))*(1.-smoothstep(-1.62,-1.42,vLiveryP.x)));`);
  };
  material.customProgramCacheKey=function(){return (key?key.call(this):'')+'|livery';};

@@ -50,7 +50,7 @@ export function tyreShader(shader,texture,blur){
    blur=mix(smoothstep(0.,.33,blur),blur,smoothstep(.30,.36,abs(treadUV.y-.5)));
    vec4 tread=texture2D(tyreMap,treadUV);
    vec2 rubber=mix(tread.ba,diffuseColor.rg,blur);
-   diffuseColor.rgb=rubber.x*vec3(.064,.062,.060);
+   diffuseColor.rgb=rubber.x*vec3(.042,.046,.052);
    roughnessFactor=rubber.y;
    vec3 along=normalize(rollTangent);
    vec2 slope=(tread.rg*255.-128.)/120.;
