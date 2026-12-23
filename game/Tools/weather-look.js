@@ -65,10 +65,11 @@ vec3 wxGlow( vec3 clear ) {
 export const deck = () => { slots(); return `
 uniform vec3 strike;
 float wxNoise( vec2 uv ) {
-  return .5*texture2D( wind, uv ).x
-       + .27*texture2D( wind, mat2( .8, .6, -.6, .8 )*uv*2.03 + .37 ).y
-       + .15*texture2D( wind, mat2( .6, -.8, .8, .6 )*uv*4.1 + .71 ).x
-       + .08*texture2D( wind, uv*8.3 + .13 ).y;
+  // The broad lumps are read smoothly, so they show no grid of creases.
+  vec2 cell = uv*256., at = fract( cell );
+  return .56*texture2D( wind, ( floor( cell ) + at*at*( 3. - 2.*at ) + .5 )/256. ).x
+       + .28*texture2D( wind, mat2( .8, .6, -.6, .8 )*uv*2.03 + .37 ).y
+       + .16*texture2D( wind, mat2( .6, -.8, .8, .6 )*uv*4.1 + .71 ).x;
 }
 vec3 wxCloud( vec3 color ) {
   float cover = night[ ${W} ].x;
@@ -76,11 +77,12 @@ vec3 wxCloud( vec3 color ) {
   vec3 d = finiteUnit( ray );
   float h = max( d.y, 0. );
   float storm = clamp( ( .82 - night[ ${W1} ].w )/.4, 0., 1. );
-  // A layer above the car: the texture compresses toward the horizon.
-  vec2 uv = d.xz/( h + .045 )*.0105 + seconds*vec2( .0016, .0006 )*( 1. + 2.5*storm );
+  // A curved layer above the car: lumps flatten toward the horizon but are
+  // never drawn out into streaks.
+  vec2 uv = d.xz/( h + .24 )*.0185 + seconds*vec2( .0016, .0006 )*( 1. + 2.5*storm );
   float n = wxNoise( uv );
   float n2 = wxNoise( uv*.37 + .51 );
-  float body = smoothstep( .32, .72, .65*n + .35*n2 );
+  float body = smoothstep( .3, .74, .6*n + .4*n2 );
   vec3 base = gradient( h, .5 );
   vec3 cloud = base*mix( 1.18, mix( .66, .5, storm ), body );
   // Light through thin cloud where the sun is behind it, by day.
