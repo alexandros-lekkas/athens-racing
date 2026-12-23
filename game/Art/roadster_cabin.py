@@ -18,6 +18,10 @@ from roadster_parts import ROUNDEL_LETTERS, TAU, Part, crest, ease, finish, lerp
 # upper tip: minus on the left, plus on the right.
 PADDLE_RADIUS = (114, 145)       # inner and outer edge, 31 mm wide blade
 PADDLE_ARC = (-.26, .31)         # radians from horizontal: lower end, upper tip
+# The tip of the owner's blades (4472, 4512): the outer edge leans in, the top
+# rises toward the hub and ends in a rounded inner corner.
+PADDLE_TIP = [(141.2,31), (138.6,38), (134,45), (130.8,47.9), (127,49.6), (116.5,52.8),
+              (113,52.8), (110.8,51), (109.8,47.6)]
 PADDLE_BACK, PADDLE_THICK = -21.5, 4.5   # rear face depth, blade thickness
 PADDLE_HINGE = (0, -2, -19.2)    # hinge line through this point, along x
 PADDLE_MOUNT = [(122,-11),(140,-11),(140,4),(122,4)]
@@ -46,12 +50,10 @@ def paddles(steering, hub, normal, up, blade_mat, mark_mat):
         # runs up the rim, the tip narrows and is cut square at the top,
         # the inner edge runs back down. The lower end tucks in.
         outline = []
-        for a in line(a0, a1, 14):
+        for a in line(a0, .2, 11):
             outline.append((r1*cos(a), r1*sin(a)))
-        tip = a1 + .028
-        outline.append(((r1-3)*cos(tip), (r1-3)*sin(tip)))
-        outline.append(((r0+3)*cos(tip), (r0+3)*sin(tip)))
-        for a in line(a1, a0, 14):
+        outline += PADDLE_TIP
+        for a in line(a1, a0, 12):
             outline.append((r0*cos(a), r0*sin(a)))
         outline.append(((r0+3)*cos(a0-.022), (r0+3)*sin(a0-.022)))
         outline.append(((r1-3)*cos(a0-.022), (r1-3)*sin(a0-.022)))
@@ -79,11 +81,12 @@ def paddles(steering, hub, normal, up, blade_mat, mark_mat):
         part.grid(blade_mat, rows, True, True)
         part.emit(blade_mat, rows[0]+rows[-1],
                   [tuple(reversed(range(n))), tuple(range(n, 2*n))])
-        # A small engraved mark 9 mm below the tip, 6 mm across, 1 mm strokes.
-        mid = (r0+r1)/2
-        am = a1 - 9/mid
-        cx, cy = side*mid*cos(am), mid*sin(am)
-        ex, ey = Vector((cos(am), sin(am))), Vector((-sin(am), cos(am)))
+        # The cut edge over the tip catches the light (4472).
+        tip = [local(x+.45*u, y+.45*v, front-.3) for x, y, u, v in offsets[8:25]]
+        part.tube(mark_mat, tip, .32, 4)
+        # A small engraved mark below the tip, 6 mm across, 1 mm strokes.
+        cx, cy = side*124, 38.5
+        ex, ey = Vector((1, 0)), Vector((0, 1))
         def stroke(u, w):
             # Bar of half length u along a direction w in the blade plane.
             o = Vector((-w.y, w.x))*.55
@@ -1231,9 +1234,6 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # Fixed steering column boot and stalks behind the rotating rim.
     cabin.tube(leather,[(-.06,.362,.773),(-.146,.362,.786),(-.21,.362,.805)],
                [.063,.048,.033],18)
-    for side in (-1,1):
-        cabin.tube(satin,[(-.121,.362+side*q,h) for q,h in
-                         [(.02,.771),(.113,.786),(.16,.801),(.182,.805)]],[.011,.009,.014,.012],9)
     hub=(-.21,.362,.805)
     steer=Part()
     # Owner's parked cockpit, straightened to centre. Work in mm in the
@@ -1251,6 +1251,36 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             x=(1 if x>0 else -1)*(80+1.05*(abs(x)-82))
             y-=3
         return wheel(x,y,d)
+    # Stalks behind the rim: an arm that widens into a flat matt pad, with
+    # printed legends (4472). They stay put while the wheel turns.
+    def printed(x,y,path,size=1.,mat=white,width=.42):
+        for (a,b),(c,d) in zip(path,path[1:]):
+            a,b,c,d=x+a*size,y+b*size,x+c*size,y+d*size
+            k=width*.5/sqrt((c-a)**2+(d-b)**2)
+            u,v=(c-a)*k,(d-b)*k
+            cabin.emit(mat,[wheel(p,q,-39.8) for p,q in
+                       ((a-u+v,b-v-u),(c+u+v,d+v-u),(c+u-v,d+v+u),(a-u-v,b-v+u))],[(0,1,2,3)])
+    # Their inner ends stay below the corners of the instrument display.
+    pads=((1,[(58,2),(100,20),(120,25),(150,30),(163,34),(165,48),(161,62),(150,69),(130,71),(118,66),(110,55),(100,41),(82,29),(58,17)]),
+          (-1,[(58,2),(100,18),(120,22),(150,24),(163,27),(165,44),(163,60),(155,65),(128,65),(116,62),(108,53),(100,40),(82,28),(58,17)]))
+    for side,shape in pads:
+        cabin.tube(satin,[(-.121,.362-side*.02,.771),wheel(side*40,4,-50),wheel(side*62,10,-46)],[.011,.0085,.005],9)
+        cx,cy=112,40
+        rings=[[wheel(side*lerp(cx,x,k),lerp(cy,y,k),d) for x,y in shape]
+               for d,k in ((-49,.97),(-43,1),(-41,.985),(-40,.95))]
+        cabin.grid(dash_pad,rings,side<0,True)
+        cabin.emit(dash_pad,rings[-1],[tuple(range(len(shape)))],reverse=side<0)
+    # Automatic wipers: a green lamp and AUTO. Trip computer: an arrow and BC.
+    printed(117.6,61,[(-1.1,0),(1.1,0)],mat=status,width=.7)
+    for x,runs in ((122.5,[[(0,0),(1.2,3.8),(2.4,0)],[(.45,1.3),(1.95,1.3)]]),
+                   (126.3,[[(0,3.8),(0,.8),(.6,0),(1.7,0),(2.3,.8),(2.3,3.8)]]),
+                   (129.8,[[(0,3.8),(2.4,3.8)],[(1.2,3.8),(1.2,0)]]),
+                   (133.4,[[(.7,0),(0,.9),(0,2.9),(.7,3.8),(1.7,3.8),(2.4,2.9),(2.4,.9),(1.7,0),(.7,0)]])):
+        for run in runs:printed(x,59.1,run)
+    printed(-136,56,[(-1.7,-1.9),(-1.7,1.9),(1.5,0),(-1.7,-1.9)])
+    for x,runs in ((-131.8,[[(0,0),(0,3.8),(1.7,3.8),(2.3,3.1),(2.3,2.6),(1.7,2),(2.4,1.3),(2.4,.7),(1.7,0),(0,0)],[(0,2),(1.7,2)]]),
+                   (-127.8,[[(2.4,3.1),(1.7,3.8),(.7,3.8),(0,2.9),(0,.9),(.7,0),(1.7,0),(2.4,.7)]])):
+        for run in runs:printed(x,54.1,run)
     # Public photos of the G20/G29 M wheel (.reference/wheel/sources.md),
     # scaled to its 380 mm rim: a 37 mm section at 9 and 3, slightly
     # flattened front and back, swelling into thumb rests about 21 degrees
@@ -1280,13 +1310,14 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     seam_phi=pi*1.03
     seam=[rim(a,seam_phi,.05) for a in angles]
     steer.tube(gap,seam+[seam[0]],.0007,4)
-    for k,a in enumerate(line(0,TAU,240)[:-1]):
+    # A herringbone of grey thread closes it, 7 mm wide (4472, 4500).
+    for a in line(0,TAU,220)[:-1]:
         for side in (-1,1):
-            steer.tube(satin,[rim(a+d,seam_phi+side*.075,.18) for d in (0,.012)],.00045,3)
+            steer.tube(iron,[rim(a+d,seam_phi+side*q,.05) for d,q in ((0,.02),(.013,.12))],.00028,3)
 
-    # Satin-black switch caps and a dim legend finish of their own, so the
+    # Gloss-black switch caps and a dim legend finish of their own, so the
     # wheel reads as fine print: dim white by day, soft red-orange at night.
-    key_satin=finish('KeySatin',(.009,.0095,.011),0,.42,coat=.08)
+    key_satin=finish('KeySatin',(.006,.0065,.0075),0,.24,coat=.5)
     legend_ink=finish('WheelKey',(.9,.075,.02),0,.5,light=1.1)
     def wheel_panel(mat,outline,back,front,bevel=1.5,slope=0,point=switch_point):
         # CCW outline. Roll the exposed lip inwards and rake it toward the rim.
@@ -1337,43 +1368,60 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             [(164,-49),(165,-30),(160,8),(140,14),(80,12),(66,30),(50,58),(0,66)]
     wheel_panel(leather,carrier+[(-x,y) for x,y in carrier[-2:0:-1]],-14,15,4,.05,point=wheel)
     wheel_panel(ink,pad(71),-24,19.6,3,point=wheel)
-    # Gently domed leather with a soft rolled edge.
-    profile=[(70.6,1,19.5),(70.6,1,23),(69.8,1,26.5),(68,1,29),(64,1,31),(56,1,32.6),
-             (46,.85,33.6),(36,.5,34),(31,.15,33.4),(28,0,32.6),(26.5,0,32.2),(19,0,32)]
+    # Domed leather with a tight rolled edge, falling into a dish round the
+    # badge (4472).
+    profile=[(70.6,1,19.5),(70.6,1,24.2),(70,1,26.6),(68.6,1,28.4),(66.6,1,29.3),(62,1,30.6),
+             (54,1,32.3),(45,.85,33.7),(35,.5,34.4),(30,.15,34),(26.9,0,32.7),(24.9,0,30.7),
+             (23.8,0,29.7),(21.6,0,29.5)]
     steer.grid(leather,[[wheel(x,y,d) for x,y in pad(r,b)] for r,b,d in profile],True,True)
-    # Double row of stitching a centimetre inside the outline.
-    for radius,depth in ((62,31.65),(58.5,32.35)):
+    # The fold a few millimetres in, then a fine double row of dark thread.
+    steer.tube(gap,[wheel(x,y,29.35) for x,y in pad(66.8)],.00055,5,True,axis=normal)
+    for radius,depth in ((63.6,30.18),(60.8,30.92)):
         seam=[wheel(x,y,depth) for x,y in pad(radius)]
-        steer.tube(gap,seam,.00065,5,True,axis=normal)
+        steer.tube(gap,seam,.00042,4,True,axis=normal)
         for a,b in zip(seam,seam[1:]+seam[:1]):
-            for t in (0,.5):
-                steer.tube(iron,[a.lerp(b,t+d)+normal*.00059 for d in (.05,.38)],
-                           .00024,4,axis=normal)
+            across=normal.cross(b-a).normalized()*.00024
+            for q in range(4):
+                p0,p1=(a.lerp(b,(q+f)/4)+normal*.0005 for f in (.2,.75))
+                steer.emit(iron,[p0-across,p1-across,p1+across,p0+across],[(0,1,2,3)])
     # Moulded horn symbols either side of the badge, near the edge.
     for side in (-1,1):
         horn=[(-3,-1.3),(.2,-.6),(2.6,-2.6),(2.6,2.6),(.2,.6),(-3,1.3)]
         steer.tube(gap,[wheel(side*(52+u),9+v,32.75) for u,v in horn],.00035,4,True,axis=normal)
-    crest(steer,wheel(0,0,33),.0235,normal,(0,1,0),silver,ink,blue,white)
-
-    # Foil on the outer ring of the boss, inside the rolled rim.
+    # The badge sits in the dish: a hairline ring, a broad gloss-black band
+    # with slim foil letters, and the enamel in the middle.
+    def disc(r,d,t):
+        return wheel(-r*cos(t),r*sin(t),d)
+    turn=line(0,TAU,48)[:-1]
+    steer.grid(ink,[[disc(q,d,-t) for t in turn] for q,d in ((22.1,29.4),(22.1,31),(21.6,31.5),(13.5,31.5))],True,True)
+    steer.tube(smoked,[disc(21.85,31.35,t) for t in turn],.00042,4,True,axis=normal)
+    steer.tube(smoked,[disc(13.5,31.55,t) for t in turn],.0003,4,True,axis=normal)
+    for k in range(4):
+        steer.emit(white if k%2 else blue,[wheel(0,0,31.6)]+[disc(13.5,31.6,t) for t in line(k*pi/2,(k+1)*pi/2,13)],
+                   [tuple(range(15))],reverse=True)
     for angle,path in ROUNDEL_LETTERS:
-        steer.tube(silver,[wheel((19+.54*v)*sin(angle)+.54*u*cos(angle),
-                                (19+.54*v)*cos(angle)-.54*u*sin(angle),33.56)
-                           for u,v in path],.0004,5,axis=normal)
+        steer.tube(silver,[wheel((17.65+.47*v)*sin(angle)+.54*u*cos(angle),
+                                (17.65+.47*v)*cos(angle)-.54*u*sin(angle),31.55)
+                           for u,v in path],.00045,4,axis=normal)
 
+    def grown(x,y):
+        k=1 if x>0 else -1
+        return k*(81+1.12*(abs(x)-81)),-12+1.09*(y+12)
     # Horizontal spokes: a broad satin-aluminium frame round a gloss-black
     # switch bank, its top edge nearly level, widest at the outer end where
     # it turns up into the rim. Bank coordinates go through switch_point.
     frame=[(73,-41),(104,-41),(126,-39.5),(140,-38),(150,-34.5),(156,-26),(160,-12),
            (160,6),(157,16),(150,20.5),(128,18.5),(100,18.3),(85,18.3),(78.5,15)]
-    keypad=[(81,-36),(104,-34.5),(124,-32),(131,-30.5),(136,-26.5),(138.6,-19),(139,-8),
-            (138,4),(135,8.5),(130,11.5),(122,12.4),(95,12.6),(90,12.4),(88,10.5)]
+    keypad=[(81,-36),(104,-34.5),(124,-32),(130.5,-30.6),(135.6,-26.8),(138.6,-19.5),(139.2,-9),
+            (137.2,1),(132.5,6.8),(126,10),(118,12),(95,12.6),(90,12.4),(88,10.5)]
     # The satin face is one piece with the band over the cover: from the switch
     # bank its top edge climbs in a hollow curve and runs into the band (4472).
     face=[(72,-41)]+frame[1:9]+[(149,20.8),(119,24.5),(97.5,31),(82.5,40),(68,51),(69.5,31),(75,8)]
-    bank=keypad[:9]+[(130,11.5),(122,12.4),(108,12.5),(97,12.6),(93,12.5),(90,12.4),(88,10.5)]
+    bank=keypad[:9]+[(126,10),(118,12),(108,12.5),(97,12.6),(93,12.5),(90,12.4),(88,10.5)]
+    # The gloss panel fills the spoke, leaving a slim satin frame (4472).
+    keypad,bank=([grown(x,y) for x,y in path] for path in (keypad,bank))
     def climb(y):
-        return .3*max(0,y-20)
+        return .12*max(0,y-20)
     for side in (-1,1):
         def mirror(outline):
             return [(side*x,y) for x,y in outline[::side]]
@@ -1397,18 +1445,18 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         # Fit the key edges to the slanted rows, leaving thin shut lines.
         keys=[
             [(88.4,-3.3),(109.7,-3.3),(109.7,11.6),(89.9,12)],
-            [(110.3,-3.3),(134.6,-3.3),(136.2,2),(134.2,7.5),(129.5,10.7),(122,11.6),(110.3,11.6)],
+            [(110.3,-3.3),(136.8,-3.3),(135.6,1),(131.6,5.8),(125.5,9),(117.8,11),(110.3,11.6)],
             [(86,-17),(98.4,-17),(98.4,-3.9),(88,-3.9)],
             [(117.6,-17),(137.4,-17),(137.8,-9),(137.2,-3.9),(117.6,-3.9)],
             [(82.5,-35.2),(99.2,-34.1),(99.2,-17.6),(85.5,-17.6)],
             [(99.8,-34),(117.2,-32.1),(117.2,-17.6),(99.8,-17.6)],
             [(117.8,-32),(124.5,-31.1),(130.5,-29.6),(135,-25.8),(137.4,-19),(137.5,-17.6),(117.8,-17.6)]]
         for key in keys:
-            wheel_panel(key_satin,mirror(key),33,36.6,.6,.105)
-        wheel_panel(satin,mirror([(99,-16),(117,-16),(117,-6),(99,-6)]),35,39,1,.105)
+            wheel_panel(key_satin,mirror([grown(x,y) for x,y in key]),33,36.3,.45,.105)
+        wheel_panel(satin,mirror([grown(x,y) for x,y in ((99,-16),(117,-16),(117,-6),(99,-6))]),35,39,1,.105)
         for i in range(7):
             x=side*(102+2*i)
-            steer.tube(iron,[switch_point(x,y,39-.105*abs(x)) for y in (-15,-7)],.00044,4)
+            steer.tube(iron,[switch_point(*grown(x,y),39-.105*abs(grown(x,y)[0])) for y in (-15,-7)],.00044,4)
     # Both frames run up the cover's flanks and meet as a slim band over its
     # top (4472, 4508).
     band=[]
@@ -1418,7 +1466,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         size=sqrt((x1-x0)**2+(y1-y0)**2)
         nx,ny=(y1-y0)/size,-(x1-x0)/size
         w=3+8*(1-ramp(6,62,y))
-        band.append([wheel(x+nx*(1.4+f*w),y+ny*(1.4+f*w),d) for f,d in
+        # Both ends dive under the spoke faces.
+        sink=8*(1-ramp(.17,.3,min(t,pi-t)))
+        band.append([wheel(x+nx*(1.4+f*w),y+ny*(1.4+f*w),max(-4,d-sink)) for f,d in
                      [(0,-4),(0,20.5),(.1,22.4),(.3,23.2),(.75,22.6),(.95,21),(1,18.5),(1,-4)]])
     steer.grid(smoked,band,True)
     # Lower spoke: a satin-aluminium face with a centre crease, 44 mm wide
@@ -1450,7 +1500,8 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # stroke one continuous 0.46 mm ribbon with mitred joins and square caps.
     def glow(x,y,points,width=.46,size=1.35):
         def face(u,v):
-            return switch_point(u,v,22.8 if y<-60 else 36.72-.105*abs(u))
+            if y>-60:u,v=grown(u,v)
+            return switch_point(u,v,22.8 if y<-60 else 36.42-.105*abs(u))
         pts=[(x+size*u,y+size*v) for u,v in points]
         closed=len(pts)>2 and abs(pts[0][0]-pts[-1][0])+abs(pts[0][1]-pts[-1][1])<1e-6
         if closed:pts=pts[:-1]
@@ -1529,7 +1580,6 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     glow(121.6,4.1,[(0,-2.3),(0,2.3)])
     for sign,x in ((-1,92.2),(1,127.2)):
         glow(x,-10.5,[(-1.1*sign,1.6),(1.1*sign,0),(-1.1*sign,-1.6),(-1.1*sign,1.6)])
-        glow(x,-10.5,[(1.6*sign,1.6),(1.6*sign,-1.6)])
     glow(91,-25.6,arc(1.1,1.1,3.1,3.1,178*deg,272*deg,12),.9)
     for a,b in (((-1.9,1.1),(-1.05,1.75)),((1.1,-1.9),(1.75,-1.05))):
         glow(91,-25.6,[a,b],1.5)
@@ -1564,15 +1614,16 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             p,q=next((p,q) for p,q in zip(row[6:],row[7:]) if p[0]<=x<=q[0])
             return lerp(p[2],q[2],(x-p[0])/(q[0]-p[0]))
         return Vector((x,y,lerp(sample(a),sample(b),(y-a[-1][1])/(b[-1][1]-a[-1][1]))+.0016))
+    # A wide lens of ribs running fore and aft, so the black gaps between them
+    # show from the seat, ending in a point beside the binnacle (4512).
     mesh=[]
-    # A wide lens of cross ribs that runs to a point beside the binnacle (4512).
-    for i in range(-9,10):
-        x=.024+i*.0074
-        t=abs(i)/9.15
-        row=[grille(x,y) for y in line(-.135*(1-t**2.6)**(1/2.6),.165*(1-t**1.25),10)]
+    for y in line(-.135,.165,52):
+        t=(1-min(1,-y/.135)**2.6)**(1/2.6) if y<0 else max(0,1-y/.165)**.8
+        half=max(.0008,.0677*t)
+        row=[grille(.024+half*k,max(-.135,min(.165,y+.10*half*k))) for k in (-1,-.5,0,.5,1)]
         mesh.append(row)
-        if abs(i)<9:
-            cabin.tube(satin,[p+Vector((0,0,.0006)) for p in row],.0014,4)
+        if half>.004:
+            cabin.tube(dash_pad,[p+Vector((0,0,.0008)) for p in row],.0014,4)
     cabin.grid(gap,mesh,False)
     rim_line=[row[0] for row in mesh]+[row[-1] for row in reversed(mesh)]
     cabin.tube(liner,rim_line,.0019,5,True)

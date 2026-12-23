@@ -118,12 +118,23 @@ export function lamps(shell){
  shell.getObjectByName('Steering').traverse(mesh=>{
   if(mesh.material?.name==='Z4_Nappa'){
    const leather=mesh.material=mesh.material.clone();
-   leather.roughness=.45;
+   // Worn smooth by hands: blacker than the seats, with a soft sheen (4472).
+   leather.color.setRGB(.0125,.012,.0118);leather.roughness=.4;
    leather.onBeforeCompile=shader=>{
     smooth(shader);
     shader.fragmentShader=shader.fragmentShader.replace('hideUV*2.7','hideUV*8.1')
      .replace('.52*pore','.26*pore').replace('.38*pore','.19*pore');
    };
+  }
+  // Dark thread on the cover and the rim (4472), matt instead of metal.
+  if(mesh.material?.name==='Z4_Rotor'){
+   const thread=mesh.material=mesh.material.clone();
+   thread.color.setRGB(.05,.049,.048);thread.metalness=0;thread.roughness=.75;
+  }
+  // The badge here is painted under lacquer, calmer than the one on the bonnet.
+  if(mesh.material?.name==='Z4_Blue'||mesh.material?.name==='Z4_Enamel'){
+   const badge=mesh.material=mesh.material.clone(),blue=badge.name==='Z4_Blue';
+   badge.color.setRGB(...(blue?[.03,.10,.42]:[.52,.52,.53]));badge.roughness=.36;
   }
   if(mesh.material?.name!=='Z4_Key'&&mesh.material?.name!=='Z4_WheelKey')return;
   const keys=mesh.material=mesh.material.clone();

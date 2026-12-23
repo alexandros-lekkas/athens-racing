@@ -31,7 +31,7 @@ export const presets = {
   dusk: {
     name: 'dusk', direction: [.77,-.045,.63], light: [.77,.18,.63], direct: 0xffb182, power: .32, daylight: 0,
     sky: [.08,.12,.215], bounce: .38, envDiffuse: .78, environment: .85, matte: .57,
-    tint: [.98,1,1.02], chroma: .45, beams: .85, lamps: 1, cabin: .11,
+    tint: [.98,1,1.02], chroma: .45, beams: .85, lamps: 1, cabin: .12,
     fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 1.95, open: .7, lift: [1.6,.012],
     twilight: {dark: 1, zenith: [.01,.036,.125], horizon: [.062,.086,.158], band: .62, width: .085,
       bandColour: [1,.36,.1], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
@@ -40,7 +40,7 @@ export const presets = {
   night: {
     name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .25, daylight: 0,
     sky: [.018,.023,.037], bounce: .3, envDiffuse: 1, environment: .7, matte: .5,
-    tint: [.92,.98,1.1], chroma: .7, beams: 1, lamps: 1, cabin: .13,
+    tint: [.92,.98,1.1], chroma: .7, beams: 1, lamps: 1, cabin: .065,
     fog: 0x0b0e16, density: .00355, islands: 0x17191f, haze: .00007, exposure: 2.7, open: .6, lift: [4.2,.005],
     twilight: {dark: 1, zenith: [.0008,.0014,.0042], horizon: [.0046,.005,.0074], band: .025, width: .035,
       bandColour: [1,.62,.32], stars: 1, moon: 3.2, halo: .05, sea: .06, seaSky: [.005,.006,.01], seaSun: .17,

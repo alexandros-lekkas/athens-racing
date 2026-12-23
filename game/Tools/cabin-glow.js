@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {SKY} from './night-light.js';
 
 // What the lit screens and the ambient line do to the trim around them at
 // dusk and night (owner's photos 4508 and 4512): a faint warm return on the
@@ -7,8 +8,8 @@ import * as T from 'three';
 // pixel in the car's frame from the shared night block (Tools/night-light.js),
 // so it adds no light, pass or texture and is skipped by day.
 //  x: warm return   y: screens   z: violet wash
-export const GLOW = new T.Vector3(.05, .08, .42);
-const TRIM = /^Z4_(Nappa|DashPad|Graphite|SwitchPanel|CabinAluminium|Brushed|WheelSatin|Turned|Stitch|Rotor|KeySatin)$/;
+export const GLOW = new T.Vector3(.06, .08, .36);
+const TRIM = /^Z4_(Nappa|DashPad|Graphite|SwitchPanel|CabinAluminium|Brushed|WheelSatin|Turned|Stitch|Rotor|KeySatin|Blue|Enamel)$/;
 const declare = `
 uniform vec3 cabinGlow;
 // Distance to a line of light and the direction to its nearest point.
@@ -47,14 +48,18 @@ if ( night[ 0 ].w > 0. && air[ 0 ].w < .5 ) {
     light += cabinGlow.z*vec3( .30, .11, 1. )*wash;
     light *= inside;
     // The body keeps most of the night sky out, more so lower down (4512).
-    float open = mix( 1., mix( .38, .72, smoothstep( .80, 1., p.y ) ), inside );
+    // More of it stays at dusk, or the rim would sink into the dash.
+    float late = smoothstep( .1, .8, night[ ${SKY} ].y );
+    float open = mix( 1., mix( mix( .42, .16, late ), mix( .75, .42, late ), smoothstep( .80, 1., p.y ) ), inside );
+    // What does come in reads as neutral black, not as violet leather.
+    #define CABIN_SKY( c ) c = open*mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( 1.12, .98, .84 ), .9*inside )
     #ifdef RE_IndirectDiffuse
-      irradiance *= open; iblIrradiance *= open;
+      CABIN_SKY( irradiance ); CABIN_SKY( iblIrradiance );
     #endif
     #ifdef RE_IndirectSpecular
-      radiance *= open;
+      CABIN_SKY( radiance );
       #ifdef USE_CLEARCOAT
-        clearcoatRadiance *= open;
+        CABIN_SKY( clearcoatRadiance );
       #endif
     #endif
     #ifdef STANDARD

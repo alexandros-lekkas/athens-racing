@@ -422,7 +422,7 @@ const KINDS = {
   shop: {colour: [1, .78, .52], radius: -10},
   canopy: {colour: [.9, .95, 1], radius: 16},
   kiosk: {colour: [1, .82, .55], radius: -9},
-  cabin: {colour: [.62, .55, 1], radius: -1.4},
+  cabin: {colour: [.70, .57, .50], radius: -1.4},
   signal: {radius: -6}
 };
 const SIGNAL_COLOURS = {1: [1, .03, .01], 2: [1, .42, .02], 3: [.05, 1, .45], 4: [1, .05, .02], 5: [.85, .95, 1]};
