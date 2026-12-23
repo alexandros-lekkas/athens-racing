@@ -221,7 +221,7 @@ function dressing(b,all){
   }
   // Set-back loggias behind the balconies, in upright rows: which bays, and
   // how much of the front carries sun tents.
-  if(b.town&&(family==='shop'||family==='block')&&!b.beach&&!b.marina&&!b.landmark&&b.gap<34){
+  if((family==='shop'||family==='block')&&!b.hint&&!b.beach&&!b.marina&&!b.landmark&&b.gap<(b.town?34:42)){
     style.recess=tint.pick(['middle','ends','pairs','all','all']);
     style.stoa=family==='shop'&&b.gap<24&&tint()<.7;
     style.tents=tint.pick([.22,.45,.7]);
@@ -704,7 +704,7 @@ function roofClutter(b,style,G,far,outline,y,rnd){
     for(const [x,z] of room){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
     // In the shopping street the tanks and aerials crowd the roof edge,
     // where they break the skyline from the pavement.
-    const lead=b.town&&b.gap<34&&b.family!=='villa'?b.edges.reduce((a,e)=>e.road*e.w>a.road*a.w?e:a):null;
+    const lead=b.gap<34&&b.family!=='villa'?b.edges.reduce((a,e)=>e.road*e.w>a.road*a.w?e:a):null;
     for(let k=0;k<tries;k++){
       let p=[rnd.range(x0,x1),rnd.range(z0,z1)];
       if(lead&&k<tries*.7){
