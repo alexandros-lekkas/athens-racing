@@ -286,6 +286,12 @@ try{
    raw:d.clock,finishRaw,walls:r.state==='finished'?+document.querySelector('#trial-walls').textContent:Math.round(previous*2),
    plate:g.className==='void'&&getComputedStyle(g).display!=='none'?g.textContent:''};
  },frames);
+ // Off the line on W, then nose-on into the bank at 299 m from 8 m away. Where W alone ends up
+ // on its own is chance: a car that meets a tree square on stays there and is recovered.
+ let launched;
+ for(let i=0;i<40&&!(launched?.kmh>30);i++)launched=await driveStraight(10);
+ assert.ok(launched.kmh>30&&launched.recovered===0,`W launches the car (${launched.kmh} km/h, ${launched.state})`);
+ await p.evaluate(()=>{const d=__debug.drive;d.s=298.7;d.offset=-7.4;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=11;d.lateral=d.yawRate=0;});
  const stopped=await driveStraight(30*30);
  console.log('W alone',stopped);
  assert.equal(stopped.state,'running');
@@ -441,7 +447,8 @@ try{
  await p.keyboard.press('Enter');
  await p.keyboard.down('w');
  r=await step(1.5);assert.equal(r.state,'running');
- r=await step(8);
+ // Kept in its lane: W alone meets a tree within these seconds, and that recovery is over the limit.
+ r=await p.evaluate(()=>steer(8));
  const gap=await p.evaluate(()=>{const g=document.querySelector('#trial-gap');return [g.textContent,g.className];});
  console.log('live gap',gap);
  assert.match(gap[0],/^([+−]\d+\.\d|±0\.0)$/);assert.equal(gap[1],gap[0]==='±0.0'?'':gap[0][0]==='+'?'behind':'ahead');

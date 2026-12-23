@@ -168,7 +168,8 @@ export function chaseCamera(camera, {shake=true,world}={}) {
     cockpit.primed=false;cockpit.phase=0;headImpact=-1;
   }
   // A fresh impact since the last call: its kick strength 0..1 (0 if none).
-  const kickOf=I=>I&&I.strength>.06&&KICK[I.kind]!=null ? Math.min(1,I.strength*1.4)*KICK[I.kind] : 0;
+  // Full at about 30 km/h taken; past that it still grows, so a crash is more than a knock.
+  const kickOf=I=>I&&I.strength>.06&&KICK[I.kind]!=null ? Math.min(1,I.strength*1.4)*KICK[I.kind]*(I.dv>9?1.7-.7*Math.exp((9-I.dv)/14):1) : 0;
   // Rumble from the ground under the wheels, 0..1.
   function roughness(p) {
     const S=p.surface;
