@@ -1488,7 +1488,7 @@ function shadowBlocks(mesh){
 // needs only position and winding. Batch siblings under each moving pivot
 // separately, keeping their exact vertices and triangle order. No scene
 // additions (the ghost, mirrors and main render retain the original meshes).
-function carShadowBatches(root){
+export function carShadowBatches(root){
  const batches=[];
  root.traverse(parent=>{
   // The steering wheel's parts sit in an unnamed group under Steering.
@@ -1507,29 +1507,46 @@ function carShadowBatches(root){
    if(parts.length<2)continue;
    const first=parts[0],geometry=new T.BufferGeometry();
    const vertices=parts.reduce((n,o)=>n+o.geometry.attributes.position.count,0);
-   const count=parts.reduce((n,o)=>n+o.geometry.index.count,0);
    const position=new T.BufferAttribute(new Float32Array(vertices*3),3);
-   const indices=vertices>65535?new Uint32Array(count):new Uint16Array(count);
-   let offset=0,k=0;
+   let offset=0;
    const sources=parts.map(o=>{
-    const g=o.geometry,p=g.attributes.position,index=g.index;
-    const source={o,g,p,index,offset,version:p.version,indexVersion:index.version};
+    const g=o.geometry,p=g.attributes.position;
+    const source={o,g,p,offset,version:p.version};
     position.array.set(p.array,offset*3);
-    for(let i=0;i<index.count;i++)indices[k++]=index.array[i]+offset;
     offset+=p.count;
     return source;
    });
    geometry.setAttribute('position',position);
-   geometry.setIndex(new T.BufferAttribute(indices,1));
+   // One merged list for each set of lists the parts have been given: Tools/car-detail.js
+   // swaps them with the level and the view. Each is kept, as a view can change often.
+   const lists=[];let list=null;
+   const fits=l=>sources.every(({g},i)=>l.of[i]===g.index&&l.versions[i]===g.index.version);
+   function merged(){
+    if(list&&fits(list))return;
+    list=lists.find(fits);
+    if(!list){
+     const count=sources.reduce((n,{g})=>n+g.index.count,0);
+     const indices=vertices>65535?new Uint32Array(count):new Uint16Array(count);
+     let k=0;
+     for(const {g,offset} of sources)for(let i=0,a=g.index.array,n=g.index.count;i<n;i++)indices[k++]=a[i]+offset;
+     list={of:sources.map(({g})=>g.index),versions:sources.map(({g})=>g.index.version),index:new T.BufferAttribute(indices,1)};
+     // An edited list replaces its older copy.
+     const old=lists.findIndex(l=>l.of.every((x,i)=>x===list.of[i]));
+     if(old<0)lists.push(list);
+     else{lists[old]=list;geometry.dispose();}
+    }
+    geometry.setIndex(list.index);
+   }
+   merged();
    let active=false;
    batches.push({
     begin(){
      // A hidden/moved part or changed topology falls back to normal
      // submission. Damage and retry update positions in place.
      if(!root.visible||!parent.visible)return;
-     for(const {o,g,p,index,indexVersion} of sources){
+     for(const {o,g,p} of sources){
       if(!o.visible||!o.castShadow||!o.material.visible||o.geometry!==g||g.attributes.position!==p||
-         g.index!==index||index.version!==indexVersion||o.layers.mask!==first.layers.mask||
+         !g.index||o.layers.mask!==first.layers.mask||
          o.material.side!==first.material.side||o.material.shadowSide!==first.material.shadowSide||
          !o.matrixWorld.equals(first.matrixWorld))return;
      }
@@ -1541,6 +1558,7 @@ function carShadowBatches(root){
       position.needsUpdate=true;
       geometry.boundingSphere=null;
      }
+     merged();
      active=true;
      first.geometry=geometry;
      for(let i=1;i<parts.length;i++)parts[i].castShadow=false;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Worker} from 'node:worker_threads';
 import * as T from 'three';
 import {carDetail} from '../Tools/car-detail.js';
-import {qualityControl,cullWorld,TIERS,startupAntialias} from '../Tools/quality.js';
+import {qualityControl,cullWorld,carShadowBatches,TIERS,startupAntialias} from '../Tools/quality.js';
 import {loadSettings,SETTINGS} from '../Tools/settings.js';
 import {BUDGETS,overBudget} from '../Tools/perf-budgets.js';
 
@@ -109,6 +109,19 @@ potato.set('high',{save:false});
 assert.equal(detail.geometry.index,full);
 potato.set('potato',{save:false});
 assert.equal(detail.geometry.index,reduced);
+// The car's merged shadow caster follows the lists its parts are given, keeps
+// one merged list for each set, and still draws once when a list is empty.
+{
+ const root=new T.Group(),body=new T.Group();body.name='Body';root.add(body);
+ const boxes=[0,1,2].map(()=>{const m=new T.Mesh(new T.BoxGeometry());m.userData.steadyDepth=true;m.castShadow=true;body.add(m);return m;});
+ const [batch]=carShadowBatches(root),all=boxes.map(m=>m.geometry.index),some=[3,6,0].map((n,i)=>new T.BufferAttribute(all[i].array.slice(0,n),1));
+ const merged=()=>{const own=boxes[0].geometry;batch.begin();const g=boxes[0].geometry;assert.notEqual(g,own);assert.deepEqual(boxes.map(m=>m.castShadow),[true,false,false]);const index=g.index;batch.end();assert.equal(boxes[0].geometry,own);assert.ok(boxes.every(m=>m.castShadow));return index;};
+ const first=merged();assert.equal(first.count,108);
+ boxes.forEach((m,i)=>m.geometry.setIndex(some[i]));
+ const light=merged();assert.deepEqual([...light.array],[...some[0].array,...[...some[1].array].map(v=>v+24)]);
+ boxes.forEach((m,i)=>m.geometry.setIndex(all[i]));
+ assert.equal(merged(),first);
+}
 location.hash='';
 storage.clear();
 assert.equal(startupAntialias(),true);

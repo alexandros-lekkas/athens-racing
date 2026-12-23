@@ -30,6 +30,7 @@ const tinted=add(new T.InstancedMesh(ball,shared,2),0,0,1);for(let i=0;i<2;i++){
 const batch=m=>{const b=new T.BatchedMesh(4,400,800,m),a=b.addGeometry(box),c=b.addGeometry(ball);for(let i=0;i<4;i++)b.setMatrixAt(b.addInstance(i%2?a:c),new T.Matrix4().makeTranslation(1.5*i-2.2,-.4,2.4).scale(new T.Vector3(.5,.5,.5)));return b;};
 const batches=[add(batch(shared),0,0,0),add(batch(shared),0,2.2,-1),add(batch(new T.MeshStandardMaterial({map:maps[4]})),0,3,-2)];
 for(let i=0;i<9;i++)add(new T.Mesh(box,new T.MeshPhysicalMaterial({map:maps[4+i],emissiveMap:maps[13-i],emissive:0x222222,clearcoat:i%3/2,roughnessMap:i%2?maps[1]:null})),i-4,1.6+.1*i,-3).scale.setScalar(.6);
+{const none=ball.clone();none.setIndex([]);add(new T.Mesh(none,new T.MeshStandardMaterial()),0,2,2);} // an empty triangle list
 const glass=new T.MeshPhysicalMaterial({color:0x88ccff,transparent:true,opacity:.4,side:T.DoubleSide});add(new T.Mesh(ball,glass),1,1,3).castShadow=false;add(new T.Mesh(ball,glass),-1,1,3.4).castShadow=false;
 // A mirror whose view is drawn from inside the main view, with the lights as seen from there.
 const target=new T.WebGLRenderTarget(48,48),back=new T.PerspectiveCamera(70,1,.1,60);back.position.set(0,2,-8);back.lookAt(0,0,2);

@@ -51,6 +51,8 @@ ${setter}
  rememberPrograms(once);
  steadyUnits(once);
  lightsOnce(once);
+ // A part whose lighter triangle list came out empty (Tools/car-detail.js) costs nothing.
+ once('			if ( scene === null ) scene = _emptyScene; // renderBufferDirect','			if ( geometry.index !== null && geometry.index.count === 0 ) return;\n\n			if ( scene === null ) scene = _emptyScene; // renderBufferDirect');
  return source;
 }
 
