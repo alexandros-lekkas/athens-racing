@@ -8,6 +8,7 @@ import {readFileSync} from 'node:fs';
 import {Drive} from '../Tools/browser-drive.js';
 import {attachCarContact,boxOverlap as overlap,touch,contactPairs,CAR} from '../Tools/car-contact.js';
 import {remoteCars,ageOf} from '../Tools/remote-cars.js';
+import {ContactWorld} from '../Tools/contact.js';
 const course=JSON.parse(readFileSync(new URL('../Content/Course.json',import.meta.url),'utf8'));
 const report=process.argv.includes('--report');
 const STEP=1/120;
@@ -41,13 +42,14 @@ const STEP=1/120;
 }
 
 // Two simulated browsers. `lag` in ms, `jitter` in ms, `loss` 0..1.
-function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7,burst=false,skew=0}){
+function race({lag=80,jitter=30,loss=.1,seconds=8,a,b,seed=7,burst=false,skew=0,world=null}){
   let r=seed;const rand=()=>((r=(r*16807)%2147483647)-1)/2147483646;
   // Bursty loss (two-state Gilbert model) as on Wi-Fi, and uneven latency each way.
   let bad=false;
   const lost=()=>{if(!burst)return rand()<loss;bad=bad?rand()>.3:rand()<.05;return rand()<(bad?.8:.02);};
   const cars=[a,b].map((spec,i)=>{
     const drive=new Drive(course.points);
+    if(world)drive.attachWorld(world());
     drive.s=spec.s;drive.offset=spec.offset;drive.speed=drive.wheelSpeed=spec.speed;drive.relativeYaw=spec.yaw||0;
     const view=remoteCars(),inbox=[],reports=[];
     return {i,spec,drive,view,inbox,reports,trace:[],jumps:0,maxJump:0,hits:0,fresh:0,struck:0,dv:[0,0],firstHit:null};
@@ -203,5 +205,27 @@ const metrics={};
   assert.ok(m.phantom<=Math.ceil(N*.01),`phantom hits stay rare (${m.phantom})`);
   assert.ok(!(m.tapTurnDegMax>12),`a tap never turns an unsteered car more than 12° (${m.tapTurnDegMax})`);
 }
+// 6. Squeezed against a rail (steel beams, as colliders.js builds them): the car on
+//    it cannot give way, so its half of the push never comes. 0.6 m at 126 km/h
+//    while the pusher waited for it.
+{
+  const R=6.9,world=()=>{
+    const w=new ContactWorld(course.points,{urban:()=>false}),at=(s,u)=>{const f=w.frame(s);return [f.x-f.ty*u,f.z,f.y+f.tx*u];};
+    w.terrain=()=>course.points[S/2][2];
+    for(let s=S-100;s<S+400;s+=2)w.addRail(s,s+2,at(s,R),at(s+2,R));
+    return w.finish();
+  };
+  const lean=(p,after,by)=>(d,t)=>{const c=p(d,t);return {...c,steer:c.steer+(t>after?by:0)};};
+  let deepest=0,spin=0,jumps=0,touched=Infinity;
+  for(const v of [20,35])for(const [lag,jitter,loss] of [[60,20,.05],[120,30,.1],[180,60,.25]])for(const seed of [3,7]){
+    const res=race({world,lag,jitter,loss,seed,seconds:5,a:{s:S,offset:R-.96,speed:v,control:lean(pilot(R-.96,v),0,.03)},
+      b:{s:S+1,offset:R-3.26,speed:v,control:lean(pilot(R-3.06,v),1,.25)}});
+    deepest=Math.max(deepest,res.deepest);touched=Math.min(touched,res.cars[1].hits);
+    for(const c of res.cars){jumps+=c.jumps;spin=Math.max(spin,...c.trace.map(p=>Math.abs(p.yawRate)));}
+  }
+  metrics.railSqueeze={deepest:+deepest.toFixed(3),spin:+spin.toFixed(2),touched,jumps};
+  assert.ok(touched>20&&deepest<.12,`a car on the rail is not sunk into (${deepest.toFixed(2)} m)`);
+  assert.ok(spin<3&&jumps===0,`calm on the rail (${spin.toFixed(2)} rad/s, ${jumps} jumps)`);
+}
 if(report)console.log(JSON.stringify(metrics));
-console.log('PASS rear end, side swipe, bad network, overlapping spawn, randomised encounters',JSON.stringify(metrics));
+console.log('PASS rear end, side swipe, bad network, overlapping spawn, randomised encounters, squeeze on a rail',JSON.stringify(metrics));

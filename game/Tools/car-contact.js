@@ -772,12 +772,14 @@ export function contactPairs(){
 // `o.solid===false` (stale packets, a car being recovered) keeps the pair apart
 // as ghosts. `o.share` is our share of the collision: 0.5 for two cars of equal
 // mass that each respond in their own browser, 1 for an obstacle that cannot move.
+// `held(nx,ny)` (0..1): how much of a push on `o` the rail behind it holds.
 // `pairs.remote(id,dvx,dvy)` records a hit the other browser saw and sent.
 // Returns null when nothing touches, else the change for OUR car:
 //   dvx, dvy  velocity change (m/s)      dw   yaw-rate change (rad/s)
 //   dx, dy    position correction (m)    speed  closing speed of a fresh hit (m/s), else 0
+//   odx, ody  the opposite of what the other car took (to report to its browser)
 //   nx, ny    contact normal towards us  px, py  contact point   depth  overlap (m)
-export function touch(me,o,pairs,dt,box=CAR,other=CAR){
+export function touch(me,o,pairs,dt,box=CAR,other=CAR,held=null){
   const pair=pairs.get(o.id);
   const fade=Math.exp(-dt/ECHO);
   pair.ex*=fade;pair.ey*=fade;
@@ -794,30 +796,35 @@ export function touch(me,o,pairs,dt,box=CAR,other=CAR){
   if(!hit){pair.touching=false;return null;}
   if(hit.depth>BURIED){pairs.ghost(o.id);return null;}
   const {nx,ny,depth,px,py}=hit,share=Math.min(1,Math.max(.5,o.share??.5));
+  // Along the normal we take what a rail behind the other car hands back, too.
+  const own=held?share+(1-share)*held(nx,ny):share;
   // Velocity of each car at the contact point, the other with its assumed reaction.
   const rx=px-me.x,ry=py-me.y,ox=px-o.x,oy=py-o.y,w=me.w||0,ow=o.w||0;
   const mvx=me.vx-w*ry,mvy=me.vy+w*rx;
   const ovx=o.vx+pair.ex-ow*oy,ovy=o.vy+pair.ey+ow*ox;
   const rvx=mvx-ovx,rvy=mvy-ovy,vn=rvx*nx+rvy*ny;
-  let dvx=0,dvy=0,dw=0,speed=0;
+  let dvx=0,dvy=0,dw=0,speed=0,odx=0,ody=0;
   if(vn<0){
     // Two equal cars: each takes half of the change in closing speed.
-    const jn=-(1+RESTITUTION)*vn*share;
+    const jn=-(1+RESTITUTION)*vn*own;
     const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty;
     const jt=-Math.sign(vt)*Math.min(FRICTION*jn,Math.abs(vt)*share);
     dvx=jn*nx+jt*tx;dvy=jn*ny+jt*ty;
     // A bad packet must never fling the car: no single hit changes it by more than MAX_DV.
-    const dv=Math.hypot(dvx,dvy);
-    if(dv>MAX_DV){dvx*=MAX_DV/dv;dvy*=MAX_DV/dv;}
+    const dv=Math.hypot(dvx,dvy),most=dv>MAX_DV?MAX_DV/dv:1;
+    dvx*=most;dvy*=most;
     // The impulse acts at the contact point: an off-centre hit turns the car.
     // Only a share of it, as the tyres resist; full rigid-body spin feels like ice.
     dw=Math.max(-MAX_DW,Math.min(MAX_DW,SPIN_SHARE*(rx*dvy-ry*dvx)/box.inertia));
-    if(share<1){pair.ex-=dvx;pair.ey-=dvy;}
+    // What the other car took of it.
+    const kn=most*jn*(1-own)/own,kt=most*jt*(1-share)/share;
+    odx=kn*nx+kt*tx;ody=kn*ny+kt*ty;
+    pair.ex-=odx;pair.ey-=ody;
     if(!pair.touching||-vn>1.5)speed=-vn;
   }
   pair.touching=true;
-  const push=Math.min(depth*(1-Math.exp(-RELAX*dt)),PUSH_LIMIT*dt)*share;
-  return {dvx,dvy,dw,dx:nx*push,dy:ny*push,speed,nx,ny,px,py,depth};
+  const push=Math.min(depth*(1-Math.exp(-RELAX*dt)),PUSH_LIMIT*dt)*own;
+  return {dvx,dvy,dw,dx:nx*push,dy:ny*push,speed,nx,ny,px,py,depth,odx,ody};
 }
 
 // The game's car (Tools/browser-drive.js Drive) stores road coordinates and
@@ -847,6 +854,43 @@ export function applyToDrive(drive,hit){
   }
 }
 
+// Another car `o` against a rail or wall, worked out here from its estimated pose
+// (`drive`, our own car, has the world), so it needs nothing from its page.
+// Its estimate runs on through a rail that has already stopped it: put it back
+// to the rail, no longer going out. False when it is not beside one.
+const HELD=.1,FREE=.35,PAST=1.5; // m to its nearest corner: held by it, free of it; past it, more is no estimate
+const SPOT={s:0,u:0},RAIL={x:0,y:0,held:0}; // unit normal into the rail; how much it holds, 0..1
+export function againstRail(drive,me,o){
+  const w=drive.world,gx=o.x-me.x,gy=o.y-me.y;
+  if(!w?.grid||!(gx*gx+gy*gy<REACH*REACH))return false;
+  w.project(o.x,o.y,drive.s,SPOT);
+  const c=Math.cos(o.yaw),d=Math.sin(o.yaw),last=w.grid.length-1;
+  const k0=clamp(Math.floor((SPOT.s-CAR.half)/4),0,last),k1=clamp(Math.floor((SPOT.s+CAR.half)/4),0,last); // 4: contact.js BUCKET
+  let gap=FREE,nx=0,ny=0;
+  for(let k=k0;k<=k1;k++)for(const b of w.grid[k]){
+    if(!b.run||b.down)continue;
+    // Out: from our side of it to the other.
+    const out=(me.y-b.y)*b.c-(me.x-b.x)*b.sn>0?-1:1,ox=-out*b.sn,oy=out*b.c;
+    for(let i=0;i<4;i++){
+      const a=i&1?CAR.half:-CAR.half,e=i&2?CAR.wide:-CAR.wide,x=o.x+a*c-e*d-b.x,y=o.y+a*d+e*c-b.y;
+      if(Math.abs(x*b.c+y*b.sn)>b.hl)continue;
+      const g=-b.hw-(x*ox+y*oy);
+      if(g<gap&&g>-PAST){gap=g;nx=ox;ny=oy;}
+    }
+  }
+  if(gap===FREE)return false;
+  if(gap<0){
+    o.x+=gap*nx;o.y+=gap*ny;
+    const v=o.vx*nx+o.vy*ny;
+    if(v>0){o.vx-=v*nx;o.vy-=v*ny;}
+  }
+  RAIL.x=nx;RAIL.y=ny;RAIL.held=clamp((FREE-gap)/(FREE-HELD),0,1);
+  return true;
+}
+// How much of a push along -n on it the rail holds. Waiting for its half of the
+// push let the other car sink in by what it pushes for ECHO (0.3 m at 126 km/h).
+const railHolds=(nx,ny)=>RAIL.held*clamp((-(nx*RAIL.x+ny*RAIL.y)-.5)/.4,0,1);
+
 // Run contact after every fixed physics step of a Drive (1/120 s), so fast cars
 // cannot tunnel through each other at low frame rates.
 //   others(step)  -> [{id,x,y,yaw,vx,vy,w,solid,share}] where the other cars are now
@@ -869,11 +913,11 @@ export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{},send=
     if(last&&Math.hypot(me.x-last.x,me.y-last.y)>2.5){pairs.ghostAll();ghostUntil=clock+1;}
     if(this.finished||this.coast?.wet||this.coast?.airborne){last=me;return;}
     for(const o of others(STEP)){
-      const h=touch(me,o,pairs,STEP);
+      const h=touch(me,o,pairs,STEP,CAR,CAR,againstRail(this,me,o)?railHolds:null);
       if(!h)continue;
       applyToDrive(this,h);hit(h,o);
       if(h.speed>.5&&Math.hypot(h.dvx,h.dvy)>.3){
-        if(send&&clock-(sent.get(o.id)??-1)>.3){sent.set(o.id,clock);send(o.id,h.dvx,h.dvy);}
+        if(send&&clock-(sent.get(o.id)??-1)>.3){sent.set(o.id,clock);send(o.id,h.odx,h.ody);}
         seen.set(o.id,clock);
       }else if(h.speed>0)seen.set(o.id,clock);
       me=driveState(this);
@@ -890,7 +934,9 @@ export function attachCarContact(drive,{others,enabled=()=>true,hit=()=>{},send=
       const me=driveState(drive);
       if(!boxOverlap(me,near,CAR,{half:CAR.half+1,wide:CAR.wide+1}))return false;
       seen.set(id,clock);
-      applyToDrive(drive,{dvx:-dvx,dvy:-dvy,dw:0,dx:0,dy:0});
+      // Not the part that would only drive us into the rail we are against.
+      const out=againstRail(drive,me,me)?Math.min(0,dvx*RAIL.x+dvy*RAIL.y)*RAIL.held:0;
+      applyToDrive(drive,{dvx:-dvx+out*RAIL.x,dvy:-dvy+out*RAIL.y,dw:0,dx:0,dy:0});
       pairs.remote(id,dvx,dvy);
       return true;
     },
