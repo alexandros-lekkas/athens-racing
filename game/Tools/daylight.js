@@ -191,6 +191,20 @@ vec3 finiteUnit(vec3 v) {
   // Headlamps, tail lamps, street lamps and shop spill (Tools/night-light.js).
   C.lights_fragment_end = `
 #if defined( CAR_LIGHT ) && defined( RE_IndirectDiffuse )
+  // Low sun on sand and verges sends orange up into the car's shaded side,
+  // and black paint, tyres and grey rims went brown. The eye balances that
+  // away: keep part of it, the sun side keeps its own warm light.
+  #define SHADE_GREY( c, share ) c = mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( .97, 1., 1.08 ), share*( 1. - night[ ${SKY} ].x )*( 1. - air[ 0 ].w ) )
+  SHADE_GREY( irradiance, .7 );
+  #if defined( RE_IndirectSpecular )
+    SHADE_GREY( iblIrradiance, .7 );
+    SHADE_GREY( radiance, .5 );
+    #ifdef USE_CLEARCOAT
+      SHADE_GREY( clearcoatRadiance, .5 );
+    #endif
+  #endif
+#endif
+#if defined( CAR_LIGHT ) && defined( RE_IndirectDiffuse )
   // Under a cloud deck the whole sky is the lamp: dark paint and trim show
   // its soft grey from above instead of going to a silhouette.
   float deckLight = 1. + .7*night[ ${WEATHER} ].x*smoothstep( -.4, .6, ( vec4( geometryNormal, 0. )*viewMatrix ).y );
