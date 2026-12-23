@@ -762,7 +762,7 @@ float streetLamp(float kind,float phase){
     if(vGlow.x>-4.5){
      // Planted beds and the bare strip along the kerb: brown earth.
      if(diffuseColor.r>diffuseColor.g)diffuseColor.rgb=vec3(.225,.182,.128)*(.62+.7*fine.a)*(.85+.3*broad.r);
-     else diffuseColor.rgb*=(.5+.95*fine.a)*mix(vec3(.95,.95,.8),vec3(2.05,1.42,1.1),smoothstep(.32,.68,broad.r+.3*(fine.g-.5)));
+     else diffuseColor.rgb*=(.5+.95*fine.a)*mix(vec3(1.32,1.02,.72),vec3(2.1,1.5,1.12),smoothstep(.32,.68,broad.r+.3*(fine.g-.5)));
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.245,.198,.14)*(.7+.6*fine.a),smoothstep(.54,.72,broad.g+.35*(fine.a-.5)));
     }else{
      float chip=1.-smoothstep(.3,.36,.55*fine.a+.3*broad.b+.15*fine.g);
@@ -775,7 +775,9 @@ float streetLamp(float kind,float phase){
 }
 
 // ---------------------------------------------------------------- engine
-export function courseStreet(road,course,data){
+export function courseStreet(road,course,data){for(const steps=courseStreetSteps(road,course,data);;){const r=steps.next();if(r.done)return r.value;}}
+// In steps for the load's 8 ms slices (play.js runSliced).
+export function* courseStreetSteps(road,course,data){
  const t0=performance.now();
  const items=streetItems(data);
  const frames=road.userData.courseRoad?.frames??framesOf(course);
@@ -1272,18 +1274,23 @@ export function courseStreet(road,course,data){
     B.quad(up(p,h-.024),up(q,h-.024),d,c,kc,{world:true,out:[0,1,0],glow:KERBSTONE});
     B.quad(c,d,edge(a,b,k+1,.135),edge(a,b,k,.135),kc.map(v=>v*(.85+.05*(k%4))),{world:true,out:[0,1,0],glow:KERBSTONE});
    }
-   const lawn=fill===C.grass&&w>=1,bed=lawn||fill===C.soil?{glow:TURF}:{},in0=lawn?.3+.05*(k*7%4):.135,in1=lawn?.3+.05*((k+1)*7%4):.135;
+   const lawn=fill===C.grass&&w>=1,ground=lawn&&w<=1.3?C.soil:fill,bed=lawn||fill===C.soil?{glow:TURF}:{},in0=lawn?.3+.05*(k*7%4):.135,in1=lawn?.3+.05*((k+1)*7%4):.135;
    // The lawn stops short of the kerb: a worn strip of bare soil along it.
    if(lawn)for(const [a,b] of [[L,R],[R,L]])
     B.quad(edge(a,b,k,.135),edge(a,b,k+1,.135),edge(a,b,k+1,in1),edge(a,b,k,in0),C.soil,{world:true,out:[0,1,0],...bed});
    const x1=slabs&&Math.min(1,(ts[k+1]-ts[k])/3);
-   B.quad(edge(L,R,k,in0),edge(L,R,k+1,in1),edge(R,L,k+1,in1),edge(R,L,k,in0),slabs?[1,1,1].map((v,i)=>v-.05*(k*5%3)):fill,
+   B.quad(edge(L,R,k,in0),edge(L,R,k+1,in1),edge(R,L,k+1,in1),edge(R,L,k,in0),slabs?[1,1,1].map((v,i)=>v-.05*(k*5%3)):ground,
     {world:true,out:[0,1,0],...bed,...(slabs?{uv:[[0,0],[x1,0],[x1,1],[0,1]].map(q=>Atlas.uv(slabs,...q))}:{})});
    // Black drip pipe lying on the grass, as on the Athens seafront medians.
-   if(lawn&&k&&k<n-1)B.detail(()=>{
+   if(lawn&&w>1.3&&k&&k<n-1)B.detail(()=>{
     const pipe=j=>up(edge(L,R,j,.62+.09*Math.sin(j*1.7)),.018+.012*(j%3));
     B.cyl(pipe(k),pipe(k+1),.011,.011,3,C.dark,{world:true,cap:false});
    });
+  }
+  // A narrow strip is too thin for mown turf: dry tufts standing in the earth.
+  if(fill===C.grass&&w>=1&&w<=1.3){
+   const rnd=mulberry(Math.round(it.s*3)+1);
+   for(let t=1;t<len-1;t+=.45+.7*rnd()){const r=half(t)-.25;if(r>.08)plant('grass',it.s+t,u+(rnd()*2-1)*r,.16+.16*rnd(),Math.round((it.s+t)*29),{lift:h-.02});}
   }
   for(const [k,sign] of [[0,-1],[n,1]]){
    const f=frameAt(frames,it.s+len*k/n),up=(p,y)=>[p[0],p[1]+y,p[2]];
@@ -1815,7 +1822,7 @@ export function courseStreet(road,course,data){
    const v=it.value??num(it.detail,/\b(\d{2,3})\b/,50);
    claim(it.s,it.u,.4);
    // A roundel the audit could not read stays a plain red ring.
-   if(/not readable|legend not|illegible/i.test(it.detail)&&!/\b\d{2,3}\b/.test(it.detail.replace(/\d+(?:\.\d+)?\s*m\b/g,''))){
+   if(it.value==null&&/not readable|legend not|illegible/i.test(it.detail)&&!/\b\d{2,3}\b/.test(it.detail.replace(/\d+(?:\.\d+)?\s*m\b/g,''))){
     for(const d of facingDirs(it)){const B=b.solid;B.set(frame(it.s,it.u,d));post(B,2.6,.035);
      signPlate(B,ngon(20,.3),2.3,regionOf('ring',.6,.6,ART.roundel('#b3261e','#f4f2ea',()=>{})));}
     return;
@@ -2202,7 +2209,7 @@ export function courseStreet(road,course,data){
    runWall(b.solid,it,{h,t:widthOf(it,stone?.4:.25),col:face,art,kerbLevel,top:face.map(v=>v*.92),
     coping:stone?lin(has(it,/concrete (?:coping|cap)/i)?0xc4bdae:0xb7ad9c):white||has(it,/coping|cap/i)?lin(0xd9d4c8):null});
    // "... wall and hedge": a clipped hedge behind it.
-   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*1.45,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
+   if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*1.75,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
   },
   fence(it,b){
    const B=b.solid,h=heightOf(it,1.6),chain=has(it,/chain|wire|mesh/i),wood=has(it,/wood|timber/i);
@@ -2306,7 +2313,7 @@ export function courseStreet(road,course,data){
     }
    }
    // Unmarked gravel or worn lots get cars but no painted stalls.
-   if(/unmarked|no (?:painted|markings|lines)|informal|gravel|unpaved|anyhow|at random|loose|forecourt|lay-by|pull-off|shoulder/i.test(it.detail)&&!/white bay lines|marked/i.test(it.detail))return;
+   if(/unmarked|no (?:painted|markings|lines)|informal|gravel|unpaved|anyhow|at random|loose|forecourt|lay-by|pull-off|shoulder/i.test(it.detail)&&!/white bay lines|(?<!un)marked/i.test(it.detail))return;
    const P=b.paint,len=it.length||20,side=Math.sign(it.u)||1;
    const angled=has(it,/perpendicular|angled|echelon|nose[- ]in/i),depth=angled?5:2.3;
    const col=has(it,/blue/i)?lin(0x2f5fb0):has(it,/yellow/i)?C.yellow:C.paint;
@@ -2699,6 +2706,7 @@ export function courseStreet(road,course,data){
  const t1=performance.now();
  const gates=[course.start,course.finish].filter(Number.isFinite);
  for(const it0 of items){
+  yield;
   log.byType[it0.type]=(log.byType[it0.type]??0)+1;
   if(it0.s<0||it0.s>end){log.skipped.push({type:it0.type,s:it0.s,why:'off the course'});continue;}
   const it=placed(it0,gates);
@@ -2751,11 +2759,13 @@ export function courseStreet(road,course,data){
  log.parkedBy={};
  const stop=log.built.find(it=>it.type==='bus_shelter'&&it.s===2530&&it.u<0);
  if(stop)layBy(stop);
- for(const it of parkings){const n=parkCars(it);if(n)log.parkedBy[Math.round(it.s)]=n;}
+ for(const it of parkings){yield;const n=parkCars(it);if(n)log.parkedBy[Math.round(it.s)]=n;}
  log.parked=parked.length;
  const t2=performance.now();
  // ------------------------------------------------ meshes
+ yield;
  const map=atlas.build();
+ yield;
  if(map&&atlas.vScale&&atlas.vScale!==1){
   // Trimmed canvas: rescale v (v measured from the top of a square atlas).
   for(const {solid,paint} of chunks.values())for(const B of [solid,paint])for(let k=1;k<B.t.length;k+=2)B.t[k]=1-(1-B.t[k])*atlas.vScale;
@@ -2764,6 +2774,7 @@ export function courseStreet(road,course,data){
  const group=new StreetLOD();
  let triangles=0;
  for(const c of [...chunks.values()].sort((a,b)=>a.k-b.k)){
+  yield;
   const s=c.k*STREET.chunk;
   const solid=c.solid.emit(solidMat,'Street furniture '+s),paint=c.paint.emit(paintMat,'Street paint '+s);
   for(const m of [solid,paint]){
@@ -2803,6 +2814,7 @@ export function courseStreet(road,course,data){
   for(const c of [...flora.children])if(c.name==='Flora contact')flora.remove(c);
   Object.defineProperty(log,'flora',{value:flora,enumerable:false});
  }
+ yield;
  if(parked.length){
   // Parked cars: the props library's car models, batched like the
   // dressing's (one near and one far batch, banded by distance).

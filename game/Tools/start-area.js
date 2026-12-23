@@ -755,10 +755,11 @@ export function startArea(road,course,frames,{start,finish,mouths=[]}){
     for(let u=u0;u<u1-.01;u+=1){const ua=u,ub=Math.min(u+1,u1);quadPaint(mU(F,ua,-.2),mU(F,ub,-.2),mU(F,ub,.2),mU(F,ua,.2),C.white);}
     // Grid box as on a race grid: a front line and two sides, open behind.
     // Its old rear line lay across the bars of the pedestrian crossing.
-    const c=(div+w)/2;
+    // Round the car's own place: play.js stands it 1.75 m inside the right edge.
+    const c=w-(F.shoulder||0)-1.75;
     const outline=(s0,s1,u0,u1)=>{const a=frameAt(frames,s0),b=frameAt(frames,s1);quadPaint(mU(a,u0),mU(a,u1),mU(b,u1),mU(b,u0),C.white);};
-    outline(S-5.6,S-1.1,c-1.38,c-1.26);
-    outline(S-5.6,S-1.1,c+1.26,c+1.38);
+    outline(S-6.4,S-1.1,c-1.38,c-1.26);
+    outline(S-6.4,S-1.1,c+1.26,c+1.38);
     outline(S-1.22,S-1.1,c-1.26,c+1.26);
     // Launch rubber: two dark streaks per rear wheel from the box, fading.
     for(let r=0;r<14;r++){

@@ -1015,6 +1015,7 @@ function* sideRoads(W,out){
     const mx=(ax+bx)/2,mz=(az+bz)/2;
     if((cx-mx)*nx+(cz-mz)*nz>0){nx=-nx;nz=-nz;}
     if(W.gap(mx+nx*1.5,mz+nz*1.5)[0]<6)continue;
+    {const [q]=W.nearest(mx,mz),[c,t]=W.frame[q],u=(mx-W.P[q][0])*-t+(mz-W.P[q][1])*c;if(Math.abs(u)<walled(q,Math.sign(u)))continue;}
     const code=W.code(mx+nx*1.5,mz+nz*1.5);
     if(code===10||code===2||code<0)continue;
     const h0=groundAt(mx,mz),h1=groundAt(mx+nx*4,mz+nz*4);
@@ -1977,8 +1978,12 @@ function* cutFace(W,out,r,toe){
   };
   const bedOf=b=>{let lo=0,hi=nb-1;while(lo<hi){const m=(lo+hi+1)>>1;if(bz[m]<=b)lo=m;else hi=m-1;}return lo;};
   const hashN=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x);};
+  // The noise asks for the same lattice points over and over: the last value of each slot is kept.
+  const LK=new Float64Array(16384).fill(NaN),LV=new Float64Array(16384);
+  const lattice=(ix,iy)=>{const key=ix*1048576+iy,q=(Math.imul(ix,2654435)+Math.imul(iy,97))&16383;
+    if(LK[q]!==key){LK[q]=key;LV[q]=hashN(ix,iy);}return LV[q];};
   const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
-    const a=hashN(ix,iy),b=hashN(ix+1,iy),c=hashN(ix,iy+1),d=hashN(ix+1,iy+1);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy;};
+    const a=lattice(ix,iy),b=lattice(ix+1,iy),c=lattice(ix,iy+1),d=lattice(ix+1,iy+1);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy;};
   // Protrusion toward the road at station s (fractional index) and bedding
   // level b, before the taper at the face's edges.
   const prot=(s,b)=>{
@@ -2052,7 +2057,7 @@ function* cutFace(W,out,r,toe){
     const A=cols[c],B=cols[c+1];
     if(!A||!B){if(grid.length&&grid[grid.length-1]!==null){grid.push(null);colIndexStation.push(-1);}continue;}
     for(let sc=0;sc<SUBC+(cols[c+2]?0:1);sc++){
-      const t=sc/SUBC,s=A.i+t,col=new Int32Array(R).fill(-1);
+      const t=sc/SUBC,s=A.i+t,col=new Int32Array(R).fill(-1),spur=1.5*spurAt(s);
       // the face's bedding span here, for the taper
       const bLo=A.prof[0].b+(B.prof[0].b-A.prof[0].b)*t,bHi=A.prof[A.prof.length-1].b+(B.prof[B.prof.length-1].b-A.prof[A.prof.length-1].b)*t;
       for(let q=0;q<R;q++){
@@ -2064,7 +2069,7 @@ function* cutFace(W,out,r,toe){
         const edge=Math.min(b-bLo,bHi-b,(cols[c-1]?9:t*2+(c>0&&cols[c-1]?0:0))*1,(cols[c+2]?9:(1-t)*2));
         let p=.12+(Math.max(pr.p,.12)-.12)*Math.max(0,Math.min(1,edge/1.6));
         // a spur rises from a broad foot and keeps most of its mass to the crest
-        const sp=1.5*spurAt(s)+1.4*Math.max(0,Math.min(1,(vn(s/7+3.1,.5+b/40)-.32)/.36))**1.5;
+        const sp=spur+1.4*Math.max(0,Math.min(1,(vn(s/7+3.1,.5+b/40)-.32)/.36))**1.5;
         if(sp>0)p+=sp*Math.max(0,Math.min(1,(b-bLo)/3.5))*Math.max(.45,Math.min(1,(bHi-b)/1.2))*Math.min(1,cols[c-1]&&cols[c+2]?1:.3);
         // A graded ditch steepens the first bed. Keep its overhang
         // behind the front of the gabion, including between stations.
@@ -2122,13 +2127,17 @@ function* cutFace(W,out,r,toe){
       const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
       fn[t*3]=nx/l;fn[t*3+1]=ny/l;fn[t*3+2]=nz/l;
     }
-    const inc=new Map();
-    for(let t=0;t<nt;t++)for(let k=0;k<3;k++){const v=idx[t*3+k];let l=inc.get(v);if(!l)inc.set(v,l=[]);l.push(t);}
+    // the faces round each vertex, in order: from[v]..from[v+1] in `inc`
+    const from=new Uint32Array(pos.length/3+1),inc=new Uint32Array(nt*3);
+    for(let j=0;j<nt*3;j++)from[idx[j]+1]++;
+    for(let v=1;v<from.length;v++)from[v]+=from[v-1];
+    {const at=from.slice();for(let t=0;t<nt;t++)for(let k=0;k<3;k++)inc[at[idx[t*3+k]]++]=t;}
     const P3=new Float32Array(nt*9),N3=new Float32Array(nt*9),C3=new Float32Array(nt*3),H3=new Float32Array(nt*3);
     for(let t=0;t<nt;t++)for(let k=0;k<3;k++){
       const v=idx[t*3+k],o=(t*3+k)*3;
       let sx=0,sy=0,sz=0;
-      for(const u of inc.get(v)){
+      for(let j=from[v];j<from[v+1];j++){
+        const u=inc[j];
         if(fn[u*3]*fn[t*3]+fn[u*3+1]*fn[t*3+1]+fn[u*3+2]*fn[t*3+2]<.79)continue;
         sx+=fn[u*3];sy+=fn[u*3+1];sz+=fn[u*3+2];
       }
@@ -2564,13 +2573,15 @@ function seafront(W,out){
   const pave=0xcfc6b4;
   // Roadside pavement along Varkiza, 4300 to 5000, on the sea side.
   let prev=null;
-  for(let i=2150;i<=2500;i++){
+  for(let i=2150;i<=2515;i++){
     const e=edge[i],shore=course.shore[i];
-    const d0=e+.55,d1=Math.min(e+5.2,shore-3);
-    const ok=!walled(i,1)&&d1-d0>2&&[d0,(d0+d1)/2,d1].every(d=>{const [x,z]=W.at(i,d),[h,code]=W.groundCode(x,z);return h>.3&&code!==10&&code!==2&&Math.abs(h-P[i][2])<.8;});
+    const wall=pavedTo(i,1),d0=e+(wall?.8:.55),d1=wall||(i>2500?0:Math.min(e+5.2,shore-3));
+    // (Up to a garden wall and on the plaza the paving also covers the bare baked street that ran out there.)
+    const ok=d1-d0>(wall?.2:2)&&[d0,(d0+d1)/2,d1].every(d=>{const [x,z]=W.at(i,d),[h,code]=W.groundCode(x,z);return h>.3&&(wall||code!==10&&code!==2)&&Math.abs(h-P[i][2])<.8;});
     if(!ok){prev=null;continue;}
     const A=W.at(i,d0),Bp=W.at(i,d1);
-    const nodes=[A,Bp,d0];
+    const nodes=[A,Bp,d1];
+    if(prev&&wall>12&&prev[2]===d1)out.prop(i).wall(prev[1],Bp,groundAt(...prev[1])-.2,groundAt(...Bp)-.2,.32,.3,C(0xb9b1a0),2);
     if(prev){
       const s0=(i-1)*2,tone=jitter(pave,r,.02),[c,t]=W.frame[i];
       // paving in station and offset metres
@@ -2775,11 +2786,14 @@ function harbour(W,out){
 }
 
 // ---------------------------------------------------------- parked cars
-// Streets and lots that end at a garden wall by the pavement: [from, to, side, offset]
-// (stations and metres from the centreline). The hedge's soil lies between.
-const WALLED_LOTS=[[4878,4922,1,11.1]];
+// Streets and lots that end short of the kerb: [from, to, side, offset, paved to]
+// (stations and metres from the centreline). 4900: a garden wall by the
+// pavement, the hedge's soil between. 5010: the paved plaza round the kiosk,
+// with a stone edging (audit, 4950 to 5025: "open paved plaza").
+const WALLED_LOTS=[[4878,4922,1,11.1,9],[4992,5030,1,16.2,16]];
 const walled=(j,side)=>WALLED_LOTS.find(([a,b,q])=>j*2>=a&&j*2<=b&&q===side)?.[3]??0;
-function lotSurface(W,B,comp,r){
+const pavedTo=(j,side)=>WALLED_LOTS.find(([a,b,q])=>j*2>=a&&j*2<=b&&q===side)?.[4]??0;
+function* lotSurface(W,B,comp,r){
   const atWall=([x,z])=>{
     const [j,d]=W.nearest(x,z);
     return WALLED_LOTS.some(([a,b,,u])=>j*2>=a-6&&j*2<=b+6&&d<u+4);
@@ -2793,6 +2807,7 @@ function lotSurface(W,B,comp,r){
   const edgeDist=(x,z)=>{let best=4;for(const [ax,az,bx,bz] of sg.get(Math.floor(x/4)*65536+Math.floor(z/4))??[]){const ex=bx-ax,ez=bz-az,l2=ex*ex+ez*ez||1,t=clamp(((x-ax)*ex+(z-az)*ez)/l2,0,1);best=Math.min(best,Math.hypot(x-ax-ex*t,z-az-ez*t));}return best;};
   const tone=jitter(R.core,r,.035),wear=C(R.wear),edgeC=C(R.edge);
   for(let k=0;k<comp.length;k+=3){
+    if(k%24===21)yield;
     const V=[comp[k],comp[k+1],comp[k+2]].map(vx);
     const face=V.map(p=>[p[0],p[2]]);
     const cx=(face[0][0]+face[1][0]+face[2][0])/3,cz=(face[0][1]+face[1][1]+face[2][1])/3;
@@ -2816,7 +2831,7 @@ function lotSurface(W,B,comp,r){
 }
 // Car parks: stalls laid along each lot's long axis. Streets: cars along the
 // kerb of wide streets in Varkiza and near buildings.
-function carParks(W,out){
+function* carParks(W,out){
   const r=rng(14);
   const faces=terrainFaces(2);
   const line=C(0xe6e2d6);
@@ -2840,9 +2855,10 @@ function carParks(W,out){
     const F=out.flat(i);
     // The lot's surface: bleached, dusty asphalt with soft edges that blend
     // into the ground (the bare baked lot read as a dark flat rectangle).
-    lotSurface(W,F,comp,r);
+    yield* lotSurface(W,F,comp,r);
     // rows: stall depth 5, aisle 6, stall depth 5 -> 16 m module across the axis
     for(let k=-ext;k<=ext;k+=16)for(const row of [0,11]){
+      yield;
       for(let u=-ext;u<=ext;u+=2.6){
         const v=k+row+2.5;
         const x=cx+ax*u-az*v,z=cz+az*u+ax*v;

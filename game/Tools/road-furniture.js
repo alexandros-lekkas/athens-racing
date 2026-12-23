@@ -200,7 +200,7 @@ export function roadFurniture(road,course,frames,{parts,lines,signs,surfaces,mou
   const q=surfaces.at(b.k0),pq=parts.at(b.k0).quad,ln=lines.at(b.k0);
   for(let s=b.k0;s<b.k1-1e-6;s+=2){
    const t=Math.min(s+2,b.k1),da=bayDepth(b,s),db=bayDepth(b,t);
-   q.flat(P(s,-.02,.004),P(t,-.02,.004),P(t,db,.004),P(s,da,.004),[.096,.093,.088]);
+   q.flat(P(s,-.02,.004),P(t,-.02,.004),P(t,db,.004),P(s,da,.004),(k=>[.142*k,.136*k,.126*k])(.95+.1*(s*7%5)/5));
    // Back kerb.
    const kh=.12;
    pq(P(s,da,0),P(s,da,kh),P(t,db,kh),P(t,db,0),[.36,.338,.285]);

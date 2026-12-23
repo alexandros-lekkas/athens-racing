@@ -353,7 +353,9 @@ const terrainFragment=`
   float shrubD=clamp(.32+.6*(mac.g-.45)+.35*(mid.a-.5)+.25*greenW+.3*maquis-.3*screeW,0.,.72+.16*maquis)*mix(.1,1.,nearRoad);
   float shrink=mix(.6,1.,nearRoad);
   float stoneD=clamp(.05+.3*(mac.b-.5)+.15*(mid.b-.5)+.3*screeW,0.,.25);
-  float fuzz=.14*(top.a-.5)+.08*(fine.a-.5)*sFade(pix,.1);
+  // Ragged litter and dead stems rather than discs: a clean outline read as
+  // dark ovals repeating over every flat (Eyes round 4).
+  float fuzz=.62*(top.a-.5)+.34*(mid.a-.5)+.3*(fine.a-.5)*sFade(pix,.1);
   // Contact shadow on the down-sun side only: the cell sampled one
   // cushion-height shadow length toward the sun (the 8th fetch). Applied
   // to direct light below, so it vanishes inside cast shadows.
@@ -378,9 +380,9 @@ const terrainFragment=`
     // Fade the shadow where the dome would hide it from the viewer.
     vec2 toEye=cameraPosition.xz-P.xz;toEye/=max(length(toEye),1e-4);
     float shadowSeen=1.-smoothstep(-.1,.75,dot(toEye,sunH));
-    tuftShadow=min(1.,caster.x+.7*caster.y)*(1.-tuft.x-tuft.y)*(1.-farT)*(1.-rockW)*shadowSeen;
+    tuftShadow=min(1.,caster.x+.7*caster.y)*(1.-tuft.x-tuft.y)*(1.-farT)*(1.-rockW)*shadowSeen*.35;
   }
-  float scrubW=mix(tuft.x,shrubD*(.23+.45*maquis)*shrink*shrink,farT)*(1.-rockW);
+  float scrubW=mix(tuft.x,shrubD*(.23+.45*maquis)*shrink*shrink,farT)*(1.-rockW)*mix(.18,1.,farT);
   float stoneW=mix(tuft.y,stoneD*.03,farT)*(1.-rockW);
   float dome=1.-tuft.z*tuft.z;
   // Dry Attica ground is ochre, tan and pale grey; any green is in the
@@ -514,7 +516,7 @@ const terrainFragment=`
     vec2 distGrad=cellGrad+.08*fineGrad*sFade(pix,.1);
     vec2 cellM=-4.*.694*tuft.z*dome*(1.-farT)*distGrad;
     groundH=.05*topGrad*sFade(pix,.35)*(1.-tuft.x);
-    groundH+=(.6*tuft.x+.45*tuft.y)*cellM*sFade(pix,1.4*tuft.w)+.02*tuft.x*fineGrad*sFade(pix,.08);
+    groundH+=(.10*tuft.x+.45*tuft.y)*cellM*sFade(pix,1.4*tuft.w)+.02*tuft.x*fineGrad*sFade(pix,.08);
     groundH=mix(groundH*looseGround,rockH,rockW);
     groundH+=sFade(pix,.06)*(.012*fineGrad+.012*gritGrad*max(max(shoulder,shingle),screeW));
     groundH*=1.-paved;
@@ -886,13 +888,16 @@ const roadFragment=`
   // own time, the two carriageways separately, with a butt joint between.
   // Uneven tone runs along the road: round blotches foreshorten into bands across it.
   // Never cooler than neutral: pale asphalt in shade already takes the sky's blue.
-  float secN=floor(rS/460.),secAt=secN*460.+90.+280.*sHash(vec2(secN,41.));
-  float secId=secN+step(secAt,rS);
+  float secN=floor(rS/460.),secAt=secN*460.+90.+240.*sHash(vec2(secN,41.+rSide))+14.*sHash(vec2(secN+.5*laneId,rSide*7.+3.));
+  // Laid lane by lane, so the joints of neighbouring lanes never line up
+  // into one seam across the road, and each wanders a little.
+  float secS=rS+(midR.y-.5)*.5;
+  float secId=secN+step(secAt,secS);
   float secH=sHash(vec2(secId,rSide*3.+57.)),laneH=sHash(vec2(secId+.5*laneId,rSide*5.+23.));
   float bleach=mix(1.25,1.7,secH)*mix(1.,.84,step(.8,laneH))*(.94+.06*laneH*2.);
   rc*=bleach*(.90+.2*along.x)*mix(vec3(1.01,1.,.985),vec3(1.035,1.,.95),secH);
-  float butt=sLine(rS-secAt+(midR.y-.5)*.12,.035);
-  rc*=1.-.45*butt*step(.12,abs(secH-sHash(vec2(secId-1.+2.*step(rS,secAt),rSide*3.+57.))));
+  float butt=sLine(secS-secAt,.03)*smoothstep(.42,.6,agg.a+.6*(midR.z-.5));
+  rc*=1.-.22*butt*step(.12,abs(secH-sHash(vec2(secId-1.+2.*step(secS,secAt),rSide*3.+57.))));
 
   // Pale limestone chippings, polished in the wheel tracks.
   float track=(1.-smoothstep(.15,.5,abs(abs(inLane-1.625)-.82)))*carriage;
@@ -943,11 +948,13 @@ const roadFragment=`
   float crack=longOn*max(sLine(lj+.3*meander,mix(.009,.03,sealedL)),
                          sLine(rW-rA-.45-.35*meander,.01));
   float tid=floor(rS/13.);
-  float th=sHash(vec2(tid,rSide*3.));
-  float tPos=tid*13.+13.*sHash(vec2(tid,9.+rSide));
-  float tWobble=.05*sin(rU*1.3+th*6.28)+.015*sin(rU*4.1+th*17.)+(agg.a-.5)*.012;
+  // Each crack keeps to one lane, wanders and breaks off: drawn from kerb to
+  // median it read as a ruled seam across the road (Eyes round 4, 400 m).
+  float tLane=laneId*7.+rSide*3.,th=sHash(vec2(tid,tLane));
+  float tPos=tid*13.+13.*sHash(vec2(tid,9.+tLane));
+  float tWobble=.17*sin(rU*1.7+th*35.)+.045*sin(rU*5.3+th*17.)+(midR.w-.5)*.3+(agg.a-.5)*.02;
   float sealedT=step(.6,sHash(vec2(tid,21.)));
-  float tCrack=step(th,.18)*smoothstep(.3,.45,midR.z)*sLine(rS-tPos+tWobble,mix(.009,.03,sealedT));
+  float tCrack=step(th,.12)*smoothstep(.40,.56,midR.z+.25*(agg.a-.5))*sLine(rS-tPos+tWobble,mix(.009,.03,sealedT));
   // Fatigue cracking only in the wheel tracks of the worn stretches, in
   // patches a few metres long; the rest of the road stays sound.
   float wheel=(1.-smoothstep(.12,.38,abs(abs(inLane-1.625)-.82)+.12*(midR.w-.5)))*carriage;
