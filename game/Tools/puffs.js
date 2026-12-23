@@ -5,6 +5,8 @@
 // allocated per frame; the effects lane's tyre smoke and rail sparks are
 // separate (Tools/effects.js).
 import * as T from 'three';
+import {outputOnly} from './high-output.js';
+import {night} from './night-light.js';
 
 // Kinds: colour, alpha, size (m) start and end, life (s), gravity (m/s²,
 // negative rises), drag (1/s), additive.
@@ -25,12 +27,33 @@ attribute vec4 tint;attribute float size;varying vec4 vTint;uniform float scale;
 void main(){vTint=tint;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
  gl_PointSize=clamp(size*scale/max(.1,-mv.z),1.,256.);}`;
 const fragment=`
-varying vec4 vTint;
+varying vec4 vTint;uniform vec3 light;
 void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d)*4.;if(r>1.)discard;
- gl_FragColor=vec4(vTint.rgb,vTint.a*(1.-r*r));}`;
+ #ifdef GLOWS
+ gl_FragColor=vec4(vTint.rgb,vTint.a*(1.-r*r));
+ #else
+ // Dust, steam and water are lit by the hour's sun and sky; colours are display values.
+ gl_FragColor=vec4(pow(vTint.rgb,vec3(2.2))*light,vTint.a*(1.-r*r));
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ #endif
+}`;
 
 export function puffs(scene,{limit=480,sparks=160}={}){
-  const pools=[];
+  const pools=[],light={value:new T.Vector3(1,1,1)};
+  let sun=null,fill=null;
+  // Irradiance on a small loose particle over pi: the sun from its height, the
+  // open sky, and a little of the car's own lamps after dark.
+  function shine(){
+    if(!sun||!fill)for(const o of scene.children??[]){
+      if(o.isDirectionalLight&&o.castShadow&&o.intensity>0)sun??=o;
+      if(o.isHemisphereLight)fill??=o;
+    }
+    if(!sun||!fill)return;
+    const up=sun.position.y-sun.target.position.y,d=sun.position.distanceTo(sun.target.position)||1;
+    const s=sun.intensity*(.35+.65*Math.max(0,up/d))*.3183,k=fill.intensity*.55,lamps=.035*Math.min(1,night[0].w/3600);
+    light.value.set(sun.color.r*s+fill.color.r*k+lamps,sun.color.g*s+fill.color.g*k+lamps*.93,sun.color.b*s+fill.color.b*k+lamps*.82);
+  }
   for(const add of [false,true]){
     const n=add?sparks:limit;
     const g=new T.BufferGeometry();
@@ -38,11 +61,12 @@ export function puffs(scene,{limit=480,sparks=160}={}){
     const tint=new T.BufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage);
     const size=new T.BufferAttribute(new Float32Array(n),1).setUsage(T.DynamicDrawUsage);
     g.setAttribute('position',pos);g.setAttribute('tint',tint);g.setAttribute('size',size);g.setDrawRange(0,0);
-    const mat=new T.ShaderMaterial({uniforms:{scale:{value:500}},vertexShader:vertex,fragmentShader:fragment,
+    const mat=new T.ShaderMaterial({uniforms:{scale:{value:500},light,night:{value:outputOnly}},defines:add?{GLOWS:''}:{},vertexShader:vertex,fragmentShader:fragment,
       transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending});
     const points=new T.Points(g,mat);
     points.name=add?'Contact sparks':'Contact puffs';points.frustumCulled=false;points.renderOrder=4;points.userData.cull=false;
     points.onBeforeRender=(r,s,camera)=>{
+      if(!add)shine();
       const h=r.getDrawingBufferSize?.(_size).y||540;
       mat.uniforms.scale.value=camera.isPerspectiveCamera?h/(2*Math.tan(camera.fov*Math.PI/360)):h;
     };

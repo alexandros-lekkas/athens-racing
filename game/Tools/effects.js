@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {outputOnly} from './high-output.js';
+import {night as block,WEATHER} from './night-light.js';
 import {SLICE_RAIL} from './road-joins.js';
 
 // Tyre smoke, dust, gravel, leaves and debris, sparks, glass glints, brake
@@ -27,8 +28,10 @@ import {SLICE_RAIL} from './road-joins.js';
 
 export const MARK_QUADS=4000;
 const SMOKE=400, SMOKE_SOFT=120, SPARKS=180, SPARKS_SOFT=72, GLOWS=4;
-// Pool kinds: tyre smoke, dust, a solid chip (gravel, plastic, paint, bark), a leaf.
-const SMOKE_KIND=0, DUST_KIND=1, CHIP=2, LEAF=3;
+// Pool kinds: tyre smoke, dust, a solid chip (gravel, plastic, paint, bark), a
+// leaf, and the water mist a rolling tyre lifts off a wet road.
+const SMOKE_KIND=0, DUST_KIND=1, CHIP=2, LEAF=3, SPRAY=4;
+const isSolid=kind=>kind===CHIP||kind===LEAF;
 const G=9.81;
 // Tread widths, front 255 and rear 275 mm, and the contact patch length.
 const TREAD=[.255,.255,.275,.275], PATCH=.16;
@@ -155,7 +158,9 @@ const smokeVertex=`
     // Give fresh smoke at the contact patches time to establish the slide.
     // Fade into protection as it ages, only in front of the car.
     sight.z=sightline*.99*loadFactor*smoothstep(.08,.26,spin.w)
-                *smoothstep(0.,.65,eye.z-carEye.z)*step(.3,spin.z);
+                *smoothstep(0.,.65,eye.z-carEye.z)*step(.3,spin.z)
+                // Spray (just over .3) keeps a veil in front of the car.
+                *mix(.5,1.,step(.35,spin.z));
     // Soften the intersection of each billboard with the asphalt.
     aboveRoad=spin.y+corner.y*centerSize.w;
     thick=spin.z;
@@ -444,7 +449,7 @@ export function effects(scene,{software}={}) {
     next=(next+1)%limit;
     stats.emitted++;
     P.kind[i]=kind;P.age[i]=0;P.strength[i]=A[6];
-    P.x[i]=A[0];P.y[i]=A[1];P.z[i]=A[2];P.floor[i]=kind>=CHIP?F[FLOOR]:A[1];
+    P.x[i]=A[0];P.y[i]=A[1];P.z[i]=A[2];P.floor[i]=isSolid(kind)?F[FLOOR]:A[1];
     P.vx[i]=A[3];P.vy[i]=A[4];P.vz[i]=A[5];
     P.r[i]=A[8];P.g[i]=A[9];P.b[i]=A[10];
     P.rot[i]=Math.random()*6.283;P.turn[i]=.35;
@@ -464,6 +469,11 @@ export function effects(scene,{software}={}) {
       P.life[i]=(1.15+.55*Math.random())*(1+.55*billow);
       P.size[i]=.45+.15*Math.random();
       P.grow[i]=(2.3+1.1*Math.random())*(1+.5*billow);
+    }else if(kind===SPRAY){
+      // Mist: short-lived, and gone sooner than smoke at any speed.
+      P.life[i]=.5+.45*Math.random();
+      P.size[i]=.3+.15*Math.random();
+      P.grow[i]=(1.7+1.1*Math.random())*A[11];
     }else{
       // Dust: sand hangs longer in a bigger, softer cloud (size scale > 1).
       P.life[i]=(.55+.5*Math.random())*(.6+.4*A[11]);
@@ -678,6 +688,8 @@ export function effects(scene,{software}={}) {
     const ay=speed*(p.yawRate||0)/G, ax=accel/G;
     const slow=1-smooth(4,16,ground);
     const start=head,serialStart=serial;
+    // Water on the road (Tools/weather.js), 0 in the dry.
+    const wet=block[WEATHER].y;
     F[GROUND]=ground;F[STATION]=p.s||0;
     const abs=!!p.abs&&!p.handbrake;
     const surfaces=p.surface&&p.surface.length>=4?p.surface:null;
@@ -691,6 +703,8 @@ export function effects(scene,{software}={}) {
       w.want=.78*amount*Math.min(1.15,.5+.5*load);
       // ABS holds each tyre at the peak of its slip: a faint shadow, pulsed.
       if(abs&&ground>4)w.want=Math.max(w.want,(p.absPulse?.13:.07)*Math.min(1.15,.5+.5*load));
+      // Water keeps the rubber off the road and cool.
+      w.want*=1-.85*wet;
       w.hx=Math.cos(heading);w.hz=Math.sin(heading);
       track(w,pos,i);
       // Smoke: thin at the limit, thick in a held slide.
@@ -700,7 +714,7 @@ export function effects(scene,{software}={}) {
       const angle=Math.abs((isFront?p.frontSlipAngle:p.rearSlipAngle)||0);
       // The heat goes as force times sliding speed, so it grows faster than linearly.
       const scrub=clamp01((ground*Math.sin(Math.min(angle,1.57))-2)/5)**1.5;
-      const smoky=Math.max(isFront?0:spinSmoke,moving*scrub*clamp01((angle-(isFront?.16:.1))/.3),.45*lock*(isFront&&p.handbrake?0:1));
+      const smoky=Math.max(isFront?0:spinSmoke,moving*scrub*clamp01((angle-(isFront?.16:.1))/.3),.45*lock*(isFront&&p.handbrake?0:1))*(1-.9*wet);
       if(amount>0&&smoky>0){
         w.carry+=dt*tyreRate*Math.sqrt(smoky)*(isFront?.7:1);
         while(w.carry>=1){
@@ -724,7 +738,7 @@ export function effects(scene,{software}={}) {
         const pace=Math.min(1,ground/15)**1.4*spin*(software?.4:1);
         const g=GROUNDS[under];
         F[FLOOR]=pos.y-RIDE;
-        w.grit+=dt*g.dust*pace;
+        w.grit+=dt*g.dust*pace*(1-wet);
         while(w.grit>=1){
           w.grit--;
           A[0]=pos.x+(Math.random()-.5)*.3;A[1]=pos.y+.08;A[2]=pos.z+(Math.random()-.5)*.3;
@@ -745,7 +759,27 @@ export function effects(scene,{software}={}) {
           else paint(g.r*(.45+.3*k),g.g*(.45+.3*k),g.b*(.45+.3*k),1);
           puff(g.leaf?LEAF:CHIP);
         }
-      }else w.grit=w.chips=0;
+      }else{
+        w.chips=0;
+        // Spray off a wet road: nothing at a crawl, then with the square of
+        // the speed. The rear tyres throw most of what is seen. Low and
+        // Potato (no road reflections) lift half as much.
+        const lifted=wet*smooth(6,34,ground)*(isFront?.4:1);
+        if(lifted>.01){
+          w.grit+=dt*(software?10:26)*(block[WEATHER+1].x>0?1:.5)*Math.min(1,ground/24)*(isFront?.4:1)*wet;
+          while(w.grit>=1){
+            w.grit--;
+            // The wake drags the mist along, so it trails each tyre unbroken.
+            const carried=.62+.3*Math.random();
+            // Anywhere along the path since the last frame, so no gaps at speed.
+            const back=dt*Math.random();
+            A[0]=pos.x-vx*back+(Math.random()-.5)*.2;A[1]=pos.y+.08;A[2]=pos.z-vz*back+(Math.random()-.5)*.2;
+            A[3]=vx*carried+(Math.random()-.5)*1.6;A[4]=.5+1.3*Math.random()*lifted;A[5]=vz*carried+(Math.random()-.5)*1.6;
+            A[6]=lifted;A[7]=0;paint(.74,.77,.8,.7+.5*lifted);
+            puff(SPRAY);
+          }
+        }else w.grit=0;
+      }
     }
     F[FLOOR]=floor-RIDE;
 
@@ -888,7 +922,7 @@ export function effects(scene,{software}={}) {
       if(P.age[i]>=P.life[i])continue;
       P.age[i]+=dt;
       if(P.age[i]>=P.life[i])continue;
-      const kind=P.kind[i],dust=kind===DUST_KIND,solid=kind>=CHIP;
+      const kind=P.kind[i],dust=kind===DUST_KIND,mist=kind===SPRAY,solid=isSolid(kind);
       const t=P.age[i]/P.life[i];
       let size,alpha,thick;
       if(solid){
@@ -920,7 +954,7 @@ export function effects(scene,{software}={}) {
       }else{
         P.vx[i]+=(BREEZE.x-P.vx[i])*drag;
         P.vz[i]+=(BREEZE.z-P.vz[i])*drag;
-        P.vy[i]+=((dust?-.15:.45)-P.vy[i])*lift_;
+        P.vy[i]+=((mist?-.9:dust?-.15:.45)-P.vy[i])*lift_;
         P.x[i]+=P.vx[i]*dt;P.y[i]+=P.vy[i]*dt;P.z[i]+=P.vz[i]*dt;
         size=P.size[i]+P.grow[i]*(1-Math.exp(-2.2*P.age[i]))*(dust?.8:1);
         // Keep the puff's lower edge near the road rather than under it.
@@ -929,9 +963,10 @@ export function effects(scene,{software}={}) {
         // Fade in over 0.15 s and out to exactly zero: nothing pops.
         const fade=smooth(0,.15,P.age[i])*(1-t)*(1-t);
         const strength=P.strength[i];
-        alpha=Math.min(.85,(dust?.19:.16)*density*(.35+.65*strength)*fade);
+        alpha=Math.min(.85,(mist?.26*strength:(dust?.19:.16)*(.35+.65*strength))*density*fade);
         if(!dust)smokeLoad+=alpha;
-        thick=dust?.2:Math.min(1,.4+.6*strength);
+        // From .3 up a puff between the chase camera and the car gives way to it, spray by half.
+        thick=mist?.31:dust?.2:Math.min(1,.4+.6*strength);
       }
       const j4=n*4;
       spinArray[j4]=P.rot[i];spinArray[j4+1]=solid?1:P.y[i]-P.floor[i];
