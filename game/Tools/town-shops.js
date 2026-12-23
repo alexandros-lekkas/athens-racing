@@ -1,5 +1,6 @@
 import {groundAt} from './course-terrain.js';
-import {PART,SIGN,MORE,FLOOR} from './town-facades.js';
+import {PART,SIGN,MORE,FLOOR,stoneUV} from './town-facades.js';
+import {lotWalls} from './town-ground.js';
 import {random,hash,lin,scale,WHITE,STEEL,WARM,NONE,SIGNLIGHT,add,mul,inside} from './town-kit.js';
 import {person,tableSet,parasol,menuBoard,fridge,potPlant,stringLights,pergola,scooter,PAINT} from './town-props.js';
 
@@ -63,6 +64,60 @@ export function assignShops(list){
   return shops.length;
 }
 
+// Where the street falls away in front of a café its tables stand on a level
+// terrace: stone face, white coping, three or four steps down to the pavement.
+// Returns, per edge number, how far out the terrace reaches.
+function terraces(b,G,far,edges,shopEdges,at){
+  const deck=new Map(),top=b.entrance-.1;
+  if(!b.town||b.family!=='shop'||b.beach||b.pavilion||!b.shop.tables)return {deck,top};
+  for(const e of edges){
+    if(!shopEdges.has(e.j)||e.w<2.2||e.party)continue;
+    const d=Math.min(4.4,e.gap-5);
+    if(d<2.6)continue;
+    // The longest stretch of the front where the pavement lies below the terrace.
+    const N=Math.max(4,Math.round(e.w/.8)),low=k=>[.05,.3,.6,.85,1].every(v=>{const p=at(e,e.w*k/N,v*d,0);return groundAt(p[0],p[2])<top-.1;});
+    let best=null;
+    for(let k=0;k<=N;k++)if(low(k)){const a=k;while(k<N&&low(k+1))k++;if(!best||k-a>best[1]-best[0])best=[a,k];}
+    if(!best||(best[1]-best[0])*e.w/N<2.2)continue;
+    let lo=Infinity;
+    for(let k=best[0];k<=best[1];k++){const p=at(e,e.w*k/N,d,0);lo=Math.min(lo,groundAt(p[0],p[2]));}
+    if(top-lo<.4||top-lo>2.6)continue;
+    deck.set(e.j,{d,a:e.w*best[0]/N,z:e.w*best[1]/N});
+  }
+  const drop=(p,q)=>{
+    // One face of the terrace, from under the ground to the coping.
+    const w=Math.hypot(q[0]-p[0],q[2]-p[2]);if(w<.05)return;
+    const g=Math.min(groundAt(p[0],p[2]),groundAt(q[0],q[2])),H=top-g+.3,lo=top-H;
+    const c=[[p[0],lo,p[2]],[q[0],lo,q[2]],[q[0],top,q[2]],[p[0],top,p[2]]];
+    G.quad(c[0],c[1],c[2],c[3],stoneUV(w,H),WHITE);far.quad(c[0],c[1],c[2],c[3],PART.far_stone,WHITE);
+    const n=[-(q[2]-p[2])/w,0,(q[0]-p[0])/w];
+    G.quad(add([p[0],top+.02,p[2]],mul(n,.06)),add([q[0],top+.02,q[2]],mul(n,.06)),add([q[0],top+.02,q[2]],mul(n,-.24)),add([p[0],top+.02,p[2]],mul(n,-.24)),PART.edge,WHITE);
+    if(top-g>=.4)lotWalls.push([p[0],p[2],q[0],q[2],top-g]);
+  };
+  for(const e of edges){
+    const it=deck.get(e.j);if(!it)continue;
+    const {d,a:u0,z:u1}=it;
+    const next=edges[(edges.indexOf(e)+1)%edges.length],prev=edges[(edges.indexOf(e)+edges.length-1)%edges.length];
+    const A=at(e,u0,0,top),B=at(e,u1,0,top),C=at(e,u1,d,top),D=at(e,u0,d,top);
+    for(const M of [G,far])M.quad(D,C,B,A,PART.floor,[.9,.87,.8]);
+    drop(D,C);
+    const joins=(a,b)=>deck.has(a.j)&&deck.has(b.j)&&deck.get(a.j).z>a.w-.01&&deck.get(b.j).a<.01;
+    if(joins(e,next)){
+      const N=at(next,0,deck.get(next.j).d,top);
+      for(const M of [G,far])M.quad(C,N,B,B,PART.floor,[.9,.87,.8]);
+      drop(C,N);
+    }else drop(C,B);
+    if(!joins(prev,e))drop(A,D);
+    // Steps at the end by the lower ground, clear of the tables.
+    const g0=at(e,u0+1.2,d+.5,0),g1=at(e,u1-1.2,d+.5,0),a=groundAt(g0[0],g0[2]),c=groundAt(g1[0],g1[2]);
+    if(u1-u0<5)continue;
+    const u=a>c?u0+1.2:u1-1.2,n=Math.min(6,Math.max(1,Math.ceil((top-Math.max(a,c))/.17)-1));
+    for(let k=0;k<n;k++){const h=.09,y=top-(k+1)*(top-Math.max(a,c))/(n+1);
+      G.box(at(e,u,d+.16+k*.32,y-h-.2),[e.t[0],0,e.t[1]],.95,h+.2,.16,{side:PART.edge,top:PART.floor},[.93,.91,.86],{back:1,bottom:1});}
+  }
+  return {deck,top};
+}
+
 // Sign, canopy and pavement life on every shop edge.
 export function shopFront(b,G,far,edges,shopEdges,plants,props){
   const {family}=b,shop=b.shop,rnd=random(hash(b.index,7,b.s));
@@ -72,6 +127,12 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
   const groundY=(x,z)=>lotted([x,z])?b.floor+.03:Math.max(groundAt(x,z)+.08,
     Math.max(groundAt(x+.4,z),groundAt(x-.4,z),groundAt(x,z+.4),groundAt(x,z-.4))+.08);
   let first=true;b.tables=0;
+  const {deck,top}=terraces(b,G,far,edges,shopEdges,at);
+  // Height of whatever stands `v` out from the wall of edge `e`.
+  const stand=(e,v,p)=>{
+    const t=deck.get(e.j),u=(p[0]-e.p[0])*e.t[0]+(p[2]-e.p[1])*e.t[1];
+    return t&&v<t.d-.1&&u>=t.a&&u<=t.z?top+.01:groundY(p[0],p[2]);
+  };
   for(const e of edges){
     if(!(shopEdges.has(e.j)||family==='kiosk'&&e.road>-.2)||e.w<2.2)continue;
     const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]];
@@ -112,7 +173,7 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
       case 'pergola':{
         const d=Math.min(out+.6,e.gap-1.5,3.4);
         if(d>1.2){
-          const m=at(e,e.w/2,d/2,0),c=[m[0],groundY(m[0],m[2]),m[2]];
+          const m=at(e,e.w/2,d/2,0),c=[m[0],stand(e,d,m),m[2]];
           pergola(G,c,x,e.w/2-.1,d/2,Math.max(2.5,head-c[1]),'cane',[.8,.72,.62]);
           front=[at(e,.2,d-.1,c[1]+2.12),at(e,e.w-.2,d-.1,c[1]+2.12)];
         }
@@ -129,7 +190,7 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
         if(rnd()<.2||b.tables>=most)continue;
         b.tables++;
         const u=.9+(e.w-1.8)*(n>1?k/(n-1):.5),v=1.1+r*1.75;
-        const p=at(e,u,v,0);p[1]=groundY(p[0],p[2]);
+        const p=at(e,u,v,0);p[1]=stand(e,v+.5,p);
         tableSet(G,p,x,rnd()<.5?2:rnd()<.5?3:4,shop.tables==='cloth',PART[rnd()<.5?'wood':'dark']);
         props.tables++;
         // Somebody at two tables in five, usually a couple.
@@ -145,16 +206,16 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
     if(first){
       first=false;
       // Menu board by the door, pots either side, a fridge or scooters.
-      if(shop.tables&&reach>1){const p=at(e,.35,.7,0);p[1]=groundY(p[0],p[2]);menuBoard(G,p,x);}
-      if(shop.fridge&&reach>1){const p=at(e,e.w-.8,.6,0);p[1]=groundY(p[0],p[2]);fridge(G,p,x);props.fridges++;}
+      if(shop.tables&&reach>1){const p=at(e,.35,.7,0);p[1]=stand(e,.7,p);menuBoard(G,p,x);}
+      if(shop.fridge&&reach>1){const p=at(e,e.w-.8,.6,0);p[1]=stand(e,.6,p);fridge(G,p,x);props.fridges++;}
       if(reach>.9&&family!=='kiosk')for(const u of [.25,e.w-.25]){
         if(shop.fridge&&u>1)continue;
-        const p=at(e,u,.35,0);p[1]=groundY(p[0],p[2]);
+        const p=at(e,u,.35,0);p[1]=stand(e,.35,p);
         potPlant(G,plants,p,b.i,rnd.pick(['oleander','bougainvillea','lentisk']),rnd.range(.35,.5));props.pots++;
       }
       if((shop.scooters||rnd()<.12)&&reach>2.2){
         for(let k=0;k<(shop.scooters?3:1);k++){
-          const p=at(e,1+k*.9,reach-.6,0);p[1]=groundY(p[0],p[2]);
+          const v=(deck.get(e.j)?.d??reach-1.4)+.8,p=at(e,1+k*.9,v,0);p[1]=groundY(p[0],p[2]);
           scooter(G,p,n,rnd.pick(PAINT));props.scooters++;
         }
       }
