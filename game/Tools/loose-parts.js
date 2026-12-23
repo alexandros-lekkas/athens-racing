@@ -3,7 +3,7 @@ import * as T from 'three';
 // Only the player's private geometry is cut. Each end and corner can be
 // released once per repair, so there are at most six objects to simulate.
 export function looseParts(scene,shell,wheels,parts,drive){
-  const bodies=[],originals=new Map(),projection={},frame={};
+  const bodies=[],beams=[],originals=new Map(),projection={},frame={};
   const axle=new T.Vector3(),up=new T.Vector3(0,1,0);
   let detached=0;
   function bumper(end){
@@ -28,6 +28,37 @@ export function looseParts(scene,shell,wheels,parts,drive){
     group.position.copy(shell.localToWorld(pivot));shell.getWorldQuaternion(group.quaternion);
     return group;
   }
+  // What a lost bumper uncovers: a grooved crash beam, bowed as the bumper is,
+  // on two brackets, and at the tail the panel behind. Drawn in the body's own metals, so
+  // nothing compiles mid-run.
+  function beam(end){
+    const make=(name,...boxes)=>{
+      const part=parts.find(q=>q.name===name);
+      if(!part)return;
+      const position=[],normal=[],index=[];
+      for(const [x0,x1,y0,y1,z0,z1,bow=0] of boxes){
+        const s=new T.BoxGeometry(x1-x0,y1-y0,z1-z0,1,1,bow?8:1).translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),at=s.attributes.position;
+        for(let i=0;i<at.count;i++)at.setX(i,end*(at.getX(i)-bow*at.getZ(i)**2));
+        // Mirrored for the tail, so the faces turn round with it.
+        if(end<0)for(let i=0;i<s.index.count;i+=3){const k=s.index.getX(i+1);s.index.setX(i+1,s.index.getX(i+2));s.index.setX(i+2,k);}
+        s.computeVertexNormals();
+        for(const k of s.index.array)index.push(k+position.length/3);
+        position.push(...at.array);normal.push(...s.attributes.normal.array);s.dispose();
+      }
+      const g=new T.BufferGeometry(),n=position.length/3;
+      // Every attribute the shared material reads; the damage mask stays zero.
+      for(const [key,a] of Object.entries(part.g.attributes)){
+        const values=key==='position'?new Float32Array(position):key==='normal'?new Float32Array(normal):new Float32Array(n*a.itemSize);
+        if(key==='color')values.fill(1);
+        g.setAttribute(key,new T.BufferAttribute(values,a.itemSize));
+      }
+      g.setIndex(index);
+      const mesh=new T.Mesh(g,part.mesh.material);
+      mesh.name='Crash beam';mesh.receiveShadow=true;shell.add(mesh);beams.push(mesh);
+    };
+    make('Z4_Rotor',[1.86,1.95,.468,.492,-.60,.60,.30],[1.86,1.95,.408,.432,-.60,.60,.30]);
+    make('Z4_Graphite',[1.86,1.925,.430,.470,-.60,.60,.30],[1.55,1.84,.415,.485,-.52,-.43],[1.55,1.84,.415,.485,.43,.52],...(end<0?[[1.50,1.70,.20,.37,-.60,.60]]:[]));
+  }
   function release(i,p){
     const tyre=i<4,side=i%2?1:-1,end=i===4?1:-1;
     let obj;
@@ -36,7 +67,7 @@ export function looseParts(scene,shell,wheels,parts,drive){
       obj=w.clone();obj.name='Loose '+w.name;
       w.getWorldPosition(obj.position);w.getWorldQuaternion(obj.quaternion);
       w.visible=false;
-    }else obj=bumper(end);
+    }else{obj=bumper(end);beam(end);}
     const forward=p.speed*(tyre?.8:.52)+(tyre?1:3*end);
     const v=new T.Vector3(forward,tyre?2.1:1.65,tyre?side*4:side*1.4).applyAxisAngle(up,-p.yaw);
     bodies.push({obj,v,tyre,s:p.s,age:0,spin:tyre?-forward/.335:6*end,rest:false});
@@ -92,6 +123,8 @@ export function looseParts(scene,shell,wheels,parts,drive){
       scene.remove(obj);
       if(!tyre)for(const m of obj.children)m.geometry.dispose();
     }
+    for(const m of beams){shell.remove(m);m.geometry.dispose();}
+    beams.length=0;
     for(const [g,index] of originals){g.dispose();g.setIndex(index);}
     for(let i=0;i<4;i++)if(detached&(1<<i))wheels[i].visible=true;
     originals.clear();bodies.length=detached=0;
