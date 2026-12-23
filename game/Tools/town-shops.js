@@ -135,6 +135,8 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
   };
   for(const e of edges){
     if(!(shopEdges.has(e.j)||family==='kiosk'&&e.road>-.2)||e.w<2.2)continue;
+    // The slope covers this side of the shop: no sign or awning sticking out of it.
+    if([.2,.5,.8].every(f=>{const p=at(e,f*e.w,.3,0);return groundAt(p[0],p[2])>b.entrance+1.2;}))continue;
     const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]];
     // Sign: the supermarket's is wide; others fit the frontage.
     const big=shop.trade==='super';

@@ -286,8 +286,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   let room=0;
   // Shelves, crates and bread are pale and a bar is dark: each room takes the
   // light that still leaves its goods readable through the glass at night.
-  const shopGlow=scale(SHOP,(.5+(hash(b.index,b.s,19)%40)/100)*({shopMarket:.18,shopBakery:.22,shopGlass:.36}[b.shop?.bay]??.5));
-  const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.3+(hash(b.index,++room,71)%45)/100):NONE;
+  const shopGlow=scale(SHOP,(.5+(hash(b.index,b.s,19)%40)/100)*({shopMarket:.18,shopBakery:.22,shopGlass:.36}[b.shop?.bay]??.34));
+  const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.2+(hash(b.index,++room,71)%36)/100):NONE;
   const rings=style.rings,top=floors-rings.length;   // storeys on the full outline
   const balcony=new Set();
   for(const e of edges){
@@ -295,6 +295,12 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     const p=family==='villa'?(e.sea>.4?.7:0):e.sea>.25?1:e.road>.45?.8:e.w>7?.3:0;
     if(rnd()<p||((b.approach||b.arcade||b.marina)&&e.road>.45))balcony.add(e.j);
   }
+  // No balcony, and so no awning, where it would run into the house next door.
+  if(!b.part)for(const e of edges)if(balcony.has(e.j)&&[.02,.25,.5,.75,.98].some(f=>{
+    const [x,,z]=at(e,f*e.w,style.depth+.3,0);
+    return others.some(o=>o!==b&&Math.abs(o.centre[0]-x)<60&&Math.abs(o.centre[1]-z)<60&&nearOutline(o,x,z)&&
+      o.floor+o.floors*FLOOR>floor+FLOOR&&inside([x,z],o.o));
+  }))balcony.delete(e.j);
   // How the balconies lie: right round, along the front only, in pairs of
   // flats with bare wall between, or at the two ends of the front.
   if(style.row==='front'&&balcony.size>1){
@@ -425,7 +431,11 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
       else if(stairEdge&&e===stairEdge&&k===Math.floor(nb/2)&&family!=='villa'&&!ground)tile=BAY.stair;
       else if(ring==='penthouse')tile=e.sea>0?BAY.door:rnd.pick([BAY.picture,BAY.plain,BAY.door]);
       else if(balcony.has(e.j)&&held(e,k)&&(f>0||family==='villa'))tile=k%2===0||rnd()<.4?rnd.pick(doors):rnd.pick(windows);
-      else{const r=rnd();tile=r<.74?rnd.pick(windows):r<.86?BAY.small:BAY.plain;}
+      else{
+        // A side wall the road can see keeps a window in every bay.
+        const r=rnd(),seen=b.town&&e.gap<34&&e.road>-.35;
+        tile=r<.74?rnd.pick(windows):r<.86||seen?BAY.small:BAY.plain;
+      }
       if(tile===BAY.lobby)glow=WARM;
       else if(tile===BAY.stair)glow=rnd()<.6?scale(COOL,.8):NONE;
       else if(glow===NONE&&typeof tile==='number'&&tile!==BAY.plain&&tile!==BAY.stone&&tile!==BAY.parking)glow=lit();
@@ -451,6 +461,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
           B.quad(at(e,m+h,D,y),at(e,m+h,0,y),at(e,m+h,0,y+1),at(e,m+h,D,y+1),[rail[0],rail[1],rail[0]+(rail[2]-rail[0])*.35,rail[3]],rc);
         }
       }
+      if(b.town&&!ring&&!ground&&f>b.street&&e.gap<34&&e.road>-.35&&!balcony.has(e.j)&&(tile===BAY.small||tile===BAY.roll)&&u1-u0>2.6&&hash(b.index,e.j,k,f,47)%3===0)
+        G.box(at(e,u1-.42,.17,y+.62),[e.t[0],0,e.t[1]],.4,.28,.15,{side:PART.white,front:PART.ac},WHITE,{back:1});
       const col=tile===BAY.stone?WHITE:plaster;
       if(inner(k)){
         const i=v-RECESS,hi=y+FLOOR,W=PART.white,lintel=ground?.2:.42;

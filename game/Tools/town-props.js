@@ -201,7 +201,7 @@ export function streetLamp(B,o,toward){
 // Wooden utility pole with a crossarm; returns the wire attachment points.
 export function utilityPole(B,o,along,h=8.5){
   const z=side(along);
-  B.box(add(o,[0,h/2,0]),along,.11,h/2,.11,{side:PART.wood},[.86,.82,.76],{bottom:1});
+  B.box(add(o,[0,h/2-.5,0]),along,.11,h/2+.5,.11,{side:PART.wood},[.86,.82,.76],{bottom:1});   // a metre of it in the ground
   B.box(add(o,[0,h-.5,0]),z,.85,.05,.05,{side:PART.wood},[.8,.76,.7],{});
   return [-.7,0,.7].map(s=>add(add(o,mul(z,s)),[0,h-.42,0]));
 }
