@@ -249,7 +249,8 @@ export function* courseColliderSteps(road,course,{reach=REACH}={}){
   // drawn through the parapet beyond the pavement).
   for(const [x0,z0,x1,z1,h] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,.2,h);
   // Café tables tip over; the people standing about do not (nobody is driven through).
-  for(const [x,z,r,kind] of standing){
+  for(const [x,z,r,kind,y] of standing){
+    if(y-groundAt(x,z)>2)continue;   // up on a balcony, over the car: nothing on the ground below
     const s=world.nearest(x,z),f=world.project(x,z,s,{s:0,u:0});
     if(Math.abs(f.u)>world.W[world.index(f.s)]+1.1+r)add(kind,x,z,{r,s},TOWN_REACH);
   }

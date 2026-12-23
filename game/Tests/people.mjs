@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from 'three';
 import c from '../Content/Course.json' with {type:'json'};
-import {liftCliff} from '../Tools/course-terrain.js';
+import {liftCliff,groundAt} from '../Tools/course-terrain.js';
 import {buildTown,claimFrontage} from '../Tools/course-town.js';
 import {courseStreet} from '../Tools/course-street.js';
 import {courseColliders} from '../Tools/colliders.js';
@@ -25,6 +25,15 @@ for(const b of walls)for(let x=b.x-b.hl-8;x<b.x+b.hl+16;x+=8)for(let y=b.y-b.hl-
 const hit=(x,y,r)=>[...cells.get(key(x,y))??[]].find(b=>{const X=x-b.x,Y=y-b.y;
   return Math.abs(X*b.c+Y*b.sn)<b.hl+r&&Math.abs(Y*b.c-X*b.sn)<b.hw+r;});
 const bad=[];
+// Somebody up on a balcony leaves nothing solid on the ground below; everybody on the ground is solid.
+const body=q=>w.bodies.some(b=>b.kind==='wall'&&!b.box&&Math.hypot(q[0]-b.x,q[1]-b.y)<.01);
+const up=people.filter(q=>q[4]-groundAt(q[0],q[1])>2),down=people.filter(q=>!up.includes(q));
+assert.ok(up.length>5&&down.length>100,`${up.length} people on balconies, ${down.length} on the ground`);
+assert.equal(up.filter(body).length,0,'invisible posts under people on balconies');
+const tables=standing.filter(q=>q[3]==='table'&&q[4]-groundAt(q[0],q[1])>2);
+assert.equal(tables.filter(q=>w.bodies.some(b=>b.kind==='table'&&Math.hypot(q[0]-b.x,q[1]-b.y)<.01)).length,0,'invisible tables under balconies');
+console.log(`${up.length} people and ${tables.length} tables on balconies leave nothing on the ground`);
+assert.equal(down.filter(q=>!body(q)).length,0,'people on the ground a car drives through');
 for(const [x,z] of people){const b=hit(x,z,.2);if(b)bad.push(`a person in the ${b.kind} at ${b.s.toFixed(0)}`);}
 globalThis.window={quality:{tier:'high'}};
 scene.userData.lightCycle={state:{preset:{name:'day',weather:'clear'}}};

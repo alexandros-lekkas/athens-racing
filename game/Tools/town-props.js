@@ -126,7 +126,7 @@ export function scooter(B,o,x,paint){
 
 // A taverna table with a cloth and two to four chairs (about 60 triangles).
 export function tableSet(B,o,x,chairs,cloth,wood){
-  standing.push([o[0],o[2],chairs>2?.8:.6,'table']);
+  standing.push([o[0],o[2],chairs>2?.8:.6,'table',o[1]]);
   const z=side(x),top=cloth?PART.cloth:PART.wood;
   B.box(at(o,x,0,.74,0),x,.38,.025,.38,{side:top,top},WHITE,{bottom:1});
   if(cloth)for(const [l,w,n,u] of [[.39,0,x,z],[-.39,0,mul(x,-1),z],[0,.39,z,x],[0,-.39,mul(z,-1),x]])
@@ -281,7 +281,7 @@ export function citrus(B,o,s=1,yaw=0){
   B.quad(add(o,[-r,h-r*.55,-r]),add(o,[r,h-r*.55,-r]),add(o,[r,h-r*.55,r]),add(o,[-r,h-r*.55,r]),PART.citrus,[.9,.95,.9]);
 }
 
-// Tables and people a car could reach, [x, z, radius, kind] (Tools/colliders.js).
+// Tables and people, [x, z, radius, kind, height of the floor under them] (Tools/colliders.js).
 export const standing=[];
 // A person, about 140 triangles: tapered limbs and torso with rounded
 // shading, clothes in plain summer colours. o: the ground under the hips (for
@@ -290,7 +290,7 @@ const SKIN=[0xc99873,0xb98460,0xd8ab88,0x9a6a4a].map(lin),HAIR=[0x1d1714,0x2c211
 const TOPS=[0xf1efe8,0x2f4a6b,0xb8453a,0xd9c79a,0x5f7f78,0x20242b,0xe3b9a4,0x7f94ad,0xf4f2ec,0xc98a3d].map(lin);
 const LEGS=[0x2b3444,0xb9a582,0x20232a,0x54606e,0xe6e0d2,0x7a6b57].map(lin);
 export function person(B,o,x,seed,pose='stand'){
-  if(pose!=='sit')standing.push([o[0],o[2],.32,'wall']);
+  if(pose!=='sit')standing.push([o[0],o[2],.32,'wall',o[1]]);
   const from=B.k,z=side(x),pick=(a,k)=>a[Math.abs(Math.imul(seed+k*31,2654435761)>>>7)%a.length];
   const skin=pick(SKIN,1),hair=pick(HAIR,2),top=pick(TOPS,3),leg=pick(LEGS,4);
   const dress=pick([0,0,0,1],5),shorts=pick([0,1,1],6),size=pick([.94,1,1.03,.97,.9],7);
