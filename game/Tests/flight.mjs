@@ -123,3 +123,28 @@ function run(d,{seconds=9,hz=120,controls={},each}={}){
   assert.ok(sent>60&&worst<.6,`the replay lies as the car did (${deg(worst).toFixed(0)} degrees at most)`);
   console.log(`PASS replay of a roll within ${deg(worst).toFixed(0)} degrees, every pose fits a packet`);
 }
+// A small hop stays calm and ends on the wheels, at any speed and angle.
+{
+  let most=0;
+  for(const drop of [.15,.3,.5,.8])for(const speed of [8,14,22,30,38])for(const angle of [.1,.25,.5,.9,1.57]){
+    const d=make(1+drop,flat(1),{speed,angle}),o=run(d,{seconds:3});
+    most=Math.max(most,o.tilt);
+    const p=d.pose();
+    assert.ok(o.tilt<.45&&!o.recovered&&Math.abs(p.groundRoll)<.5,`${drop} m at ${speed} m/s, ${angle}: tipped ${deg(o.tilt).toFixed(0)} degrees`);
+  }
+  console.log(`PASS small hops up to 0.8 m: tipped ${deg(most).toFixed(0)} degrees at most, down on the wheels`);
+}
+// Back on the road by itself from its roof or side, timed or not, whatever the damage setting.
+{
+  const waits=[];
+  for(const mode of ['full','cosmetic','off'])for(const timing of [true,false]){
+    let rest=0;
+    const d=make(6,flat(1),{speed:18,angle:.12});d.damageMode=mode;d.timing=timing;
+    const o=run(d,{seconds:14,each:(d,p,t)=>{if(p.air&&(Math.hypot(p.speed,p.lateral)>.7||Math.abs(p.air.climb)>.7))rest=t;}});
+    assert.ok(o.tilt>1.5&&o.recovered,`${mode}, timed ${timing}: tipped over and put back`);
+    waits.push(o.recovered-rest);
+    assert.ok(d.coast===null&&Math.abs(d.offset)<8,'on the road, on its wheels');
+  }
+  assert.ok(Math.min(...waits)>1.5&&Math.max(...waits)<3.2,'waits '+waits);
+  console.log(`PASS put back by itself in every mode, ${Math.min(...waits).toFixed(1)} to ${Math.max(...waits).toFixed(1)} s after it came to rest`);
+}

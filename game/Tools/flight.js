@@ -122,6 +122,7 @@ function ground(world,car,x,z,y){
   wet0=wet;
 }
 
+const CALM=25; // 1/s: how fast a turn dies in a low hop
 // Rotation from the drawn angles (three.js order YXZ), and back, on the turn nearest the last one.
 function fromEuler(F,yaw,pitch,roll){
   const y=-yaw/2,x=roll/2,z=pitch/2,c1=Math.cos(x),c2=Math.cos(y),c3=Math.cos(z),s1=Math.sin(x),s2=Math.sin(y),s3=Math.sin(z),q=F.q;
@@ -178,7 +179,7 @@ export function takeOff(car,world,vz,pitchRate,rollRate,dt=0){
   F.x.fill(0);F.sunk.fill(-1);F.air.fill(0);
   for(let i=0;i<4;i++)F.lift[i]=car.ride?clamp(car.ride.lift[i],-LOAD[i]/K,CAR.travel):0;
   F.front=car.speed/CAR.tyre;F.s=car.s;F.time=F.calmTime=F.stood=F.over=F.bangTime=F.bang=0;F.quiet=9;F.touch=F.scraped=0;
-  F.out.time=0;
+  F.out.time=0;F.top=F.p[1];
   c.airborne=true;c.high=9;
   world.pose(car,car.prior);
   report(F);
@@ -366,6 +367,10 @@ export function fly(car,world,dt,controls){
   F.N=0;
   if(!c.wet)F.dry.set(v);
   F.wetTime=c.wet;
+  // A hop is no fall: with the ground close under its middle and its wheels below it, the car hardly turns,
+  // until it is well below its highest point or was hit hard.
+  F.top=Math.max(F.top,p[1]);
+  const calm=c.wet||wet0?0:CALM*clamp(1.2-(p[1]-H-middle),0,1)*clamp(1.6-F.top+p[1],0,1);
   for(let n=0;n<SUB;n++){
     v[1]-=G*h;
     const drag=1-AIR*Math.hypot(v[0],v[1],v[2])*h,still=1-.12*h;
@@ -377,6 +382,7 @@ export function fly(car,world,dt,controls){
     wheelsDown=wheels(F,car,h,controls);
     scraped|=bodywork(F,h);
     if(open&&low<.5)under=water(F,h);
+    if(calm){const k=1-calm*h*clamp((R[4]-.5)/.3,0,1);w[0]*=k;w[2]*=k;}
     const spin=Math.hypot(w[0],w[1],w[2]);
     if(spin>11){const k=11/spin;w[0]*=k;w[1]*=k;w[2]*=k;}
     p[0]+=v[0]*h;p[1]+=v[1]*h;p[2]+=v[2]*h;
@@ -410,6 +416,7 @@ export function fly(car,world,dt,controls){
     if(ds||dl||car.yawRate!==r0_){
       const jx=ds*cy-dl*sy,jz=ds*sy+dl*cy,B=car.lastContact;
       v[0]+=jx;v[2]+=jz;w[1]-=car.yawRate-r0_;
+      if(Math.hypot(ds,dl)>3)F.top=1e9;
       if(B&&B.top<Infinity&&Number.isFinite(B.base)){
         // Something lower than its middle trips it.
         const arm=clamp(B.base+B.top-p[1],-H,0)*.6;
