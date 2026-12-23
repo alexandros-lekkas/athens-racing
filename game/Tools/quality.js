@@ -336,6 +336,8 @@ export function passTimer(renderer,{paused,mirrors}){
 //                       from the camera to an object's bounds, for terrain
 //                       and road, town cells, land dressing chunks, road
 //                       furniture and small props, and the ghost car
+//  land                 the same for the hills (Mainland pieces): whole, or
+//                       parts of a headland go missing across the bay
 //  townShadowDetail     town cells farther than this from the near
 //                       cascade's centre cast it from their massing level
 //  floraFarShadow       near-band vegetation casts into the far cascade
@@ -372,7 +374,7 @@ export const TIERS={
   mirror:{...MIRROR,view:200,town:150,dressing:80,small:40,ghost:60,flora:40},probeCull:{...PROBE,view:700,town:300,dressing:150,small:60,flora:80}},
  medium:{pixelRatio:1.5,pixels:1.5,shadowSize:1536,shadowRange:24,farShadowSize:1024,farShadowHalf:90,farShadowEvery:4,
   mirrorScale:.9,mirrorPeriod:145,sea:2,probe:128,probeEvery:200,particles:250,flora:{density:.7,reach:.8},
-  view:3000,town:1200,dressing:900,small:650,ghost:300,townShadowDetail:120,floraFarShadow:false,cabinShadow:true,
+  view:3000,land:Infinity,town:1200,dressing:900,small:650,ghost:300,townShadowDetail:120,floraFarShadow:false,cabinShadow:true,
   mirror:{...MIRROR,view:350,town:300,dressing:150,small:80,flora:80},probeCull:{...PROBE,view:1300,town:600,dressing:300,small:100,flora:160}},
  high:{pixelRatio:2,pixels:Infinity,shadowSize:2048,shadowRange:29,farShadowSize:1536,farShadowHalf:105,farShadowEvery:3,
   mirrorScale:1.25,mirrorPeriod:132,sea:2,probe:256,probeEvery:120,particles:400,flora:{density:1,reach:1},
@@ -785,7 +787,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   if(!(o.isMesh||o.isLine)||o.userData.cull===false||o.frustumCulled===false)return;
   const name=o.material?.name??'';
   if(NEVER.test(name))return;
-  push(o,/^Dressing/.test(o.name)?'dressing':GROUND.test(o.name)||GROUND.test(name)?'view':'small');
+  push(o,o.name==='Mainland'?'land':/^Dressing/.test(o.name)?'dressing':GROUND.test(o.name)||GROUND.test(name)?'view':'small');
  });
  if(ghost)push(ghost,'ghost').moving=true;
  // The hills' far maquis cover (Tools/course-relief.js) spans the route in
@@ -896,8 +898,8 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
  const limits={main:null,mirror:null,probe:null};
  function configure(s,frame){
   settings=s;
-  limits.main={view:s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:s.flora.limit??Infinity};
-  limits.mirror=s.mirror;limits.probe=s.probeCull;
+  limits.main={view:s.view,land:s.land??s.view,town:s.town,dressing:s.dressing,small:s.small,ghost:s.ghost,flora:s.flora.limit??Infinity};
+  limits.mirror={...s.mirror,land:s.mirror.view};limits.probe={...s.probeCull,land:s.probeCull.view};
   if(sea?.material.isShaderMaterial&&!!sea.material.defines.SIMPLE_SEA!==!!s.simpleSea){
    if(s.simpleSea)sea.material.defines.SIMPLE_SEA=1;
    else delete sea.material.defines.SIMPLE_SEA;
@@ -1703,6 +1705,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  function kindOf(o){
   if(o.chunks&&o.chunks[0]?.band)return 'flora';
   if(o.isLOD&&o.levels?.length)return 'town';
+  if(o.name==='Mainland')return 'land';
   if(/^Dressing/.test(o.name))return 'dressing';
   const n=o.material?.name??'';
   if(NEVER.test(n))return 'always';
@@ -1761,6 +1764,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  for(let i=0;i<P.length;i+=5)S.push([P[i][0],P[i][2]+1.4,P[i][1]]);
  const limitOf=(pass,kind,s)=>{
   if(kind==='always')return Infinity;
+  if(kind==='land')return pass==='main'?s.land??s.view:pass==='mirror'?s.mirror.view:s.probeCull.view;
   if(pass==='main')return kind==='flora'?Infinity:s[kind]??Infinity;
   const l=pass==='mirror'?s.mirror:s.probeCull;
   return kind==='flora'?l.flora:l[kind]??Infinity;
