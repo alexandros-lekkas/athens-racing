@@ -38,9 +38,8 @@ const STATES=(globalThis.GARAGE_STATES??[
  {name:'garage-pad-veteran',size:'laptop',storage:veteran,setup:pad},
  {name:'veteran-car',size:'desktop',storage:veteran},
  {name:'veteran-potato',size:'laptop',quality:'potato',storage:veteran},
- // Builder C: livery, plate error, a first visit choosing any paint and the turntable round the car.
- {name:'garage-livery',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Livery').click();document.querySelector('#trial-garage .gx-chip[data-i="2"]').click();document.querySelector('#trial-garage-strip').focus();}},
- {name:'garage-plate-bad',size:'laptop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.textContent==='Plate').click();const i=document.querySelector('#trial-garage-plate');i.focus();i.value='ABC 12';i.dispatchEvent(new Event('input'));}},
+ // Builder C: plate error, a first visit choosing any paint and the turntable round the car.
+ {name:'garage-plate-bad',size:'laptop',storage:veteran,setup:()=>{window.__debug.game.garage.open();[...document.querySelectorAll('#trial-garage .gx-tab')].find(t=>t.dataset.key==='plate').click();const i=document.querySelector('#trial-garage-plate');i.focus();i.value='ABC 12';i.dispatchEvent(new Event('input'));}},
  {name:'garage-first-visit',size:'desktop',setup:open,keys:['ArrowRight','ArrowRight','ArrowRight','ArrowRight','ArrowRight']},
  {name:'garage-spin-side',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(1.6);}},
  {name:'garage-spin-rear',size:'desktop',storage:veteran,setup:()=>{window.__debug.game.garage.open();window.__debug.game.garage.spin(3.0);}},

@@ -8,19 +8,19 @@
 // approximation of each paint in daylight, checked against the colour swatches
 // in BMW's 2020 Z4 brochure. `finish` is the paint's own: solid
 // (non-metallic), metallic, or frozen (BMW Individual matt metallic); a paint
-// is offered only in its own finish.
+// is offered only in its own finish. In the order the garage shows them.
 export const Z4_PAINTS=[
- {id:'black-sapphire',name:'Black Sapphire',code:'475',finish:'metallic',hex:'#101216'},
  {id:'alpine-white',name:'Alpine White',code:'300',finish:'solid',hex:'#ecece7'},
  {id:'mineral-white',name:'Mineral White',code:'A96',finish:'metallic',hex:'#dfe2e1'},
  {id:'glacier-silver',name:'Glacier Silver',code:'A83',finish:'metallic',hex:'#bcc1c4'},
  {id:'skyscraper-grey',name:'Skyscraper Grey',code:'C4W',finish:'metallic',hex:'#6b7178'},
- {id:'san-francisco-red',name:'San Francisco Red',code:'C34',finish:'metallic',hex:'#a3120d'},
- {id:'misano-blue',name:'Misano Blue',code:'C1D',finish:'metallic',hex:'#0f5c9e'},
- {id:'mediterranean-blue',name:'Mediterranean Blue',code:'C10',finish:'metallic',hex:'#13366f'},
- {id:'portimao-blue',name:'Portimao Blue',code:'C31',finish:'metallic',hex:'#2756b0'},
- {id:'thundernight',name:'Thundernight',code:'C56',finish:'metallic',hex:'#3a2852'},
  {id:'frozen-grey',name:'Frozen Grey II',code:'C37',finish:'frozen',hex:'#6c6e6b'},
+ {id:'black-sapphire',name:'Black Sapphire',code:'475',finish:'metallic',hex:'#101216'},
+ {id:'misano-blue',name:'Misano Blue',code:'C1D',finish:'metallic',hex:'#0f5c9e'},
+ {id:'portimao-blue',name:'Portimao Blue',code:'C31',finish:'metallic',hex:'#2756b0'},
+ {id:'mediterranean-blue',name:'Mediterranean Blue',code:'C10',finish:'metallic',hex:'#13366f'},
+ {id:'thundernight',name:'Thundernight',code:'C56',finish:'metallic',hex:'#3a2852'},
+ {id:'san-francisco-red',name:'San Francisco Red',code:'C34',finish:'metallic',hex:'#a3120d'},
  {id:'frozen-deep-green',name:'Frozen Deep Green',code:'C7L',finish:'frozen',hex:'#26382f'},
 ];
 const paint=id=>Z4_PAINTS.find(p=>p.id===id);
@@ -58,7 +58,8 @@ export const Z4_WHEEL_DESIGNS=[
 ];
 // Options earlier builds offered that BMW never listed for the G29, and the
 // nearest real option a stored or received look takes instead (Tools/car-look.js
-// cleanLook). Wheels by casting; a finish a casting never had and that is not
+// cleanLook). Livery, stripe and pin are gone altogether: BMW sold no stripes for
+// it, and such a look keeps its paint, wheels, calipers and plate. Wheels by casting; a finish a casting never had and that is not
 // listed here takes the casting's first finish.
 export const RETIRED={
  calipers:{black:'blue',gold:'red'},

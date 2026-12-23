@@ -6,7 +6,7 @@ import * as T from 'three';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder} from 'meshoptimizer';
-import {caliperMask,carLook,PAINTS,FINISHES,WHEEL_OPTIONS,CALIPERS,TINTS,LIVERIES,DEFAULT_LOOK,paintFinish,paintRoom,roomLooks,wireLook} from '../Tools/car-look.js';
+import {caliperMask,carLook,PAINTS,FINISHES,WHEEL_OPTIONS,CALIPERS,TINTS,DEFAULT_LOOK,paintFinish,paintRoom,roomLooks,wireLook} from '../Tools/car-look.js';
 import {ROOM_PAINTS,GRID,Z4_PAINTS} from '../Tools/z4-paints.js';
 
 await MeshoptDecoder.ready;
@@ -41,28 +41,24 @@ const key=()=>[paint.customProgramCacheKey(),paint.clearcoat>0,paint.vertexColor
 const k0=key();
 let mounted,other;
 style.wheels={refresh(w){mounted=w;},dress(copy,w){other=w;return {dispose(){}};}};
-// Each paint brings its own finish (solid, metallic, frozen): every paint
-// with every livery covers all three finishes.
+// Each paint brings its own finish (solid, metallic, frozen): together they cover all three.
 const seen=new Set();
-for(const paintId of PAINTS)for(const livery of LIVERIES){
- style.apply({paint:paintId.id,livery:livery.id});
+for(const paintId of PAINTS){
+ style.apply({paint:paintId.id});
  seen.add(style.look.finish);
- assert.equal(key(),k0,paintId.id+' '+livery.id);
+ assert.equal(key(),k0,paintId.id);
 }
 assert.deepEqual([...seen].sort(),FINISHES.map(f=>f.id).sort(),'all three finishes applied');
-// The livery hook wraps the paint once, also after a room's fallback paint
+// The road film hook wraps the paint once, also after a room's fallback paint
 // (a guest sharing an earlier driver's paint) and a return to the garage.
-const compiled=()=>{const sh={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};paint.onBeforeCompile(sh);return sh;};
-const once=sh=>sh.fragmentShader.split('uniform vec3 liveryLayout').length-1;
+const compiled=()=>{const sh={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <lights_physical_fragment>'};paint.onBeforeCompile(sh);return sh;};
+const once=sh=>sh.fragmentShader.split('varying vec3 vFilmP').length-1;
 assert.equal(once(compiled()),1);
-style.room({own:false,paint:'san-francisco-red',look:{...DEFAULT_LOOK,paint:'san-francisco-red',livery:'twin'}});
+style.room({own:false,paint:'san-francisco-red',look:{...DEFAULT_LOOK,paint:'san-francisco-red'}});
 style.room(null);
 style.room({own:false,paint:'portimao-blue',look:{...DEFAULT_LOOK,paint:'portimao-blue'}});
 style.room(null);
-style.apply({livery:'centre'});
-const sh=compiled();
-assert.equal(once(sh),1,'livery declared once after rooms');
-assert.equal(sh.uniforms.liveryLayout.value.x,3,'the garage livery is live again');
+assert.equal(once(compiled()),1,'road film declared once after rooms');
 assert.equal(key(),k0,'one program after rooms');
 style.apply({...DEFAULT_LOOK});
 assert.deepEqual(paint.color.toArray().map(v=>+v.toFixed(3)),[.006,.007,.009],'shipped black');

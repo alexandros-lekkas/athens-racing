@@ -1,5 +1,5 @@
 // Showcase stills and short videos of the garage lane's features, driven
-// with real input: the garage turntable, paint and finish, liveries, parts
+// with real input: the garage turntable, paint, parts
 // and plate, the customised car on the road. Every part is open from the start.
 // Usage (after npm run build): node Tests/garage-showcase.mjs <out dir>
 //   Windows uses ANGLE GL (fast warm-up); elsewhere SwiftShader. 1280x720.
@@ -9,7 +9,7 @@ const out=process.argv[2]||'.scratch/showcase';mkdirSync(out,{recursive:true});
 const b=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 // A returning driver with a chosen look (every part is open to everyone).
 const profile=JSON.stringify({v:2,seeded:true,totals:{distance:254300,runs:31,clean:12},best:312.8,
- look:{paint:'san-francisco-red',wheels:'jet-black',calipers:'blue',tint:'light',plate:'IKA 2026',livery:'none',stripe:'alpine-white',pin:'black-sapphire'}});
+ look:{paint:'san-francisco-red',wheels:'cerium-grey',calipers:'blue',tint:'clear',plate:'IKA 2026'}});
 const results=[];
 async function scene(name,hash,fn){
  const ctx=await b.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
@@ -52,39 +52,25 @@ await scene('paint','',async(p,shot,video)=>{
  await open(p);await p.waitForTimeout(2500);
  await video(16,async()=>{
   await p.waitForTimeout(800);
-  await key(p,'ArrowRight',4,900);           // through the paints from Crimson
-  await key(p,'ArrowDown');await key(p,'ArrowRight');await key(p,'ArrowUp');   // Finish
-  await key(p,'ArrowRight',1,1300);await key(p,'ArrowLeft',2,1300);
+  await key(p,'ArrowLeft',4,900);           // back through the paints from San Francisco Red
+  await key(p,'ArrowUp',1,1300);await key(p,'ArrowRight',2,1300);
  });
  await shot(1);
- await key(p,'ArrowDown');await key(p,'ArrowLeft');await key(p,'ArrowUp');await key(p,'ArrowLeft',3,500);
+ await key(p,'ArrowLeft',2,500);
  await p.waitForTimeout(1500);await shot(2);
-});
-await scene('livery','',async(p,shot,video)=>{
- await open(p);await p.waitForTimeout(2500);
- await video(15,async()=>{
-  await p.waitForTimeout(600);
-  await key(p,'ArrowDown');await key(p,'ArrowRight',2);await key(p,'ArrowUp');  // Livery
-  await key(p,'ArrowRight',3,1500);                                            // side, twin, centre
-  await p.evaluate(()=>window.__debug.game.garage.spin(1.4,.6));await p.waitForTimeout(1800);
-  await p.evaluate(()=>window.__debug.game.garage.spin(2.9,.9));
- });
- await p.waitForTimeout(1500);await shot(1);
- await p.evaluate(()=>window.__debug.game.garage.spin(.4,.9));await p.waitForTimeout(2000);await shot(2);
 });
 await scene('parts','',async(p,shot,video)=>{
  await open(p);await p.waitForTimeout(2500);
  await p.evaluate(()=>window.__debug.game.garage.spin(1.15,-.35));
  await video(16,async()=>{
   await p.waitForTimeout(600);
-  await key(p,'ArrowDown');await key(p,'ArrowRight',5,500);await key(p,'ArrowUp');  // Wheels
+  await key(p,'KeyE');                                                    // Wheels
   await key(p,'ArrowRight',3,1100);
-  await key(p,'ArrowDown');await key(p,'ArrowRight');await key(p,'ArrowUp');       // Calipers
-  await key(p,'ArrowRight',3,1100);
+  await key(p,'KeyE');await key(p,'ArrowRight',1,1100);                     // Calipers
  });
  await shot(1);
  // The plate, typed.
- await key(p,'ArrowDown');await key(p,'ArrowRight',2);await key(p,'ArrowUp');await p.keyboard.press('Enter');
+ await key(p,'KeyE');await p.keyboard.press('Enter');
  await p.keyboard.press('Control+A');await p.keyboard.type('ΑΘΕ 7',{delay:150});await p.waitForTimeout(600);
  await p.keyboard.press('Control+A');await p.keyboard.type('AKE 1960',{delay:150});await p.keyboard.press('Enter');
  await p.evaluate(()=>window.__debug.game.garage.spin(.2,-.2));await p.waitForTimeout(2200);await shot(2);

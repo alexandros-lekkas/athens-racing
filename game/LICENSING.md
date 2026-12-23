@@ -136,7 +136,7 @@ BMW sources, checked 16 December 2026:
 | 19" 799 M double-spoke, Jet Black | 1P4 | real | price lists |
 | Windscreen tint Light, Dark | | removed (the G29 has only heat- and sun-protection glass, no tinted or privacy glass); take Clear | price lists |
 | Finish override (a matte or solid version of a metallic) | | not offered: each paint shows only its own finish | |
-| Liveries, stripes and pinstripes | | not factory options (no stripes or decals in any BMW list); kept pending the owner's decision | price lists |
+| Liveries, stripes and pinstripes | | not factory options (no stripes or decals in any BMW list); removed 23 December 2026 | price lists |
 | Number plate text | | not a vehicle option (a Greek registration plate); kept | |
 | Soft top | | not offered in the Garage (the car is always open); BMW listed black and anthracite silver effect (3YA) | price lists |
 

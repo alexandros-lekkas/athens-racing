@@ -104,6 +104,17 @@ shown again; what was ignored returns once. Settings brings all of it back. Chec
 
 ## Screens from other lanes
 
+The garage gives the screen to the car and keeps one quiet column at the right (at the foot of an
+upright phone): the four parts, the name of what is fitted, the choices, Drive. The column has a single
+width (`--w`), and the parts, the grid and Drive share both its edges; gaps across and down are equal.
+A paint is a flat disc of its own colour with one hairline, the same on every disc. A thin white ring
+with an even gap marks the chosen one, and nothing else changes. No gloss, gradient or shading: metallic
+and frozen are in the name. Wheels and calipers are flat drawings, seen square on, at the discs' size.
+The ground behind is even and fades out without a line. Every choice is on the car and saved at once;
+Up and Down go by the grid's rows, Enter or A drives. Only what BMW sold for the G29 is offered.
+Each part has a camera shot (`SHOTS` in `Tools/garage.js`), fitted to the part of the picture the column
+leaves clear (`shotPose`, checked by `Tests/garage.mjs`).
+
 Screens built from `.screen`, `.tower .item`, `.act`, `.headbar`, `.cap`, `.key` and `#trial-prompts`
 inherit the look. Hand-written slabs need replacing with the components above: `clip-path` parallelograms,
 `skew`, italic condensed labels (`var(--display)` at 800-900 italic), `background:var(--accent)` focus

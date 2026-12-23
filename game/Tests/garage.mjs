@@ -4,12 +4,14 @@
 import assert from 'node:assert/strict';
 import {driverProfile,readProfile,PROFILE_KEY} from '../Tools/profile.js';
 import * as PROFILE from '../Tools/profile.js';
-import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PAINTS,WHEEL_OPTIONS,CALIPERS,TINTS as TINT_LIST,LIVERIES} from '../Tools/car-look.js';
+import {plateText,plateGreek,cleanLook,DEFAULT_LOOK,PAINTS,WHEEL_OPTIONS,CALIPERS,TINTS as TINT_LIST} from '../Tools/car-look.js';
 import {rude} from '../Tools/leaderboard/worker.js';
 import {wireLook,readWire,roomLooks} from '../Tools/car-look.js';
 import {lookOK} from '../Tools/peer-room.js';
 import {ROOM_PAINTS as ROOM,Z4_PAINTS,Z4_WHEELS,Z4_CALIPERS,Z4_WHEEL_DESIGNS} from '../Tools/z4-paints.js';
 import {TINTS} from '../Tools/car-look.js';
+import {shotPose} from '../Tools/garage.js';
+import {PerspectiveCamera,Vector3} from 'three';
 const HEX=Object.fromEntries(Z4_PAINTS.map(p=>[p.id,p.hex]));
 
 const memory=(data={})=>{const m=new Map(Object.entries(data));return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),map:m};};
@@ -41,8 +43,6 @@ for(const name of ['GOALS','goalFor','medalFor'])assert.equal(PROFILE[name],unde
  for(const x of WHEEL_OPTIONS){const l=pr.setLook({...pr.look,design:x.design,wheels:x.id});assert.equal(l.design+'/'+l.wheels,x.design+'/'+x.id,'wheels');}
  for(const x of CALIPERS)assert.equal(pr.setLook({...pr.look,calipers:x.id}).calipers,x.id,'calipers '+x.id);
  for(const x of TINT_LIST)assert.equal(pr.setLook({...pr.look,tint:x.id}).tint,x.id,'tint '+x.id);
- for(const x of LIVERIES)assert.equal(pr.setLook({...pr.look,livery:x.id}).livery,x.id,'livery '+x.id);
- for(const x of PAINTS){const l=pr.setLook({...pr.look,stripe:x.id,pin:x.id});assert.equal(l.stripe+l.pin,x.id+x.id,'stripe '+x.id);}
  assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:2,seeded:true,look:{paint:'frozen-deep-green',calipers:'red',livery:'centre'}})})).look.paint,'frozen-deep-green','a stored paint once earned by a medal loads as chosen');
 }
 
@@ -70,8 +70,8 @@ assert.equal(readProfile(JSON.stringify({look:{paint:'san-francisco-red'}})).loo
  pr.record({mode:'trial',time:330,counts:true,clean:true});
  assert.equal(pr.best,330);
  // Any real option sticks; an unknown one takes the default.
- assert.deepEqual(pr.setLook({paint:'frozen-deep-green',wheels:'reflex-silver',plate:'ika 1',livery:'twin',stripe:'frozen-deep-green'}),
-  {...DEFAULT_LOOK,paint:'frozen-deep-green',finish:'matte',plate:'IKA 1',livery:'twin',stripe:'frozen-deep-green'});
+ assert.deepEqual(pr.setLook({paint:'frozen-deep-green',wheels:'reflex-silver',plate:'ika 1'}),
+  {...DEFAULT_LOOK,paint:'frozen-deep-green',finish:'matte',plate:'IKA 1'});
  pr.setLook({paint:'frozen-grey'});
  // A practice or sector run is not a run of the course; another mode keeps its own best and counts when it covers the course.
  const runs=pr.totals.runs,clean=pr.totals.clean;
@@ -92,12 +92,17 @@ assert.equal(driverProfile(memory({[PROFILE_KEY]:JSON.stringify({v:1,seeded:true
 // No storage at all still works.
 {const pr=driverProfile(null);pr.record({time:300,counts:true,clean:true});assert.equal(pr.best,300);}
 // Rooms: the wire keeps part ids only; the host relays known short strings.
-assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1',livery:'side'}),{p:'san-francisco-red',f:'metallic',w:'cerium-grey',c:'blue',t:'clear',n:'IKA 1',l:'side',a:'alpine-white',b:'san-francisco-red',d:'standard'});
-assert.equal(readWire({l:'twin',a:'thundernight'}).livery,'twin');
+assert.deepEqual(wireLook({paint:'san-francisco-red',plate:'ika 1'}),{p:'san-francisco-red',f:'metallic',w:'cerium-grey',c:'blue',t:'clear',n:'IKA 1',d:'standard'});
+// A client from before liveries went: its stripes are dropped, its paint, wheels, calipers and plate stay.
+{
+ const sent={p:'misano-blue',f:'metallic',w:'orbit-grey',c:'red',t:'clear',n:'IKA 1',l:'twin',a:'thundernight',b:'alpine-white',d:'798m'},{l,a,b,...plain}=sent;
+ assert.deepEqual(lookOK(sent),plain);
+ for(const w of [sent,lookOK(sent)])assert.deepEqual(readWire(w,rude),{...DEFAULT_LOOK,paint:'misano-blue',wheels:'orbit-grey',design:'798m',calipers:'red',plate:'IKA 1'});
+}
 assert.deepEqual(lookOK({p:'thundernight',x:'evil',n:'A'.repeat(40),w:3}),{p:'thundernight'});
 assert.equal(lookOK('thundernight'),undefined);
 // Every part id the palette uses survives the relay (the longest is 17 characters).
-for(const l of [wireLook({paint:'san-francisco-red',wheels:'reflex-silver',livery:'centre',stripe:'frozen-deep-green',pin:'skyscraper-grey'})])assert.deepEqual(lookOK(l),l);
+for(const l of [wireLook({paint:'san-francisco-red',wheels:'reflex-silver'})])assert.deepEqual(lookOK(l),l);
 assert.ok(Z4_PAINTS.every(p=>p.id.length<=24));assert.equal(lookOK([1]),undefined);
 assert.equal(readWire({p:'nope',n:'μαλακ'},rude).paint,'black-sapphire');assert.equal(readWire({n:'μαλακ'},rude).plate,'');
 // Same paint: the earlier driver keeps it; the later one and anyone without a look drive their room paint.
@@ -139,8 +144,8 @@ assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
  assert.ok(!Z4_WHEELS.some(w=>['reflex-silver','gold-bronze'].includes(w.id)));
  assert.deepEqual(TINTS.map(t=>t.id),['clear']);
  assert.deepEqual(Z4_WHEEL_DESIGNS.find(d=>d.id==='standard').finishes,['cerium-grey','bicolour']);
- const old={paint:'thundernight',calipers:'gold',design:'standard',wheels:'jet-black',tint:'dark',livery:'twin'};
- assert.deepEqual(cleanLook(old),{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',design:'standard',wheels:'bicolour',tint:'clear',livery:'twin'});
+ const old={paint:'thundernight',calipers:'gold',design:'standard',wheels:'jet-black',tint:'dark',livery:'twin',stripe:'alpine-white',pin:'misano-blue',plate:'IKA 7'};
+ assert.deepEqual(cleanLook(old),{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',plate:'IKA 7',design:'standard',wheels:'bicolour',tint:'clear'});
  assert.equal(cleanLook({calipers:'black'}).calipers,'blue');
  assert.equal(cleanLook({tint:'light'}).tint,'clear');
  for(const w of ['ferric-grey','orbit-grey','reflex-silver','gold-bronze'])assert.equal(cleanLook({design:'standard',wheels:w}).wheels,'cerium-grey',w);
@@ -153,10 +158,32 @@ assert.ok(Z4_PAINTS.every(p=>['solid','metallic','frozen'].includes(p.finish)));
   seen:['first','bronze','clean3','km50','silver','clean10','km200','gold','author'],look:{...old,wheels:'reflex-silver'}};
  const store=memory({[PROFILE_KEY]:JSON.stringify(v1)});
  const pr=driverProfile(store);
- assert.deepEqual(pr.look,{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',tint:'clear',livery:'twin'});
+ assert.deepEqual(pr.look,{...DEFAULT_LOOK,paint:'thundernight',calipers:'red',tint:'clear',plate:'IKA 7'},'a saved livery becomes the plain paint; paint, calipers and plate stay');
  const saved=JSON.parse(store.getItem(PROFILE_KEY));
- assert.equal(saved.v,2);assert.equal(saved.look.calipers,'red');assert.equal(saved.look.wheels,'cerium-grey');
+ assert.equal(saved.v,2);assert.equal(saved.look.calipers,'red');assert.equal(saved.look.wheels,'cerium-grey');assert.ok(!('livery' in saved.look)&&!('stripe' in saved.look)&&!('pin' in saved.look));
  assert.ok(!('medals' in saved)&&!('seen' in saved));
  assert.equal(pr.best,312.8);assert.equal(pr.totals.runs,31);
+}
+// The garage camera (Tools/garage.js shotPose): the whole car, or the part being changed, stands in the
+// part of the picture the controls leave clear, in every window shape and at every angle a drag reaches.
+{
+ const car=[[-.6,1.28,.55],[-.6,1.28,-.55],[.1,1.25,.6],[.1,1.25,-.6]];
+ for(const x of [-2.1,-1.6,1.6,2.18])for(const l of [-.93,.93])for(const y of [.12,.75])car.push([x,y,l]);
+ const ring=r=>Array.from({length:12},(_,i)=>[1.265+r*Math.cos(i*Math.PI/6),.33+r*Math.sin(i*Math.PI/6),.95]);
+ const parts={paint:car,wheels:ring(.33),calipers:ring(.23),plate:[[2.18,.314,.257],[2.18,.314,-.257],[2.18,.42,.257],[2.18,.42,-.257]]};
+ const panes=[[1440,900,{left:0,right:.35,top:.08,bottom:.09}],[1920,1080,{left:0,right:.35,top:.08,bottom:.09}],[844,390,{left:0,right:.4,top:.05,bottom:.05}],[667,331,{left:0,right:.53,top:.05,bottom:.05}],[390,844,{left:0,right:0,top:.09,bottom:.36}]];
+ const inside=(name,w,h,free,turn)=>{
+  const p=shotPose(name,w/h,free,turn),camera=new PerspectiveCamera(360/Math.PI*Math.atan(p.v/p.r),w/h,.05,100),dx=Math.cos(p.a),dl=Math.sin(p.a);
+  // As Tools/trial.js orbit() places it; left is -z.
+  camera.position.set(p.f+p.r*dx,p.h,-p.l-p.r*dl);camera.lookAt(p.f+dl*p.side,p.y,-p.l+dx*p.side);camera.updateMatrixWorld();
+  for(const [x,y,l] of parts[name]){
+   const v=new Vector3(x,y,-l).project(camera),u=(v.x+1)/2,t=(1-v.y)/2,at=`${name} ${w}x${h} turn ${turn}: ${u.toFixed(2)} ${t.toFixed(2)}`;
+   assert.ok(u>-.005&&u<1.005-free.right+(turn?.06:0)&&t>0&&t<1-free.bottom+(turn?.08:.05),at);
+  }
+ };
+ for(const [w,h,free] of panes)for(const name of Object.keys(parts)){
+  inside(name,w,h,free,0);
+  if(parts[name]===car)for(let turn=-.6;turn<=3;turn+=.2)inside(name,w,h,free,turn);
+ }
 }
 console.log('garage: profile, every part open, plates, palette, room looks and real specs ok');
