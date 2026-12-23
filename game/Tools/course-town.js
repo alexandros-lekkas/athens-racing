@@ -286,7 +286,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   let room=0;
   // Shelves, crates and bread are pale and a bar is dark: each room takes the
   // light that still leaves its goods readable through the glass at night.
-  const shopGlow=scale(SHOP,(.5+(hash(b.index,b.s,19)%40)/100)*({shopMarket:.36,shopBakery:.42,shopGlass:.55}[b.shop?.bay]??.8));
+  const shopGlow=scale(SHOP,(.5+(hash(b.index,b.s,19)%40)/100)*({shopMarket:.18,shopBakery:.22,shopGlass:.36}[b.shop?.bay]??.5));
   const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.3+(hash(b.index,++room,71)%45)/100):NONE;
   const rings=style.rings,top=floors-rings.length;   // storeys on the full outline
   const balcony=new Set();
@@ -1059,7 +1059,10 @@ function townMaterial(){
       .replace('#include <map_fragment>',sample+`
         townMask=townSheet<.5?texture2D(maskA,townUV):townSheet<1.5?texture2D(maskB,townUV):texture2D(maskC,townUV);
         diffuseColor*=townTexel;`)
-      .replace('#include <color_fragment>','diffuseColor.rgb*=mix(vec3(1.),vColor,townMask.g);')
+      .replace('#include <color_fragment>',`diffuseColor.rgb*=mix(vec3(1.),vColor,townMask.g);
+        // A lit room is seen through its glass: the lamps outside do not light
+        // the picture of the room as if it were paint on the pane.
+        diffuseColor.rgb*=1.-.85*townMask.r*step(.004,vGlow.r)*clamp(townDusk,0.,1.);`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,townMask.b);')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=townMask.r*vGlow*townDusk*(townTexel.rgb*2.4+.04);');
   };
