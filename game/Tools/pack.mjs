@@ -246,12 +246,14 @@ for(const [i,file] of inputs.entries()){
  console.log(`${path.basename(file)}: ${(raw/1e6).toFixed(1)} MB → meshopt ${(bytes.length/1e6).toFixed(1)} MB → gzip ${(zipped.length/1e6).toFixed(1)} MB`+`, ${(note.triangles/1e3).toFixed(0)}k triangles`);
 }
 // Late JSON (the terrain): gzipped in its own block like the models.
-const late=[];
+const late=[],{encodeValue,pack,decode}=await import('./bake.js'); // not at the top: bakeWorld sets its recorder first
 for(const [name,data] of lateJson){
- const json=Buffer.from(JSON.stringify(data)),zipped=gzipSync(json,{level:9}),id='late-'+name;
+ // As typed columns (Tools/bake.js) in the byte order that compresses best: 0.68 MB against 1.07 as JSON.
+ const json=JSON.stringify(data),bytes=squeeze(pack(new Map([[name,encodeValue(data)]]),name),b=>gzipSync(b,{level:9}).length),zipped=gzipSync(bytes,{level:9}),id='late-'+name;
+ if(JSON.stringify(decode(unsqueeze(bytes)).values[name])!==json)throw new Error(name+'.json does not come back exactly');
  blocks.push(`<script type="application/octet-stream" id="${id}">${zipped.toString('base64')}</script>`);
- late.push({id,name,bytes:json.length});
- console.log(`${name}.json: ${(json.length/1e6).toFixed(1)} MB → gzip ${(zipped.length/1e6).toFixed(2)} MB, decoded and parsed in the unpacking worker`);
+ late.push({id,name,bytes:bytes.length});
+ console.log(`${name}.json: ${(json.length/1e6).toFixed(1)} MB → gzip ${(zipped.length/1e6).toFixed(2)} MB, decoded in the unpacking worker`);
 }
 // The world worker's source as plain text in an inert block (not a string
 // literal inside the app script, which the main thread would parse).

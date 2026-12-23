@@ -1225,9 +1225,7 @@ export function courseBlocks(renderer,scene,road,control){
  function build(index,p){
   const boxes=[];
   for(let i=0;i<index.count;i+=stride){
-   const b=new T.Box3();
-   for(let j=i,end=Math.min(i+stride,index.count);j<end;j++)
-    b.expandByPoint(point.fromBufferAttribute(p,index.getX(j)));
+   const b=triangleBounds(new T.Box3(),p,index,i,Math.min(i+stride,index.count));
    boxes.push(b.expandByScalar(.05)); // float rounding at course scale
   }
   const groups=[];
@@ -1333,6 +1331,25 @@ export function courseBlocks(renderer,scene,road,control){
 // order (street damage addresses it directly), gathering only blocks that
 // intersect the actual shadow camera. This includes offscreen casters and
 // the full cascade overlap even when the far map is reused.
+// The box round the vertices that index entries from..to name. Reads plain float positions
+// straight from their arrays: the course has millions, and the box is the same.
+const corner=new T.Vector3();
+export function triangleBounds(box,p,index,from,to){
+ box.makeEmpty();
+ const a=p.array,list=index.array;
+ if(p.isInterleavedBufferAttribute||p.normalized||!(a instanceof Float32Array)){
+  for(let j=from;j<to;j++)box.expandByPoint(corner.fromBufferAttribute(p,index.getX(j)));
+  return box;
+ }
+ const w=p.itemSize;
+ let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+ for(let j=from;j<to;j++){
+  const k=list[j]*w,x=a[k],y=a[k+1],z=a[k+2];
+  if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;
+ }
+ box.min.set(x0,y0,z0);box.max.set(x1,y1,z1);
+ return box;
+}
 function shadowBlocks(mesh){
  const g=mesh.geometry,p=g.attributes.position,sources=new WeakMap();
  const stride=3*16,point=new T.Vector3(),clip=new T.Matrix4(),planes=new T.Frustum();
@@ -1349,9 +1366,7 @@ function shadowBlocks(mesh){
   const {boxes,groups}=source;
   for(let i=0;i<index.count;i+=stride){
    const b=boxes[i/stride]??=new T.Box3();
-   b.makeEmpty();
-   for(let j=i,end=Math.min(i+stride,index.count);j<end;j++)
-    b.expandByPoint(point.fromBufferAttribute(p,index.getX(j)));
+   triangleBounds(b,p,index,i,Math.min(i+stride,index.count));
    b.expandByScalar(.01);
    // One enclosing box per 32 consecutive blocks. Refit on damage too.
    const block=i/stride,group=groups[block>>>5]??=new T.Box3();

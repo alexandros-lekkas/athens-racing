@@ -1,10 +1,10 @@
 // Loading-time work off the main thread (Tools/pack.mjs bundles this into
 // the page as a plain-text block; Tools/play.js starts it before the models
 // unpack). In order:
-//  1. the terrain (Content/Terrain.json), shipped gzip+base64 in its own
-//     block: decoded, inflated and parsed here, whole-number arrays turned
+//  1. the terrain (Content/Terrain.json), shipped squeezed and gzipped in its
+//     own block (Tools/pack.mjs, Tools/squeeze.js): restored here, whole-number arrays turned
 //     into Int32Array (Tools/late-json.js packLate) and sent back
-//     transferred, so the main thread never decodes or parses it;
+//     transferred, so the main thread never decodes it;
 //  2. the cape rock's field (Tools/road-cape.js capeGrid), for the road;
 //  3. the hills lane's relief field, a pure function of the course and
 //     terrain (Tools/course-relief.js reliefField), handed back with its
@@ -18,16 +18,18 @@ import {liftCliff} from './course-terrain.js';
 import "./map-9600.js";
 import './town-map.js';
 import {packLate,fillLate} from './late-json.js';
+import {decode} from './bake.js';
+import {unsqueeze} from './squeeze.js';
 import {capeGrid} from './road-cape.js';
 const evaluated=performance.timeOrigin+performance.now();
-async function inflateText(text){
+async function inflate(text){
  const source=typeof text!=='string'?(text.bytes?new Response(text.bytes):await fetch(text.url)).body:typeof Uint8Array.fromBase64==='function'?new Blob([Uint8Array.fromBase64(text)]).stream():(await fetch('data:application/octet-stream;base64,'+text)).body;
-  return new Response(source.pipeThrough(new DecompressionStream('gzip'))).text();
+  return new Response(source.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 self.onmessage=async({data:{course,terrain}})=>{
   try{
     const t0=performance.now(),received=performance.timeOrigin+t0;
-    const parsed=JSON.parse(await inflateText(terrain));
+    const parsed=decode(unsqueeze(new Uint8Array(await inflate(terrain)))).values.Terrain;
     terrain=null;
     // This worker's own copy of the placeholder, for the relief field.
     fillLate('Terrain',parsed);

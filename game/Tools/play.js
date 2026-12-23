@@ -46,7 +46,7 @@ import {courseTerrain} from './course-terrain.js';
 import {courseScenerySteps} from './course-scenery.js';
 import {settleFloraSteps} from './course-flora.js';
 import {courseDressingSteps} from './course-dressing.js';
-import {courseStreet,warmStreet} from './course-street.js';
+import {courseStreetSteps,warmStreet} from './course-street.js';
 import {animatePaddles} from './paddles.js';
 import {holdManual} from './gearbox.js';
 import {drivingAids} from './driving-aids.js';
@@ -59,7 +59,7 @@ installKeyboard();
 // Settings › Accessibility › Throttle: Toggle latches the accelerator key.
 throttleToggle(globalThis,()=>access.throttle==='toggle');
 import {sliceFitSteps} from './slice-fit.js';
-import {courseColliders} from './colliders.js';
+import {courseColliderSteps} from './colliders.js';
 import {debris,colliderView} from './debris.js';
 import {monitorFrames,qualityControl,startupAntialias,cullWorld,gpuName,warmer,loadProfile,warmBar,probeDoctor} from './quality.js';
 import {wheelBatches} from './wheel-batch.js';
@@ -524,11 +524,11 @@ async function play(){
  window.models=null;
  await step('dressing',()=>courseDressingSteps(road,course));
  // Audited street furniture (signals, crossings, medians, signs) from the Street View survey: Content/street/*.json.
- await step('street',()=>courseStreet(road,course,course.street??[]));
+ await step('street',()=>courseStreetSteps(road,course,course.street??[]));
  // The hand-modelled stretch takes the course's ground, road and plants.
  await step('slice fit',()=>sliceFitSteps(road,course));
  // Contact lane: kerbs, rails, banks and everything standing, from what was just placed.
- const world=await step('colliders',()=>courseColliders(road,course));
+ const world=await step('colliders',()=>courseColliderSteps(road,course));
  // The plants against everything built after them (Tools/course-flora.js
  // settleFlora), here rather than inside the first frame's render.
  await step('settle plants',()=>settleFloraSteps(road));

@@ -104,7 +104,9 @@ function fitSliceRail(world,slice){
   }
 }
 
-export function courseColliders(road,course,{reach=REACH}={}){
+export function courseColliders(road,course,options){for(const steps=courseColliderSteps(road,course,options);;){const r=steps.next();if(r.done)return r.value;}}
+// In steps for the load's 8 ms slices (play.js runSliced).
+export function* courseColliderSteps(road,course,{reach=REACH}={}){
   const t0=typeof performance!=='undefined'?performance.now():0;
   const points=course.points,slice=course.slice;
   const CR=road.userData.courseRoad||{};
@@ -125,6 +127,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
   // ------------------------------------------------ kerbs, verges, banks, rails
   const P={x:0,y:0};
   for(let i=0;i<n;i++){
+    if(i%128===127)yield;
     const s=i*step;
     for(let k=0;k<2;k++){
       const side=k?1:-1,w=world.W[i];
@@ -177,6 +180,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
   // Mouths stay open across the rails' gaps (course-road.js cuts them).
   capeSolids(world,CR,counts,reach);
 
+  yield;
   // ------------------------------------------------ roadside furniture (course-road.js)
   const chunkMesh=(name,chunk)=>meshes.get(`Course ${name==='parts'?'edges':'signs'} ${chunk*512}`);
   const rangesSrc=(chunk,ranges)=>({type:'ranges',parts:ranges.map(([name,v0,v1,i0,i1])=>[chunkMesh(name,chunk),v0,v1,i0,i1]).filter(r=>r[0])});
@@ -284,7 +288,9 @@ export function courseColliders(road,course,{reach=REACH}={}){
 
   // ------------------------------------------------ flora: trunks and shrubs
   for(const lod of road.children)if(lod.plants){
+    let n=0;
     for(const p of lod.plants){
+      if(++n%1024===0)yield;
       if(p.hidden||p.cls===2||p.kind==='grass')continue;
       const src={type:'flora',refs:p.refs,plant:p};
       const scale=p.s??1;
@@ -299,7 +305,10 @@ export function courseColliders(road,course,{reach=REACH}={}){
 
   // ------------------------------------------------ street furniture (course-street.js)
   const ST=road.userData.street;
+  yield;
+  let solids=0;
   for(const it of ST?.solids||[]){
+    if(++solids%8===0)yield;
     if(it.type==='guard_rail'&&!/new jersey|concrete barrier|concrete parapet/i.test(it.detail))continue;
     streetSolid(world,add,meshes,it,counts);
   }
@@ -360,6 +369,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
     }
   }
 
+  yield;
   world.finish();
   world.counts=counts;
   world.buildMs=(typeof performance!=='undefined'?performance.now():0)-t0;
