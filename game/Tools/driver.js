@@ -1485,7 +1485,8 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   // Standing still the head is never quite still.
   const idle=(1-smooth(Math.abs(speed)/6))*k,c=BD[18];
   yawT+=(.012*k+.04*idle)*(Math.sin(c*.43)+.6*Math.sin(c*1.07+1));
-  BD[13]+=(yawT-BD[13])*(1-Math.exp(-dt/fast));sit.yaw=BD[13];
+  const ease=1-Math.exp(-dt/(fast*.7)); // two steps, so a glance starts gently instead of snapping
+  BD[23]+=(yawT-BD[23])*ease;BD[13]+=(BD[23]-BD[13])*ease;sit.yaw=BD[13];
   sit.twist=reversing?sit.yaw*.16:sit.yaw*.05;
   const cheer=smooth(BD[17]/.4)*k;
   BD[19]+=((reversing?.05:glance&&mirror[1]===2?.07:0)+(.006*k+.014*idle)*Math.sin(c*.61)+.1*cheer-BD[19])*(1-Math.exp(-dt/.2));
