@@ -178,17 +178,18 @@ export function passTimer(renderer,{paused,mirrors}){
    }
   },
   // ms per frame per segment over the frames measured: mean (what a frame
-  // rate pays), p50 and p99 of the per-frame totals, and how often it ran.
+  // rate pays), p50 and p99 of the per-frame totals, how often it ran, and
+  // p10 of the frames it ran in: the steadiest figure on a shared card.
   summary(){
    const n=done.length,names=new Set();
    for(const f of done)for(const k in f.ms)names.add(k);
    const stat=values=>{
     const v=Float64Array.from(values).sort(),sum=v.reduce((a,b)=>a+b,0);
     const r=x=>+x.toFixed(3);
-    return {mean:r(sum/Math.max(1,v.length)),p50:r(v[v.length>>1]??0),p99:r(v[Math.min(v.length-1,Math.ceil(v.length*.99)-1)]??0)};
+    return {mean:r(sum/Math.max(1,v.length)),p10:r(v[Math.floor(v.length*.1)]??0),p50:r(v[v.length>>1]??0),p99:r(v[Math.min(v.length-1,Math.ceil(v.length*.99)-1)]??0)};
    };
    const passes={};
-   for(const k of [...names].sort())passes[k]={...stat(done.map(f=>f.ms[k]??0)),share:+(done.filter(f=>k in f.ms).length/Math.max(1,n)).toFixed(3),
+   for(const k of [...names].sort())passes[k]={...stat(done.map(f=>f.ms[k]??0)),p10:stat(done.filter(f=>k in f.ms).map(f=>f.ms[k])).p10,share:+(done.filter(f=>k in f.ms).length/Math.max(1,n)).toFixed(3),
     draws:+(done.reduce((a,f)=>a+(f.cpu[k]??0),0)/Math.max(1,n)).toFixed(1)};
    const uploads=done.map(f=>f.cpu.upload??0);
    return {frames:n,disjoint,total:stat(done.map(f=>Object.values(f.ms).reduce((a,b)=>a+b,0))),passes,
