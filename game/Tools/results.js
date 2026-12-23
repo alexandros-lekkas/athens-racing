@@ -175,6 +175,7 @@ ${S} .board .aid svg{display:block;width:100%;height:100%}
 ${S} .board li.me{border-radius:var(--t-r);background:var(--t-tx);color:#0d0e11}
 ${S} .board li.me :is(b,em,.aid){color:inherit}
 ${S} .board li.me>span{font-weight:700}
+${S} .board.plain li{grid-template-columns:3.2rem minmax(0,1fr) auto;padding-right:var(--t-s3)}
 ${S} .board li.gap{height:var(--t-s2)}
 ${S} .board .race{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:auto;min-width:0;height:100%;max-height:4rem;min-height:0;margin:0;padding:0 var(--t-s2);border:0;border-radius:var(--t-r);background:none;box-shadow:none;color:var(--t-tx2);cursor:pointer;font-size:var(--t-f5);line-height:1;${LABEL};${FADE}}
 ${S} .board li.me .race{color:inherit}
@@ -218,6 +219,7 @@ ${T} #trial-table{margin-top:10px}
 ${T} #trial-table>div{height:34px;grid-template-columns:minmax(0,1fr) auto 72px}
 ${T} .end-facts>div{height:30px;padding-top:9px}
 ${T} .board li{height:34px;grid-template-columns:26px minmax(0,1fr) auto 52px}
+${T} .board.plain li{grid-template-columns:26px minmax(0,1fr) auto}
 ${T} .board li.gap{height:8px}
 ${T} .board .race{height:44px;max-height:none;margin:-5px 0;padding:0 4px}
 ${T} #trial-board-screen h2{white-space:normal}

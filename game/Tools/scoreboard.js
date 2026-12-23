@@ -108,6 +108,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
   function fill(el,rows,kind='time'){
     el.innerHTML=rows.map(r=>r.gap?'<li class="gap"></li>':rowHtml(r,r.rank,r.me,kind)).join('');
     const named=rows.filter(r=>!r.gap);
+    // Without a ghost to race on any row the times stand at the right edge.
+    el.classList.toggle('plain',!named.some(raceable));
     [...el.querySelectorAll('li:not(.gap)')].forEach((li,i)=>{
       li.querySelector('span').textContent=named[i].name;
       li.querySelector('.aid')?.setAttribute('aria-label','Assisted: '+aids(named[i]).join(', '));

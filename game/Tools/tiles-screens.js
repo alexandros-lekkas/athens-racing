@@ -23,7 +23,6 @@ ${S} ${LISTS}::before,${S} ${LISTS}::after{content:none;display:none}
 ${S} ${LISTS} .headbar .blk{display:none}
 ${S} ${PANELS}{margin:0;${panel};clip-path:none;font-family:var(--t-ui);font-style:normal;text-transform:none;animation:none}
 ${S} :where(${PANELS})>*{background:none;clip-path:none;box-shadow:none;border:0;font-style:normal}
-${S} ${LISTS} h2{text-shadow:0 .12rem .65rem #000,0 0 1.2rem #0009}
 ${D} ${LISTS} .headbar{left:${X};top:var(--t-s6)}
 ${D} ${LISTS} ${PANELS}{position:absolute;left:${X};top:${TOP}}
 
