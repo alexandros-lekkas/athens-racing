@@ -21,8 +21,9 @@ import {night, WEATHER, POINTS, COLOURS} from './night-light.js';
 
 export const COUNTS = {potato: 0, low: 1500, medium: 3500, high: 6000};
 const MAX = 6000;
-// The box: metres across, metres high (from 4 m below the eye).
-const BOX = 34, TALL = 20, BELOW = 4;
+// The box: metres across, metres high (from 3 m below the eye). Drops further
+// off are too thin to see, so a small box makes denser rain of the same count.
+const BOX = 26, TALL = 14, BELOW = 3;
 const FALL = 8.5;
 
 // Keep the instanced mesh out of the route warmer on dry runs. One
@@ -66,7 +67,7 @@ export function rain(scene, quality) {
     drift: {value: new T.Vector3()},
     // Drop velocity relative to the camera (m/s).
     relative: {value: new T.Vector3(0, -FALL, 0)},
-    shutter: {value: .022},
+    shutter: {value: .034},
     pixels: {value: new T.Vector2(1280, 720)},
     sky: {value: new T.Color(.5, .5, .5)},
     strength: {value: 1},
@@ -134,13 +135,13 @@ export function rain(scene, quality) {
         // Energy of a thin streak spread over its length and width.
         // (softened: the eye integrates many drops, so thin far streaks
         // still read as rain rather than vanishing).
-        float coverage = sqrt( min( 1., px/width ) )*clamp( sqrt( 14./max( len, 14. ) ), .45, 1. );
+        float coverage = sqrt( min( 1., px/width ) )*clamp( sqrt( 24./max( len, 24. ) ), .5, 1. );
         float dist = length( rel );
         float top = box.y + low.y;
-        float fade = smoothstep( 1.2, 3.2, dist )*( 1. - smoothstep( .3*box.x, .5*box.x, length( rel.xz ) ) )
-                   *( 1. - smoothstep( top - 5., top, rel.y ) );
+        float fade = smoothstep( 1.2, 3.2, dist )*( 1. - smoothstep( .34*box.x, .5*box.x, length( rel.xz ) ) )
+                   *( 1. - smoothstep( top - 3., top, rel.y ) );
         // Light on the drop: the sky's grey, the lamps, lightning.
-        vec3 light = sky*.85;
+        vec3 light = sky*1.15;
         float d2;
         if ( night[ 0 ].w + night[ 3 ].w > 0. ) light += vec3( 1., .93, .82 )*beam( head, d2 )/d2*.045;
         if ( night[ 2 ].w > 0. ) for ( int i = 0; i < ${POINTS}; i ++ ) {
