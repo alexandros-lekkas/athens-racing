@@ -317,9 +317,9 @@ function buildBank(run,side,plan,cellAt,plants,out){
       // Platform to the next wall (or the top of the bank).
       const es=k+1<n?s.walls[k+1]:s.end,et=k+1<n?t.walls[k+1]:t.end;
       if(es-ws>.5||et-wt>.5){
-        const dry=lin(rnd.pick([0xbdb48a,0xa9a777,0xc4b892,0x9ea46e]));
+        const dry=rnd.pick(DRY);
         for(const B of [G,F]){
-          const uv=PART.lawn;
+          const uv=PART.rubble;
           const q=[at(s,ws+.3,hs),at(t,wt+.3,ht),at(t,et,ht),at(s,es,hs)];
           if(side>0)B.quad(q[0],q[1],q[2],q[3],uv,dry);else B.quad(q[1],q[0],q[3],q[2],uv,dry);
         }
@@ -437,6 +437,12 @@ export function* ownershipSteps(plan,list,road){
   }
 }
 
+// Dry ground from bare earth to straw, in patches a few metres wide.
+const DRY=[[.7,.64,.56],[.95,.92,.86],[1,.97,.88],[.78,.8,.62]];
+const dryTone=(x,z)=>{
+  const n=Math.sin(x*.71+Math.sin(z*.37)*1.9)+Math.sin(z*.63-x*.29),f=(n+2)/4*2.99,k=Math.floor(f),t=f-k;
+  return DRY[k].map((c,m)=>c+(DRY[k+1][m]-c)*t);
+};
 export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   const {get}=plan;
   // Ours: owned cells, and the building's own terrace ring.
@@ -544,7 +550,7 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   const cover=edges.map(e=>bySide[e.src]);
   b.cover=cover;
   const green=lin(rnd.pick([0x9ca672,0xa2aa76,0x96a06a,0xa8ae7c])),dryC=lin(rnd.pick([0xd8c79a,0xcdbf8f,0xd6c89f]));
-  const tone={paving:[[.96,.96,.96],[.94,.94,.94]],gravel:[[.9,.9,.9],[.86,.86,.85]],lawn:[green,dryC]};
+  const tone={paving:[[.96,.96,.96],[.94,.94,.94]],gravel:[[.9,.9,.9],[.86,.86,.85]],lawn:[green,dryC],dry:[DRY[1],DRY[1]]};
   const lift=.07+(k%3)*.012;
   const st=parcel.stats??={};let t0=G.triangles;const lap=name=>{st[name]=(st[name]??0)+G.triangles-t0;t0=G.triangles;};
   const ys=new Map();
@@ -552,15 +558,17 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   const nv=Math.max(1,Math.ceil(Math.max(...D)/(b.gap>60?9:5)));
   for(let j=0;j<n;j++){
     const e=edges[j],a=e.p,bq=e.q,c=ring[(j+1)%n],d=ring[j];
-    const nu=Math.max(1,Math.ceil(Math.max(e.w,Math.hypot(c[0]-d[0],c[1]-d[1]))/(b.gap>60?12:7)));
+    let nu=Math.max(1,Math.ceil(Math.max(e.w,Math.hypot(c[0]-d[0],c[1]-d[1]))/(b.gap>60?12:7)));
     // Narrow strips (blocked sides) are one quad deep.
-    const nvj=D[j]<1.5?1:Math.min(nv,Math.max(1,Math.ceil(D[j]/4)));
+    let nvj=D[j]<1.5?1:Math.min(nv,Math.max(1,Math.ceil(D[j]/4)));
     // Nobody paves a slope: past about 1 in 4 a forecourt is a planted bank.
     const mid=v=>groundAt((a[0]+bq[0])/2*(1-v)+(c[0]+d[0])/2*v,(a[1]+bq[1])/2*(1-v)+(c[1]+d[1])/2*v);
     const steep=Math.abs(mid(0)-mid(1))>.26*D[j]||Math.abs(groundAt(...a)-groundAt(...bq))>.2*e.w;
     if(b.landmark==='hotel'&&e.road>.3)continue;
-    if(cover[j]!=='lawn'&&D[j]>1.5&&steep)cover[j]='lawn';
-    const uv=PART[cover[j]],[c0,c1]=tone[cover[j]];
+    // Attica's banks are dry earth, stones and scrub, never a green carpet.
+    if(D[j]>1.5&&steep)cover[j]='dry';
+    const bank=cover[j]==='dry',uv=PART[bank?'rubble':cover[j]],[c0,c1]=tone[cover[j]];
+    if(bank&&b.gap<45){nu=Math.ceil(nu*2);nvj=Math.max(nvj,Math.ceil(D[j]/2.6));}
     const pt=(u,v)=>{
       const x0=a[0]+(bq[0]-a[0])*u,z0=a[1]+(bq[1]-a[1])*u,x1=d[0]+(c[0]-d[0])*u,z1=d[1]+(c[1]-d[1])*u;
       return [x0+(x1-x0)*v,z0+(z1-z0)*v];
@@ -570,7 +578,7 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
       const P4=[[iu/nu,iv/nvj],[(iu+1)/nu,iv/nvj],[(iu+1)/nu,(iv+1)/nvj],[iu/nu,(iv+1)/nvj]].map(([u,v])=>{
         const [x,z]=pt(u,v);return [[x,Y(x,z),z],v];
       });
-      const cols=P4.map(([,v])=>{const f=Math.pow(v,.8);return c0.map((q,m)=>q+(c1[m]-q)*f);});
+      const cols=P4.map(([[x,,z],v])=>{if(bank)return dryTone(x,z);const f=Math.pow(v,.8);return c0.map((q,m)=>q+(c1[m]-q)*f);});
       const glows=P4.map(([,v])=>spill?scale(WARM,.55*(1-v)):NONE);
       const w=Math.min(1,e.w/nu/4),h=Math.min(1,D[j]/nvj/4);
       const tile=[uv[0],uv[1],uv[0]+(uv[2]-uv[0])*w,uv[1]+(uv[3]-uv[1])*h];
@@ -635,16 +643,18 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   lap('path+car');
   // Planting: trees and shrubs in the garden strips, shrubs along walls.
   for(let j=0;j<n;j++){
-    if(cover[j]!=='lawn'||D[j]<1.6)continue;
+    const wild=cover[j]==='dry';
+    if(cover[j]!=='lawn'&&!wild||D[j]<1.6)continue;
     if(b.landmark==='hotel'&&edges[j].road>.3)continue;   // trees hid the front and its sign
-    const e=edges[j],count=Math.min(4,Math.max(1,Math.round(e.w*D[j]/20)));
+    const e=edges[j],count=wild?Math.min(12,Math.max(2,Math.round(e.w*D[j]/11))):Math.min(4,Math.max(1,Math.round(e.w*D[j]/20)));
     for(let m=0;m<count;m++){
       const u=rnd.range(.1,.9),v=rnd.range(.35,.92)*D[j];
       const x=e.p[0]+e.t[0]*u*e.w+e.n[0]*v,z=e.p[1]+e.t[1]*u*e.w+e.n[1]*v;
       if(!own(x,z))continue;
       const roll=rnd();
       let kind,s;
-      if(D[j]>4&&roll<.14){kind='olive';s=rnd.range(.55,.85);}
+      if(wild&&roll>.1){kind=rnd.pick(['garrigue','lentisk','grass','garrigue','grass','lentisk','oleander']);s=rnd.range(.55,1.15);}
+      else if(D[j]>4&&roll<.14){kind='olive';s=rnd.range(.55,.85);}
       else if(D[j]>2.4&&roll<.36&&b.gap<60){citrus(G,[x,Y(x,z)-lift-.05,z],rnd.range(.85,1.15),rnd()*3);props.citrus=(props.citrus??0)+1;continue;}
       else if(roll<.44&&D[j]>3){kind=rnd()<.4?'date':'fan';s=rnd.range(.55,.8);}
       else if(roll<.56&&v>D[j]*.6){kind='cypress';s=rnd.range(.55,.8);}
@@ -921,11 +931,11 @@ export function wildGround(plan,road,list,cellAt,plants,report){
     }
     if(!ok)continue;
     const cx=(i+.5)*S,cz=(j+.5)*S,cell=cellAt(cx,cz);
-    const n=noise(cx,cz),dry=n>.7?[.68,.6,.42]:n<-.5?[.5,.54,.36]:[.6,.58,.4];
-    const cols=pts.map(([a,b])=>{const m=noise(a*S,b*S)*.04;return dry.map(v=>v+m);});
+    const n=noise(cx,cz),bare=n>-.2,dry=n<-.9?[.5,.54,.36]:[.64,.59,.4];
+    const cols=pts.map(([a,b])=>{if(bare)return dryTone(a*S,b*S);const m=noise(a*S,b*S)*.04;return dry.map(v=>v+m);});
     const V=pts.map(([a,b])=>[a*S,Y(a,b),b*S]);
-    cell.detail.quad4(V[0],V[1],V[2],V[3],PART.lawn,cols);
-    cell.far.quad4(V[0],V[1],V[2],V[3],PART.lawn,cols);
+    cell.detail.quad4(V[0],V[1],V[2],V[3],bare?PART.rubble:PART.lawn,cols);
+    cell.far.quad4(V[0],V[1],V[2],V[3],bare?PART.rubble:PART.lawn,cols);
     quads++;
     // Scrub and the odd tree.
     const r=rnd();

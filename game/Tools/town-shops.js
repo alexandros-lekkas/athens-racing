@@ -39,6 +39,8 @@ const CANOPIES=['slope','scallop','flat','pergola','parasols','slope','scallop',
 // olive, slate, sand and white; striped ones use the stripe tile.
 const COLOURS=[0x3f5a48,0xe6ddc8,0x6a3a36,0x34435a,0xc39a52,0xa65a3e,0x6f7550,0x5b6168,0xcfbf98,0xf2efe6].map(lin);
 
+const FASCIA=[0xf1eee6,0x2b2a28,0xe3dccb,0xffffff,0x3a4148,0x6b513a].map(lin);
+
 // Give every shop and kiosk its identity, walking the route in order so
 // that neighbours differ in trade, canopy and colour.
 export function assignShops(list){
@@ -55,7 +57,7 @@ export function assignShops(list){
     const col=pick(rnd,COLOURS,'col',2);
     const tex=rnd()<.3?'stripe':rnd()<.3?'wide':'canvas';
     recent.trade.push(trade);recent.canopy.push(canopy);recent.col.push(col);
-    b.shop={trade,canopy,col,tex,...TRADES[trade]};
+    b.shop={trade,canopy,col,tex,fascia:FASCIA[hash(b.index,61)%FASCIA.length],...TRADES[trade]};
     if(b.shop.bay)b.shopBay=PART[b.shop.bay];
   }
   return shops.length;
@@ -75,8 +77,11 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
     const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]];
     // Sign: the supermarket's is wide; others fit the frontage.
     const big=shop.trade==='super';
-    const sw=Math.min(e.w-.4,big?7.5:4.2),sh=big?.5:.32,y=foot+(family==='kiosk'?2.25:FLOOR-.62);
-    for(const B of [G,far])B.face(at(e,e.w/2,.07,y),n,x,sw/2,sh,PART[shop.sign],WHITE,SIGNLIGHT);
+    const main=b.town&&family==='shop'&&e.w>5&&!b.beach&&!b.pavilion;
+    const sw=Math.min(e.w-.4,big?7.5:main?5.4:4.2),sh=big?.5:main?.4:.32,y=foot+(family==='kiosk'?2.25:FLOOR-(main?.56:.62));
+    // A box fascia in the shop's colour runs the whole front, the lit sign on it.
+    if(main)for(const B of [G,far])B.box(at(e,e.w/2,.11,y),x,e.w/2-.06,.44,.11,{side:PART.white},shop.fascia,{back:1});
+    for(const B of [G,far])B.face(at(e,e.w/2,main?.235:.07,y),n,x,sw/2,sh,PART[shop.sign],WHITE,SIGNLIGHT);
     // Light spill for the lighting lane: a warm source at the shop window.
     (shopFront.spill??=[]).push({x:+at(e,e.w/2,.3,0)[0].toFixed(2),y:+(foot+1.4).toFixed(2),z:+at(e,e.w/2,.3,0)[2].toFixed(2),
       nx:+e.n[0].toFixed(3),nz:+e.n[1].toFixed(3),width:+Math.min(e.w,12).toFixed(1),colour:[1,.62,.32],trade:shop.trade});
@@ -116,11 +121,12 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
     }
     // Pavement life in front: tables under the canopy or parasols.
     const reach=Math.min(5,e.gap-1.8);
-    if(shop.tables&&reach>1.6&&b.tables<6){
+    const most=b.town?8:6;
+    if(shop.tables&&reach>1.6&&b.tables<most){
       const n=Math.max(1,Math.min(3,Math.floor((e.w-.8)/1.9)));
       const rows=reach>3.4&&b.town?2:1;
       for(let r=0;r<rows;r++)for(let k=0;k<n;k++){
-        if(rnd()<.2||b.tables>=6)continue;
+        if(rnd()<.2||b.tables>=most)continue;
         b.tables++;
         const u=.9+(e.w-1.8)*(n>1?k/(n-1):.5),v=1.1+r*1.75;
         const p=at(e,u,v,0);p[1]=groundY(p[0],p[2]);
@@ -128,10 +134,10 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
         props.tables++;
         // Somebody at two tables in five, usually a couple.
         const who=hash(b.index,e.j,k,r,9)%10;
-        if(who<4&&b.gap<60){
+        if(who<(b.town?6:4)&&b.gap<60){
           person(G,add(p,mul(x,-.6)),x,who+b.index*3+k,'sit');
-          if(who<3)person(G,add(p,mul(x,.6)),mul(x,-1),who+b.index*5+k+11,'sit');
-          props.people=(props.people??0)+(who<3?2:1);
+          if(who<3||who===5)person(G,add(p,mul(x,.6)),mul(x,-1),who+b.index*5+k+11,'sit');
+          props.people=(props.people??0)+(who<3||who===5?2:1);
         }
         if(shop.canopy==='parasols'&&k%2===0)parasol(G,p,x,1.25,rnd.pick([col,[.93,.9,.82],[.9,.86,.74]]));
       }

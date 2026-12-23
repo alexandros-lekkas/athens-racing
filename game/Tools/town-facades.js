@@ -603,7 +603,7 @@ function paintSheetC(p){
    for(let k=0;k<3000;k++){const v=150+r()*90|0;p.c.fillStyle=`rgb(${v},${v-2},${v-8})`;p.c.fillRect(r()*4,r()*4,.025+r()*.03,.025+r()*.03);}}
   // Rubble and weeds on an empty plot.
   region(p,C.rubble,4,4);
-  {const r=rng(109);p.rect(0,0,4,4,'rgb(168,150,122)',[0,0,0]);
+  {const r=rng(109);p.rect(0,0,4,4,'rgb(168,150,122)',[0,.6,0]);
    for(let k=0;k<160;k++){const v=150+r()*80|0;p.c.fillStyle=`rgb(${v},${v-4},${v-14})`;
      p.c.beginPath();const x=r()*4,y=r()*4,s=.04+r()*.14;p.c.moveTo(x,y);p.c.lineTo(x+s,y+s*.3);p.c.lineTo(x+s*.6,y+s);p.c.closePath();p.c.fill();}
    leaves(p,4,4,900,111,[[110,118,64],[136,128,70],[90,100,56]],[.02,.05]);
