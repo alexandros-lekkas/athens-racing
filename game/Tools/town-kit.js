@@ -25,8 +25,15 @@ export function random(seed){
 export const lin=hex=>{const c=new T.Color(hex);return [c.r,c.g,c.b];};
 export const scale=(c,k)=>c.map(v=>Math.min(1,v*k));
 // Plaster: white, cream, pale grey, sand. Nothing saturated.
-export const PLASTER=[0xffffff,0xfdfcf8,0xfbf8f0,0xf6f1e4,0xf2ecdc,0xeeeeea,0xe8e6e0,0xf3ead6,0xfcfaf4,0xebe5d6,0xffffff,0xf8f6f2].map(lin);
-export const VILLA=[0xffffff,0xfefdfa,0xfaf7f0,0xf4eee2,0xeee4d0,0xf8f4ea].map(lin);
+// Half of them lean cool: under the game's warm sun a neutral white reads as
+// sand, and the whole town went one colour.
+export const PLASTER=[0xf3f8ff,0xf6faff,0xfbf8f0,0xeef4fb,0xf2ecdc,0xeaf0f4,0xdfe5e8,0xf3ead6,0xf6faff,0xebe5d6,0xffffff,0xf0f6fc].map(lin);
+// About one block in four carries a coloured render: ochre, sand, salmon,
+// pale blue-grey or terracotta, all sun-bleached.
+export const RENDER=[0xe8d2a4,0xdfc090,0xe4bfa0,0xd9b49a,0xcfd8d8,0xd8d6c2,0xe9dcc0].map(lin);
+// Solid balcony fronts and ground floors picked out in a second colour.
+export const ACCENT=[0xc99a62,0xb9785a,0x8fa3a8,0xd6c39c,0xa7a68c,0xffffff,0xc7b7a2].map(lin);
+export const VILLA=[0xf5faff,0xf8fbff,0xfaf7f0,0xf4eee2,0xeee4d0,0xf8f4ea].map(lin);
 export const AWNING=[
   ['canvas',0xe8dfc4],['canvas',0xd8c39a],['canvas',0xc49a5a],['canvas',0x8d8b62],['canvas',0xb9a27a],
   ['stripe',0x62806a],['stripe',0x9a7a5e],['wide',0x6f8296],['wide',0xc8a058],['canvas',0x7a8460],
@@ -168,6 +175,17 @@ export class Builder{
     const g=new T.BufferGeometry(),n=this.v;
     const pos=new Float32Array(n*3);
     for(let k=0;k<n*3;k+=3){pos[k]=this.P[k]-origin[0];pos[k+1]=this.P[k+1]-origin[1];pos[k+2]=this.P[k+2]-origin[2];}
+    // What casts the near sun shadow: walls, slabs, awnings, rails. Faces that
+    // look straight up add nothing (the sides under them cast the same shape)
+    // and parts under about half a metre square cost more than they show.
+    // Whole figures (this.solid) are kept, or people would seem to float.
+    const cast=[],P=this.P,I=this.I;
+    for(let k=0;k<this.k;k+=3){
+      const a=I[k]*3,b=I[k+1]*3,c=I[k+2]*3;
+      const ex=P[b]-P[a],ey=P[b+1]-P[a+1],ez=P[b+2]-P[a+2],fx=P[c]-P[a],fy=P[c+1]-P[a+1],fz=P[c+2]-P[a+2];
+      const nx=ey*fz-ez*fy,ny=ez*fx-ex*fz,nz=ex*fy-ey*fx,l=Math.hypot(nx,ny,nz);
+      if(l>.42&&ny<.97*l||this.solid?.some(([p,q])=>k>=p&&k<q))cast.push(I[k],I[k+1],I[k+2]);
+    }
     const normal=new Int8Array(n*3),col=new Uint8Array(n*3),glow=new Uint8Array(n*3);
     const byte=v=>v<=0?0:v>=1?255:Math.round(v*255);
     for(let k=0;k<n*3;k++){normal[k]=Math.round(this.N[k]*127);col[k]=byte(this.C[k]);glow[k]=byte(this.G[k]);}
@@ -178,6 +196,7 @@ export class Builder{
     g.setAttribute('glow',new T.BufferAttribute(glow,3,true));
     const index=this.I.slice(0,this.k);
     g.setIndex(new T.BufferAttribute(n>65535?index:Uint16Array.from(index),1));
+    g.userData.cast=new T.BufferAttribute(n>65535?Uint32Array.from(cast):Uint16Array.from(cast),1);
     g.computeBoundingSphere();
     return g;
   }

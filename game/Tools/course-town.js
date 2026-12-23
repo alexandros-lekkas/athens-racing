@@ -3,15 +3,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import town from '../Content/Town.json' with {type:'json'};
 import {drain} from './steps.js';
 import {groundAt} from './course-terrain.js';
-import {BAY,BAY_W,FLOOR,PART,SIGN,bayUV,paintAtlases} from './town-facades.js';
-import {planGroundSteps,banks,ownershipSteps,parcel,streets,emptyPlots,wildGround} from './town-ground.js';
+import {BAY,BAY_W,FLOOR,PART,SIGN,bayUV,stoneUV,paintAtlases} from './town-facades.js';
+import {lotWalls,planGroundSteps,banks,ownershipSteps,parcel,streets,emptyPlots,wildGround} from './town-ground.js';
 import {assignShops,shopFront,hotelDressing} from './town-shops.js';
 import {church,churchFits} from './town-landmarks.js';
-import {car,washing,PAINT,scooter} from './town-props.js';
+import {person,tableSet,car,washing,PAINT,scooter} from './town-props.js';
 import {plantFlora} from './course-flora.js';
 import {townReal} from './road-real.js';
 import './map-9600.js'; // adds the traced footprints for 9600-10988 to Town.json (docs/map/9600-10988.md)
-import {hash,random,lin,scale,PLASTER,VILLA,AWNING,CANOPY,CARS,WHITE,STEEL,WARM,COOL,SHOP,SIGNLIGHT,NONE,
+import {hash,random,lin,scale,PLASTER,VILLA,RENDER,ACCENT,AWNING,CANOPY,CARS,WHITE,STEEL,WARM,COOL,SHOP,SIGNLIGHT,NONE,
   add,mul,cross,UP,Builder,signedArea,clean,inside,segmentsCross,inset,norm2,segDist,outset} from './town-kit.js';
 
 // Riviera buildings on the real OpenStreetMap footprints in Content/Town.json.
@@ -28,7 +28,7 @@ import {hash,random,lin,scale,PLASTER,VILLA,AWNING,CANOPY,CARS,WHITE,STEEL,WARM,
 
 // Map check 5500-8250: Ribas Live Stage and the Ribas Riviera club, appended
 // to town.buildings by Tools/town-map.js (imported for that side effect).
-import './town-map.js';
+import {hintFor} from './town-map.js';
 
 const CELL=320;           // chunk size for culling and level of detail
 const DETAIL=250;         // full detail within this distance of a building
@@ -69,7 +69,7 @@ function roadIndex(course){
 function survey(entry,index,road,course){
   // Surveyed set-pieces (Tools/road-real.js townReal) may move a footprint
   // or fix its family and storeys.
-  const real=townReal(entry,course);
+  const real=townReal(entry,course),hint=hintFor(entry[4]);
   const [i,d,h,,raw0]=entry,levels=real?.levels??entry[3],raw=real?.outline??raw0;
   const o=clean(raw);
   if(o.length<3)return null;
@@ -107,6 +107,7 @@ function survey(entry,index,road,course){
   const beach=low<1.2&&family!=='kiosk';
   if(beach)family='shop';
   if(real?.family)family=real.family;
+  if(hint)family=hint.family;
   // The steep approach is residential. Keep the surveyed seaside villa,
   // with hotel terraces and houses above the retaining walls opposite.
   const approach=s>=3960&&s<4400&&near.dx*sea[0]+near.dz*sea[1]>0&&gap<30;
@@ -140,13 +141,13 @@ function survey(entry,index,road,course){
     base=Math.min(base,groundAt(e.p[0]+u*e.t[0],e.p[1]+u*e.t[1])-.35);
   }
   return {index,i,s,d,h,levels,o,edges,samples,ground,low,high,area,centre:[cx,cz],gap,near,sea,
-    family,floor,floors,street:below,entrance,base,rnd,town,beach,real,approach,arcade,marina};
+    family,hint,floor,floors,street:below,entrance,base,rnd,town,beach,real,approach,arcade,marina};
 }
 
 function dressing(b,all){
   const {rnd,family}=b;
   const style={
-    plaster:family==='villa'?rnd.pick(VILLA):rnd.pick(PLASTER),
+    plaster:family==='villa'?rnd.pick(VILLA):rnd.pick(PLASTER),accent:null,rings:[],
     shutters:rnd.pick(family==='villa'?['green','modern','modern','roll']:['green','roll','roll','modern']),
     rail:rnd.pick(['rail','rail','glassRail','glassRail','parapet','clearRail']),
     awning:rnd.pick(AWNING),awningMix:rnd.range(.1,.45),
@@ -174,10 +175,33 @@ function dressing(b,all){
     style.rail='glassRail';style.depth=2.1;style.shutters='modern';
     style.plaster=lin(0xfaf8ef);style.pilotis=false;
   }
+  // Colour, from a hash of its own so the layout above does not reshuffle.
+  const tint=random(hash(b.index,b.s,403));
+  if(!b.arcade&&!b.marina&&!b.landmark&&!b.hint&&tint()<(family==='villa'?.14:.24))style.plaster=tint.pick(RENDER);
+  if(family==='block'||family==='shop'){
+    if(!b.arcade&&tint()<.3)style.rail='parapet';
+    if(style.rail==='parapet'&&tint()<.6)style.accent=tint.pick(ACCENT);
+  }
+  // Low modern villas: flat oversailing roof slabs, timber screens, glass.
+  if(family==='villa'&&(b.hint?.modern||!b.real&&tint()<.42)){
+    b.modern=true;style.hip=false;style.shutters='modern';style.rail='clearRail';
+    style.stone=tint()<.45;style.plaster=VILLA[tint()<.8?0:1];
+    if(b.hint)style.lit=.6;
+  }
+  if(b.hint?.stepped||b.hint?.office){
+    style.pilotis=false;style.shutters='modern';style.rail=b.hint.office?'parapet':'glassRail';
+    style.plaster=VILLA[0];style.accent=null;style.depth=2.1;
+    if(b.hint.office)style.penthouse=null;
+  }
+  style.rings=style.penthouse?[style.penthouse]:[];
+  if(b.hint?.stepped){
+    const one=inset(b.o,1.9),two=one&&inset(one,1.7);
+    style.rings=[one,two].filter(Boolean);
+  }
   if(b.real?.plaster)style.plaster=b.real.plaster;
   if(b.real?.roofTint)style.roofTint=b.real.roofTint;
   // Hip roofs only on near-rectangular villa outlines.
-  if(family==='villa'&&b.o.length===4&&rnd.chance(.45)){
+  if(family==='villa'&&b.o.length===4&&rnd.chance(.45)&&!b.modern){
     const e=b.edges,right=e.every((f,j)=>Math.abs(f.t[0]*e[(j+1)%4].t[0]+f.t[1]*e[(j+1)%4].t[1])<.12);
     style.hip=right;
   }
@@ -197,7 +221,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   // A separate hash varies their intensity without reshuffling the geometry.
   let room=0;
   const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.48+(hash(b.index,++room,71)%53)/100):NONE;
-  const top=style.penthouse?floors-1:floors;   // storeys on the full outline
+  const rings=style.rings,top=floors-rings.length;   // storeys on the full outline
   const balcony=new Set();
   for(const e of edges){
     if(e.w<3.4||family==='kiosk')continue;
@@ -230,7 +254,27 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     modern:[BAY.door,BAY.door,BAY.doorRoll]}[style.shutters];
 
   // Plinth from below the ground to the ground floor, slightly proud.
+  // Where the lot falls away and more than 1.3 m of it shows, the plinth is a
+  // stone basement with the odd garage door, not a blank band of render.
+  const exposed=e=>{let h=0;for(let u=0;u<=e.w;u+=Math.max(.5,e.w/6))h=Math.max(h,floor-groundOn(e,u));return h;};
   for(const e of edges){
+    if(family!=='kiosk'&&exposed(e)>1.3){
+      const nb=Math.max(1,Math.round(e.w/BAY_W)),door=hash(b.index,e.j,5)%nb;
+      for(let k=0;k<nb;k++){
+        const u0=e.w*k/nb,u1=e.w*(k+1)/nb;
+        const t0=Math.max(floor,groundOn(e,u0)+.3),t1=Math.max(floor,groundOn(e,u1)+.3);
+        const garage=k===door&&nb>2&&e.road>.2&&floor-Math.max(groundOn(e,u0),groundOn(e,u1))>2.1;
+        // Whole storeys of stone from the top down to the footing.
+        for(let y=0,H=Math.max(t0,t1)-b.base;y<H-.02;y+=FLOOR){
+          const h=Math.min(FLOOR,H-y),hi0=y?floor-y:t0,hi1=y?floor-y:t1,lo=Math.max(t0,t1)-y-h;
+          if(hi0<=lo+.02&&hi1<=lo+.02)continue;
+          const uv=garage&&!y?bayUV(BAY.shutter):stoneUV(u1-u0,h);
+          G.quad(at(e,u0,.05,lo),at(e,u1,.05,lo),at(e,u1,.05,hi1),at(e,u0,.05,hi0),uv,garage&&!y?plaster:WHITE);
+        }
+      }
+      far.quad(at(e,0,.05,b.base),at(e,e.w,.05,b.base),at(e,e.w,.05,floor),at(e,0,.05,floor),PART.far_stone,WHITE);
+      continue;
+    }
     const steps=Math.max(1,Math.ceil(e.w/6));
     for(let k=0;k<steps;k++){
       const u0=e.w*k/steps,u1=e.w*(k+1)/steps;
@@ -245,7 +289,11 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   }
 
   // Facade storeys. Fully buried bays are skipped.
+  // Render dulls toward the pavement and under the roof edge.
+  const wear=.9+(hash(b.index,17)%9)/100;
+  const tone=f=>scale(plaster,f<=b.street?wear:f===floors-1?.97:1);
   function storey(B,e,f,y,ring,isFar,v=0){
+    const plaster=tone(f);
     const nb=Math.max(1,Math.round(e.w/BAY_W));
     const ground=family!=='kiosk'&&f===b.street;
     const shop=ground&&shopEdges.has(e.j);
@@ -266,7 +314,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
       const u0=e.w*k/nb,u1=e.w*(k+1)/nb;
       if(Math.min(groundOn(e,u0),groundOn(e,u1))>y+FLOOR-.2&&!ring)continue;
       let tile,glow=NONE;
-      if(b.pavilion||ground&&returns.has(e.j)&&k>=nb-3){tile=b.shopBay;glow=SHOP;}
+      if(ground&&b.landmark==='hotel'&&e.road>.3){tile=k===Math.floor(nb/2)?BAY.lobby:k%4===3?BAY.plain:b.shopBay??BAY.picture;glow=scale(WARM,.8);}
+      else if(b.pavilion||ground&&returns.has(e.j)&&k>=nb-3){tile=b.shopBay;glow=SHOP;}
       else if(shop){tile=rnd()<(b.arcade?.98:.84)?(b.shopBay??BAY.shop):BAY.shutter;glow=tile!==BAY.shutter?SHOP:NONE;}
       else if(family==='kiosk')tile=BAY.shop;
       else if(ring==='core')tile=k===Math.floor(nb/2)&&e.road>.2?BAY.lobby:BAY.parking;
@@ -306,7 +355,9 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         for(const e of coreEdges)storey(B,e,0,y,'core',false);
         continue;
       }
-      for(const e of edges)storey(B,e,f,y,null,isFar);
+      // Backs and side walls deep in the grid are never seen close up: one
+      // painted strip there pays for the detail along the road.
+      for(const e of edges)storey(B,e,f,y,null,isFar||b.gap>45&&e.road<-.3);
     }
   }
   if(style.pilotis){
@@ -321,7 +372,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         G.box(at(e,u,-.25,floor+FLOOR/2),[e.t[0],0,e.t[1]],.2,FLOOR/2,.2,{side:PART.white},plaster,{top:1,bottom:1});
       }
       // A parked car along the longer, road-facing edges.
-      if(e.w>6&&rnd()<.7){
+      if(e.w>6&&rnd()<.7&&b.gap<60){
         const u=rnd.range(2.6,e.w-2.6),col=rnd.pick(CARS),x=[e.t[0],0,e.t[1]];
         const c=at(e,u,-1.35,floor+.01);
         car(G,c,x,rnd.pick(['hatch','hatch','saloon','suv']),rnd.pick(PAINT));void col;
@@ -346,8 +397,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         B.box(centre,x,e.w/2+.02,SLAB/2,clear/2,{side:PART.edge,top:PART.floor,bottom:PART.ceiling,back:null},plaster,
           {back:1,...(isFar?{left:1,right:1}:{})});
         // Railing along the front and both returns.
-        const rail=PART[style.rail],segs=isFar?1:Math.max(1,Math.round(e.w/2.6));
-        const railCol=style.rail==='parapet'?plaster:WHITE;
+        const rail=PART[style.rail],segs=isFar?1:Math.max(1,Math.round(e.w/(b.gap>60?6:2.6)));
+        const railCol=style.rail==='parapet'?style.accent??plaster:WHITE;
         for(let s=0;s<segs;s++){
           const u0=e.w*s/segs,u1=e.w*(s+1)/segs;
           B.quad(at(e,u0,clear,y),at(e,u1,clear,y),at(e,u1,clear,y+1),at(e,u0,clear,y+1),rail,railCol);
@@ -390,7 +441,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         const uv=PART[tile];
         if(state<(b.arcade?.67:b.landmark==='hotel'?.19:.5)){
           const drop=rnd.range(.95,1.35),out=clear+.12;
-          const segs=Math.max(1,Math.round((u1-u0)/2));
+          const segs=b.gap>60?1:Math.max(1,Math.round((u1-u0)/2));
           for(let s=0;s<segs;s++){
             const s0=u0+(u1-u0)*s/segs,s1=u0+(u1-u0)*(s+1)/segs;
             for(const B of s===0?[G,far]:[G]){
@@ -406,8 +457,18 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         }else if(state<.85){
           G.box(at(e,(u0+u1)/2,.14,head-.06),x,(u1-u0)/2,.09,.09,{side:uv},col,{back:1,left:1,right:1});
         }
-        if(rnd()<.55)G.face(at(e,u0+.5,.03,y+2.3),n,x,.13,.17,PART.lamp,plaster,rnd()<.45?WARM:NONE);
-        if(rnd()<.3){
+        const lamp=rnd(),ac=rnd();
+        if(b.gap>60)continue;
+        // Life on the balconies you pass close to: a table, somebody out.
+        if(e.gap<34&&e.road>.1&&u1-u0>2.4&&clear>1.15){
+          const roll=hash(b.index,e.j,f,a,3)%100,u=u0+.9+(roll%7)*.12;
+          if(roll<30)tableSet(G,at(e,u,clear*.5,y+.01),x,2,false,PART[roll%2?'wood':'dark']);
+          if(roll<9&&e.gap<24)person(G,at(e,u-.62,clear*.5,y+.01),x,roll+f*7+b.index,'sit');
+          else if(roll>95&&e.gap<24)person(G,at(e,(u0+u1)/2,clear-.32,y+.01),n,roll+f*5+b.index,'stand');
+          if(roll<30)props.balconies=(props.balconies??0)+1;
+        }
+        if(lamp<.55)G.face(at(e,u0+.5,.03,y+2.3),n,x,.13,.17,PART.lamp,plaster,rnd()<.45?WARM:NONE);
+        if(ac<.3){
           const u=rnd.range(u0+.5,u1-.5);
           G.box(at(e,u,.35,y+.3),x,.4,.28,.15,{side:PART.white,front:PART.ac},WHITE,{back:1,bottom:1});
         }
@@ -415,12 +476,12 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     }
   }
 
-  // Penthouse: terrace ring, railings and the set-back storey.
+  // Set-back storeys (retiré): a terrace ring, its railing and the storey.
   let roofOutline=b.o,roofEdges=edges,roofLevel=floor+top*FLOOR;
-  if(style.penthouse){
-    const y=floor+top*FLOOR,core=style.penthouse;
-    for(const B of [G,far])B.polygon(b.o,[core],y+.02,true,PART.floor,[.92,.9,.86]);
-    for(const e of edges){
+  for(const [tier,core] of rings.entries()){
+    const y=roofLevel,outline=roofOutline,round=roofEdges;
+    for(const B of [G,far])B.polygon(outline,[core],y+.02,true,PART.floor,[.92,.9,.86]);
+    for(const e of round){
       const rail=PART[style.rail==='parapet'?'glassRail':style.rail],segs=Math.max(1,Math.round(e.w/2));
       for(let s=0;s<segs;s++){
         const u0=e.w*s/segs,u1=e.w*(s+1)/segs;
@@ -431,12 +492,12 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     const pe=core.map((p,j)=>{
       const q=core[(j+1)%core.length],w=Math.hypot(q[0]-p[0],q[1]-p[1]);
       const t=[(q[0]-p[0])/w,(q[1]-p[1])/w];
-      return {p,q,w,t,n:[-t[1],t[0]],j:100+j,sea:edges[j].sea,road:edges[j].road,gap:edges[j].gap+2};
+      return {p,q,w,t,n:[-t[1],t[0]],j:100*(tier+1)+j,sea:edges[j].sea,road:edges[j].road,gap:round[j].gap+2};
     });
-    for(const e of pe){storey(G,e,top,y,'penthouse',false);storey(far,e,top,y,'penthouse',true);}
+    for(const e of pe){storey(G,e,top+tier,y,'penthouse',false);storey(far,e,top+tier,y,'penthouse',true);}
     // A pergola over part of the sea-facing terrace.
     const front=pe.reduce((a,e)=>e.sea>a.sea?e:a);
-    const outer=edges[front.j-100];
+    const outer=round[front.j-100*(tier+1)];
     const depth=Math.hypot(outer.p[0]-front.p[0],outer.p[1]-front.p[1])*.7;
     if(rnd()<.5&&front.w>3&&depth>1.2){
       const x=[front.t[0],0,front.t[1]];
@@ -450,7 +511,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   }
 
   // Roof: hip roof in terracotta, or flat with a parapet and clutter.
-  if(style.hip&&!style.penthouse){
+  if(style.hip&&!rings.length){
     const e=edges,long=e[0].w>=e[1].w?0:1;
     const L=e[long],S=e[(long+1)%4];
     const over=.45,pitch=.36,h=(S.w/2+over)*pitch;
@@ -510,7 +571,36 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     }
   }
   b.roofLevel=roofLevel;
+  if(b.modern)modernVilla(b,style,G,far,at,top,road);
   return {roof:roofLevel+(style.hip?2:1)};
+}
+
+// The 2010s coast villa: a thin white slab sailing past the walls at the roof
+// and over the ground floor, and a slatted timber screen beside the glass.
+function modernVilla(b,style,G,far,at,top,road){
+  const slab=(y,out,h)=>{
+    let r=Math.min(out,b.gap-1.4),ring=null;
+    while(r>.3&&!(ring=outset(b.o,r)))r*=.7;
+    if(!ring)return;
+    for(const B of [G,far]){
+      B.polygon(ring,[],y+h,true,PART.roof,[.97,.96,.94]);
+      B.polygon(ring,[b.o],y,false,PART.ceiling,style.plaster);
+      for(let j=0;j<ring.length;j++){
+        const p=ring[j],q=ring[(j+1)%ring.length];
+        B.quad([p[0],y,p[1]],[q[0],y,q[1]],[q[0],y+h,q[1]],[p[0],y+h,p[1]],PART.white,style.plaster);
+      }
+    }
+  };
+  // Over the parapet, so the roof ends in one clean line.
+  slab(b.floor+top*FLOOR+.42,1.05,.3);
+  const rnd=random(hash(b.index,811));
+  for(const e of b.edges){
+    if(e.w<6||e.road<-.2&&e.sea<.2||b.gap>45)continue;
+    const bays=Math.max(1,Math.round(e.w/BAY_W)),k=rnd()*bays|0,w=e.w/bays;
+    const f=Math.min(top-1,b.street+(top-b.street>1?1:0)),y=b.floor+f*FLOOR;
+    for(let q=0;q<9;q++)G.box(at(e,(k+(q+.5)/9)*w,.1,y+FLOOR/2-.05),[e.t[0],0,e.t[1]],.07,FLOOR/2-.1,.06,{side:PART.wood},[.95,.86,.76],{back:1,top:1,bottom:1});
+    far.face(at(e,(k+.5)*w,.1,y+FLOOR/2-.05),[e.n[0],0,e.n[1]],[e.t[0],0,e.t[1]],w/2,FLOOR/2-.1,PART.wood,[.72,.64,.56]);
+  }
 }
 
 // Street-level shop rhythm. The blade faces approaching traffic, while
@@ -610,9 +700,10 @@ function roofClutter(b,style,G,far,outline,y,rnd){
     const p=spot(.4,10);
     if(!p)break;
     const h=rnd.range(2.2,3.4);
-    G.box([p[0],y+h/2,p[1]],x,.025,h/2,.025,{side:PART.white},STEEL,{top:1,bottom:1,left:1,back:1});
+    G.box([p[0],y+h/2,p[1]],x,.035,h/2,.035,{side:PART.white},STEEL,{top:1,bottom:1,left:1,back:1});
     for(const dy of [.1,.55]){const z=[x[2],0,-x[0]],w=.6-dy*.5,c=[p[0],y+h-dy,p[1]];
-      G.quad(add(c,mul(z,-w)),add(c,mul(z,w)),add(add(c,mul(z,w)),[0,.025,0]),add(add(c,mul(z,-w)),[0,.025,0]),PART.white,STEEL);}
+      G.quad(add(c,mul(z,-w)),add(c,mul(z,w)),add(add(c,mul(z,w)),[0,.05,0]),add(add(c,mul(z,-w)),[0,.05,0]),PART.white,STEEL);}
+    if(b.gap<70&&k===0)G.prism([p[0]+.25,y+1.15,p[1]],[.82,.57,0],.42,.06,6,PART.white,[.86,.86,.84]);
   }
 }
 
@@ -678,7 +769,7 @@ function lot(b,style,G,far,road,others){
   b.lot=ring??b.o;
   if(!ring)return null;
   const villa=family==='villa';
-  const wall=rnd()<(villa?.5:.7)?'wall':'parapet';
+  const wall=rnd()<(villa?.5:.7)&&b.gap<=45?'wall':'parapet';
   const wallCol=wall==='wall'?WHITE:style.plaster;
   // Garden walls, hedges and gates now stand on the parcel boundary
   // (Tools/town-ground.js); the terrace keeps its retaining wall and rail.
@@ -719,7 +810,7 @@ function lot(b,style,G,far,road,others){
   // Retaining wall: outer face down to the ground, coping on top, and a
   // garden wall or railing above it.
   for(const e of edges){
-    const steps=Math.max(1,Math.ceil(e.w/4));
+    const deep=b.gap>45,steps=Math.max(1,Math.ceil(e.w/(deep?9:wall==='wall'?BAY_W:4)-.05));
     for(let k=0;k<steps;k++){
       const a=e.w*k/steps,c=e.w*(k+1)/steps;
       const pa=at(e,a,0,0),pc=at(e,c,0,0);
@@ -728,12 +819,13 @@ function lot(b,style,G,far,road,others){
       const isGate=e===gateEdge&&c>gateAt&&a<gateAt+1.5;
       const lip=family==='shop'&&e.road>.3?.035:isGate?.12:garden||.15;
       const top=L+lip;
+      if(top-Math.min(ga,gc)>.45)lotWalls.push([pa[0],pa[2],pc[0],pc[2],top-Math.min(ga,gc)]);
       if(top>bottom){
         const span=Math.min(1,(c-a)/(wall==='wall'?1:2)),uv=PART[wall];
-        const tile=[uv[0],uv[1],uv[0]+(uv[2]-uv[0])*span,uv[3]];
+        const tile=wall==='wall'?stoneUV(c-a,top-bottom):[uv[0],uv[1],uv[0]+(uv[2]-uv[0])*span,uv[3]];
         for(const B of [G,far])B.quad(at(e,a,0,bottom),at(e,c,0,bottom),at(e,c,0,top),at(e,a,0,top),tile,wallCol);
         if(garden&&!isGate)G.quad(at(e,c,-.25,L),at(e,a,-.25,L),at(e,a,-.25,top),at(e,c,-.25,top),tile,wallCol);
-        G.quad(at(e,a,.04,top),at(e,c,.04,top),at(e,c,-.28,top),at(e,a,-.28,top),PART.edge,style.plaster);
+        if(!deep)G.quad(at(e,a,.04,top),at(e,c,.04,top),at(e,c,-.28,top),at(e,a,-.28,top),PART.edge,style.plaster);
       }
       if(isGate)G.quad(at(e,a,-.1,L+.1),at(e,c,-.1,L+.1),at(e,c,-.1,L+1.5),at(e,a,-.1,L+1.5),PART.gate,WHITE);
       else if(hedge)for(const B of [G,far]){
@@ -884,6 +976,35 @@ function venueGate(course,cellAt){
 }
 
 // -------------------------------------------------------------- the town
+// People where they would be: waiting at the bus shelters, and strolling or
+// looking at the sea along the promenades. All stand well back from the
+// kerb, never on the road. Baked into the town mesh, about 150 triangles each.
+function pedestrians(course,road,plan,cellAt,props){
+  const rnd=random(2026),pts=course.points;
+  const put=(s,u,turn,pose)=>{
+    const [x,z]=stationPoint(course,s,u);
+    const y=groundAt(x,z),i=Math.round(s/2);
+    if(road(x,z,30).gap<2.6||Math.abs(y-pts[i][2])>1.6||y<.35||plan.inFootprint(x,z,null))return;
+    // Flat, open ground only: not on a wall, a planter or a bank.
+    if([[.8,0],[-.8,0],[0,.8],[0,-.8]].some(([a,c])=>Math.abs(groundAt(x+a,z+c)-y)>.16))return;
+    const yaw=Math.atan2(pts[i+1][1]-pts[i-1][1],pts[i+1][0]-pts[i-1][0])+turn;
+    person(cellAt(x,z).detail,[x,y+.02,z],[Math.cos(yaw),0,Math.sin(yaw)],s+u|0,pose);
+    props.people=(props.people??0)+1;
+  };
+  for(const seg of course.street??[])for(const it of seg.items??[]){
+    if(it.type!=='bus_shelter'||it.s>10540)continue;
+    const side=Math.sign(it.u),n=1+(rnd()*2.4|0);
+    for(let k=0;k<n;k++)put(it.s+(k%2?-1:1)*(3+k*.7),it.u+side*rnd.range(-.3,.5),rnd.range(-.5,.5)+(it.u<0?0:Math.PI),'stand');
+  }
+  // Promenade stretches on the sea side: [from, to, offset, spacing].
+  for(const [a,z,u,gap] of [[262,700,12.4,34],[4700,5290,17.5,46]])
+    for(let s=a+rnd.range(4,20);s<z;s+=rnd.range(.6,1.4)*gap){
+      const pair=rnd()<.45,sea=rnd()<.3,dir=rnd()<.5?0:Math.PI;
+      put(s,u,sea?Math.PI/2:dir+rnd.range(-.12,.12),sea?'stand':'walk');
+      if(pair)put(s+rnd.range(-.15,.15),u+.75,sea?Math.PI/2:dir,sea?'stand':'walk');
+    }
+}
+
 // A 320 m cell can straddle the camera even when most of its buildings
 // are behind us. Test short runs of adjacent triangles in mesh space.
 // Preserve index order and restore the source before shadows or raycasts.
@@ -1010,7 +1131,10 @@ export function windowStrength(light,fog=0){
 // a single 370 m solid across the shop windows and both side streets.
 export function claimFrontage(course){
   for(const file of course.street??[])for(const item of file.items??[]){
-    if(item.type==='landmark_building'&&item.s===7330&&item.side==='left')
+    // 230, 380, 4000 and 6380 are footprints in town-map.js, 7270 is the Live
+    // Stage there. (The street's box at 4000 was painted green after the
+    // mesh fence its note mentions.)
+    if(item.type==='landmark_building'&&[230,380,4000,6380,7270,7330].includes(item.s)&&item.side==='left')
       item.drawnBy='course-town';
     if(item.type==='shop_front'&&(
       item.side==='left'&&item.s===4935&&item.length===370||
@@ -1073,10 +1197,11 @@ export function* buildTownSteps(group,course){
   const holy=list.filter(b=>b.town&&b!==fuel&&b.family!=='shop'&&b.family!=='kiosk'&&!b.beach&&b.gap>10&&b.gap<70&&churchFits(b))
     .sort((a,b)=>Math.abs(a.s-centre)-Math.abs(b.s-centre))[0];
   if(holy)holy.landmark='church';
-  const hotel=list.filter(b=>b.approach&&b.s>4200&&!b.landmark&&b.family==='block'&&b.gap<26&&b.floors>=4)
+  const hotel=list.filter(b=>!b.hint&&b.approach&&b.s>4200&&!b.landmark&&b.family==='block'&&b.gap<26&&b.floors>=4)
     .sort((a,b)=>b.floors*b.area-a.floors*a.area)[0];
   if(hotel)hotel.landmark='hotel';
-  const upper=list.filter(b=>b.approach&&b.s<4200&&b.family==='block'&&b.gap<20)
+  for(const b of list)if(b.hint?.hotel)b.landmark='hotel';
+  const upper=list.filter(b=>!b.hint&&b.approach&&b.s<4200&&b.family==='block'&&b.gap<20)
     .sort((a,b)=>b.area-a.area)[0];
   if(upper)upper.landmark='hotel';
   const market=list.filter(b=>b.arcade&&!b.landmark&&b!==fuel&&b.s>5050&&b.s<5190&&b.levels<=3&&b.area>=140&&b.gap<40&&!b.beach&&b.family!=='kiosk'&&
@@ -1141,6 +1266,8 @@ export function* buildTownSteps(group,course){
   wildGround(plan,road,list,cellAt,plants,report);
   count('wild');
   yield;
+  pedestrians(course,road,plan,cellAt,props);
+  count('people');
   report.streetLamps=streets(plan,road,cellAt,plants,props,report).lamps;
   count('streets');
   yield;
@@ -1199,6 +1326,12 @@ export function* buildTownSteps(group,course){
       mesh.userData.ownShading=true;
       mesh.castShadow=name==='detail';mesh.receiveShadow=true;
       mesh.onBeforeRender=update;
+      if(name==='detail'&&mesh.geometry.userData.cast.count){
+        const g=mesh.geometry,full=g.index;
+        mesh.onBeforeShadow=()=>g.setIndex(g.userData.cast);
+        mesh.onAfterShadow=()=>g.setIndex(full);
+        report.triangles.shadow=(report.triangles.shadow??0)+g.userData.cast.count/3;
+      }
       lod.addLevel(mesh,distance);
       report.triangles[name==='detail'?'detail':'far']+=B.triangles;
     }

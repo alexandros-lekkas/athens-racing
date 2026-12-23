@@ -65,13 +65,12 @@ export function car(B,o,x,kind,paint){
     for(let k=0;k<6;k++){const t=k/6*Math.PI*2+.26;ring.push(add(add(c,mul(x,Math.cos(t)*m.r)),[0,Math.sin(t)*m.r,0]));}
     const outer=ring.map(p=>add(p,mul(ax,.11))),inner=ring.map(p=>add(p,mul(ax,-.09)));
     const t=PART.tyre,tc=[(t[0]+t[2])/2,(t[1]+t[3])/2];
-    for(let k=0;k<6;k++){
-      const j=(k+1)%6;
-      B.quad(inner[k],inner[j],outer[j],outer[k],[t[0],t[1],t[0]+.001,t[1]+.001],WHITE);
-      const uv=[[tc[0],tc[1]],[tc[0]+(t[2]-t[0])*.4*Math.cos(k/6*6.28),tc[1]+(t[3]-t[1])*.4*Math.sin(k/6*6.28)],
-        [tc[0]+(t[2]-t[0])*.4*Math.cos(j/6*6.28),tc[1]+(t[3]-t[1])*.4*Math.sin(j/6*6.28)]];
-      const cc=add(c,mul(ax,.115));
-      if(s>0)B.tri(cc,outer[k],outer[j],uv,WHITE);else B.tri(cc,outer[j],outer[k],uv,WHITE);
+    // Tread on the upper half only (the rest faces the ground), then the disc.
+    const U=k=>[tc[0]+(t[2]-t[0])*.4*Math.cos(k/6*6.28),tc[1]+(t[3]-t[1])*.4*Math.sin(k/6*6.28)];
+    for(const k of [5,0,2,3])B.quad(inner[k],inner[(k+1)%6],outer[(k+1)%6],outer[k],[t[0],t[1],t[0]+.001,t[1]+.001],WHITE);
+    for(let k=1;k<5;k++){
+      const uv=[U(0),U(k),U(k+1)];
+      if(s>0)B.tri(outer[0],outer[k],outer[k+1],uv,WHITE);else B.tri(outer[0],outer[k+1],outer[k],uv,WHITE);
     }
   }
   // Lamps and plate on the end faces.
@@ -97,6 +96,7 @@ export function scooter(B,o,x,paint){
 
 // A taverna table with a cloth and two to four chairs (about 60 triangles).
 export function tableSet(B,o,x,chairs,cloth,wood){
+  standing.push([o[0],o[2],chairs>2?.8:.6,'table']);
   const z=side(x),top=cloth?PART.cloth:PART.wood;
   B.box(at(o,x,0,.74,0),x,.38,.025,.38,{side:top,top},WHITE,{bottom:1});
   if(cloth)for(const [l,w,n,u] of [[.39,0,x,z],[-.39,0,mul(x,-1),z],[0,.39,z,x],[0,-.39,mul(z,-1),x]])
@@ -243,4 +243,63 @@ export function citrus(B,o,s=1,yaw=0){
     B.quad(add(add(c,mul(d,-1)),[0,-r*.95,0]),add(add(c,d),[0,-r*.95,0]),add(add(c,d),[0,r,0]),add(add(c,mul(d,-1)),[0,r,0]),PART.citrus,WHITE);
   }
   B.quad(add(o,[-r,h-r*.55,-r]),add(o,[r,h-r*.55,-r]),add(o,[r,h-r*.55,r]),add(o,[-r,h-r*.55,r]),PART.citrus,[.9,.95,.9]);
+}
+
+// Tables and people a car could reach, [x, z, radius, kind] (Tools/colliders.js).
+export const standing=[];
+// A person, about 140 triangles: tapered limbs and torso with rounded
+// shading, clothes in plain summer colours. o: the ground under the hips (for
+// 'sit', a chair 46 cm high); x: the way they face. seed picks the look.
+const SKIN=[0xc99873,0xb98460,0xd8ab88,0x9a6a4a].map(lin),HAIR=[0x1d1714,0x2c211a,0x4a3626,0x8f8a84,0x14110f].map(lin);
+const TOPS=[0xf1efe8,0x2f4a6b,0xb8453a,0xd9c79a,0x5f7f78,0x20242b,0xe3b9a4,0x7f94ad,0xf4f2ec,0xc98a3d].map(lin);
+const LEGS=[0x2b3444,0xb9a582,0x20232a,0x54606e,0xe6e0d2,0x7a6b57].map(lin);
+export function person(B,o,x,seed,pose='stand'){
+  if(pose!=='sit')standing.push([o[0],o[2],.32,'wall']);
+  const from=B.k,z=side(x),pick=(a,k)=>a[Math.abs(Math.imul(seed+k*31,2654435761)>>>7)%a.length];
+  const skin=pick(SKIN,1),hair=pick(HAIR,2),top=pick(TOPS,3),leg=pick(LEGS,4);
+  const dress=pick([0,0,0,1],5),shorts=pick([0,1,1],6),size=pick([.94,1,1.03,.97,.9],7);
+  const P=([a,h,w])=>add(add(add(o,mul(x,a*size)),mul(z,w*size)),[0,h*size,0]);
+  const uv=PART.white,U=(uv[0]+uv[2])/2,V=(uv[1]+uv[3])/2;
+  // Rings of n points about the spine points, [along x, up, across, rx, rz].
+  const tube=(rows,n,cols)=>{
+    let last=null;
+    rows.forEach(([a,h,w,rx,rz],i)=>{
+      const up=rows[Math.min(i+1,rows.length-1)],lo=rows[Math.max(i-1,0)];
+      const lean=Math.abs(up[1]-lo[1])<Math.abs(up[0]-lo[0]);   // a level limb rings about x
+      const row=[];
+      for(let k=0;k<n;k++){
+        const t=(k+.5)/n*Math.PI*2,c=Math.cos(t),s=Math.sin(t);
+        const p=P(lean?[a,h+c*rx,w+s*rz]:[a+c*rx,h,w+s*rz]);
+        const m=add(mul(z,s),lean?[0,c,0]:mul(x,c));
+        row.push(B.vertex(p,m,U,V,cols[Math.min(i,cols.length-1)],NONE));
+      }
+      if(last)for(let k=0;k<n;k++){const j=(k+1)%n;B.index(last[k],last[j],row[j],last[k],row[j],row[k]);}
+      last=row;
+    });
+  };
+  const sit=pose==='sit',hip=sit?.5:.92,stride=pose==='walk'?.2:.03;
+  // Legs and shoes.
+  for(const s of [-1,1]){
+    const w=s*.085,bare=shorts||dress?skin:leg,shoe=LEGS[(seed&1)*4];
+    if(sit){
+      tube([[-.02,.54,w,.08,.08],[.42,.52,w,.06,.06]],4,[leg]);
+      tube([[.42,.55,w,.055,.055],[.42,.09,w,.04,.04],[.5,.02,w,.1,.045]],4,[bare,bare,shoe]);
+    }else{
+      const a=s*stride;
+      tube([[0,.9,w,.08,.08],[a*.55+.02,.5,w,.058,.058],[a,.1,w,.038,.038],[a+.06,.02,w,.11,.045]],4,[dress?top:leg,bare,bare,shoe]);
+    }
+  }
+  // Skirt or shirt, shoulders and neck.
+  const h=hip;
+  if(dress&&!sit)tube([[0,.5,0,.18,.2],[0,.98,0,.11,.15]],6,[top]);
+  tube([[0,h-.06,0,.115,.165],[0,h+.16,0,.1,.145],[.01,h+.4,0,.12,.2],[0,h+.52,0,.06,.1],[.01,h+.62,0,.045,.048]],6,[top,top,top,skin,skin]);
+  // Arms: on the table, swinging, or down.
+  for(const s of [-1,1]){
+    const w=s*.225,e=sit?[.14,h+.2]:[-s*stride*.6-.03,h+.2],hand=sit?[.36,h+.25]:[-s*stride*1.1+.05,h-.05];
+    tube([[0,h+.47,s*.15,.04,.05],[-.005,h+.4,s*.205,.05,.045],[e[0],e[1],w,.038,.038],[hand[0],hand[1],w*.95,.028,.028]],4,[top,top,skin,skin]);
+  }
+  // Head, then hair as a cap that sits over the back.
+  tube([[.01,h+.6,0,.05,.05],[.02,h+.69,0,.09,.07],[.01,h+.79,0,.09,.074],[0,h+.86,0,.045,.04]],6,[skin]);
+  tube([[-.045,h+(dress?.58:.69),0,.065,.075],[-.026,h+.79,0,.092,.085],[-.01,h+.885,0,.03,.03]],6,[hair]);
+  (B.solid??=[]).push([from,B.k]);
 }

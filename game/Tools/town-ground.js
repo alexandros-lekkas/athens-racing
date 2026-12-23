@@ -1,7 +1,7 @@
 import * as T from 'three';
 import terrain from '../Content/Terrain.json' with {type:'json'};
 import {groundAt} from './course-terrain.js';
-import {PART} from './town-facades.js';
+import {PART,BAY_W,stoneUV} from './town-facades.js';
 import {random,hash,lin,scale,WHITE,STEEL,WARM,NONE,add,mul,inside,segDist,signedArea,segmentsCross,norm2} from './town-kit.js';
 import {car,scooter,bin,streetLamp,utilityPole,cable,pergola,citrus,PAINT,CAR_KINDS} from './town-props.js';
 
@@ -142,9 +142,29 @@ export function banks(plan,road,course,cellAt,plants,report){
   const edge=P.map(p=>Math.max(3.5,p[3]*3.25+p[4])+.48);
   const STEP=2;   // stations between cross-sections (4 m)
   const out={stretches:0,walls:0,stairs:0,samples:[]};
+  const rnd=random(4417);
   for(const side of [-1,1]){
     let run=[];
-    const flush=()=>{if(run.length>=2)buildBank(run,side,plan,cellAt,plants,out);run=[];};
+    // A tier may step back at most 1.3 m per section. Where a lot cut into the
+    // bank the walls used to swing in behind it as a fan of thin slabs; the
+    // slope above the last wall is left to the hillside and its shrubs.
+    const flush=()=>{
+      for(const step of [1,-1])for(let q=step>0?1:run.length-2;q>=0&&q<run.length;q+=step)
+        run[q].end=Math.min(run[q].end,run[q-step].end+1.3);
+      let part=[];
+      const build=()=>{if(part.length>=2)buildBank(part,side,plan,cellAt,plants,out);part=[];};
+      for(const s of run){
+        s.prof.length=Math.max(1,Math.min(s.prof.length,Math.floor(s.end-s.d0+1.01)));
+        s.top=Math.max(...s.prof);
+        if(s.top-s.base<1.1||s.end-s.d0<3){build();continue;}
+        part.push(s);
+        if(s.cut&&rnd()<.8){
+          const d=s.end+rnd.range(1.5,7),[x,z]=s.pt(d);
+          if(get(x,z)===FREE)plants.push({kind:rnd.pick(['lentisk','garrigue','oleander','grass','lentisk']),v:s.i,x,y:groundAt(x,z)-.08,z,s:rnd.range(.7,1.2),i:s.i,yaw:rnd()*6.3});
+        }
+      }
+      build();run=[];
+    };
     for(let i=Math.round(TOWN[0]/2)-20;i<Math.round(TOWN[1]/2)+20;i+=STEP){
       const a=P[i-1],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const r=[-(b[1]-a[1])/l*side,(b[0]-a[0])/l*side];   // outward from the road
@@ -154,7 +174,10 @@ export function banks(plan,road,course,cellAt,plants,report){
       if(base<.5||!inTown(i)&&!nearBuildings(i,side)){flush();continue;}
       // Walk out until a lot, a street or the top of the bank.
       const prof=[];let end=d0;
-      for(let d=d0;d<=d0+42;d+=1){
+      // Below the white apartments at 3900 to 4010 the real slope is a pine
+      // wood over one low wall, not tiers of masonry to the hilltop.
+      const wood=side<0&&i*2<4010;
+      for(let d=d0;d<=d0+(wood?4:15);d+=1){
         const [x,z]=pt(d),c=get(x,z);
         if(c===OCC||c===STREET)break;
         const g=groundAt(x,z);
@@ -164,10 +187,11 @@ export function banks(plan,road,course,cellAt,plants,report){
       }
       const top=Math.max(...prof);
       if(top-base<1.1||end-d0<3){flush();continue;}
-      run.push({i,r,d0,end,base,top,prof,pt,ground:base});
+      run.push({i,r,d0,end,base,top,prof,pt,ground:base,cut:get(...pt(end+2))===FREE});
     }
     flush();
   }
+  pineWood(plan,road,edge,plants,report);
   report.banks=out;
   // Mark the bank in the plan so parcels stop at its top.
   for(const s of out.samples){
@@ -178,6 +202,24 @@ export function banks(plan,road,course,cellAt,plants,report){
     }
   }
   function nearBuildings(i,side){return plan.nearRoad?.has(i*2+side)??false;}
+}
+
+// Pines and maquis on the slope over the low wall, 3890 to 4010 inland.
+function pineWood(plan,road,edge,plants,report){
+  const {P,get}=plan,rnd=random(3950);
+  let n=0;
+  for(let i=1945;i<2005;i++){
+    const a=P[i-1],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),r=[(b[1]-a[1])/l,-(b[0]-a[0])/l];
+    for(let k=0;k<2;k++){
+      const d=edge[i]+rnd.range(11,34),x=P[i][0]+r[0]*d,z=P[i][1]+r[1]*d;
+      const tree=rnd()<.34&&n<26;
+      if(![[0,0],[2.6,0],[-2.6,0],[0,2.6],[0,-2.6]].every(([u,v])=>get(x+u,z+v)===FREE))continue;
+      if(tree)n++;
+      plants.push({kind:tree?'pine':rnd.pick(['lentisk','garrigue','oleander','lentisk']),v:i+k,x,y:groundAt(x,z)-.12,z,
+        s:tree?rnd.range(.6,.95):rnd.range(.8,1.4),i,yaw:rnd()*6.3});
+    }
+  }
+  report.pineWood=n;
 }
 
 function buildBank(run,side,plan,cellAt,plants,out){
@@ -253,6 +295,8 @@ function buildBank(run,side,plan,cellAt,plants,out){
       for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)
         face(B,pt(i/nu,j/nv),pt(i/nu,(j+1)/nv),pt((i+1)/nu,j/nv),pt((i+1)/nu,(j+1)/nv),piece,col);
     };
+    // The foot of the bank is solid, steps and all.
+    {const a=s.pt(s.walls[0]),b=t.pt(t.walls[0]);lotWalls.push([a[0],a[1],b[0],b[1],Math.max(s.levels[1]-s.base,t.levels[1]-t.base)+.3]);}
     if(stairs.has(j)){
       stair(G,F,s,t,n,at,face,wallUV,wallCol,plants,side);
       out.stairs++;
@@ -303,10 +347,17 @@ function buildBank(run,side,plan,cellAt,plants,out){
 
 // Vertical end of a bank: the profile of its tiers at one cross-section.
 function cheek(B,s,n,at,uv,col){
+  {const a=s.pt(s.walls[0]),b=s.pt(s.end);lotWalls.push([a[0],a[1],b[0],b[1],s.levels[1]-s.base+.3]);}
   for(let k=0;k<n;k++){
     const a=s.walls[k],b=k+1<n?s.walls[k+1]:s.end,h=s.levels[k+1];
     const ga=groundAt(...s.pt(a)),gb=groundAt(...s.pt(b));
-    B.quad(at(s,a,Math.min(ga,h)-.2),at(s,b,Math.min(gb,h)-.2),at(s,b,h+.3),at(s,a,h+.3),uv,col);
+    const l0=Math.min(ga,h)-.2,l1=Math.min(gb,h)-.2;
+    if(uv!==PART.wall){B.quad(at(s,a,l0),at(s,b,l1),at(s,b,h+.3),at(s,a,h+.3),uv,col);continue;}
+    const m=Math.max(1,Math.ceil((b-a)/BAY_W));
+    for(let q=0;q<m;q++){
+      const f0=q/m,f1=(q+1)/m,y0=l0+(l1-l0)*f0,y1=l0+(l1-l0)*f1;
+      B.quad(at(s,a+(b-a)*f0,y0),at(s,a+(b-a)*f1,y1),at(s,a+(b-a)*f1,h+.3),at(s,a+(b-a)*f0,h+.3),stoneUV((b-a)/m,h+.3-Math.min(y0,y1)),col);
+    }
   }
 }
 
@@ -498,12 +549,17 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   const st=parcel.stats??={};let t0=G.triangles;const lap=name=>{st[name]=(st[name]??0)+G.triangles-t0;t0=G.triangles;};
   const ys=new Map();
   const Y=(x,z)=>{const id=Math.round(x*20)+','+Math.round(z*20);if(!ys.has(id))ys.set(id,groundMax(x,z,.9)+lift);return ys.get(id);};
-  const nv=Math.max(1,Math.ceil(Math.max(...D)/5));
+  const nv=Math.max(1,Math.ceil(Math.max(...D)/(b.gap>60?9:5)));
   for(let j=0;j<n;j++){
     const e=edges[j],a=e.p,bq=e.q,c=ring[(j+1)%n],d=ring[j];
-    const nu=Math.max(1,Math.ceil(Math.max(e.w,Math.hypot(c[0]-d[0],c[1]-d[1]))/6));
+    const nu=Math.max(1,Math.ceil(Math.max(e.w,Math.hypot(c[0]-d[0],c[1]-d[1]))/(b.gap>60?12:7)));
     // Narrow strips (blocked sides) are one quad deep.
-    const nvj=D[j]<1.5?1:nv;
+    const nvj=D[j]<1.5?1:Math.min(nv,Math.max(1,Math.ceil(D[j]/4)));
+    // Nobody paves a slope: past about 1 in 4 a forecourt is a planted bank.
+    const mid=v=>groundAt((a[0]+bq[0])/2*(1-v)+(c[0]+d[0])/2*v,(a[1]+bq[1])/2*(1-v)+(c[1]+d[1])/2*v);
+    const steep=Math.abs(mid(0)-mid(1))>.26*D[j]||Math.abs(groundAt(...a)-groundAt(...bq))>.2*e.w;
+    if(b.landmark==='hotel'&&e.road>.3)continue;
+    if(cover[j]!=='lawn'&&D[j]>1.5&&steep)cover[j]='lawn';
     const uv=PART[cover[j]],[c0,c1]=tone[cover[j]];
     const pt=(u,v)=>{
       const x0=a[0]+(bq[0]-a[0])*u,z0=a[1]+(bq[1]-a[1])*u,x1=d[0]+(c[0]-d[0])*u,z1=d[1]+(c[1]-d[1])*u;
@@ -526,8 +582,9 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   }
   lap('drape');
   // Boundary wall, gates and a path to the door.
-  const style=rnd.pick(villa?['hedge','stone','rendered','railing','hedge']:['rendered','railing','railing','hedge','stone']);
-  const plaster=b.plaster??[.96,.95,.92];
+  let style=b.modern?'tall':rnd.pick(villa?['hedge','stone','rendered','railing','hedge','tall']:['rendered','railing','railing','hedge','stone']);
+  if(b.gap>45&&style==='stone')style='rendered';
+  const plaster=style==='tall'?[1,1,.99]:b.plaster??[.96,.95,.92];
   const gateEdge=(()=>{let best=-1,score=-1;for(let j=0;j<n;j++){
     const p=ring[j],q=ring[(j+1)%n],w=Math.hypot(q[0]-p[0],q[1]-p[1]);
     const s=edges[j].road*2+(edges[j].street??0)+Math.min(1,w/8);
@@ -549,10 +606,10 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
     q0=q1;
     if(w<.3)continue;
     // Shop forecourts stay open to the pavement.
-    if(shop&&edges[j0].road>.3)continue;
+    if((shop||b.landmark==='hotel')&&edges[j0].road>.3)continue;
     let gate=null;
     if(j0===gateEdge){const g0=rnd.range(.6,Math.max(.7,w-(villa?4.2:1.8)));gate=[g0,g0+(villa&&w>6?3:1.2)];gates.push([j0,(gate[0]+gate[1])/2,gate[1]-gate[0]]);}
-    wallRun(G,F,p,q,w,style,plaster,gate,edges[j0].road);
+    wallRun(G,F,p,q,w,style,plaster,gate,b.gap<=45);
   }
   lap('walls');
   // Path from the gate to the building.
@@ -569,7 +626,7 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
       G.quad(c[1],c[0],c[3],c[2],PART.paving,[.9,.88,.84]);
     }
     // A car on the drive of a villa or a pilotis block.
-    if(gw>2.5&&dist>5.2&&rnd()<.75){
+    if(gw>2.5&&dist>5.2&&rnd()<.75&&b.gap<60){
       const v=dist/2,x=g[0]-e.n[0]*v,z=g[1]-e.n[1]*v;
       car(G,[x,Y(x,z)-lift+.02,z],[-e.n[0],0,-e.n[1]],rnd.pick(CAR_KINDS),rnd.pick(PAINT));
       props.cars++;
@@ -579,6 +636,7 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   // Planting: trees and shrubs in the garden strips, shrubs along walls.
   for(let j=0;j<n;j++){
     if(cover[j]!=='lawn'||D[j]<1.6)continue;
+    if(b.landmark==='hotel'&&edges[j].road>.3)continue;   // trees hid the front and its sign
     const e=edges[j],count=Math.min(4,Math.max(1,Math.round(e.w*D[j]/20)));
     for(let m=0;m<count;m++){
       const u=rnd.range(.1,.9),v=rnd.range(.35,.92)*D[j];
@@ -587,7 +645,7 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
       const roll=rnd();
       let kind,s;
       if(D[j]>4&&roll<.14){kind='olive';s=rnd.range(.55,.85);}
-      else if(D[j]>2.4&&roll<.36){citrus(G,[x,Y(x,z)-lift-.05,z],rnd.range(.85,1.15),rnd()*3);props.citrus=(props.citrus??0)+1;continue;}
+      else if(D[j]>2.4&&roll<.36&&b.gap<60){citrus(G,[x,Y(x,z)-lift-.05,z],rnd.range(.85,1.15),rnd()*3);props.citrus=(props.citrus??0)+1;continue;}
       else if(roll<.44&&D[j]>3){kind=rnd()<.4?'date':'fan';s=rnd.range(.55,.8);}
       else if(roll<.56&&v>D[j]*.6){kind='cypress';s=rnd.range(.55,.8);}
       else if(roll<.59&&D[j]>8){kind='pine';s=rnd.range(.5,.7);}
@@ -612,18 +670,18 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   return ring;
 }
 
-// Every lot boundary wall panel drawn, [x0, z0, x1, z1, height] (Tools/colliders.js makes them solid).
+// Every wall, gate, terrace face and bank foot drawn on the lots, [x0, z0, x1, z1, height] (Tools/colliders.js makes them solid).
 export const lotWalls=[];
 // A boundary wall along p..q following the ground, with an optional gate.
-function wallRun(G,F,p,q,w,style,plaster,gate,facing){
-  const segs=[];
+function wallRun(G,F,p,q,w,style,plaster,gate,coping){
+  const w0=w;
   // Long panels, split where the ground changes by more than 0.6 m.
   const cut=[0];
   {let last=0,g0=groundAt(p[0],p[1]);
    const steps=Math.max(1,Math.ceil(w/2));
    for(let k=1;k<steps;k++){
      const u=w*k/steps,g=groundAt(p[0]+(q[0]-p[0])*u/w,p[1]+(q[1]-p[1])*u/w);
-     if(Math.abs(g-g0)>.6||u-last>9){cut.push(u);last=u;g0=g;}
+     if(Math.abs(g-g0)>.6||u-last>(style==='stone'?2.4:9)){cut.push(u);last=u;g0=g;}
    }}
   cut.push(w);
   const pts=[];
@@ -637,19 +695,25 @@ function wallRun(G,F,p,q,w,style,plaster,gate,facing){
     pts.push([a,b]);
   }
   const P=u=>[p[0]+(q[0]-p[0])*u/w,p[1]+(q[1]-p[1])*u/w];
-  const h={hedge:.45,stone:1.05,rendered:1.2,railing:.65}[style];
+  const h={hedge:.45,stone:1.05,rendered:1.2,railing:.65,tall:1.75}[style];
   const uv=style==='stone'?PART.wall:PART.parapet,col=style==='stone'?WHITE:plaster;
   for(const [a,b] of pts){
     if(b-a<.15)continue;
     const A=P(a),Bp=P(b),ga=groundAt(...A),gb=groundAt(...Bp);
     const top=Math.max(ga,gb)+h,bottom=Math.min(ga,gb)-.3;
-    const tile=[uv[0],uv[1],uv[0]+(uv[2]-uv[0])*Math.min(1,(b-a)/(style==='stone'?1.1:2)),uv[3]];
+    const tile=style==='stone'?stoneUV(b-a,top-bottom):[uv[0],uv[1],uv[0]+(uv[2]-uv[0])*Math.min(1,(b-a)/2),uv[3]];
     const c=[[A[0],bottom,A[1]],[Bp[0],bottom,Bp[1]],[Bp[0],top,Bp[1]],[A[0],top,A[1]]];
     G.quad(c[0],c[1],c[2],c[3],tile,col);
-    F.quad(c[0],c[1],c[2],c[3],tile,col);
-    if(style!=='hedge')lotWalls.push([A[0],A[1],Bp[0],Bp[1],h]);
+    if(coping)F.quad(c[0],c[1],c[2],c[3],tile,col);
+    lotWalls.push([A[0],A[1],Bp[0],Bp[1],h]);
     const nx=-(Bp[1]-A[1])/(b-a),nz=(Bp[0]-A[0])/(b-a);
-    if(style!=='hedge')G.quad([A[0]+nx*.1,top,A[1]+nz*.1],[Bp[0]+nx*.1,top,Bp[1]+nz*.1],[Bp[0]-nx*.12,top,Bp[1]-nz*.12],[A[0]-nx*.12,top,A[1]-nz*.12],PART.edge,[.95,.94,.92]);
+    if(style!=='hedge'&&coping)G.quad([A[0]+nx*.1,top,A[1]+nz*.1],[Bp[0]+nx*.1,top,Bp[1]+nz*.1],[Bp[0]-nx*.12,top,Bp[1]-nz*.12],[A[0]-nx*.12,top,A[1]-nz*.12],PART.edge,[.95,.94,.92]);
+    // Bougainvillea over the tall white walls, on about a third of the panels.
+    if(style==='tall'&&b-a>2.4&&hash(A[0],A[1],9)%3===0){
+      const w=Math.min(3.4,(b-a)*.6),u=a+.3,f=[p[0]+(q[0]-p[0])*u/w0,p[1]+(q[1]-p[1])*u/w0],t=[(q[0]-p[0])/w0,(q[1]-p[1])/w0];
+      const L=[f[0]+nx*.14,f[1]+nz*.14],R=[f[0]+t[0]*w+nx*.14,f[1]+t[1]*w+nz*.14];
+      G.quad([L[0],top-1,L[1]],[R[0],top-1,R[1]],[R[0],top+.55,R[1]],[L[0],top+.55,L[1]],PART.flowers,WHITE);
+    }
     if(style==='railing')G.quad([A[0],top,A[1]],[Bp[0],top,Bp[1]],[Bp[0],top+.9,Bp[1]],[A[0],top+.9,A[1]],PART.rail,WHITE);
     if(style==='hedge'){
       const o=-.45;
@@ -660,9 +724,9 @@ function wallRun(G,F,p,q,w,style,plaster,gate,facing){
   if(gate){
     const A=P(gate[0]),Bp=P(gate[1]),g=Math.min(groundAt(...A),groundAt(...Bp));
     for(const [x,z] of [A,Bp])G.box([x,g+.8,z],[(Bp[0]-A[0])/(gate[1]-gate[0]),0,(Bp[1]-A[1])/(gate[1]-gate[0])],.2,.8+.15,.2,{side:style==='stone'?PART.wall:PART.parapet,top:PART.edge},col,{bottom:1});
+    lotWalls.push([A[0],A[1],Bp[0],Bp[1],1.5]);   // the gate is drawn shut
     G.quad([A[0],g+.05,A[1]],[Bp[0],g+.05,Bp[1]],[Bp[0],g+1.55,Bp[1]],[A[0],g+1.55,A[1]],PART.gate,WHITE);
   }
-  void segs;void facing;
 }
 
 // --------------------------------------------------------------- streets

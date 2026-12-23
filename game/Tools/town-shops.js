@@ -1,7 +1,7 @@
 import {groundAt} from './course-terrain.js';
 import {PART,SIGN,MORE,FLOOR} from './town-facades.js';
 import {random,hash,lin,scale,WHITE,STEEL,WARM,NONE,SIGNLIGHT,add,mul,inside} from './town-kit.js';
-import {tableSet,parasol,menuBoard,fridge,potPlant,stringLights,pergola,scooter,PAINT} from './town-props.js';
+import {person,tableSet,parasol,menuBoard,fridge,potPlant,stringLights,pergola,scooter,PAINT} from './town-props.js';
 
 // Seafront commerce with no two neighbours alike: each shop gets a trade,
 // a sign, a canopy type and colour different from the shops either side,
@@ -126,6 +126,13 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
         const p=at(e,u,v,0);p[1]=groundY(p[0],p[2]);
         tableSet(G,p,x,rnd()<.5?2:rnd()<.5?3:4,shop.tables==='cloth',PART[rnd()<.5?'wood':'dark']);
         props.tables++;
+        // Somebody at two tables in five, usually a couple.
+        const who=hash(b.index,e.j,k,r,9)%10;
+        if(who<4&&b.gap<60){
+          person(G,add(p,mul(x,-.6)),x,who+b.index*3+k,'sit');
+          if(who<3)person(G,add(p,mul(x,.6)),mul(x,-1),who+b.index*5+k+11,'sit');
+          props.people=(props.people??0)+(who<3?2:1);
+        }
         if(shop.canopy==='parasols'&&k%2===0)parasol(G,p,x,1.25,rnd.pick([col,[.93,.9,.82],[.9,.86,.74]]));
       }
     }
@@ -157,8 +164,9 @@ export function hotelDressing(b,G,far,roofY){
   const e=b.edges.filter(f=>f.w>8).sort((a,c)=>c.road-a.road)[0];
   if(!e)return false;
   const at=(u,v,y)=>[e.p[0]+e.t[0]*u+e.n[0]*v,y,e.p[1]+e.t[1]*u+e.n[1]*v];
-  const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]],w=Math.min(e.w-1,11);
-  for(const B of [G,far])B.face(at(e.w/2,.15,roofY+1.25),n,x,w/2,w/16,PART.signHotel,WHITE,SIGNLIGHT);
+  const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]],w=Math.min(e.w-1,8);
+  const sign=b.s%200<100?PART.signHotel:PART.signHotelB;
+  for(const B of [G,far])B.face(at(e.w/2,.15,roofY+1.45),n,x,w/2,w/8,sign,WHITE,SIGNLIGHT);
   // Two posts holding the sign.
   for(const u of [e.w/2-w/2+.4,e.w/2+w/2-.4])G.box(at(u,.05,roofY+.6),x,.06,.6,.06,{side:PART.white},STEEL,{bottom:1});
   const out=Math.min(3,e.gap-1.6);

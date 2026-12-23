@@ -32,7 +32,7 @@ const M={
 };
 const C={
   body:WHITE, glass:lin(0x1a2026), trim:lin(0x1b1c1e), under:lin(0x121212), tyre:lin(0x1c1c1d),
-  rim:lin(0xa9abad), rimDark:lin(0x3a3c3e), head:lin(0xd8dbd6), tail:lin(0x8c1410), amber:lin(0xc77a1a),
+  rim:lin(0xa9abad), rimDark:lin(0x3a3c3e), head:lin(0xd8dbd6), tail:lin(0x74101a), smoke:lin(0x4a535b), amber:lin(0xc77a1a),
   plate:lin(0xeeeeea), euro:lin(0x1f3f99), grille:lin(0x141516), steel:lin(0x8f9496), galv:lin(0x9ea4a3),
   darkSteel:lin(0x3c4245), wood:lin(0x7a5b3f), timber:WHITE, cream:lin(0xe8e2d2), green:lin(0x2f5a44),
   porcelain:lin(0xd6d4cc), insGlass:lin(0x5c8a7a), concrete:lin(0xb9b4aa), sand:lin(0xc9b48c),
@@ -218,7 +218,7 @@ VEHICLES.taxi={...VEHICLES.saloon,taxi:true};
 // One procedural atlas. Two alloy designs, reflector clusters, intake,
 // destination, glass with dim seat silhouettes and 16 fictional plates.
 // Pixel coordinates start at the canvas top left.
-function vehicleAtlas(){
+export function vehicleAtlas(){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1024;
   const c=canvas.getContext('2d');
@@ -239,13 +239,25 @@ function vehicleAtlas(){
   for(let i=0;i<2;i++){
     const x=512+256*i;
     fill(i?'#510609':'#242934',x,0,256,128);
-    fill(i?'#af1220':'#767f87',x+6,10,244,106);
-    for(let j=0;j<2;j++){
-      disc(i?'#800c19':'#303743',x+67+j*92,62,44);
-      disc(i?'#d82d2c':'#b0b9be',x+67+j*92,62,37);
-      disc(i?'#ad0911':'#4d515b',x+67+j*92,62,24);
+    // One moulded lens per lamp. Rear: a smoked red cover over two light
+    // bars, a clear reversing strip and an amber end. Front: a dark housing
+    // with a projector, a small high beam and a white running-light strip.
+    const lens=c.createLinearGradient(0,0,0,128);
+    if(i){lens.addColorStop(0,'#8d1019');lens.addColorStop(.45,'#5e080f');lens.addColorStop(1,'#35050a');}
+    else{lens.addColorStop(0,'#59636c');lens.addColorStop(.4,'#2b3138');lens.addColorStop(1,'#14181d');}
+    fill(lens,x+5,6,246,116);
+    if(i){
+      fill('#c9222a',x+16,26,196,15);fill('#e2574f',x+16,30,196,4);
+      fill('#a3141d',x+16,54,196,11);
+      fill('#b9b4ae',x+16,82,112,17);fill('#8f8b86',x+16,90,112,3);
+      fill('#b5641c',x+136,82,76,17);
+      fill('#6f0a12',x+222,16,22,96);
+    }else{
+      disc('#0d1013',x+150,66,40);disc('#8d99a4',x+150,66,34);disc('#39434d',x+150,66,27);
+      disc('#c9d4dc',x+141,57,9);
+      disc('#12161a',x+70,70,30);disc('#7c8790',x+70,70,24);disc('#cfd8de',x+64,63,7);
+      fill('#eef3f6',x+14,16,226,9);fill('#c47a2c',x+206,40,30,58);
     }
-    fill('#e99637',x+217,22,25,72);fill('#e0e0d9',x+16,96,185,12);
   }
   fill('#11151a',512,128,256,128);
   for(let y=140;y<252;y+=19)fill('#444952',512,y,256,4);
@@ -260,18 +272,18 @@ function vehicleAtlas(){
     fill('#194397',x,y,25,64);c.font='bold 13px sans-serif';c.fillStyle='white';c.fillText('GR',x+12,y+52);
   }
   const g=c.createLinearGradient(0,512,0,768);
-  g.addColorStop(0,'#1a242e');g.addColorStop(.58,'#425263');g.addColorStop(1,'#202732');
+  g.addColorStop(0,'#0e1318');g.addColorStop(.5,'#1b232b');g.addColorStop(1,'#0c1014');
   fill(g,0,512,512,256);
   for(const x of [115,397]){
-    fill('#1d252e',x-24,142+512,48,70);
-    c.fillStyle='#19212a';c.beginPath();c.roundRect(x-48,602,96,68,16);c.fill();
+    fill('#10151a',x-24,142+512,48,70);
+    c.fillStyle='#0f1419';c.beginPath();c.roundRect(x-48,602,96,68,16);c.fill();
     c.beginPath();c.roundRect(x-84,691,168,100,26);c.fill();
   }
   // Rubber seals, dashboard and a little reflected sky on the glass.
   fill('#0f151d',0,512,512,12);fill('#161c25',0,749,512,19);
   fill('#10171e',0,512,10,256);fill('#10171e',502,512,10,256);
   const gleam=c.createLinearGradient(0,512,130,740);
-  gleam.addColorStop(0,'rgba(169,203,231,.24)');gleam.addColorStop(.63,'rgba(180,197,208,0)');
+  gleam.addColorStop(0,'rgba(169,203,231,.2)');gleam.addColorStop(.63,'rgba(180,197,208,0)');
   fill(gleam,10,524,492,225);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.flipY=false;
   return map;
@@ -366,7 +378,9 @@ function buildVehicle(v,far){
   // independently of the bonnet and meet the bowed screens at the corners.
   const low=x=>belt(x)+.017,roof=x=>H-(sport?.102:.067)+(sport?.095:.055)*Math.sin(Math.PI*(x-b)/(c-b));
   const wide=x=>cargo?w-.089:width(x)-.077,narrow=w-(bus?.09:cargo?.14:city?.184:sport?.265:.222);
-  const foot=(x,s)=>[x,low(x),s*wide(x)],top=(x,s)=>[x,roof(x)-.05,s*narrow];
+  // The glasshouse draws in toward the tail in plan, as real cabins do.
+  const tuck=x=>cargo||bus||bed||city?0:.085*(1-smooth(b,b+1.15,x))+.03*smooth(c-.6,c,x);
+  const foot=(x,s)=>[x,low(x),s*(wide(x)-.6*tuck(x+b-a))],top=(x,s)=>[x,roof(x)-.05,s*(narrow-tuck(x))];
   const edge=(x,X,s,t)=>lerp3(foot(x,s),top(X,s),t);
   const sections=bus?Array.from({length:9},(_,i)=>[lerp(a,d,i/8),lerp(b,c,i/8)]):
     [[a,b],...(cargo?[]:[[a+(bed?.13:city?.205:sport?.47:.35),b+.16]]),[post,post-.04],[d-.11,c-.085],[d,c]];
@@ -390,12 +404,12 @@ function buildVehicle(v,far){
         const line=[trim(0,-.045),trim(0,.045),trim(1,.045),trim(1,-.045)];
         k.quad(...(s>0?line:line.reverse()),...K);
       }
-      const rail=[top(X,s),top(Ux,s),[Ux,roof(Ux),s*(narrow-.055)],[X,roof(X),s*(narrow-.055)]];
+      const rail=[top(X,s),top(Ux,s),[Ux,roof(Ux),s*(narrow-.055-tuck(Ux))],[X,roof(X),s*(narrow-.055-tuck(X))]];
       k.quad(...(s>0?rail:rail.reverse()),...P);
     }
   }
   const roofRows=bays.map(([,x])=>{
-    const z=far?narrow:narrow-.055,y=far?roof(x)-.05:roof(x);
+    const z=(far?narrow:narrow-.055)-tuck(x),y=far?roof(x)-.05:roof(x);
     return far?[[x,y,-z],[x,y+.048,0],[x,y,z]]:
       [[x,y,-z],[x,y+.031,-z*.72],[x,y+.048,0],[x,y+.031,z*.72],[x,y,z]];
   });
@@ -486,11 +500,11 @@ function buildVehicle(v,far){
     for(const side of sides){
       // Reflectors/fog lamp bezels and the return around the corner.
       k.quad(...rect(side*f*.79,mid,.076,.035,.036),head?C.steel:C.tail,M.lamp);
-      const outer=(t,h)=>[head?L-t:t,y+h,side*(width(t)-.004)];
+      const outer=(t,h)=>[head?L-t:t,y+h,side*(width(t)+.014)];
       const line=[face(-s*side*f*.94,y-.075,.026),outer(.163,-.045),
-        outer(city?.238:sport?.445:.316,city?.11:.056),face(-s*side*f*.95,y+.089,.026)];
-      k.poly(side===s?line.reverse():line,head?C.head:C.tail,M.lamp);
-      k.grid([line,line.map(p=>add(p,[0,0,-side*.09]))],()=>[head?C.head:C.tail,M.lamp],{wrap:true,smooth:false});
+        outer(city?.238:head?(sport?.33:.25):sport?.4:.3,city?.11:.056),face(-s*side*f*.95,y+.089,.026)];
+      k.poly(side===s?line.reverse():line,head?C.smoke:C.tail,M.lamp);
+      k.grid([line,line.map(p=>add(p,[0,0,-side*.09]))],()=>[head?C.smoke:C.tail,M.lamp],{wrap:true,smooth:false});
     }
   }
   // Pull the bumper corners back with all their trim. Work in two
@@ -506,7 +520,7 @@ function buildVehicle(v,far){
         for(let j=0;j<3;j++)k.c[i+j]*=shade;
       }
       if(end>.47)continue;
-      const nose=x>0,round=bus?.035:nose?(city?.19:.149):cargo?.044:.105;
+      const nose=x>0,round=bus?.035:nose?(city?.19:.165):cargo?.044:.14;
       const turn=far?round*Math.abs(z)/w:round*Math.max(0,Math.abs(z)-.27)/(w-.27);
       const rake=(nose?.095:.055)*smooth(B-.36,B+.09,y);
       const inset=(turn+rake+.075*(1-smooth(lower,lower+.18,y)))*(1-smooth(.02,.47,end));

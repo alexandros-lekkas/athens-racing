@@ -33,6 +33,13 @@ export function bayUV(k){
   const x=(k&3)*256,y=(k>>2)*256;
   return uvRect([x,y,x+256,y+256],0);
 }
+// The stone bay at true scale: a piece w metres wide and h high, hung from
+// its top edge so the coping always meets a whole course.
+export const STONE_W=BAY_W;
+export function stoneUV(w,h){
+  const [u0,v0,u1,v1]=bayUV(BAY.stone);
+  return [u0,v1-(v1-v0)*Math.min(1,h/FLOOR),u0+(u1-u0)*Math.min(1,w/BAY_W),v1];
+}
 export const PART=Object.fromEntries(Object.entries(B).map(([k,r])=>[k,uvRect(r,1)]));
 // Sheet C (u in 2..3): ground covers, garden and street parts, car parts,
 // church parts, more shop bays and signs (round 2: lots, streets, life).
@@ -46,7 +53,7 @@ const C={
   belfry:[0,384,128,512],churchWin:[128,384,256,512],churchDoor:[256,384,384,512],kerb:[384,384,512,512],
   scallop:[512,384,768,512],weeds:[768,384,1024,512],
   shopCafe:[0,512,256,768],shopBakery:[256,512,512,768],shopMarket:[512,512,768,768],shopGlass:[768,512,1024,768],
-  signHotel:[0,768,512,832],signSuper:[512,768,1024,832],
+  signHotel:[0,768,256,832],signHotelB:[256,768,512,832],signSuper:[512,768,1024,832],
 };
 export const SIGNS2=12;
 for(let k=0;k<SIGNS2;k++)C['more'+k]=[(k&3)*256,832+(k>>2)*64,(k&3)*256+256,896+(k>>2)*64];
@@ -264,7 +271,7 @@ function paintBay(p,k){
       for(let y=0;y<FLOOR;y+=.28){
         let x=-r()*.4;
         while(x<BAY_W){
-          const w=.3+r()*.55,v=150+r()*55;
+          const w=.3+r()*.55,v=166+r()*36;
           p.rect(x+.02,y+.02,w-.03,.24,`rgb(${v+18|0},${v+8|0},${v-8|0})`,null);
           p.shade(x+.02,y+.02,w-.03,.04,.12);
           x+=w;
@@ -397,9 +404,12 @@ function paintParts(p){
   p.rect(0,.92,1,.08,'rgb(46,48,48)',[0,0,.6]);p.rect(0,0,1,.06,'rgb(46,48,48)',[0,0,.6]);
   for(let x=.02;x<1;x+=.1)p.rect(x,0,.03,1,'rgb(46,48,48)',[0,0,.6]);
   at('wall',1,1);
-  {const r=rng(53);p.rect(0,0,1,1,'rgb(150,140,124)',[0,0,0]);
-   for(let y=0;y<1;y+=.16){let x=-r()*.2;while(x<1){const w=.15+r()*.25,v=140+r()*60|0;
-     p.rect(x+.01,y+.01,w-.02,.14,`rgb(${v+16},${v+6},${v-10})`,null);x+=w;}}
+  // Attic limestone laid in uneven courses. The stones differ little in tone:
+  // a strong contrast read as two-colour brick from the road.
+  {const r=rng(53);p.rect(0,0,1,1,'rgb(172,163,146)',[0,0,0]);
+   for(let y=0;y<.9;){const h=.11+r()*.09;let x=-r()*.2;while(x<1){const w=.1+r()*.27,v=176+r()*30|0,t=r()*.018;
+     p.rect(x+.007,y+.006+t,w-.013,h-.012-t,`rgb(${v+12},${v+4},${v-12})`,null);
+     p.shade(x+.007,y+.006+t,w-.013,.014,.1);x+=w;}y+=h;}
    p.rect(0,.9,1,.1,'rgb(226,222,212)',[0,.6,0]);}
   at('edge',1,1);
   p.rect(0,0,1,1,'rgb(244,242,238)',TINT);
@@ -706,7 +716,8 @@ function paintSheetC(p){
     p.mask(x0,y0,w,h,[.75,0,.2]);
   };
   SIGN_TEXT2.forEach(([big,small,bg,fg],k)=>sign(C['more'+k],big,small,bg,fg));
-  sign(C.signHotel,'HOTEL ΘΑΛΑΣΣΑ','★ ★ ★   ΞΕΝΟΔΟΧΕΙΟ','rgb(244,240,228)','rgb(26,58,96)',36);
+  sign(C.signHotel,'ΘΑΛΑΣΣΑ','★ ★ ★  HOTEL','rgb(244,240,228)','rgb(26,58,96)',36);
+  sign(C.signHotelB,'ΑΚΡΟΓΙΑΛΙ','★ ★ ★ ★  HOTEL','rgb(30,44,54)','rgb(238,226,196)',36);
   sign(C.signSuper,'SUPER MARKET','ΑΓΟΡΑ ΤΗΣ ΓΕΙΤΟΝΙΑΣ','rgb(196,40,36)','rgb(250,246,236)',36);
 }
 

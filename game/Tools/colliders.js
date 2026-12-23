@@ -25,6 +25,7 @@ import {baked,current,OPPOSING_RANGE} from './road-real.js';
 import {SLICE_RAIL,sliceMedian} from './road-joins.js';
 import {frameAt} from './road-kit.js';
 import {lotWalls} from './town-ground.js';
+import {standing} from './town-props.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
@@ -35,7 +36,8 @@ const SHRUBS=new Set(['oleander','lentisk','bougainvillea','cushion','garrigue']
 // Props models (Tools/props.js) to kinds and footprints [half length, half width] or radius.
 const PROP={bench:['bench',[.92,.3]],bin:['bin',.25],pole:['pole',.14],transformer:['pole',.3],
   umbrella:['umbrella',.06],strawUmbrella:['umbrella',.08],scooter:['bin',[.9,.3]]};
-const REACH=16;   // nothing further than this beyond the asphalt can be reached
+const REACH=16;   // roadside things further than this beyond the asphalt are left out
+const TOWN_REACH=u=>u<0?58:180;   // a car is put back 55 m inland (coast.js); toward the sea only the water stops it
 
 // Art/scene.py road(), checked against Galvanised_steel in the fitted GLB.
 // Stations include the end plates and the low part of each sloping beam.
@@ -112,9 +114,9 @@ export function courseColliders(road,course,{reach=REACH}={}){
   const meshes=new Map();
   road.traverse(o=>{if(o.isMesh&&o.name)meshes.set(o.name,o);});
   const counts={};
-  const add=(kind,x,y,o)=>{
+  const add=(kind,x,y,o,far=reach)=>{
     const f=world.project(x,y,o.s??world.nearest(x,y),{s:0,u:0});
-    if(Math.abs(f.u)>world.W[world.index(f.s)]+reach)return null;
+    if(Math.abs(f.u)>world.W[world.index(f.s)]+(typeof far==='function'?far(f.u):far))return null;
     counts[kind]=(counts[kind]||0)+1;
     return world.add(kind,x,y,{...o,s:f.s});
   };
@@ -208,15 +210,26 @@ export function courseColliders(road,course,{reach=REACH}={}){
       add('rock',M[12],M[14],{s:rec.s,r:Math.max(.3,.8*Math.min(sx,sz))});
     }
   }
-  // Town building outlines (course-town.js via course-scenery.js): their walls.
-  for(const b of SC?.town?.buildings||[]){
-    const o=b.outline;if(!o||o.length<3)continue;
-    for(let j=0;j<o.length;j++){
-      const a=o[j],c=o[(j+1)%o.length],len=Math.hypot(c[0]-a[0],c[1]-a[1]);
-      if(len<.3)continue;
-      add('building',(a[0]+c[0])/2,(a[1]+c[1])/2,{yaw:Math.atan2(c[1]-a[1],c[0]-a[0]),hl:len/2+.1,hw:.25,s:b.s});
+  // Straight walls in pieces of at most 3 m seamed end to end, so a long
+  // wall running away from the road keeps the part a car can reach, and none
+  // ever stands on the road or its first metre of shoulder.
+  const wallRun=(kind,x0,z0,x1,z1,hw)=>{
+    const len=Math.hypot(x1-x0,z1-z0);if(len<.2)return;
+    const m=Math.max(1,Math.ceil(len/3)),yaw=Math.atan2(z1-z0,x1-x0);
+    let last=null;
+    for(let k=0;k<m;k++){
+      const at=t=>[x0+(x1-x0)*t,z0+(z1-z0)*t];
+      const [x,z]=at((k+.5)/m),s=world.nearest(x,z);
+      const clear=[k/m,(k+.5)/m,(k+1)/m].every(t=>{
+        const f=world.project(...at(t),s,{s:0,u:0});return Math.abs(f.u)>world.W[world.index(f.s)]+1.1+hw;});
+      const b=clear?add(kind,x,z,{yaw,hl:len/m/2,hw,run:true,s},TOWN_REACH):null;
+      if(b&&last){last.seam|=2;b.seam|=1;}
+      last=b;
     }
-  }
+  };
+  // Town building outlines (course-town.js via course-scenery.js): their walls.
+  for(const {outline:o} of SC?.town?.buildings||[])
+    if(o?.length>2)o.forEach((a,j)=>{const c=o[(j+1)%o.length];wallRun('building',a[0],a[1],c[0],c[1],.25);});
   // The 7330 venue gate (course-town.js venueGate, which took over the street's
   // landmark box): stepped piers and the closed ironwork, one wall along the
   // road, ±6.2 m on the town's axis through 7329-7331 and 0.6 m deep.
@@ -227,18 +240,14 @@ export function courseColliders(road,course,{reach=REACH}={}){
     add('building',gate.x+ty/l*.1,gate.z-tx/l*.1,{yaw:Math.atan2(ty,tx),hl:6.2,hw:.6,s:7330});
   }
 
-  // Town lot boundary walls and parapets (Tools/town-ground.js lotWalls), in
-  // 3 m pieces seamed end to end (driving review 4: the car climbed the kerb
-  // at 4126 m and was drawn through the parapet beyond the pavement).
-  for(const [x0,z0,x1,z1,h] of lotWalls){
-    const len=Math.hypot(x1-x0,z1-z0);if(len<.2||h<.4)continue;
-    const n=Math.max(1,Math.ceil(len/3)),yaw=Math.atan2(z1-z0,x1-x0);
-    let last=null;
-    for(let k=0;k<n;k++){
-      const t=(k+.5)/n,b=add('wall',x0+(x1-x0)*t,z0+(z1-z0)*t,{yaw,hl:len/n/2,hw:.14,run:true});
-      if(b&&last){last.seam|=2;b.seam|=1;}
-      last=b;
-    }
+  // Town lot walls, gates, terrace faces and bank feet (Tools/town-ground.js
+  // lotWalls; driving review 4: the car climbed the kerb at 4126 m and was
+  // drawn through the parapet beyond the pavement).
+  for(const [x0,z0,x1,z1,h] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,.2);
+  // Café tables tip over; the people standing about do not (nobody is driven through).
+  for(const [x,z,r,kind] of standing){
+    const s=world.nearest(x,z),f=world.project(x,z,s,{s:0,u:0});
+    if(Math.abs(f.u)>world.W[world.index(f.s)]+1.1+r)add(kind,x,z,{r,s},TOWN_REACH);
   }
 
   // ------------------------------------------------ dressing (course-dressing.js)
@@ -345,7 +354,7 @@ export function courseColliders(road,course,{reach=REACH}={}){
 // were drawn together (each bollard, each fence bay).
 const POINT={sign_other:'sign',sign_warning:'sign',sign_stop:'sign',sign_direction:'sign',sign_speed:'sign',
   bus_stop:'busstop',lamp_post:'lamp',traffic_light:'signal',pedestrian_light:'signal',utility_pole:'pole',
-  billboard:'kiosk',bus_shelter:'shelter',kiosk:'kiosk'};
+  billboard:'pole',bus_shelter:'shelter',kiosk:'kiosk'};
 const ROW={bollards:['bollard',.5],fence:['fence',1.6],median_fence:['fence',1.6],hedge:['shrub',1.5],wall:['wall',2.2],
   guard_rail:['barrier',4.2],median_barrier:['barrier',2.2],landmark_building:['building',5],shop_front:['building',5]};
 const ISLAND=new Set(['median_island','median_kerb','median_planting']);
@@ -411,10 +420,15 @@ function streetSolid(world,add,meshes,it,counts){
     const kind=POINT[it.type];
     const f=foot(it.v0,it.v1,minY)??foot(it.v0,it.v1,minY,true);
     if(!f)return;
-    if(Math.max(f.hl,f.hw)>3.5){rowSolid(world,add,it,atoms,pos,minY,foot,src,'building',4,counts);return;}
+    if(Math.max(f.hl,f.hw)>3.5){
+      const solid=kind==='kiosk'||kind==='shelter';
+      rowSolid(world,add,it,atoms,pos,minY,foot,src,solid?'building':kind,solid?4:1.5,counts);return;
+    }
     const big=Math.max(f.hl,f.hw)>.45;
     const s=src(it.v0,it.v1,it.i0,it.i1);
-    if(big)add(kind==='sign'||kind==='lamp'||kind==='signal'?'kiosk':kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:f.hw,s:f.s,src:s});
+    // A wide footing does not make a sign or a billboard a building: it still
+    // gives way as what it is (a 0.1 x 0.9 m billboard leg stopped a car dead at 2372 m).
+    if(big)add(kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:f.hw,s:f.s,src:s});
     else add(kind,f.x,f.y,{r:Math.max(f.hl,f.hw),s:f.s,src:s});
     return;
   }
@@ -429,6 +443,8 @@ function rowSolid(world,add,it,atoms,pos,minY,foot,src,kind,gap,counts){
     const f=foot(v0,v1,minY);
     if(!f)continue;
     const s=src(v0,v1,i0,i1);
+    // Unnamed odds and ends: a thin one (a barrier arm's post, a rack) gives way.
+    if(it.type==='other'&&kind==='kiosk'&&Math.min(f.hl,f.hw)<.15&&Math.max(f.hl,f.hw)<1.3){add('sign',f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:f.hw,s:f.s,src:s});continue;}
     if(kind==='bollard'||kind==='delineator'||kind==='sign'||kind==='pole')add(kind,f.x,f.y,{r:Math.max(.04,Math.max(f.hl,f.hw)),s:f.s,src:s});
     else add(kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:Math.max(f.hw,.08),s:f.s,src:kind==='wall'||kind==='barrier'?null:s});
   }
