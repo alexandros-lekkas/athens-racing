@@ -329,7 +329,7 @@ const LEVEL = .3,          // within a third of a car either way: level
   TIGHT_BEND = 1 / 80,      // curvature of a tight bend (radius under 80 m)
   SLOT = 14,                // m between two cars ahead (centre to centre) with room to slot in between them
   EDGE = .5,                // m the aim keeps inside the most a pass may go over the centre line
-  EDGE_T = .35,             // s ahead the car is judged against that limit
+  EDGE_T = .45,             // s ahead the car is judged against that limit
   PUSH = 1, PUSH_RATE = 1.5, PUSH_GAIN = 2.5, // m the aim moves away from a car whose room this one is in, at most; m/s it does so; per metre inside
   MEDIAN = .3,              // m: a narrower median is a taper (kerbing)
   OPEN_UP = 1.2,            // m/s under a car followed too close, to open the gap again...
