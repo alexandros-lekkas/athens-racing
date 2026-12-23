@@ -267,7 +267,7 @@ def strands():
     mean = box(box(l)) / np.maximum(box(box(m)), .02); s = np.clip(lum(a) / np.maximum(mean, .015), 0, 3)
     IMG['strands'] = np.concatenate([np.repeat(s[..., None], 3, 2), a[..., 3:4]], 2).astype(np.float32)
     h = np.minimum(s, 2); gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)); gy = (np.roll(h, 1, 0) - np.roll(h, -1, 0))
-    n = np.stack([-gx, -gy], 2) * .85; n /= np.sqrt(1 + (n ** 2).sum(2))[..., None]
+    n = np.stack([-gx, -gy], 2) * .45; n /= np.sqrt(1 + (n ** 2).sum(2))[..., None]
     IMG['strand relief'] = np.concatenate([n * .5 + .5, np.ones_like(n)], 2).astype(np.float32)
 
 
@@ -276,11 +276,17 @@ strands()
 
 def hair_colour(uv, p):
     a = sample(image('strands'), uv); y = head0(p)[:, 1] * 1000
-    s = np.clip(a[:, 0], .3, 2.6) ** 1.7
+    s = np.clip(a[:, 0], .55, 2.2) ** 1.3
     # Dark brown, bleached a little by the sun on top.
     top = smooth(40, 110, y)
     c = np.array([.034, .0215, .0135]) * (1 + top[:, None] * np.array([.75, .62, .5])) * s[:, None]
-    return np.concatenate([srgb(c), a[:, 3:4]], 1)
+    # Close to the skin the sheet frays into single locks, over the painted roots.
+    d = np.array([htop.find_nearest(Vector(q))[3] or 0 for q in p]); q = p - [face[0] - .125, face[1] + .105, face[2] + .008]
+    lock = noise(np.stack([np.arctan2(q[:, 2], q[:, 0]) * .14, np.linalg.norm(q, axis=1) * .16, np.zeros(len(q))], 1), 900, 21)
+    fray = smooth(.0, .22, lock - .72 + 1.0 * smooth(.0, .005, d))
+    # No gaps in the sheet itself over the back and sides: nothing is drawn under it.
+    h = head0(p); whole = smooth(.006, .009, d) * (uv[:, 0] < .70) * smooth(-.035, -.055, h[:, 0]) * smooth(-.075, -.06, h[:, 1])
+    return np.concatenate([srgb(c), (np.maximum(a[:, 3], whole) * fray)[:, None]], 1)
 
 
 def shirt_colour(uv, p):
@@ -317,13 +323,14 @@ def hairline(p, c):
     """Short hair thins out onto the skin at the edge instead of ending in a cut line."""
     q = head0(p) * 1000; k = np.zeros(len(p))
     for i in np.nonzero((q[:, 1] > -75) & (q[:, 0] < 12))[0]:
-        h, _, f, d = htree.find_nearest(Vector(p[i]), .013)
+        h, _, f, d = htree.find_nearest(Vector(p[i]), .016)
         if h is not None: k[i] = d
         else: k[i] = 1
     k[(q[:, 1] <= -75) | (q[:, 0] >= 12)] = 1
     fine = noise(p, 2200, 5) * .5 + noise(p * np.array([1, .35, 1]), 1500, 9) * .5
-    k = smooth(.0065, .0, k) * smooth(.36, .62, fine + smooth(.004, .0, k) * .3 - smooth(.002, .0065, k) * .15)
-    return c * (1 - .8 * k[:, None]) + .8 * k[:, None] * np.array([.034, .0215, .0135])
+    near = smooth(.0125, .0005, k) * (1 - smooth(73, 78, np.abs(q[:, 2])) * smooth(20, 10, q[:, 1]))             # not onto the ears
+    k = smooth(.0, .6, fine * .9 - .9 + near)
+    return c * (1 - .9 * k[:, None]) + .9 * k[:, None] * np.array([.034, .0215, .0135])
 
 suit_uv = lambda c, u: u
 sleeve_t = {}
@@ -372,7 +379,7 @@ def covered(p, tree, cover, alpha=None, reach=.035, rings=2):
     for i in range(len(p.v)):
         q, _, f, d = tree.ray_cast(Vector(p.v[i]) - Vector(n[i]) * .002, Vector(n[i]), reach)
         if q is None: continue
-        if alpha is not None and alpha(cover.uv[f].mean(0)[None])[0] < .8: continue
+        if alpha is not None and (d < .010 or alpha(cover.uv[f].mean(0)[None])[0] < .8): continue       # the hair frays there
         hid[i] = True
     for _ in range(rings):                       # keep a margin under the edge
         edge = np.zeros(len(p.v), bool); show = (~hid[p.t]).any(1); edge[p.t[show].reshape(-1)] = True; hid &= ~edge
@@ -463,8 +470,8 @@ tt = bvh(shirt)
 
 
 def belt():
-    # From the anchor behind the seat, past its side, over the shoulder and down to the buckle.
-    pts = np.array([[-1.04, .925, -.575], [-.90, .960, -.553], [-.755, .985, -.490], [-.62, .93, Z0 - .070], [-.56, .80, Z0 + .02], [-.565, .68, Z0 + .10], [-.63, .57, Z0 + .175], [-.72, .52, Z0 + .235]])
+    # Up from the trim behind the seat, through the guide on its shoulder, over the driver's and down to the buckle.
+    pts = np.array([[-.985, .815, -.580], [-.880, .950, -.560], [-.755, .985, -.490], [-.62, .93, Z0 - .070], [-.56, .80, Z0 + .02], [-.565, .68, Z0 + .10], [-.63, .57, Z0 + .175], [-.72, .52, Z0 + .235]])
     N = 60; k = np.linspace(0, len(pts) - 1, N); line = np.stack([np.interp(k, range(len(pts)), pts[:, c]) for c in range(3)], 1)
     for _ in range(14): line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
     on = np.clip((k - 1.9) / .4, 0, 1) * np.clip((6.6 - k) / .4, 0, 1)                                      # lies on the shirt
@@ -482,17 +489,18 @@ def belt():
         c = spine(q); d = q - c; d /= np.linalg.norm(d); hit = tt.ray_cast(Vector(c + d * .6), Vector(-d), .6)[0]
         if hit is not None: line[i] = q + on[i] * (np.array(hit) + d * .004 - q)
     for _ in range(6): line[1:-1] = line[1:-1] * .5 + (line[:-2] + line[2:]) * .25
-    line = np.array([outside(q, .005) if 0 < i < N - 4 else q for i, q in enumerate(line)])
+    top = .005 * np.exp(-((k - 2.1) / .7) ** 2)                                                        # clear of the cloth where it folds over the shoulder
+    line = np.array([outside(q, .005 + top[i]) if 0 < i < N - 4 else q for i, q in enumerate(line)])
     v, uv, tr, C = [], [], [], 5
     for i, q in enumerate(line):
         g = line[min(i + 1, N - 1)] - line[max(i - 1, 0)]; g /= np.linalg.norm(g); c = spine(q); d = q - c; d -= g * (d @ g); d /= np.linalg.norm(d); s = np.cross(g, d)
         for j in range(C):
             r = q + s * (j / (C - 1) * 2 - 1) * .0235
-            v.append(outside(r, .0045 if j in (0, C - 1) else .006) if i < N - 4 else r); uv.append([j / (C - 1), i / (N - 1)])
+            v.append(outside(r, (.0045 if j in (0, C - 1) else .006) + top[i]) if i < N - 4 else r); uv.append([j / (C - 1), i / (N - 1)])
     v = np.array(v).reshape(N, C, 3)
     for _ in range(2):                                                                      # webbing: no wrinkles along it
         v[1:-1] = v[1:-1] * .5 + (v[:-2] + v[2:]) * .25
-        v = np.array([[outside(q, .004) if 0 < i < N - 4 else q for q in row] for i, row in enumerate(v)])
+        v = np.array([[outside(q, .004 + top[i]) if 0 < i < N - 4 else q for q in row] for i, row in enumerate(v)])
     v = v.reshape(-1, 3)
     for i in range(N - 1):
         for j in range(C - 1): a = i * C + j; tr += [[a, a + C, a + 1], [a + 1, a + C, a + C + 1]]
@@ -504,6 +512,14 @@ def belt():
     centre = np.array([-.69, .75, Z0])
     n = np.cross(v[tr[:, 1]] - v[tr[:, 0]], v[tr[:, 2]] - v[tr[:, 0]]); mid = v[tr].mean(1); out = np.stack([spine(q) for q in mid]); flip = np.einsum('ij,ij->i', n, mid - out) < 0
     tr[flip] = tr[flip][:, ::-1]
+    # The guide: a flat loop round the webbing on the seat's shoulder.
+    i = int(np.argmin(np.abs(k - 1.0))); row = v[i * C:i * C + C]; m = row.mean(0); s = row[-1] - row[0]; s /= np.linalg.norm(s); g = line[i + 1] - line[i - 1]; g -= s * (g @ s); g /= np.linalg.norm(g); u = np.cross(g, s)
+    sec = [(.031, .0045), (.027, .0085), (-.027, .0085), (-.031, .0045), (-.031, -.0045), (-.027, -.0085), (.027, -.0085), (.031, -.0045)]; n0 = len(v); L = len(sec)
+    loop = np.array([m + g * e + s * (a * q) + u * (b * q) for e, q in ((-.008, .93), (-.006, 1), (.006, 1), (.008, .93)) for a, b in sec])
+    lt = [t for r in range(3) for j in range(L) for t in ([n0 + r * L + j, n0 + r * L + (j + 1) % L, n0 + (r + 1) * L + j], [n0 + (r + 1) * L + j, n0 + r * L + (j + 1) % L, n0 + (r + 1) * L + (j + 1) % L])]
+    lt += [[n0, n0 + j + 1, n0 + j] for j in range(1, L - 1)] + [[n0 + 3 * L, n0 + 3 * L + j, n0 + 3 * L + j + 1] for j in range(1, L - 1)]; lt = np.array(lt)
+    allv = np.concatenate([v, loop]); fn = np.cross(allv[lt[:, 1]] - allv[lt[:, 0]], allv[lt[:, 2]] - allv[lt[:, 0]]); wrong = np.einsum('ij,ij->i', fn, allv[lt].mean(1) - m) < 0; lt[wrong] = lt[wrong][:, ::-1]
+    lw = np.zeros((len(loop), len(JS))); lw[:, JS.index('pelvis')] = 1; v, w, tr = allv, np.concatenate([w, lw]), np.concatenate([tr, lt]); uv = np.concatenate([uv, [[1.2 + .5 * (j % L) / L, .1 * (j // L)] for j in range(4 * L)]])
     return Part(v, tr, uv[tr], w, BELT, lambda u, p: flat([.012, .012, .013])(u, p), density=.05)
 
 
@@ -596,6 +612,13 @@ sleeves, torso = split(shirt, arm[shirt.t].mean(1) > .55)
 head = reduce(head, 3000); head.n = normals(head.v, head.t); throat, head = split(head, head0(head.v)[head.t][:, :, 1].max(1) < -.142)
 near = {'Figure': [head, eyes, reduce(hair, 3300)] + shades,
         'Limbs': [sleeves, reduce(trousers, 900), torso, strap, throat] + cuffs}
+# The scalp keeps 3 mm under the reduced hair sheet, or it shows through where the two nearly touch.
+sheet = near['Figure'][2]; over = BVHTree.FromPolygons(sheet.v.tolist(), sheet.t[sheet.uv[:, :, 0].mean(1) < .70].tolist()); hn = normals(head.v, head.t); sunk = 0
+for i in range(len(head.v)):
+    if head0(head.v[i])[1] < (.022 if abs(head0(head.v[i])[2]) > .07 else 0): continue                  # not the ears
+    q = over.ray_cast(Vector(head.v[i] - hn[i] * .012), Vector(hn[i]), .017)
+    if q[0] is not None and q[3] < .015: head.v[i] += hn[i] * (q[3] - .015); sunk += 1
+print('scalp moved in at', sunk, 'points')
 
 
 def pack(parts):
@@ -740,10 +763,17 @@ def mesh(ps, atlas):
     for p in ps: allt.append(p.t + o); o += len(p.v)
     o = 0
     for p in ps:
+        if p.kind == HAIR:                                                # the sheet folds under itself: every piece faces out, or the seat shows through
+            a, b, d = (p.v[p.t[:, i]] for i in range(3)); inward = (np.cross(b - a, d - a) * ((a + b + d) / 3 - [face[0] - .085, face[1] + .02, face[2]])).sum(1) < 0; print('hair turned out', inward.sum(), 'of', len(inward))
+            order = np.where(inward[:, None], [0, 2, 1], [0, 1, 2]); p.t = np.take_along_axis(p.t, order, 1); p.uv = np.take_along_axis(p.uv, order[:, :, None], 1)
+            if getattr(p, 'auv', None) is not None: p.auv = np.take_along_axis(p.auv, order[:, :, None], 1)
         vn = normals(p.v, p.t) if p.n is None else p.n
         if p.kind == HAIR:                                                # hair takes light as a volume
             c = np.array([face[0] - .085, face[1] + .02, face[2]]); r = p.v - c; r /= np.linalg.norm(r, axis=1, keepdims=True); f = np.sign((vn * r).sum(1))[:, None]; vn = vn * np.where(f == 0, 1, f) * .45 + r * .75; vn /= np.linalg.norm(vn, axis=1, keepdims=True)
         ao = light(p.v, vn) if p.kind not in (FRAME, LENS) else np.ones(len(p.v))
+        if p.kind == SKIN:                                                # roots under the hair's edge: as light as the hair over them, not a dark pit
+            for i in range(len(p.v)):
+                if head0(p.v[i])[1] > -.09 and htree.find_nearest(Vector(p.v[i]), .014)[0] is not None: ao[i] = max(ao[i], .5)
         key = np.concatenate([p.t.reshape(-1, 1), np.round(atlas(p).reshape(-1, 2) * 16384).astype(int)], 1)
         u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = u[:, 0]
         uv = atlas(p).reshape(-1, 2)[first]; top = np.argsort(-p.w[vi], 1)[:, :4]; w = np.take_along_axis(p.w[vi], top, 1); w /= w.sum(1, keepdims=True)

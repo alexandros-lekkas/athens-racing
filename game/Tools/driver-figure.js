@@ -23,23 +23,25 @@ float figWeave(vec3 p,out float slub){
  return .00005*fade*sin(q.x*7.9+q.z*2.1)*sin(q.y*7.9-q.z*1.7)*(.6+.8*slub);
 }
 `;
-function figureMaterial(src,wind,crown){
+function figureMaterial(src,wind,crown,night){
  const m=new T.MeshStandardMaterial({map:src.map,normalMap:src.normalMap,roughness:1,metalness:0});
  m.name='Driver figure';
  m.normalScale.set(1.15,1.15);
  m.onBeforeCompile=s=>{
-  s.uniforms.figWind=wind;s.uniforms.figCrown=crown;
-  s.vertexShader='attribute vec4 _kind;uniform vec2 figWind;varying vec3 vFig;varying vec3 vFigP;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- vFig=_kind.xyz;vFigP=position;
+  s.uniforms.figWind=wind;s.uniforms.figCrown=crown;s.uniforms.figNight=night;
+  s.vertexShader='attribute vec4 _kind;uniform vec2 figWind;varying vec3 vFig;varying vec3 vFigP;varying vec3 vFigN;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ vFig=_kind.xyz;vFigP=position;vFigN=normal;
  {// Loose hair in the airflow: strands lift and trail back, each patch in its own time.
   float t=figWind.x,a=_kind.z*figWind.y;vec3 q=position*38.;
   float g=sin(q.x+t*11.+sin(q.z*1.7+t*5.))*.6+sin(q.z*1.9-q.y+t*17.)*.4;
   transformed+=a*vec3(-.0055-.0035*g,.0035*g+.002,.0045*sin(q.y*1.3+q.x+t*13.));
  }`);
-  s.fragmentShader='varying vec3 vFig;varying vec3 vFigP;uniform vec3 figCrown;\n'+SHADE+s.fragmentShader
+  s.fragmentShader='varying vec3 vFig;varying vec3 vFigP;varying vec3 vFigN;uniform vec3 figCrown;uniform float figNight;\n'+SHADE+s.fragmentShader
    .replace('#include <map_fragment>',`
  int kind=int(vFig.x+.5);float ao=vFig.y,slub=.5,weave=0.;
  bool hairy=kind==2,cloth=kind==1||kind==7;
+ if(figNight>.5&&(kind==3||kind==4))discard; // sunglasses come off after dark
+ if(hairy)ao=.45+.55*ao;else if(kind==1)ao=max(ao,.22);
  #ifdef USE_MAP
  vec4 tex=texture2D(map,vMapUv);
  if(hairy&&tex.a<.38)discard;
@@ -92,9 +94,13 @@ void RE_Direct_Figure(const in IncidentLight directLight,const in vec3 geometryP
 #define RE_Direct RE_Direct_Figure`)
    .replace('#include <lights_fragment_begin>','figKind=kind;figAO=ao;if(kind==2){vec3 dx=-dFdx(vViewPosition),dy=-dFdy(vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);figHair=normalize(sign(det)*(dFdx(along)*r1+dFdy(along)*r2)+normal*(.55*(strand-.5)-.12)+1e-5);}\n#include <lights_fragment_begin>')
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ if(figNight>.5){// The two displays light the driver at night (as on the hands, driver-skin.js).
+  vec3 n=normalize(vFigN),a=vec3(-.131,.826,-.040)-vFigP,b=vec3(-.104,.858,-.362)-vFigP;
+  reflectedLight.indirectDiffuse+=material.diffuseColor*(vec3(.010,.015,.025)*max(0.,dot(n,normalize(a))+.22)/(.065+dot(a,a))+vec3(.016,.012,.018)*max(0.,dot(n,normalize(b))+.22)/(.05+dot(b,b)));
+ }
  reflectedLight.indirectDiffuse*=ao*(kind==0?vec3(1.1,.98,.92):vec3(1.));reflectedLight.indirectSpecular*=ao*ao;`);
  };
- m.customProgramCacheKey=()=>'driver-figure-2';
+ m.customProgramCacheKey=()=>'driver-figure-3';
  return m;
 }
 
@@ -131,7 +137,7 @@ export function driverFigure(model,rig,bones){
  const info=model.getObjectByName('Figure').userData;
  const at=new Map(bones.map(b=>[b.name,b]));
  const skeleton=new T.Skeleton(info.bones.map(n=>at.get(n)),info.bind.map(m=>new T.Matrix4().fromArray(m).invert()));
- const wind={value:new T.Vector2()},crown={value:new T.Vector3().fromArray(info.face).add(new T.Vector3(-.125,.105,.008))};
+ const wind={value:new T.Vector2()},night={value:0},crown={value:new T.Vector3().fromArray(info.face).add(new T.Vector3(-.125,.105,.008))};
  const make=(name,geometry,material)=>{
   const m=new T.SkinnedMesh(geometry,material);
   m.name=name;m.frustumCulled=false;m.castShadow=false;m.receiveShadow=true;
@@ -140,7 +146,7 @@ export function driverFigure(model,rig,bones){
  };
  const [torso,tc]=join(get('FigureFar'),src);
  const [arms,ac]=join(get('HandsFar'),get('LimbsFar'),get('Limbs'));
- const figure=make('Driver body',torso,figureMaterial(src.material,wind,crown)),limbs=make('Driver limbs',arms,figureMaterial(src.material,wind,crown));
+ const figure=make('Driver body',torso,figureMaterial(src.material,wind,crown,night)),limbs=make('Driver limbs',arms,figureMaterial(src.material,wind,crown,night));
  // For the rivals' builder only: never drawn here.
  for(const [name,geometry] of [['DriverFigure',join(get('FigureFar'))[0]],['DriverArms',join(get('HandsFar'),get('LimbsFar'))[0]]])make(name,geometry,figure.material).visible=false;
  const eye=new T.Vector3(),here=new T.Vector3().fromArray(info.face);
@@ -158,6 +164,6 @@ export function driverFigure(model,rig,bones){
   const all=mesh.geometry.index.count;
   mesh.onBeforeRender=(r,s,camera)=>mesh.geometry.setDrawRange(0,near(camera)?all:0);
  }
- return Object.assign(out,{figure,limbs,skeleton,info,wind:wind.value,hands,tris:{near:(tc[1]+ac[2])/3,farT:tc[0]/3,farL:(ac[0]+ac[1])/3,far:(tc[0]+ac[0]+ac[1])/3},
+ return Object.assign(out,{figure,limbs,skeleton,info,wind:wind.value,night,hands,tris:{near:(tc[1]+ac[2])/3,farT:tc[0]/3,farL:(ac[0]+ac[1])/3,far:(tc[0]+ac[0]+ac[1])/3},
   rest:name=>new T.Matrix4().fromArray(info.bind[info.bones.indexOf(name)])});
 }

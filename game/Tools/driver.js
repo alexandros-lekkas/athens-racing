@@ -344,7 +344,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   pos:new V(),quat:new Q(),                        // hand frame now (shell space)
   fromPos:new V(),fromQuat:new Q(),t:0,dur:.2,     // flight
   target:0,slide:false,reach:null,phase:0,
-  open:0,fist:.5,point:0,paddle:0,press:0,thumbPress:0,tight:0,wave:0,
+  open:0,fist:.5,hail:0,point:0,paddle:0,press:0,thumbPress:0,tight:0,wave:0,
   wrist:new V(),elbow:new V(),shoulder:new V(),
   landed:0,paddleT:0,thumbT:0,fromPhi:0,paddleOn:false,thumbOn:false,
   angles:FINGERS.map(()=>[0,0,0]),caps:new Float32Array(66),thumbJoints:[new V(),new V(),new V(),new V()],
@@ -796,6 +796,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    // Reach: the thumb rests by the curled fingers, between grip and rest.
    rv2.lerpVectors(g0,r,.35);rv.lerp(rv2,h.point*.6);
    rv.lerp(tc.open[j],h.open);
+   if(h.hail)rv.lerp(tc.rest[j],h.hail);
    rd.subVectors(rv,TJ[j]).normalize();
    aimBone(tc.th[j],tc.dirs[j],rd,TJ[j],h);
    TJ[j+1].copy(TJ[j]).addScaledVector(rd,tc.tl[j]);
@@ -852,9 +853,10 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   // (Both frames are right-handed; the right hand's index is at -Y.)
  }
  // Pointing frame: index along `dir`, back of the hand toward `up`.
- function pointFrame(h,tip,dir,pos,quat){
+ function pointFrame(h,tip,dir,pos,quat,palm=null){
   const Z=tmp.c.copy(dir).normalize().negate();
-  const X=tmp.b.set(0,-1,0).addScaledVector(Z,Z.y).normalize(); // palm down
+  const X=tmp.b.set(0,-1,0);if(palm)X.copy(palm); // palm down
+  X.addScaledVector(Z,-X.dot(Z)).normalize();
   const Y=tmp.d.crossVectors(Z,X);
   basis.makeBasis(X,Y,Z);quat.setFromRotationMatrix(basis);
   // Place so the index tip of the point pose lands on `tip`.
@@ -1099,7 +1101,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
  function reset(){
   queue.length=0;ST[9]=0;
   for(const h of handState){
-   h.mode='grip';h.feed=0;h.slide=false;h.reach=null;h.contact=h.anchor=ST[0]+restAnchor(h.side);h.open=h.fist=h.point=h.paddle=h.press=h.thumbPress=0;
+   h.mode='grip';h.feed=0;h.slide=false;h.reach=null;h.contact=h.anchor=ST[0]+restAnchor(h.side);h.open=h.fist=h.hail=h.point=h.paddle=h.press=h.thumbPress=0;
    h.paddleOn=h.thumbOn=false;h.landed=ST[3];
   }
   ST[5]=0;
@@ -1166,7 +1168,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
  // carrying it over the top, so the forearm stays low and off the road view.
  function lowArc(psi){const k=25*DEG;return psi>k?k+Math.min(psi-k,83*DEG)*.33:psi<-k?-k+Math.max(psi+k,-65*DEG)*.55:psi;}
  // Clear of the rim: back toward the driver and out from the wheel centre.
- const offA=new V(),offB=new V(),pathA=new V(),pathB=new V(),viaV=new V();
+ const AHEAD=new V(1,0,.25),offA=new V(),offB=new V(),pathA=new V(),pathB=new V(),viaV=new V();
  function clearOff(phi,out){const b=.05,o=.045;return out.copy(N).multiplyScalar(b).addScaledVector(R0,o*Math.cos(phi)).addScaledVector(U0,o*Math.sin(phi));}
  // Staged move from A to B (u 0 → 1): leave A along offA (fingers opening),
  // travel with an arc toward the driver, arrive along offB and settle.
@@ -1217,6 +1219,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   if(lightName!==lastLight){
    lastLight=lightName;
    if(real)real.mesh.material.userData.uniforms.panelSpill.value=lightName==='night'?1:0;
+   if(figure)figure.night.value=lightName==='night'?1:0;
   }
   // Grip: tighter under braking and on jolts, looser on a calm straight.
   // Contact retains the last hit. Only a fresh hit should close the grip.
@@ -1363,17 +1366,17 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    }else if(h.mode==='reach'||h.mode==='wave'){
     h.t+=dt;
     const r=h.reach,wave=h.mode==='wave';
-    const raised=wave&&lastView!==1&&!!figure; // seen from outside: a fist in the air
+    const raised=wave&&lastView!==1&&!!figure; // seen from outside: an open hand in the air
     const out=raised?.5:wave?.3:reachT.out,press=raised?1.3:wave?.45:reachT.press,hold=wave?0:reachT.hold,back=raised?.6:wave?.3:reachT.back;
     const t1=out,t2=t1+press,t3=t2+hold,t4=t3+(wave?0:press),t5=t4+back;
     // Steering input arrives: go straight back the way it came.
     if(steering_&&h.t<t4)h.t=h.t<t1?t4+(1-h.t/t1)*back:t4;
     if(raised){
-     // Over the top of the windscreen, beside the head, pumped twice.
-     tipAt.set(-.47,1.47,H.z+.27);
-     tipAt.y+=.035*Math.sin(clamp((h.t-t1)/press,0,1)*TAU*2)*smooth((h.t-t1)/.15);
-     pressDir.set(-.12,1,.05);
-     pointFrame(h,tipAt,pressDir,reachPos,reachQuat);
+     // Above the windscreen, beside the head, rocking twice from the elbow.
+     const rock=Math.sin(clamp((h.t-t1)/press,0,1)*TAU*2);
+     tipAt.set(-.45,1.45,H.z+.33+.035*rock);
+     pressDir.set(.12,1,-.16+.2*rock);
+     pointFrame(h,tipAt,pressDir,reachPos,reachQuat,AHEAD);
      offB.copy(pressDir).normalize().multiplyScalar(-.03);
     }else if(wave){
      tipAt.copy(H).addScaledVector(R0,.21).addScaledVector(U0,.21).addScaledVector(N,.07);
@@ -1398,9 +1401,9 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
     if(r?.via)viaV.fromArray(r.via);
     transit(h,u,gripPos,gripQuat,offA,reachPos,reachQuat,offB,r?.via?viaV:null);
     const b=smooth((u-.25)/.5);
-    h.open=wave?(u<.12?smooth(u/.12):1):(h.side<0?.7:1)*smooth(u/.12)*(1-b);h.point=wave?0:b;h.fist=raised?b:0;
+    h.open=wave?(u<.12?smooth(u/.12):1):(h.side<0?.7:1)*smooth(u/.12)*(1-b);h.point=wave?0:b;h.fist=0;h.hail=raised?smooth(u/.3):0;
     if(!wave)leanTarget=Math.max(leanTarget,b*clamp(tipAt.distanceTo(h.shoulder)-.48,0,.08));
-    if(h.t>=t5){h.mode='grip';h.feed=0;h.slide=false;h.reach=null;h.landed=ST[3];h.point=0;}
+    if(h.t>=t5){h.mode='grip';h.hail=0;h.feed=0;h.slide=false;h.reach=null;h.landed=ST[3];h.point=0;}
    }
   }
   ST[5]+=(leanTarget-ST[5])*(1-Math.exp(-dt/.12));
