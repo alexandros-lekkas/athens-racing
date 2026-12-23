@@ -29,7 +29,7 @@ const atmosphere = `
   uniform vec3 haze;
 
   vec3 horizon(float facing) {
-    vec3 dusk = mix(vec3(.51,.48,.54), vec3(1.04,.54,.285), facing);
+    vec3 dusk = mix(vec3(.47,.47,.56), vec3(1.2,.56,.16), facing);
     return mix(dusk,vec3(.61,.78,.95),daylight);
   }
 
@@ -78,11 +78,17 @@ const sky = `
     float facing = exp(-1.6 * r*r);
     vec3 color = gradient(h, facing);
 
-    // Thin high streaks projected onto a horizontal layer above the car.
-    vec2 uv = d.xz / (h + .09) * vec2(.019,.065) + vec2(seconds*.00034,0.);
-    float cloud = texture2D(wind,uv).x*.63 + texture2D(wind,uv*2.37).y*.37;
-    float veil = smoothstep(.44,.84,cloud) * smoothstep(.04,.24,h);
-    color = mix(color,mix(vec3(.82,.53,.445),vec3(.92,.965,1.),daylight),veil*.17);
+    // A few soft cirrus on a high layer: one broad sample decides where they
+    // lie and bends the fibres inside them. The layer is curved
+    // (h + .36), so nothing fans out overhead or crowds at the horizon.
+    vec2 q = d.xz/(h + .36) + vec2(seconds*.0011,0.);
+    vec2 cell = q*vec2(2.43,3.2) + vec2(79.4,30.7), at = fract(cell);
+    vec2 mass = texture2D(wind,(floor(cell) + at*at*(3.-2.*at) + .5)/256.).xy;
+    vec2 curl = (mass.yx - .5)*vec2(.016,.012);
+    vec2 fibre = texture2D(wind,q*vec2(.034,.088) + .8*curl + vec2(.4,0.)).xy;
+    float cloud = .5*mass.x + .32*fibre.x + .18*fibre.y;
+    float veil = smoothstep(.5,.82,cloud)*smoothstep(.03,.28,h)*(1.-.75*smoothstep(.35,.8,h))*(.55+.45*mass.y);
+    color = mix(color,mix(vec3(.82,.53,.445),vec3(.92,.965,1.),daylight),veil*.36);
     color += glow(r);
     float edge = max(.0006, .6*fwidth(r));
     vec3 disc = mix(vec3(3.6,2.05,.82),vec3(5.,4.6,4.),daylight)*(1.-smoothstep(.012-edge,.012+edge,r));
@@ -1010,7 +1016,7 @@ const water = `
     float shore = shoreAt(p).x;
     vec3 reflection = reflect(d,normal);
     float edge = 1.-clamp(-dot(d,normal),0.,1.);
-    vec3 blue = mix(vec3(.04,.33,.32),vec3(.008,.094,.16),smoothstep(0.,32.,shore));
+    vec3 blue = mix(vec3(.04,.33,.32),vec3(.007,.069,.148),smoothstep(0.,32.,shore));
     blue = mix(blue,vec3(dot(blue,vec3(.2126,.7152,.0722))),clamp(.6*seaWeather.x + .3*seaWeather.w,0.,.85));
     vec3 surface = mix(blue*(1.+.22*ripple.x),gradient(max(0.,reflection.y),.5),.74*pow(edge,4.));
     surface += .35*sunLight*pow(clamp(dot(reflection,solar),0.,1.),95.)*(1.-seaWeather.x);
@@ -1036,8 +1042,8 @@ const water = `
     float rough = (1. + .46*gust.x)*(1. + .5*seaWeather.w);
     // Wind slicks and gusty patches hundreds of metres across break up the
     // repeating ripple maps and whitecaps when seen from above.
-    float slick = smoothstep(.15,.85,.6*texture2D(wind,p*.0000081+vec2(.0000021,-.0000013)*t).g
-                                   + .4*texture2D(wind,mat2(.6,.8,-.8,.6)*p*.000023).r + .05*gust.x);
+    float slick = smoothstep(.32,.68,.45*texture2D(wind,p*.000013+vec2(.0000021,-.0000013)*t).g
+                                   + .55*texture2D(wind,mat2(.6,.8,-.8,.6)*p*.000047).r + .07*gust.x);
     // Wind rows: smooth streaks tens of metres apart and hundreds long,
     // laid down the wind and wandering with the gusts. From height they
     // break the even texture of the open sea into lanes.
@@ -1045,7 +1051,7 @@ const water = `
     float lane = texture2D(wind,vec2(dot(p,down)*.00011,dot(p,across2)*.0021+.25*gust.x)+vec2(.43,.17)).g;
     float rows = smoothstep(.56,.8,lane)*smoothstep(.2,.6,slick+.25);
     slick *= 1. - .55*rows;
-    vec2 tilt = rough*(.067*swell + .089*chop + .056*fine)*mix(.38,1.35,slick);
+    vec2 tilt = rough*(.045*swell + .035*gust + .089*chop + .056*fine)*mix(.3,1.35,slick);
     slopeWeight *= mix(.62,1.22,slick);
     vec2 normalXZ = vec2(dot(kx + bendX*turn,slopeWeight),dot(kz + bendZ*turn,slopeWeight));
 
@@ -1170,8 +1176,10 @@ const water = `
     float grazing = 1.-clamp(-dot(d,n),0.,1.);
     // Light scattered back out of deep water, lit by the sky and sun.
     vec3 deep = mix(vec3(.009,.083,.116),vec3(.005,.112,.187),daylight);
+    // The Saronic is a deep blue rather than cyan.
+    deep *= mix(vec3(1.,.86,1.06),vec3(1.,.8,.95),daylight);
     vec3 deepBase = deep;
-    deep *= max(.12,1.+.37*swell.x+.22*chop.y+.45*peak);
+    deep *= max(.12,1.+.2*swell.x+.2*gust.y+.22*chop.y+.45*peak);
     // Shallow water: light crosses the depth twice to the bed and back.
     // Clear over sand, turquoise over the shelf, darker over rock and the
     // dark meadows of sea grass. The bed shelves at its own rate along the
@@ -1198,7 +1206,7 @@ const water = `
       #undef BED_WIND
       vec3 bedColor = lit(bedAlbedo,vec3(0.,1.,0.)) + .5*bedAlbedo*sunLight*max(solar.y,0.)*.3183*caustic*exp(-.8*seen);
       vec3 through = exp(-2.*max(seen,0.)*vec3(.42,.075,.05));
-      vec3 scatter = lit(mix(vec3(.018,.15,.21),vec3(.01,.075,.1),rock),vec3(0.,1.,0.));
+      vec3 scatter = lit(mix(vec3(.011,.09,.125),vec3(.007,.056,.084),rock),vec3(0.,1.,0.));
       vec3 shallow = bedColor*through + scatter*(1.-through)*(1.+.2*swell.x);
       // The open sea's light and dark streaks only show where the bed is lost.
       // Where the bed is lost also wanders with the shelf, so from height
@@ -1218,13 +1226,15 @@ const water = `
 
     // Toward the horizon one pixel spans hundreds of metres and the wind
     // map filters flat. Carry the lost slope variance of each wave band
-    // into the reflection, above a floor for unmapped capillaries.
+    // into the reflection, above a floor for unmapped capillaries. By day
+    // the floor is higher: the breeze keeps the sea from mirroring the pale
+    // horizon in every trough, so it stays blue between the calm lanes.
     float range = length(ray);
     vec3 texels = .25*length(fwidth(p))*vec3(.3,1.6,6.);
-    float variance = .0004 + rough*rough*dot(texels*texels/(1.+texels*texels),vec3(.0015,.00264,.001045));
+    float variance = .0004 + .002*daylight + rough*rough*dot(texels*texels/(1.+texels*texels),vec3(.0015,.00264,.001045));
     variance += dot(1.-resolved*resolved,vec4(.001,.0011,.0014,.0008));
     // Slicks and wind rows are smoother: they mirror the sky more evenly.
-    variance *= mix(.4,1.35,slick);
+    variance *= mix(.27,1.7,slick);
     // Unresolved facets tilt toward the eye. They raise the mirrored
     // sky above the horizon and keep grazing water short of a mirror.
     float incidence = min(1.,sqrt(pow(clamp(-dot(d,n),0.,1.),2.) + 6.*variance));
@@ -1282,7 +1292,7 @@ const water = `
     color = mix(color, distant, smoothstep(30.,260.,range));
 
     // Flecks of aerated water only where several crests run together.
-    float breakingSea = open*smoothstep(.29 - .3*seaWeather.w,.81 - .22*seaWeather.w,peak + .27*gust.y)*mix(.25,1.3,slick*slick)*(1. + 1.3*seaWeather.w);
+    float breakingSea = open*smoothstep(.29 - .3*seaWeather.w,.81 - .22*seaWeather.w,peak + .27*gust.y)*mix(.08,.75,slick*slick)*(1. + 1.3*seaWeather.w);
     float fleck = breakingSea*smoothstep(.3,.75,.54*swell.y+.67*chop.x+.49*fine.y);
     vec3 white = litFoam(.82,n);
     color = mix(color,white,clamp(.03*breakingSea + .45*fleck,0.,1.));
