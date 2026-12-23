@@ -6,6 +6,7 @@
 // Cost: DOM only. Choices go to the car through look.apply (material values
 // and uniforms, no new programs). With the garage closed, frame() compares
 // two strings and returns.
+import {uiIcon} from './ui-icons.js';
 import {PAINTS,WHEEL_OPTIONS,CALIPERS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
 import {titlePose} from './title.js';
 import {padLabels} from './gamepad.js';
@@ -15,7 +16,6 @@ const NAME='garage';
 const svg=(body,cls='ic',box='0 0 24 24')=>`<svg class="${cls}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 const GLYPH={
  garage:'<path d="M12 2.2 23 8.4v13.4h-3.4V10.6H4.4v11.2H1V8.4z"/><path d="M6.4 12.6h11.2v2.2H6.4zM6.4 16.2h11.2v2.2H6.4zM6.4 19.8h11.2V22H6.4z"/>',
- back:'<path d="M15.5 2.5 6 12l9.5 9.5 2.3-2.3L10.6 12l7.2-7.2z"/>',
 };
 const glyph=(n,cls='ic')=>svg(GLYPH[n],cls);
 
@@ -96,7 +96,7 @@ ${S} .sw.paint{width:4.4rem;height:4.4rem;border-radius:calc(var(--t-r)*.6);back
 ${S} .sw:is(.wheel,.caliper){width:5rem;height:5rem;border-radius:50%}
 ${S} .sw.livery{width:5rem;height:4.2rem}
 ${S} .gx-label{min-height:1em;color:#fff;font:var(--t-tf);font-size:2.2rem;line-height:1;letter-spacing:var(--t-uls);text-transform:none;white-space:nowrap;text-shadow:0 .1rem .5rem #000c}
-${S} .gx-strip.bad .gx-label{color:var(--t-red-hi)}
+${S} .gx-strip.bad .gx-label{color:var(--t-bad)}
 /* The plate: printed as the car wears it, typed straight onto. */
 ${S} .gx-plate{width:27rem;height:6rem;display:flex;align-items:stretch;border-radius:.4rem;background:#f4f4ef;box-shadow:inset 0 0 0 .24rem #202226;cursor:text}
 ${S} .gx-eu{flex:none;width:3.2rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:.6rem;margin:.24rem 0 .24rem .24rem;border-radius:.2rem 0 0 .2rem;background:#1d4fb0;color:#fff;font:600 1.4rem/1 var(--t-ui)}
@@ -104,11 +104,12 @@ ${S} .gx-eu::before{content:"";width:1.5rem;height:1.5rem;margin:.7rem 0 auto;bo
 ${S} .gx-plate input{all:unset;flex:1;min-width:0;text-align:center;font:600 4.2rem/1 var(--t-num);letter-spacing:.06em;color:#16181b;text-transform:uppercase;caret-color:var(--t-red-fill)}
 ${S} .gx-plate input::placeholder{color:#5d636b;font:600 2.4rem/1 var(--t-ui);letter-spacing:.06em}
 ${S} .gx-strip:focus .gx-plate,${S} .gx-plate:focus-within{box-shadow:inset 0 0 0 .24rem #202226,0 0 0 .24rem var(--t-red-hi),var(--t-onsh)}
+${S} .gx-strip.bad .gx-plate{box-shadow:inset 0 0 0 .24rem #202226,0 0 0 .24rem var(--t-bad)}
 ${S} .gx-strip:not(.plate) .gx-plate,${S} .gx-strip.plate .gx-rail{display:none}
 /* The parts. The open one is lit; it fills red while the row has focus. */
 ${S} .gx-dock{display:flex;align-items:stretch;gap:var(--t-s1);width:auto;min-height:0;margin:0;padding:var(--t-s1);border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);cursor:default}
 ${D} .gx-dock{position:absolute;left:var(--t-s6);bottom:calc(var(--t-s5) + var(--t-s6) + var(--t-s4));height:4.8rem}
-${S} .gx-tab{display:flex;align-items:center;gap:var(--t-s2);padding:0 var(--t-s4);border-radius:var(--t-sr);color:var(--t-segfg);font:var(--t-tf);font-size:1.6rem;letter-spacing:var(--t-uls);text-transform:uppercase;cursor:pointer;${fade}}
+${S} .gx-tab{display:flex;align-items:center;gap:var(--t-s2);padding:0 var(--t-s4);border-radius:var(--t-sr);color:#dcdde1;font:var(--t-tf);font-size:1.9rem;letter-spacing:var(--t-uls);text-transform:uppercase;cursor:pointer;${fade}}
 ${S} .gx-tab.off{display:none}
 ${S} .gx-tab.sub::before{content:"";width:1.2rem;height:1.2rem;border-radius:.2rem;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 ${S} .gx-tab:hover{color:#fff}
@@ -118,10 +119,10 @@ ${S} .gx-dock:focus .gx-tab.on{background:var(--t-on);box-shadow:var(--t-onb)}
 ${D} .gx-back{display:none}
 ${T} .gx-back{position:absolute;left:auto;top:calc(10px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));width:max-content;height:44px;padding:0 14px 0 8px;display:flex;align-items:center;gap:8px;border:0;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);font:var(--t-tf);font-size:15px;letter-spacing:var(--t-uls);text-transform:uppercase}
 ${T} .gx-back:active{background:var(--t-on);color:#fff}
-${T} .gx-back .pb{display:flex;align-items:center;gap:4px}
+${T} .gx-back .pb{display:flex;align-items:center;gap:8px}
 ${T} .gx-back .pb :is(.kb,.gp){display:none}
-${T} .gx-back .gx-chev{width:20px;height:20px;fill:var(--t-icon)}
-${T} .gx-back:active .gx-chev{fill:#fff}
+${T} .gx-back .gx-chev{display:grid;font-size:18px;color:var(--t-icon)}
+${T} .gx-back:active .gx-chev{color:#fff}
 
 /* ---- Phones: the same composition in pixels. ---- */
 ${T}{--t-r:6px;--t-sr:4px;display:block;padding:0;background:linear-gradient(0deg,rgba(4,5,8,.82),transparent 190px)}
@@ -142,7 +143,8 @@ ${T} .gx-eu::before{width:12px;height:12px;margin-top:6px;border-width:2px}
 ${T} .gx-plate input{font-size:34px;user-select:text;-webkit-user-select:text}
 ${T} .gx-plate input::placeholder{font-size:20px}
 ${T} .gx-dock{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));height:48px;padding:2px;gap:2px;width:max-content;max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));margin:0 auto;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
-${T} .gx-tab{flex:none;min-height:44px;padding:0 10px;gap:6px;font-size:13px;letter-spacing:.04em}
+${T} .gx-tab{flex:none;min-height:44px;padding:0 11px;gap:6px;font-size:15px;letter-spacing:.03em}
+@media(max-width:500px){${T} .gx-tab{padding:0 7px;font-size:13px}}
 ${T} .gx-tab.sub::before{width:10px;height:10px}
 /* Upright: every choice at once, up to six a row. */
 @media (orientation:portrait){
@@ -154,7 +156,7 @@ export function garageScreen({trial,look,profile,touch}){
  const root=document.getElementById('trial');
  const style=document.createElement('style');style.textContent=css;root.append(style);
  const B=(k,cls='key')=>`<i class="${cls}" data-button="${k}" data-k="${k}"></i>`;
- const backMarkup=`<span class="pb">${glyph('back','gx-chev')}<span class="gp">${B('B')}</span><span class="kb"><i class="cap" data-k="Esc"></i></span>Back</span>`;
+ const backMarkup=`<span class="pb"><i class="gx-chev">${uiIcon('back')}</i><span class="gp">${B('B')}</span><span class="kb"><i class="cap" data-k="Esc"></i></span>Back</span>`;
 
  // ---- The garage screen -------------------------------------------------------
  const el=document.createElement('div');

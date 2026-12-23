@@ -102,13 +102,14 @@ function routeOverlay(el,pts,i0,i1,splits,W,H,sx,sy){
     const i=Math.round(i0+(i1-i0)*f),[x,y]=coord(pts[i]);
     const a=pts[Math.max(i0,i-2)],b=pts[Math.min(i1,i+2)];
     const angle=Math.atan2(sy(b)-sy(a),sx(b)-sx(a))*180/Math.PI;
-    return `<path transform="translate(${x} ${y}) rotate(${angle})" d="M0 -15V15" stroke="var(--t-tfg)" stroke-width="7"/>`;
+    return `<path transform="translate(${x} ${y}) rotate(${angle})" d="M0 -15V15" stroke="#fff" stroke-width="7"/>`;
   });
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
-    <polyline points="${points.join(' ')}" stroke="var(--t-tfg)" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="${points.join(' ')}" stroke="var(--t-hud)" stroke-width="29" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="${points.join(' ')}" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     ${gates.join('')}
     <g transform="translate(${finish.join(' ')})" fill="var(--t-tfg)">
-      <path d="M-2 0v-76h5v76zM-42-76H0v32h-42z"/>
+      <path d="M-2 0v-76h5v76zM-42-76H0v32h-42z" stroke="var(--t-hud)" stroke-width="16" stroke-linejoin="round" paint-order="stroke"/>
       <path d="M-42-76h11v11h-11zm21 0h11v11h-11zm-10 11h10v10h-10zm21 0H0v10h-10zm-32 10h11v11h-11zm21 0h11v11h-11z" fill="var(--t-hud)"/>
     </g>
     <path class="ghost-pin" d="M0-16 16 0 0 16-16 0Z" fill="var(--t-hud)" stroke="white" stroke-width="6" hidden/>

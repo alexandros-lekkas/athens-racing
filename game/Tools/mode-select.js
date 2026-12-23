@@ -58,14 +58,11 @@ ${D} .tower .item.big{height:6.8rem}
 ${D} .tower .item .ico{position:static;grid-row:1/3;grid-column:1;justify-self:center;font-size:2.3rem;width:auto;margin:0}
 ${D} .tower .item.big .ico{font-size:2.9rem}
 ${D} .tower .item .lab,${D} .tower .item:is(:focus,:focus-within) .lab{grid-column:2;grid-row:1;align-self:end;font-size:calc(var(--t-tsz)*.78)}
-${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{font-size:var(--t-tsz)}
+${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{font-size:calc(var(--t-tsz)*.9)}
 ${D} .tower .item .lab{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-${D} .tower .item .sub{grid-column:2;grid-row:2;align-self:start;margin:0;font:500 1.5rem/1 var(--t-num);letter-spacing:.04em;text-transform:none;opacity:.6}
+${D} .tower .item .sub{grid-column:2;grid-row:2;align-self:start;margin:0;font:500 1.5rem/1 var(--t-num);letter-spacing:.04em;text-transform:none;opacity:.78}
 ${D} .tower .item:is([data-kind=daily],[data-kind=drift]) .sub{font-family:var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
 ${D} .tower .item .rec{grid-column:3;grid-row:1/3;display:flex;align-items:center;gap:.9rem;font:var(--t-numw) 2rem/1 var(--t-num);letter-spacing:.02em;color:inherit}
-/* The full course: its name takes the whole first line, the record sits on the distance line. */
-${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{grid-column:2/4}
-${D} .tower .item.big .rec{grid-row:2;align-self:start;font-size:2rem}
 ${D} #trial-modes-back{display:none}
 /* Setup open: its panel takes the column, so one thing is on the screen and the car stays clear. */
 ${D}[data-stage=setup] :is(.headbar,.tower){display:none}
@@ -76,13 +73,14 @@ ${setupCss(D)}`;
 ${T}{background:var(--t-scrim2);gap:10px}
 ${T} .headbar{display:block;font:var(--t-disp);font-size:24px;letter-spacing:var(--t-dls);text-transform:var(--t-case)}
 ${T} .headbar h2{font:inherit;font-size:24px}
-${T} .tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:none}
+${T} .tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;max-width:460px}
 ${T} .tower .item{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:52px;padding:0 12px;clip-path:none;
  border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);font:var(--t-tf);text-transform:uppercase;letter-spacing:var(--t-tls)}
 ${T} .tower .item.big{grid-column:1/-1;min-height:56px;background:var(--t-tile);color:var(--t-tfg)}
 ${T} .tower .item .ico{display:block;position:static;font-size:20px;color:var(--t-icon)}
 ${T} .tower .item .lab{font-size:14px;overflow:hidden;text-overflow:ellipsis}
 ${T} .tower .item.big .lab{font-size:17px}
+@media(max-width:480px){${T} .tower .item:not(.big,[data-kind=daily]){grid-template-columns:minmax(0,1fr) auto}${T} .tower .item:not(.big,[data-kind=daily]) .ico{display:none}${T} .tower .item .sub{grid-column:auto}${T} .tower [data-kind=daily] .sub{grid-column:3}}
 ${T} .tower .item .sub{display:block;grid-column:3;margin:0;font:500 14px/1 var(--t-num);letter-spacing:.02em;text-transform:none;color:var(--t-segfg)}
 ${T} .tower .item:has(.rec) .sub{display:none}
 ${T} .tower .item[data-kind=daily]{grid-column:1/-1}

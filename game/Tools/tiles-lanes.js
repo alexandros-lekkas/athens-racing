@@ -98,14 +98,15 @@ ${B} #touch-setup#touch-setup{background:var(--t-scrim2);${label}}
 ${B} #touch-setup#touch-setup h2{${label};letter-spacing:var(--t-dls)}
 ${B} #touch-setup#touch-setup button{${tile};${label}}
 ${B} #touch-setup#touch-setup button svg{color:var(--t-icon)}
-${B} #touch-setup#touch-setup button:focus-visible,${B} #touch-setup#touch-setup button:active,${B} #touch-setup#touch-setup button[aria-checked=true]{${on}}
+${B} #touch-setup#touch-setup button[aria-checked=true]{color:#fff;background:#34363d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)}
+${B} #touch-setup#touch-setup button:focus-visible,${B} #touch-setup#touch-setup button:active{${on}}
 ${B} #touch-setup#touch-setup button:is(:focus-visible,:active,[aria-checked=true]) svg{color:#fff}
 ${B} #touch-setup#touch-setup .note{${quiet};color:var(--t-red-hi)}
 ${B} #touch-setup#touch-setup .row{${tile};padding-left:14px}
 ${B} #touch-setup#touch-setup .row button{background:var(--t-segbg);box-shadow:none;border-radius:var(--t-sr)}
 ${B} #touch-setup#touch-setup .row button:active{${on}}
 ${B} #touch-setup#touch-setup .pips i{transform:none;border-radius:2px;background:rgba(255,255,255,.18)}
-${B} #touch-setup#touch-setup .pips i.on{background:var(--t-red)}
+${B} #touch-setup#touch-setup .pips i.on{background:var(--t-tfg)}
 ${B} #touch-setup#touch-setup :is(.done,.finish){${on}}
 ${B} #touch-setup#touch-setup.moving{background:rgba(0,0,0,.32)}
 ${B} #touch-rotate#touch-rotate{background:rgba(4,4,6,.95);${label}}

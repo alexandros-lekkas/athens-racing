@@ -234,11 +234,13 @@ ${T} #trial-history>span.head{height:32px;font-size:14px}
 ${T} #trial-history .item{min-height:44px;width:auto;clip-path:none}
 ${T} #trial-history .mb{font-size:16px}
 ${T} #trial-credit-list :is(dt,dd,.link){margin:0;padding:var(--t-s1) 0;font-size:15px;box-shadow:none}
+${T} #trial-credit-list{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 ${T} #trial-credit-list dt:not(:first-child){padding-top:var(--t-s3)}
 ${T} #trial-results :is(.bar,.actions,#trial-post){width:min(100%,340px)}
 ${T} #trial-results .bar{padding:var(--t-s3) var(--t-s4)}
 ${T} #trial-time{font-size:clamp(44px,14vh,60px)}
-${T} #trial-verdict :is(.vs,.vs span,.tag){font-size:16px}
+${T} #trial-verdict :is(.vs,.vs>span,.tag,.tag.ahead>span){margin:0;font-size:16px}
+${T} #trial-verdict .tag.ahead{display:flex;align-items:baseline;gap:10px}
 ${T} #trial-results .actions{gap:var(--t-s2)}
 ${T} #trial-results .actions .item{flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--t-s2);font-size:15px;padding:0 var(--t-s3)}
 ${T} #trial-results .actions .item .ico{position:static;font-size:20px}
@@ -249,6 +251,7 @@ ${T} #trial-results .actions .item:active .ico{color:var(--t-onicon)}
 ${T} #trial-name{font-size:18px}
 ${T} #trial-send{font-size:15px}
 ${T} #trial-results #trial-table>div{display:grid;grid-template-columns:24px 1fr auto auto;align-items:center;gap:var(--t-s2)}
+${T} #trial-results #trial-table em:not(:empty){min-width:58px;text-align:right}
 ${T} #trial-results #trial-table :is(span,.chip,em),${T} #trial-results .facts :is(span,b,small){font-size:15px}
 ${T} #trial-results #trial-table b{font-size:21px}
 ${T} #trial-results.expanded .facts{${panel};padding:var(--t-s3) var(--t-s5)}

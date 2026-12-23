@@ -1662,7 +1662,8 @@ export function trialMenu(course,onReset,hooks={}){
     actions=screen?[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')]:[];
     if(name==='menu'&&document.body.dataset.ready)board.probe();
     const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):name==='settings'?firstRow():null;
-    focusOn(want&&actions.includes(want)?want:actions[0]);
+    // Runs without a run to race opens with nothing in focus: Enter must never land on the reset.
+    focusOn(want&&actions.includes(want)?want:actions[0]?.id==='trial-reset'?null:actions[0]);
   }
   function show(next,focusId){
     const was=state;
@@ -2875,7 +2876,7 @@ export function trialMenu(course,onReset,hooks={}){
     // Wide tables retain their separate rear view.
     const table=state==='menu'&&(overlay==='credits'||overlay==='board'||(overlay==='runs'&&history.length>0));
     const {angle,radius,height,offset,fov:finishFov,forward=0,left=0,aimY=.55}=ending?
-      finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs',!touch&&(overlay==='modes'||overlay==='rooms'));
+      finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs',(!touch||camera.aspect>1.4)&&(overlay==='modes'||overlay==='rooms'||overlay==='controls-b'));
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     const dx=Math.cos(angle),dl=Math.sin(angle);
     // Forward is (c, s) and left is (s, -c) in Three's x/z.

@@ -182,7 +182,7 @@ ${S} [data-id=padLabels] .ctl .ic{font-size:min(32px,calc(var(--hit)*.92))}
 ${S} [data-id=padLabels] .ctl .auto{font-size:1.55em}
 ${S} .seg i,${S} .step b{display:flex;align-items:center;justify-content:center;gap:.4em;flex:1 auto;height:100%;white-space:nowrap;color:#d8d9df}
 ${S} .seg:not(:has(i:nth-child(3))){display:grid;grid-template-columns:1fr 1fr}
-${S} .seg i.on{color:var(--t-red-hi);box-shadow:inset 0 0 0 1px var(--t-red);border-radius:var(--t-sr)}
+${S} .seg i.on{color:#fff;background:#34363d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.42);border-radius:var(--t-sr)}
 ${S} .step b{color:white}
 ${S} .step em{color:#ddd}
 ${S} .item:focus-within .seg i.on{color:white;box-shadow:inset 0 0 0 1px white}
@@ -199,7 +199,7 @@ ${S} [data-id=damage] .seg .ic{display:none}
 }
 ${S} .slider{position:relative;flex:1;background:none;box-shadow:none}
 ${S} .track{position:absolute;inset:auto .22em;height:.24em;background:#ffffff55;border-radius:2px}
-${S} .fill{position:absolute;inset:0 auto 0 0;width:calc(100% * var(--v));background:var(--t-red)}
+${S} .fill{position:absolute;inset:0 auto 0 0;width:calc(100% * var(--v));background:var(--t-icon)}
 ${S} .item:focus-within .fill{background:white}
 ${S} .knob{position:absolute;top:50%;left:calc(100% * var(--v));width:.28em;height:1.24em;margin:-.62em 0 0 -.14em;border-radius:1px;background:white;box-shadow:0 0 3px #0008}
 ${S} .hits{position:absolute;inset:0;display:flex}

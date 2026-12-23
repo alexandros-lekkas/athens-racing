@@ -56,15 +56,30 @@ export function orientGuard(trial){
     const key=s?`${s.kind}${s.rotate}${s.full}`:'';
     if(key===shown)return;
     shown=key;el.hidden=!s;
-    if(!s)return;
+    if(!s){goOn();return;}
     kind=s.kind;
     el.querySelector('.phone').toggleAttribute('hidden',!s.rotate);
     el.querySelector('.full').hidden=!s.full;
     el.querySelector('.stay').textContent='Play here';
     el.classList.toggle('tiny',innerHeight<260);
     // A solo run waits behind the prompt; a race room's clock does not stop.
-    if(['running','countdown'].includes(trial.state)&&!trial.game.rooms?.active)document.getElementById('trial-pausebtn')?.click();
+    wait();
   }
+  // The page's own first count can begin while the prompt is still up (the public /play starts by
+  // itself). It waits too, and goes on by itself once the phone is turned: no third press. The start
+  // gate's loading screen (data-gate) is left to finish first.
+  let counting=false;
+  function wait(){
+    if(el.hidden||trial.game.rooms?.active||!['running','countdown'].includes(trial.state)||document.body.dataset.gate)return;
+    counting=trial.state==='countdown';
+    document.getElementById('trial-pausebtn')?.click();
+  }
+  function goOn(){
+    if(!counting)return;
+    counting=false;
+    if(document.body.dataset.view==='paused')document.getElementById('trial-resume')?.click();
+  }
+  new MutationObserver(wait).observe(document.body,{attributes:true,attributeFilter:['data-trial','data-gate']});
   el.querySelector('.stay').addEventListener('click',()=>{dismissed.add(kind);check();});
   el.querySelector('.full').addEventListener('click',()=>{
     const openTab=()=>window.open('/play'+location.hash,'_blank');

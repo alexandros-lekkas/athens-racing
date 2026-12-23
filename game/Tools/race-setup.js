@@ -57,7 +57,7 @@ ${D} #trial-setup .sr{position:absolute;width:1px;height:1px;overflow:hidden;cli
 ${D} #trial-setup .ctl.seg{display:grid;grid-template-columns:repeat(var(--n),auto);gap:.35em;padding:0}
 ${D} #trial-setup .ctl.seg i{font:500 1.42rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-transform:uppercase;padding:.85rem 1.05rem;border-radius:var(--t-sr);white-space:nowrap;
  background:#141519;color:var(--t-segfg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-${D} #trial-setup .ctl.seg i.on{color:var(--t-red);box-shadow:inset 0 0 0 1px var(--t-red)}
+${D} #trial-setup .ctl.seg i.on{color:#fff;background:#34363d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)}
 ${D} #trial-setup .row:focus .ctl.seg i.on{color:#fff;box-shadow:inset 0 0 0 1px #fff}
 ${D} #trial-setup .ctl.step{display:grid;grid-template-columns:3.4rem minmax(10rem,auto) 3.4rem;align-items:center;margin-right:-1rem}
 ${D} #trial-setup .ctl.step b{font:600 1.6rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;text-align:center;white-space:nowrap}
@@ -79,9 +79,9 @@ ${D} #trial-setup #trial-setup-start:focus .ico{color:var(--t-onicon)}
 
 // Phone (px, `T` the screen's prefix): the panel takes the screen; Back and Start share the last row.
 export const setupTouchCss=T=>`
-${T} #trial-setup{display:flex;flex-direction:column;gap:8px;width:100%;max-width:none}
+${T} #trial-setup{display:flex;flex-direction:column;gap:8px;width:100%;max-width:460px}
 ${T} #trial-setup[hidden]{display:none}
-${T} #trial-setup h3{display:block;font:var(--t-disp);font-size:22px;letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
+${T} #trial-setup h3{display:block;margin:0;font:var(--t-disp);font-size:22px;letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
 ${T} #trial-setup h3 .note{margin-left:10px;font:600 13px/1 var(--t-ui);letter-spacing:var(--t-uls);color:rgba(255,255,255,.72)}
 ${T} #trial-setup .rows{display:flex;flex-direction:column;border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);padding:4px 10px}
 ${T} #trial-setup .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;min-height:50px;padding:3px 0;clip-path:none;background:none;
@@ -96,7 +96,7 @@ ${T} #trial-setup .sr{position:absolute;width:1px;height:1px;overflow:hidden;cli
 ${T} #trial-setup .ctl.seg{display:grid;grid-template-columns:repeat(var(--n),auto);gap:4px}
 ${T} #trial-setup .ctl.seg i{display:grid;place-items:center;min-height:44px;padding:0 10px;border-radius:var(--t-sr);background:#141519;color:var(--t-segfg);
  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:500 12px/1 var(--t-ui);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-${T} #trial-setup .ctl.seg i.on{color:var(--t-red);box-shadow:inset 0 0 0 1px var(--t-red)}
+${T} #trial-setup .ctl.seg i.on{color:#fff;background:#34363d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)}
 ${T} #trial-setup .ctl.step{display:grid;grid-template-columns:44px minmax(110px,auto) 44px;align-items:center}
 ${T} #trial-setup .ctl.step b{display:block;text-align:center;font:600 13px/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
 ${T} #trial-setup .ctl .ar{display:grid;place-items:center;width:44px;height:44px;color:var(--t-icon)}

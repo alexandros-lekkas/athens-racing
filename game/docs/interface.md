@@ -3,7 +3,7 @@
 The menus are solid tiles (the owner chose "tiles with cockpit", 16 December 2026, in red): near-black
 tiles with a thin light border and a small radius, Chakra Petch in uppercase with wide tracking, the
 Cluster instrument face for numerals, an icon on every tile, and the game's red as the one accent. Red
-means one thing: focus, the primary action, or the live value. Icons and key caps are neutral. One
+means one thing: focus or the primary action. A selected value is white on grey. Icons and key caps are neutral. One
 focused item per screen fills red. Nothing moves on hover, focus or press: state changes are fades of
 about 140 ms, instant under reduced motion.
 

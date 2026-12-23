@@ -87,7 +87,7 @@ const type='font-family:var(--t-ui);font-style:normal;letter-spacing:var(--t-uls
 const num='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;letter-spacing:0';
 const capBox='display:inline-grid;place-items:center;flex:none;box-sizing:border-box;font:700 1.5rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-shadow:none;background:var(--t-kbg);color:var(--t-kfg);box-shadow:var(--t-kb)';
 const CSS=`
-${C}{--pitch:3.7rem;background:var(--t-scrim2);${type};text-transform:none}
+${C}{--pitch:4.2rem;background:var(--t-scrim2);${type};text-transform:none}
 ${C}::before,${C}::after{content:none}
 ${C} .headbar{position:absolute;left:var(--t-s6);top:var(--t-s6);display:flex;align-items:center;gap:var(--t-s5);clip-path:none;min-width:0;padding:0}
 ${C} .headbar .blk{display:none}
@@ -98,11 +98,11 @@ ${C} .cb-tabs .t{display:flex;align-items:center;padding:0 var(--t-s4);border-ra
 ${C} .cb-tabs .t.on{color:#fff;background:rgba(255,255,255,.14)}
 ${C} .cb-tabs:focus .t.on{background:var(--t-on);box-shadow:var(--t-onb)}
 ${C} .cb-tabs .hint{display:none}
-${C} .cb-panel{position:absolute;left:var(--t-s6);top:11.4rem;display:grid;grid-template-columns:50rem 21rem;column-gap:var(--t-s5);padding:var(--t-s2);
+${C} .cb-panel{position:absolute;left:var(--t-s6);top:11.4rem;display:grid;grid-template-columns:50rem;column-gap:var(--t-s5);padding:var(--t-s2);
  border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb)}
 ${C} .cb-rows{position:static;width:auto}
 ${C} .cb-row{position:relative;display:flex;align-items:center;width:100%;height:var(--pitch);margin:0;padding:0 var(--t-s4);clip-path:none;border-radius:var(--t-sr);background:none;box-shadow:none;color:var(--t-tfg);
- font:600 1.6rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;transition:background-color var(--t-d) var(--t-ease),opacity var(--t-d) var(--t-ease)}
+ font:600 1.8rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;transition:background-color var(--t-d) var(--t-ease),opacity var(--t-d) var(--t-ease)}
 ${C} .cb-row+.cb-row{box-shadow:inset 0 1px var(--t-line)}
 ${C} .cb-row:focus{background-color:var(--t-red-lo);background-image:linear-gradient(#ff432f44,transparent);box-shadow:var(--t-onb);color:#fff}
 ${C} .cb-row .n{flex:1 1 auto;white-space:nowrap}
@@ -128,16 +128,20 @@ ${C} .cb-listen.no{animation:cb-no .4s ease-out}
 #trial#trial#trial .cb-pb.menu{min-width:3.2rem;height:2.3rem;border-radius:1.2rem;font-size:1.2rem}
 #trial#trial#trial .cb-pb.stick{width:2.9rem;height:2.9rem;padding:0;border-radius:50%}
 #trial .cb-dpad{width:2.9rem;height:2.9rem;flex:none}
-/* What cannot be changed: read once, so quieter. */
-${C} .cb-side{align-self:stretch;padding:0 var(--t-s3) 0 var(--t-s5);border-left:1px solid var(--t-line);transition:opacity var(--t-d) var(--t-ease)}
-${C} .cb-side:empty{border:0}
-${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/12);font:500 1.45rem/1 var(--t-ui);color:rgba(255,255,255,.78);white-space:nowrap}
-${C}[data-device=pad] .cb-fx{height:var(--pitch)}
-${C} .cb-fx .g{flex:0 0 5.2rem;display:flex;align-items:center}
+/* What cannot be changed is read once: More shows it in the rows' place. The wheel's live preview stays beside its rows. */
+${C} .cb-side{transition:opacity var(--t-d) var(--t-ease)}
+${C}[data-device=wheel] .cb-panel{grid-template-columns:50rem 21rem}
+${C}[data-device=wheel] .cb-side:not(:empty){padding:0 var(--t-s3) 0 var(--t-s5);border-left:1px solid var(--t-line)}
+${C}:not([data-device=wheel]) .cb-side{display:none}
+${C}:not([data-device=wheel])[data-more] .cb-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;min-height:calc(var(--pitch)*10);padding:0 var(--t-s3);box-sizing:border-box}
+${C}:not([data-device=wheel])[data-more] .cb-rows{display:none}
+${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/6);font:500 1.8rem/1 var(--t-ui);color:rgba(255,255,255,.78);white-space:nowrap}
+${C} .cb-fx .g{flex:0 0 6.4rem;display:flex;align-items:center}
 ${C} .cb-fx .g .ic{width:2.3rem;height:2.3rem;color:var(--t-icon)}
 ${C} .cb-foot{grid-column:1/-1;position:static;display:flex;gap:var(--t-s2);margin-top:var(--t-s2);transition:opacity var(--t-d) var(--t-ease)}
 html:not([data-touch]) ${C} #trial-cb-back{display:none}
-${C} .cb-foot .act{display:flex;align-items:center;gap:var(--t-s2);height:4rem;padding:0 var(--t-s4);font-size:1.5rem;letter-spacing:var(--t-uls)}
+${C} .cb-foot .act{display:flex;align-items:center;gap:var(--t-s2);height:4.4rem;padding:0 var(--t-s4);font-size:1.6rem;letter-spacing:var(--t-uls)}
+${C} .cb-foot .act[aria-pressed=true]:not(:focus){background:#34363d}
 ${C} .cb-foot .act .ic{width:1.9rem;height:1.9rem;color:var(--t-icon)}
 ${C} .cb-foot .act:focus .ic{color:#fff}
 ${C} .cb-foot .act:is(.dim:not(:focus),[aria-disabled=true]){opacity:.5}
@@ -254,6 +258,11 @@ export function installControls(trial){
     tabs.setAttribute('aria-label',`${TABS[device]}. Switch device`);
     el.dataset.device=device;
   }
+  // More: the fixed keys in place of the rows; focus stays on the button, so it closes them again.
+  function showMore(on){
+    rows.hidden=on;for(const r of rows.querySelectorAll('.item'))r.hidden=on;
+    el.toggleAttribute('data-more',on);renderFoot();trial.refocus();
+  }
   const fx=(g,label)=>`<div class="cb-fx"><span class="g">${g}</span>${label}</div>`;
   function renderSide(){
     if(device==='keys'){
@@ -309,6 +318,7 @@ export function installControls(trial){
       const showDef=device!=='wheel'||!!profileFor(rig());
       const isUndo=undo?.device===device;
       html=(showDef?`<button class="item act${!isUndo&&isDefault(device)?' dim':''}" id="trial-cb-def">${isUndo?ICON.undo:ICON.reset}<span>${isUndo?'Undo':'Defaults'}</span></button>`:'')+
+        (device!=='wheel'?`<button class="item act" id="trial-cb-more" aria-pressed="${el.hasAttribute('data-more')}"><span>More</span></button>`:'')+
         `<button class="item act" id="trial-cb-back">${pb(btn('B'),cap('Esc'),'Back')}</button>`;
     }
     if(foot.dataset.html===html)return;
@@ -554,6 +564,7 @@ export function installControls(trial){
     const dir=to?Math.sign(DEVICES.indexOf(to)-i):x;
     const was=current(),keep=was?.dataset.a;
     device=next;col=0;noteEl.classList.remove('show');
+    if(el.hasAttribute('data-more')){rows.hidden=false;el.removeAttribute('data-more');}
     renderHead();renderRows(dir);renderSide();
     if(!el.contains(document.activeElement)||was&&!was.isConnected)focusEl((keep&&$(`#trial-cb-${keep}`))||rows.querySelector('.item')||tabs);
     trial.refocus();
@@ -623,7 +634,8 @@ export function installControls(trial){
     if(tab){switchDevice(0,tab.dataset.d);return;}
     if(t.closest('.cb-tabs')){switchDevice(1);return;}
     if(t.closest('#trial-cb-back')){trial.back();return;}
-    if(t.closest('#trial-cb-def')){defaults();return;}
+    if(t.closest('#trial-cb-def')){if(rows.hidden)showMore(false);defaults();return;}
+    if(t.closest('#trial-cb-more')){showMore(!el.hasAttribute('data-more'));return;}
     if(t.closest('#trial-cb-cal')){startCal();return;}
     const opt=t.closest('.cb-row.opt');
     if(opt){const ar=t.closest('.ar');stepOption(opt.dataset.o,ar?+ar.dataset.x:1,!ar);return;}
@@ -670,6 +682,7 @@ export function installControls(trial){
     labels=padLabels(connectedPad()?.id??'',trial.settings.padLabels);
     device=root?.dataset.input==='pad'&&connectedPad()?'pad':'keys';col=0;
     noteEl.classList.remove('show');
+    rows.hidden=false;el.removeAttribute('data-more');
     renderHead();renderRows();renderSide();
     trial.openScreen(NAME,rows.querySelector('.item')?.id??'trial-cb-dev');
     last=0;down=pressedSet(connectedPad());

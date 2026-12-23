@@ -105,11 +105,10 @@ ${S} #trial-lights text{font:var(--t-numw) 196px var(--t-num);fill:#fff;stroke:#
 ${S} #trial-lights[data-n=go] text{fill:#fff}
 `;
 
-// The transparent border leaves the route and both markers on one axis.
+// The route carries its own dark edge (Tools/minimap.js), like a road on a map, so it needs no plate.
 const map=`
-${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:14rem;max-height:none;box-sizing:content-box;padding:0;border:.5rem solid transparent;
- background:var(--t-hud);border-radius:var(--t-hr);clip-path:none;box-shadow:none;transition:${fade}}
-${D} #trial-map::before{content:"";position:absolute;inset:-.5rem;border-radius:inherit;box-shadow:var(--t-tb);pointer-events:none}
+${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:14rem;max-height:none;box-sizing:content-box;padding:0;border:0;
+ background:none;clip-path:none;box-shadow:none;transition:${fade}}
 ${D} #trial-map svg{width:100%;height:100%}
 body[data-trial=countdown] #trial-map{transform:none;opacity:0}
 `;
