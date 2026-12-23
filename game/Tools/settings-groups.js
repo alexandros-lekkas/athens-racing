@@ -149,6 +149,7 @@ ${S}{--row:3.95rem;--hit:3.05rem;--gap:1.2rem;--pad:.65rem;--label:1.31rem;--opt
  background:var(--t-scrim2);color:white;font:600 var(--label)/1.1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
 ${S} .glass{display:flex;flex-direction:column;gap:var(--gap);width:min(100%,110.4rem);max-height:100%;min-width:0}
 ${S} .top{display:flex;align-items:center;justify-content:space-between}
+html:not([data-touch]) ${S}{align-items:flex-start;padding-top:var(--t-s6)}
 ${S} .headbar{position:static;display:flex;align-items:center;gap:.32em;font-size:3.42rem;filter:drop-shadow(0 2px 4px #000a)}
 ${S} .headbar h2{font-size:inherit;text-shadow:0 1px 3px #000b}
 ${S} .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);align-items:start;overflow:auto;overscroll-behavior:contain}

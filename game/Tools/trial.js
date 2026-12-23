@@ -1123,11 +1123,11 @@ const ico=n=>`<i class="ico">${icon(n)}</i>`;
 const dpad=axis=>`<svg class="dpad" data-axis="${axis}" viewBox="0 0 28 28" aria-hidden="true">
  <g transform="rotate(${axis==='v'?90:0} 14 14)">
   <path d="M10 1.5h8a1 1 0 0 1 1 1V9h6.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H19v6.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V19H2.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H9V2.5a1 1 0 0 1 1-1z" fill="#141418" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
-  <path fill="var(--t-red,#ff3b2f)" d="M3.5 14l5-4v8zm21 0-5-4v8z"/>
+  <path fill="var(--t-red,#ff3b2f)" d="M3.5 14l5-4v8zm21 0-5-4v8z${axis==='both'?'M14 3.5l-4 5h8zm0 21-4-5h8z':''}"/>
  </g></svg>`;
 const pb=(pad,keys,word)=>`<span class="pb"><span class="gp">${pad}</span><span class="kb">${keys}</span>${word}</span>`;
 const btn=k=>`<i class="key" data-button="${k}" data-k="${k}"></i>`,cap=k=>`<i class="cap" data-k="${k}"></i>`;
-const vertical=pb(dpad('v'),cap('↑ ↓'),'Navigate'),horizontal=pb(dpad('h'),cap('← →'),'Navigate');
+const vertical=pb(dpad('v'),cap('↑ ↓'),'Navigate'),horizontal=pb(dpad('h'),cap('← →'),'Navigate'),everyWay=pb(dpad('both'),cap('← ↑ ↓ →'),'Navigate');
 const back=pb(btn('B'),cap('Esc'),'Back'),changeValue=pb(dpad('h'),cap('← →'),'Change');
 const adjust=changeValue+vertical+pb('<span class="shoulders"></span>',cap('Q E'),'Group');
 const PROMPTS={
@@ -1139,11 +1139,12 @@ const PROMPTS={
   confirm:pb(btn('A'),cap('Enter'),'Select')+pb(btn('B'),cap('Esc'),'Back'),
   paused:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
   actions:pb(btn('A'),cap('Enter'),'Select')+vertical+back,
-  rooms:pb(btn('A'),cap('Enter'),'Select')+horizontal+back,
+  rooms:pb(btn('A'),cap('Enter'),'Select')+everyWay+back,
   volume:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Mute</span></span>'+back,
   muted:adjust+'<span class="kb"><span class="pb">'+cap('M')+'Unmute</span></span>'+back,
   race:pb(btn('A'),cap('Enter'),'Race ghost')+vertical+back,
   resultActions:pb(btn('A'),cap('Enter'),'Select')+horizontal,
+  resultRows:pb(btn('A'),cap('Enter'),'Select')+everyWay,
   raceResult:pb(btn('A'),cap('Enter'),'Race ghost')+vertical,
   post:pb(btn('A'),cap('Enter'),'Post')+back,
   setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
@@ -1531,6 +1532,7 @@ export function trialMenu(course,onReset,hooks={}){
         const fallback=get(defaults[v]);
         focusOn(actions.includes(fallback)?fallback:actions[0]);
       }
+      prompts(v);
     },
     menus(on){
       get('board-open').hidden=!on;
@@ -1642,7 +1644,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='runs')set=item?.hasAttribute('data-date')?'race':get('reset').hidden||!item?'back':'actions';
     if(view==='board'&&item?.matches('.race'))set='race';
     if(view==='finished')set=screens.finished.classList.contains('expanded')?'back':
-      item?.matches('.race')?'raceResult':item?.matches('#trial-name-box')?'post':'resultActions';
+      item?.matches('.race')?'raceResult':item?.matches('#trial-name-box')?'post':actions.some(a=>a.matches('.race,#trial-name-box'))?'resultRows':'resultActions';
     if(view==='settings'){
       if(setup)set='controller';
       if(item?.matches('.act,.link'))set='actions';
@@ -1840,7 +1842,7 @@ export function trialMenu(course,onReset,hooks={}){
     const rows=[...history].reverse().map(r=>{
       const d=new Date(r.date);
       const cls=r.valid===false?' class="void"':r===top?' class="best"':'';
-      const s=r.splits?r.splits.map((t,i)=>`<span${r.valid!==false&&ms(t)===columnBest[i]?' class="purple"':''}>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
+      const s=r.splits?r.splits.map((t,i)=>`<span${r.valid===false?' class="void"':ms(t)===columnBest[i]?' class="purple"':''}>${formatTime(t).slice(0,-2)}</span>`).join(''):'<span>—</span>'.repeat(SN);
       const light=r.light!==lastLight&&Object.hasOwn(lights,r.light)
         ?`<i role="img" aria-label="${lights[r.light]}">${icon(CHOICES.light[r.light])}</i>`:'';
       lastLight=r.light;

@@ -39,6 +39,10 @@ ${S} :is(.back,#trial-runs .act,#trial-device):is(:focus,:focus-within){backgrou
 ${S} :is(.back,#trial-runs .act) .ico{color:var(--t-icon)}
 ${S} :is(.back,#trial-runs .act):is(:focus,:focus-within) :is(.ico,.num){color:var(--t-onicon)}
 ${S} .back .pb{gap:var(--t-s2)}
+/* On a phone the way out is never the loud tile: Back keeps its dark plate, focus is a line. */
+${T} :is(.back,#trial-results.expanded #trial-details):not(:active){background:var(--t-tile);color:var(--t-tfg);box-shadow:var(--t-tb)}
+${T} :is(.back,#trial-results.expanded #trial-details):not(:active) .ico{color:var(--t-icon)}
+${T} :is(.back,#trial-results.expanded #trial-details):focus-visible:not(:active){box-shadow:inset 0 0 0 2px var(--t-red-hi)}
 /* The list screens use interface.js's footer prompt. Rooms has its own Back nav. */
 ${D} #trial-rooms .room-body>.tower:has(#peer-close){display:none}
 `;
@@ -73,7 +77,7 @@ ${S} #trial-history>span:nth-child(8n){padding-right:0;justify-content:flex-star
 ${S} #trial-history>span.head{height:3rem;box-shadow:none;background:none;font:600 1.4rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);color:rgba(255,255,255,.5)}
 ${S} #trial-history>span:only-child{padding:0;font:500 1.8rem/1 var(--t-ui);color:rgba(255,255,255,.62);box-shadow:none}
 ${S} #trial-history>span.best{color:var(--t-good);text-shadow:none;font-weight:var(--t-numw)}
-${S} #trial-history>.void{color:rgba(255,255,255,.45)!important}
+${S} #trial-history>.void{color:rgba(255,255,255,.5)!important}
 ${S} #trial-history>span.purple{color:var(--t-good)}
 ${S} #trial-history .ic{color:inherit}
 ${S} #trial-history>span:nth-child(8n) .ic{font-size:2rem}

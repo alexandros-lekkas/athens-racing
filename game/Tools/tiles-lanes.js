@@ -101,6 +101,8 @@ ${B} #touch-setup#touch-setup button{${tile};${label}}
 ${B} #touch-setup#touch-setup button svg{color:var(--t-icon)}
 ${B} #touch-setup#touch-setup button[aria-checked=true]{color:#fff;background:#34363d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.42)}
 ${B} #touch-setup#touch-setup button:focus-visible,${B} #touch-setup#touch-setup button:active{${on}}
+/* The chosen steering stays white on grey, also in focus: red is Done alone. */
+${B} #touch-setup#touch-setup button[aria-checked=true]:focus-visible:not(:active){background:#34363d;box-shadow:inset 0 0 0 2px var(--t-red-hi)}
 ${B} #touch-setup#touch-setup button:is(:focus-visible,:active,[aria-checked=true]) svg{color:#fff}
 ${B} #touch-setup#touch-setup .note{${quiet};color:var(--t-red-hi)}
 ${B} #touch-setup#touch-setup .row{${tile};padding-left:14px}

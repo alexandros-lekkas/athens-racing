@@ -36,8 +36,8 @@ ${S} #trial-hud:has(#trial-banner:not(.off)) :is(#trial-gap,#trial-gap-ghost){vi
 
 // A split temporarily replaces the ghost delta. Charges can coexist with both.
 const events=`
-${S} #trial-banner{left:50%;right:auto;top:var(--slot);width:var(--secondary);height:var(--row);justify-content:center;
- padding:0 var(--t-s2);scale:none;translate:-50% 0;${chip};${num};font-size:var(--event);transition:${fade}}
+${S} #trial-banner{left:50%;right:auto;top:var(--slot);width:max-content;min-width:var(--secondary);height:var(--row);justify-content:center;
+ padding:0 var(--t-s3);box-sizing:border-box;scale:none;translate:-50% 0;${chip};${num};font-size:var(--event);transition:${fade}}
 ${S} #trial-banner.off{transform:none;opacity:0;transition:none}
 ${S} #trial-banner>div::before{content:none}
 ${S} #trial-banner>div{gap:var(--gutter)}

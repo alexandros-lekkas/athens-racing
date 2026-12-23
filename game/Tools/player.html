@@ -104,7 +104,8 @@ function perfSession(){
     if(next!==state){
      if(s.titleMs==null&&(next==='menu'||next==='countdown')){s.titleMs=Math.round(performance.now());later(check);}
      if(next==='finished'&&!s.finished){s.finished=1;later(post);}
-     else if(next==='paused'&&!paused){paused=true;later(post);}
+     // The first count waiting behind "turn your phone" is not the player's pause: it sends nothing.
+     else if(next==='paused'&&!paused&&!(state==='countdown'&&document.getElementById('touch-rotate')?.hidden===false)){paused=true;later(post);}
      state=next;dirty=true;
     }
     if(quality&&tier&&quality!==tier)s.tierChanges++;

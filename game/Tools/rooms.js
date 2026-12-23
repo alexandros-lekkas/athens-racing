@@ -45,6 +45,8 @@ ${S} #trial-rooms .tower .item .lab,${S} #trial-rooms .tower .item:is(:focus,:fo
 ${S} #trial-rooms .tower .item.sel:not(:focus){box-shadow:inset 0 0 0 1px var(--t-red)}
 ${S} #trial-rooms .tower .item.sel:not(:focus) .lab{color:var(--t-red)}
 ${S} #trial-rooms .tower .item:disabled{opacity:1}
+/* Join waits for a code: quiet until one is typed. Pressing it still says what is missing. */
+${S} #peer-home:has(#peer-code:placeholder-shown) #peer-join:not(:focus)>*{opacity:.55}
 ${S} #trial-rooms .tower .item:disabled>*{opacity:.4}
 /* Back is the Esc/B prompt on desktop, a tile on touch. */
 ${D} #trial-rooms .room-body>.tower{display:none}

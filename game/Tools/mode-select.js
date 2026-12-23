@@ -61,6 +61,7 @@ ${D} .tower .item .lab,${D} .tower .item:is(:focus,:focus-within) .lab{grid-colu
 ${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{font-size:calc(var(--t-tsz)*.9)}
 ${D} .tower .item .lab{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${D} .tower .item .sub{grid-column:3;grid-row:1;margin:0;font:500 1.7rem/1 var(--t-num);letter-spacing:.02em;text-transform:none;opacity:.78}
+${D} .tower .item:not(:has(.rec)) .sub{grid-column:3/5}
 ${D} .tower .item:is([data-kind=daily],[data-kind=drift]) .sub{font-family:var(--t-ui)}
 ${D} .tower .item .rec{grid-column:4;grid-row:1;display:flex;align-items:center;gap:.9rem;font:var(--t-numw) 2rem/1 var(--t-num);letter-spacing:.02em;color:inherit}
 ${D} .tower .item.big:has(.rec) .sub{display:none}

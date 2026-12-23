@@ -52,9 +52,9 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive:not([data-mode=slider]) .slider,#touch-drive[data-mode=slider] .rim{display:none}
 #touch-drive .slider{position:absolute;left:0;top:0;width:var(--track);height:var(--knob);margin:calc(var(--knob)/-2) 0 0 calc(var(--track)/-2);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
 #touch-drive .zone.held .slider{transition:none}
-#touch-drive .track{position:absolute;inset:30% 0;border-radius:99px;border:1.5px solid var(--edge);background:linear-gradient(#00000040,#ffffff12),var(--glass);box-shadow:0 2px 6px #0005}
-#touch-drive .track::before,#touch-drive .track::after{content:"";position:absolute;top:22%;bottom:22%;width:2px;background:#ffffff70;left:calc(var(--knob)/2 - 1px)}
-#touch-drive .track::after{left:auto;right:calc(var(--knob)/2 - 1px)}
+#touch-drive .track{position:absolute;inset:30% calc(var(--knob)*.14);border-radius:99px;border:1.5px solid var(--edge);background:linear-gradient(#00000040,#ffffff12),var(--glass);box-shadow:0 2px 6px #0005}
+#touch-drive .track::before,#touch-drive .track::after{content:"";position:absolute;top:22%;bottom:22%;width:2px;background:#ffffff70;left:calc(var(--knob)*.36 - 1px)}
+#touch-drive .track::after{left:auto;right:calc(var(--knob)*.36 - 1px)}
 #touch-drive .fill{position:absolute;left:50%;top:calc(50% - 3px);width:1px;height:6px;transform-origin:0 50%;transform:scaleX(0);background:#fff;border-radius:3px}
 #touch-drive .knob{position:absolute;left:50%;top:0;width:var(--knob);height:var(--knob);margin-left:calc(var(--knob)/-2);border-radius:50%;
  border:2px solid #fff;background:radial-gradient(circle at 50% 30%,#ffffff47,#ffffff0d 55%),#0a0f1680;box-shadow:0 2px 8px #0009;transition:transform .22s cubic-bezier(.2,.9,.3,1)}

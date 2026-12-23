@@ -185,9 +185,12 @@ async function page(file){
   const d1=args=>execFileSync('npx',['wrangler','d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','-c',cfg,...args],{env:quiet,encoding:'utf8',stdio:['ignore','pipe','ignore']});
   const query=sql=>JSON.parse(d1(['--json','--command',sql]))[0].results;
   d1(['--file','Tools/leaderboard/schema.sql']);
-  const dev=spawn('npx',['wrangler','-c',cfg,'dev','--port',String(port),'--ip','127.0.0.1','--persist-to',dir+'/state','--show-interactive-dev-session=false'],{env:quiet,stdio:['ignore','pipe','pipe'],detached:true});
-  let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
+  // Before the server: a missing browser must not leave a server running.
   const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const dev=spawn('npx',['wrangler','-c',cfg,'dev','--port',String(port),'--ip','127.0.0.1','--persist-to',dir+'/state','--show-interactive-dev-session=false'],{env:quiet,stdio:['ignore','pipe','pipe'],detached:true});
+  const stop=()=>{if(dev.pid&&dev.exitCode===null)try{process.kill(-dev.pid,'SIGTERM');}catch{}};
+  for(const [sig,code] of [['SIGTERM',143],['SIGINT',130]])process.once(sig,()=>{stop();process.exit(code);});
+  let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
   const bodies=[];
   const watch=p=>p.on('request',r=>{if(r.url().includes('/play/api/perf'))bodies.push(r.postData()??'');});
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -255,6 +258,8 @@ async function page(file){
       userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'});
     const q=await phone.newPage();watch(q);
     await q.goto(base+'/play/embed#debug&norender');
+    // Upright, the first count waits behind the turn prompt until the player turns the phone or plays on.
+    await q.waitForFunction(()=>document.body.dataset.trial==='paused',null,{timeout:90000});await q.locator('#touch-rotate .stay').tap();
     await q.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:90000});
     await settle(5);
     for(const [f,c] of [[1/3+.0005,112.2],[2/3+.0005,224.4],[1.0003,336.6]]){
@@ -294,8 +299,7 @@ async function page(file){
     for(const s of ['Mozilla','127.0.0.1','Pixel 8','secret'])assert.ok(!dump.includes(s),s);
     console.log('page: PASS');
   }finally{
-    await b.close();
-    try{process.kill(-dev.pid,'SIGTERM');}catch{}
+    stop();await b.close();
   }
 }
 

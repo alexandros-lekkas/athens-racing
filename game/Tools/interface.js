@@ -126,7 +126,8 @@ ${BACK}{position:fixed;z-index:2;
  display:flex;align-items:center;justify-content:center;gap:8px;width:max-content;min-width:88px;min-height:44px;height:44px;padding:0 14px;margin:0;
  font:var(--t-tf);font-size:15px;letter-spacing:var(--t-tls);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);border-radius:var(--t-r)}
 ${BACK} :is(.ic,.ico){display:block;font-size:18px;color:var(--t-icon)}
-${BACK}:is(:active,:focus-visible){background:var(--t-on);color:var(--t-onfg);box-shadow:var(--t-onb)}
+${BACK}:active{background:var(--t-on);color:var(--t-onfg);box-shadow:var(--t-onb)}
+${BACK}:focus-visible:not(:active){box-shadow:inset 0 0 0 2px var(--t-red-hi)}
 html[data-touch] ${S} #trial-event{font:600 13px/1.2 var(--t-ui);text-transform:none}
 html[data-touch] ${S} .screen .tower .item{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:48px;padding:0 10px;letter-spacing:.04em}
 html[data-touch] ${S} .screen .tower .item .lab{font-size:13px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis}
