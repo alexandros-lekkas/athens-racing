@@ -91,6 +91,8 @@ export function lamps(shell){
  // Pebbled leather (owner 4506): the grain in finer cells, raised a little so
  // low sun and the sky pick it out. The dash wears it with a matte top layer.
  const smooth=hide?.onBeforeCompile;
+ // The sky already tints it blue; the hide itself is a neutral black.
+ hide?.color.setRGB(.0215,.0207,.0205);
  const pebble=(shader,depth)=>{
   smooth(shader);
   shader.fragmentShader=shader.fragmentShader.replace('hideUV*2.7','hideUV*7.')
