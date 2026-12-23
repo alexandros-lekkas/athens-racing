@@ -773,7 +773,11 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
       // Lifted over a grazing slope: the new ray may pass over or under a rail.
       if(collide&&world&&!passing){
         const f=world.segment(K,P);
-        if(f<1){const len=K.distanceTo(P);P.sub(K).multiplyScalar(Math.max(.05,f-LOOK.margin/len)).add(K);}
+        if(f<1){const len=K.distanceTo(P);P.sub(K).multiplyScalar(Math.max(.05,f-LOOK.margin/len,ctx.drive?Math.min(1,LOOK.nearest/len):0)).add(K);
+          // A bank between the car and the eye can stand higher than that line.
+          const g=ground?ground(P.x,P.z):-1;
+          if(g>-.5)P.y=Math.max(P.y,g+LOOK.clearance);
+        }
       }
     }
     U.set(-Math.cos(hz),0,-Math.sin(hz));W.set(-U.z,0,U.x);
