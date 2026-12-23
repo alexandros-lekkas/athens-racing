@@ -291,13 +291,13 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
     if(!run.ghostId){run.ghostId=newGhostId();run.uploaded=(run.encoding??Promise.resolve(run.bytes)).then(bytes=>uploadGhost(bytes,run.ghostId));}
     return (await run.uploaded)?ghostUrl(run.ghostId):null;
   }
-  // Make a shared run the ghost to beat.
-  async function pinShared(id){
+  // Make a shared run the ghost to beat, if it is still wanted once it is here.
+  async function pinShared(id,wanted=()=>true){
     const bytes=await fetchGhost(id);
-    if(!bytes)return false;
+    if(!bytes||!wanted())return false;
     try{
       const run=await decodeTape(bytes);
-      if(run.meta.course&&course.id&&String(run.meta.course)!==String(course.id))return false;
+      if(!wanted()||run.meta.course&&course.id&&String(run.meta.course)!==String(course.id))return false;
       ghosts.pinned={...ghostSamples(run,drive),walls:[],date:0,shared:id,run};
       ghosts.cursor=0;
       return true;
@@ -307,16 +307,16 @@ export function theatre({T,drive,trial,camera:mainCamera,course,store,game,jumpe
   let raceToken=0;
   async function race(id){
     const mine=++raceToken,state=trial.state,view=trial.view;
-    if(!await pinShared(id))return false;
     // Not if the player started something else, or asked for another ghost, meanwhile.
-    if(mine!==raceToken||trial.state!==state||trial.view!==view)return false;
+    const wanted=()=>mine===raceToken&&trial.state===state&&trial.view===view;
+    if(!await pinShared(id,wanted)||!wanted())return false;
     if(trial.view==='board')trial.leave();
     trial.retry();
     return true;
   }
   // A #ghost= link: the title shows the ghost and Start races it.
   const linked=ghostIdFrom();
-  if(linked&&ghosts)pinShared(linked).then(ok=>{if(ok)trial.refresh?.();});
+  if(linked&&ghosts)pinShared(linked,()=>!raceToken&&!ghosts.pinned).then(ok=>{if(ok)trial.refresh?.();});
 
   // Photo mode plugs in here (Tools/photo-mode.js sets it).
   let photo=null;

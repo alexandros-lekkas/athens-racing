@@ -161,6 +161,18 @@ assert.ok(legitBytes.length<GHOST.maxBytes/3,'a real run is far under the limit'
   assert.equal(ghostIdFrom('#ghost=short'),null);
   assert.equal(await uploadGhost(legitBytes),null,'no API without a page');
   assert.equal(await fetchGhost(id),null);
+  // On a page: asked again after no answer, at most three times; any answer is final.
+  const real=globalThis.fetch;let asked=0;
+  const page=answers=>{asked=0;globalThis.location={protocol:'https:',origin:'https://athensracing.com',hash:''};globalThis.fetch=async()=>answers[asked++]();};
+  const lost=()=>{throw new DOMException('aborted','AbortError');},ghost=()=>new Response(legitBytes),answer=status=>()=>new Response('{}',{status});
+  // The answer came, but the time ran out before its bytes were read.
+  const cut=()=>({ok:true,status:200,arrayBuffer:async()=>lost()});
+  try{
+    page([ghost]);assert.deepEqual(await fetchGhost(id,0),new Uint8Array(legitBytes));assert.equal(asked,1);
+    page([cut,lost,ghost]);assert.deepEqual(await fetchGhost(id,0),new Uint8Array(legitBytes),'the third try');assert.equal(asked,3);
+    page([lost,lost,lost,ghost]);assert.equal(await fetchGhost(id,0),null);assert.equal(asked,3,'three tries at most');
+    for(const status of [404,429,503]){page([answer(status),ghost]);assert.equal(await fetchGhost(id,0),null);assert.equal(asked,1,status+' is final');}
+  }finally{globalThis.fetch=real;delete globalThis.location;}
   for(const bad of ['','a'.repeat(21),'a'.repeat(23),'a'.repeat(21)+'=','a'.repeat(21)+'/'])assert.ok(!GHOST_ID.test(bad),bad);
 }
 

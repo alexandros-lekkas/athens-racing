@@ -5,7 +5,7 @@
 //
 //   const id=newGhostId();
 //   uploadGhost(bytes,id)   -> {id, verdict} or null (5 s, never throws)
-//   fetchGhost(id)          -> Uint8Array or null
+//   fetchGhost(id)          -> Uint8Array or null (10 s a try, three tries; any answer but a ghost is final)
 //   ghostUrl(id)            -> https://athensracing.com/play#ghost=<id>
 //   ghostIdFrom(hash)       -> the id in a #ghost= link, or null
 //
@@ -39,11 +39,17 @@ export async function uploadGhost(bytes,id=newGhostId()){
   return r?.res.ok&&d&&d.id===id&&(d.verdict==='ok'||d.verdict==='suspect')?{id,verdict:d.verdict}:null;
 }
 
-export async function fetchGhost(id){
+// A page frozen by its own start-up can use up the 10 s with the answer already waiting,
+// so no answer is asked for again, twice. An answer without a ghost (404) is final.
+export async function fetchGhost(id,wait=1000){
   const base=api();
   if(!base||!GHOST_ID.test(id))return null;
-  const r=await call(base+'/'+id,{method:'GET'},10000);
-  return r?.res.ok&&r.body?.length?r.body:null;
+  for(let tries=3;;){
+    const r=await call(base+'/'+id,{method:'GET'},10000);
+    if(r)return r.body?.length?r.body:null;
+    if(!--tries)return null;
+    await new Promise(done=>setTimeout(done,wait));
+  }
 }
 
 export const ghostUrl=id=>(web()?location.origin:SITE)+'/play#ghost='+id;

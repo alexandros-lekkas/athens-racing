@@ -93,13 +93,26 @@ try{
   await q.waitForFunction(id=>window.__debug?.game?.ghosts?.pinned?.shared===id,id);
   const pinned=await q.evaluate(()=>{const g=window.__debug.game.ghosts;return {time:g.pinned.time,samples:g.pinned.samples.length,kind:g.reference===g.pinned};});
   assert.ok(Math.abs(pinned.time-ms/1000)<1e-6&&pinned.samples>600&&pinned.kind,'the shared run is the ghost: '+JSON.stringify(pinned));
+  // A page frozen for longer than a try's 10 s, just as the answer arrives, asks again.
+  const count=page=>page.addInitScript(()=>{const real=window.fetch;window.ghostAsks=0;
+    window.fetch=function(u){const x=real.apply(this,arguments);if(!String(u?.url??u).includes('/api/ghosts/'))return x;
+      if(++window.ghostAsks===1&&window.freeze)x.then(()=>{const end=performance.now()+window.freeze;while(performance.now()<end);},()=>{});return x;};});
+  const f=await context.newPage();f.setDefaultTimeout(240000);
+  f.on('pageerror',e=>errors.push(e.message));
+  await count(f);await f.addInitScript(()=>{window.freeze=11000;});
+  await f.goto(base+'/play#debug&norender&ghost='+id);
+  await f.waitForFunction(id=>window.__debug?.game?.ghosts?.pinned?.shared===id,id);
+  assert.ok(await f.evaluate(()=>window.ghostAsks)>=2,'the frozen page asked again');
+  await f.close();
   // A bad or missing id: nothing pinned, nothing broken.
   const r=await context.newPage();r.setDefaultTimeout(240000);
   r.on('pageerror',e=>errors.push(e.message));
+  await count(r);
   await r.goto(base+'/play#debug&norender&ghost=AAAAAAAAAAAAAAAAAAAAAA');
   await r.waitForFunction(()=>document.body.dataset.trial==='countdown');
-  await r.waitForTimeout(1500);
+  await r.waitForTimeout(4000);
   assert.equal(await r.evaluate(()=>window.__debug.game.ghosts.pinned??null),null);
+  assert.equal(await r.evaluate(()=>window.ghostAsks),1,'a missing ghost is asked for once');
   assert.deepEqual(errors,[],'no page errors');
   console.log('ghost-link ok');
   // SHOWCASE=<dir>: stills and a clip for the owner, drawn on the GPU (Windows) at 1280x720.
