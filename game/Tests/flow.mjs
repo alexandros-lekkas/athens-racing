@@ -483,7 +483,11 @@ try{
  assert.equal(await pinned(),older.date);
  assert.equal((await step(.2)).lights,'3');
  await keys('r');assert.equal(await pinned(),older.date);
- await keys('Escape','ArrowDown','ArrowDown','Enter');
+ // Down the pause list to Settings (Tools/tiles-pause.js).
+ await keys('Escape');
+ for(let n=0;n<10&&await p.evaluate(()=>document.activeElement?.id)!=='trial-psettings';n++)await keys('ArrowDown');
+ await keys('Enter');
+ assert.equal(await p.evaluate(()=>document.body.dataset.view),'settings','Settings opens from the pause');
  assert.equal(await ghostValue(),official,'pause names the selected run including penalties');
  await keys('Escape','Escape');await quit();
  assert.equal(await pinned(),undefined);
