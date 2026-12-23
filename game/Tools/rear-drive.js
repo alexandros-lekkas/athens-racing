@@ -58,6 +58,12 @@ export const tune={
   // Rack response to the input, per second, falling above rackSpeed m/s to
   // no less than rackFloor.
   rack:11, rackSpeed:25.5, rackPower:3, rackFloor:1.6,
+  // A stick, a touch slider, tilt or a wheel is already a hand moving at its
+  // own pace: the keys' slowing rack on top of it put 90% of the yaw rate
+  // 0.45 s behind the hand at 100 km/h and 1.2 s at 180. Its own rate, per
+  // second: [0] at rest, halved at [1] m/s, never under [2]. Now 0.23 and
+  // 0.20 s (a car: 0.15-0.35), with 2 to 7% overshoot.
+  stickRack:[14,45,4],
   // A released key (or a centred stick) lets the front wheels castor towards
   // the car's direction of travel (its centre of mass): castor[0] of the way
   // on keys, castor[1] on a stick, at `castorRate` per second.
@@ -221,7 +227,7 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
   // Steering weight by drive mode (Z4.modes): the rack's pace on keys and
   // how firmly the wheels castor back. SPORT is the reference.
   const mo=Z4.modes[car.pt?.mode??1], rack=tune.rack*mo.rack/11, castorRate=tune.castorRate*mo.castor/14;
-  const rate=Math.max(tune.rackFloor,rack/(1+(v/tune.rackSpeed)**tune.rackPower));
+  const rate=car.pad ? Math.max(tune.stickRack[2],tune.stickRack[0]/(1+(v/tune.stickRack[1])**2))*mo.rack/11 : Math.max(tune.rackFloor,rack/(1+(v/tune.rackSpeed)**tune.rackPower));
   // On a direct change back into the turn, unwind the previous
   // countersteer sooner. Hands off still gives the natural castor rate.
   const unwind=key*drift<0 && car.steerCommand*drift>0 && !steer;
