@@ -3,6 +3,7 @@ import {terrainHeight,groundAt} from './course-terrain.js';
 import * as T from 'three';
 import {drain} from './steps.js';
 import {bakedSteps} from './bake.js';
+import {dayClouds} from './day-clouds.js';
 
 function windTexture() {
   // Independent, repeatable slope components. Mipmaps integrate distant ripples.
@@ -31,7 +32,7 @@ const atmosphere = `
 
   vec3 horizon(float facing) {
     vec3 dusk = mix(vec3(.47,.47,.56), vec3(1.2,.56,.16), facing);
-    return mix(dusk,vec3(.61,.78,.95),daylight);
+    return mix(dusk,vec3(.66,.80,.94),daylight);
   }
 
   // Clear sky at sine elevation h, before cloud, glow and the disc.
@@ -72,6 +73,7 @@ const common = `
 `;
 
 const sky = `
+  uniform sampler2D clouds;
   vec3 shade() {
     vec3 d = finiteUnit(ray);
     float h = max(d.y, 0.);
@@ -79,20 +81,25 @@ const sky = `
     float facing = exp(-1.6 * r*r);
     vec3 color = gradient(h, facing);
 
-    // A few soft cirrus on a high layer: one broad sample decides where they
-    // lie and bends the fibres inside them. The layer is curved
-    // (h + .36), so nothing fans out overhead or crowds at the horizon.
-    vec2 q = d.xz/(h + .36) + vec2(seconds*.0011,0.);
-    vec2 cell = q*vec2(2.43,3.2) + vec2(79.4,30.7), at = fract(cell);
-    vec2 mass = texture2D(wind,(floor(cell) + at*at*(3.-2.*at) + .5)/256.).xy;
-    vec2 curl = (mass.yx - .5)*vec2(.016,.012);
-    vec2 fibre = texture2D(wind,q*vec2(.034,.088) + .8*curl + vec2(.4,0.)).xy;
-    float cloud = .5*mass.x + .32*fibre.x + .18*fibre.y;
-    float veil = smoothstep(.5,.82,cloud)*smoothstep(.03,.28,h)*(1.-.75*smoothstep(.35,.8,h))*(.55+.45*mass.y);
-    color = mix(color,mix(vec3(.82,.53,.445),vec3(.92,.965,1.),daylight),veil*.36);
-    color += glow(r);
+    // Fair-weather clouds: one panorama rendered offline (Art/day-clouds.py),
+    // cumulus cover, the light on them and thin cirrus. It turns very slowly
+    // with the wind. The gradient is taken by hand across its seam.
+    vec2 at = vec2(atan(d.z,d.x)*.1591549 + seconds*.00003, h/.66);
+    vec2 atX = dFdx(at), atY = dFdy(at);
+    atX.x -= floor(atX.x + .5); atY.x -= floor(atY.x + .5);
+    vec3 sky = textureGrad(clouds,at,atX,atY).rgb;
+    // The panorama is coarser than the screen: cutting the cover through its
+    // middle keeps real edges, and one fine sample frays them.
+    float fray = textureGrad(wind,at*vec2(5.,.7),atX*vec2(5.,.7),atY*vec2(5.,.7)).x - .5;
+    float cover = smoothstep(.2,.72,sky.r + 1.1*fray*sky.r*(1.-sky.r))*smoothstep(.02,.1,daylight);
+    vec3 lit = mix(vec3(.82,.53,.445),vec3(.92,.965,1.),daylight);
+    color = mix(color,lit,.42*sky.b);
+    // Sunlit tops, soft blue-grey undersides, and more air in front of the far ones.
+    vec3 cumulus = lit*mix(vec3(.33,.4,.51),vec3(1.62,1.56,1.46),smoothstep(.12,.88,sky.g));
+    color = mix(color,cumulus,cover*(.3 + .65*smoothstep(.02,.2,h)));
+    color += glow(r)*(1.-.5*cover);
     float edge = max(.0006, .6*fwidth(r));
-    vec3 disc = mix(vec3(3.6,2.05,.82),vec3(5.,4.6,4.),daylight)*(1.-smoothstep(.012-edge,.012+edge,r));
+    vec3 disc = mix(vec3(3.6,2.05,.82),vec3(5.,4.6,4.),daylight)*(1.-smoothstep(.012-edge,.012+edge,r))*(1.-cover);
     return color + disc;
   }
 `;
@@ -1664,6 +1671,7 @@ export function aegean(scene, road, sun, course, given={}) {
     solar: {value: direction},
     haze: {value: new T.Vector3(.00004,3,45)},
     wind: {value: windTexture()},
+    clouds: {value: dayClouds()},
     shoreMap: {value: given.shoreMap ?? shoreField(course,road)},
     seconds: {value: 0},
     // Weather lane: the weather vector of the night block (Tools/weather-look.js).

@@ -69,6 +69,8 @@ The boats lane authored the hulls, fittings, floats, lights and palette for this
 
 The beaches (umbrellas, loungers, towels, bathers, canteen, pier, bathing platforms and ladders in Tools/seaside.js, swimmers, kayaks and swim lines in Tools/boats.js) were modelled in code for this project on 23 December 2026. OpenStreetMap (credited above) says which stretches have beaches, steps and piers; the layouts are our own. No photographs, brand names or third-party models are used.
 
+The fair-weather clouds (Tools/day-clouds-map.js) were rendered for this project on 23 December 2026 by Art/day-clouds.py from its own noise. No photographs or third-party sky images are used.
+
 Research only, excluded from the build and distribution
 
 | Candidate and author | Listed licence | Faces if reported |
