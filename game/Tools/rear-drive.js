@@ -37,9 +37,15 @@ export const tune={
   topSpeed:Z4.topSpeed,
   // Fixed brake proportioning: the rear's share of the demand, and the
   // electronic distribution cap as a fraction of what the rear axle can
-  // carry (cornering brake control, `dsc.cbc`, takes it down further as the
-  // rear's cornering force grows).
+  // carry beside its cornering force.
   rearShare:.32, rearBrake:1.1,
+  // Cornering brake control. It belongs to the ABS, so it works with DSC off
+  // too: once the rears slip sideways by [0] rad, fully [1] rad later, the
+  // loaded outer front brake takes up to [2] of the front force more than the
+  // inner one (at 1 g), which steadies the car. Without it 40 to 60% pedal in
+  // a 0.75 g bend spun the car with DSC off and slid it 9 to 11 deg with DSC
+  // on. A light trail brake turns the car in as before.
+  cornerBrake:[.04,.04,1],
   drag:[Z4.rolling[0],Z4.rolling[1],.5*Z4.airDensity*Z4.dragArea/Z4.mass],
   slipFloor:2.5,       // m/s below which slip uses a fixed reference speed
   // Wheelspin a partly-on traction control allows (between DSC OFF and
@@ -84,8 +90,8 @@ export const tune={
   //  control allows, times the peak (round 8: TRACTION 2.0, was 2.5; `tcHigh`
   //  from `tcFade[1]` m/s); firm, swing, fight, firmCut, firmHold: when
   //  TRACTION firms up (see stability); yaw: body yaw rate allowed over the
-  //  path's, in g over speed, and its gain (On only); cbc: cornering brake
-  //  control; after: seconds after the handbrake is released before it is
+  //  path's, in g over speed, and its gain (On only);
+  //  after: seconds after the handbrake is released before it is
   //  fully back.
   // At high pedal demand add headroom in TRACTION. Peak and floor
   // are multiples of peakSlip, slip is radians, swing is in g / speed.
@@ -94,7 +100,7 @@ export const tune={
   dsc:{powerPeak:.5,powerFloor:.5,powerSlip:.05,powerSwing:.45,
     slip:[.22,.1],liftSlip:.17,liftMoment:4,lead:[.05,.15],moment:[2.5,4.5],gain:[15,14],cut:[.3,1],cutSpan:[.2,.06],
     tc:[2,1],floor:[.8,0],tcHigh:1.6,tcFade:[25,38],firm:[.1,.12],swing:[1.3,.3],fight:[.6,.05,.1,.1,.3],firmCut:.25,firmHold:.5,firmMoment:2.5,
-    yaw:[1.12,1.1],yawGain:[0,150],cbc:[1,1],after:.3,split:[.5,.9]},
+    yaw:[1.12,1.1],yawGain:[0,150],after:.3,split:[.5,.9]},
   // Road edge. An impact rubs off along-road speed: `impact` per m/s into
   // the barrier, plus `hard` per (m/s)² over the `kiss` speed, that term at
   // most `cap` times the speed into it, so the loss grows smoothly with the
@@ -160,7 +166,7 @@ export function resetHandling(car){
   resetPowertrain(car);
   car.yawBrake=car.rearForce=car.travelRate=0;
   car.dsc=0;
-  car.traction=1; car.tcPeak=1; car.tcFloor=0; car.cbc=1;
+  car.traction=1; car.tcPeak=1; car.tcFloor=0;
   car.lift=1;
   car.firm=car.fightT=car.steerInput=0;
   car.pullAgo=9;
@@ -290,7 +296,6 @@ function stability(car,dt,throttle,emergency){
   // 0 at Sport, 1 at On; below Sport everything fades out to Off.
   const k=clamp(2*level-1,0,1), on=clamp(2*level,0,1);
   car.traction=on;
-  car.cbc=mix(D.cbc[0],D.cbc[1],k)*on;
   // TRACTION's wheelspin allowance narrows with speed (round 8): the full
   // `tc[0]` up to `tcFade[0]` m/s, `tcHigh` from `tcFade[1]`.
   car.tcPeak=mix(mix(D.tc[0],D.tcHigh,clamp((Math.abs(car.speed)-D.tcFade[0])/(D.tcFade[1]-D.tcFade[0]),0,1)),D.tc[1],k);
@@ -437,9 +442,9 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     // Electronic brake distribution counts the engine's drag on the rears
     // (more after a braking downshift) as rear braking.
     const engineDrag=braking ? Math.max(0,-drive) : 0;
-    // Cornering brake control (part of stability control, `car.cbc` 0 to 1)
-    // takes rear braking away as the rear axle's cornering force grows.
-    const brakeR=Math.max(0,Math.min(stop*tune.rearShare,tune.rearBrake*rearPeak*mix(1,Math.sqrt(1-side*side),car.cbc??1))-engineDrag);
+    // Cornering brake control takes rear braking away as the rear axle's
+    // cornering force grows.
+    const brakeR=Math.max(0,Math.min(stop*tune.rearShare,tune.rearBrake*rearPeak*Math.sqrt(1-side*side))-engineDrag);
     // ABS cycles the pressure at Z4.brakes.absHz: the front works between
     // 96% and 99% of its limit while it regulates.
     let ratioF=(stop-brakeR)/(frontPeak*tune.brakeGrip);
@@ -512,6 +517,10 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
 
     // M Sport differential: the lock's yaw moment (z4.js).
     const diff=braking||reversing ? 0 : diffMoment(car,w,u,fxR,ay);
+    // Cornering brake control on the front: more on the loaded outer wheel
+    // (0.8 m half-track) once the rears start to slide.
+    const CB=tune.cornerBrake;
+    const steady=braking && !car.frontLocked ? flF*cos*.8*CB[2]*clamp(u*(car.travelRate||0)/G,-1,1)*clamp((sy-CB[0])/CB[1],0,1) : 0;
     // Split surfaces (round 9): the contact world's grip under each wheel.
     const split=splitMoment(car,stop-brakeR,Math.abs(flF*cos),frontPeak,fxR,rearPeak,braking);
     // Equivalent one-sided braking at a 0.8 m half-track costs forward speed.
@@ -527,7 +536,7 @@ export function rearDrive(car,dt,throttle,brake,emergency,grade,lift=1){
     nu-=clamp(nu,-tune.drag[0]*h,tune.drag[0]*h);
     // Stability control's one-wheel braking (yawBrake) is charged above as
     // braking.
-    const nr=r+h*(front*(flF*sin+fsF*cos)-rear*fyR+car.yawBrake+diff+split)/tune.inertia;
+    const nr=r+h*(front*(flF*sin+fsF*cos)-rear*fyR+car.yawBrake+diff+split+steady)/tune.inertia;
     // Carry the velocity through the body's rotation exactly, so turning
     // alone can never add speed.
     const turn=.5*(r+nr)*h, c=Math.cos(turn), s=Math.sin(turn);

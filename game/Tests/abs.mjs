@@ -30,6 +30,28 @@ assert.ok(off.dist>on.dist*1.02,'longer without ABS');
 assert.ok(off.lock>.9&&on.lock<.2,'wheels lock only without ABS');
 assert.ok(on.abs>.5&&off.abs===0,'ABS works only with ABS');
 assert.ok(Math.abs(turnOff.yaw)<.3*Math.abs(turnOn.yaw),'no steering on locked fronts');
+// Braking in a bend with the wheel held still. 40 to 60% pedal at 0.75 g spun
+// the car with DSC off and slid it 9 to 11 deg with DSC on, until cornering
+// brake control (rear-drive.js tune.cornerBrake) braked the outer front harder.
+{
+  const plane=Array.from({length:2001},(_,i)=>[5*i,0,0]);
+  const brakeInBend=(kmh,g,brake,stability)=>{
+    const car=new Drive(plane),v=kmh/3.6;
+    car.courseWidth=()=>1e6;car.stability=stability;car.s=5000;car.speed=car.wheelSpeed=v;
+    let steer=0,most=0,r0=0;
+    const step=c=>car.fixedStep({...c,steer});
+    for(let i=0;i<5*120;i++){steer=Math.max(-1,Math.min(1,steer+(g*9.81/car.speed-car.yawRate)*.02));step({throttle:Math.max(0,Math.min(1,.25+.5*(v-car.speed)))});}
+    r0=car.yawRate/car.speed;
+    for(let i=0;i<3*120&&car.speed>8;i++){step({brake});most=Math.max(most,Math.abs(Math.atan2(car.lateral,car.speed))*180/Math.PI);
+      if(i===60)r0=car.yawRate/car.speed/r0;}
+    return {slip:most,turnIn:r0};
+  };
+  for(const [kmh,g] of [[98,.75],[150,.8],[200,.8]])for(const brake of [.15,.3,.4,.5,.6,.8,1])for(const stability of [1,.5,0]){
+    const r=brakeInBend(kmh,g,brake,stability);
+    assert.ok(r.slip<8,`${kmh} km/h, ${g} g, ${brake*100}% pedal, DSC ${stability}: ${r.slip.toFixed(1)}° of slip`);
+    if(brake<=.3)assert.ok(r.turnIn>1.05,`a light brake tightens the line: ${r.turnIn.toFixed(2)}`);
+  }
+}
 console.log(`PASS abs: 100-0 km/h full brake ${on.dist.toFixed(1)} m in ${on.t.toFixed(2)} s with ABS, `+
   `${off.dist.toFixed(1)} m in ${off.t.toFixed(2)} s without (+${(100*(off.dist/on.dist-1)).toFixed(0)}%); `+
   `full steer while braking turns ${deg(turnOn.yaw)}° in the first second with ABS, ${deg(turnOff.yaw)}° without: passed`);
