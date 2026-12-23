@@ -39,11 +39,14 @@ let inside=false;mirror.renderOrder=0;
 mirror.onBeforeRender=()=>{if(inside)return;inside=true;mirror.visible=false;const auto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(target);renderer.render(scene,back);renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=auto;mirror.visible=true;inside=false;};
 const fogs=[null,new T.Fog(0x99aabb,4,20),new T.FogExp2(0x223344,.06)];
 const gl=renderer.getContext(),calls={};for(const k of ['bindTexture','activeTexture','uniform3f','uniform1f']){const f=gl[k];gl[k]=function(){calls[k]=(calls[k]??0)+1;return f.apply(gl,arguments);};}
+// Texture data sent after a pass has begun to draw: a phone's chip pays for each.
+let drawing=false;calls.midPass=0;for(const [k,v] of Object.entries({clear:false,drawElements:true,drawArrays:true,drawElementsInstanced:true,texSubImage2D:null,texImage2D:null})){const f=gl[k];gl[k]=function(){if(v===null){if(drawing)calls.midPass++;}else drawing=v;return f.apply(gl,arguments);};}
 window.run=()=>{const frames=[];let bytes=new Uint8Array(4*SIZE*SIZE);
  for(let n=0;n<24;n++){
   camera.position.x=Math.sin(n*.4)*2;camera.lookAt(0,0,0);
   lights[0].position.x=5-n*.3;lights[0].intensity=1+n%3;lights[1].visible=n%8<6;fill.color.setHSL(n/24,.5,.6);
   scene.fog=fogs[(n>>2)%3];scene.environment=skies[(n>>3)%2];scene.environmentIntensity=.4+.1*(n%4);
+  batches[0].setVisibleAt(n%4,n%3>0);batches[1].setVisibleAt(2,n%5>0);batches[2].setMatrixAt(1,new T.Matrix4().makeTranslation(n*.1,0,0));renderer.skipEmpty=n>5;
   shared.color.setHSL(n/24,.6,.7);if(n===7)shared.map=maps[9];if(n===9)shared.needsUpdate=true;if(n===12)maps[2].needsUpdate=true;
   if(n===15){maps[5].dispose();maps[1].dispose();}if(n===18){renderer.shadowMap.type=T.BasicShadowMap;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});}
   renderer.render(scene,camera);

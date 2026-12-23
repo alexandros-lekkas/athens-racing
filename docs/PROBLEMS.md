@@ -6,6 +6,7 @@
 - A closed or crashed host tab is replaced within seconds. A host whose network hangs without closing is replaced only after 70 seconds of silence, so a live host in a background tab is never displaced.
 - A rear grid slot in a Contact room starts up to 28 m behind the front.
 - During Cloudflare rollout, some locations briefly returned 404 for new assets. Verify both pages and all shared files after propagation.
+- Chrome on OpenGL with an NVIDIA card (`--use-angle=gl-egl`, driver 595.112.07) loses a draw in about 1 frame in 100: sky, trees or hands missing for one frame. Bad frames got the same WebGL calls as good ones, old builds have it too, and Vulkan had none in 5,100 frames, so the cause is below the game. Linux players may see it; Windows, Mac and iPhone are untested. Take pictures with `--use-angle=vulkan`.
 
 ## Fixed
 

@@ -52,7 +52,13 @@ ${setter}
  steadyUnits(once);
  lightsOnce(once);
  // A part whose lighter triangle list came out empty (Tools/car-detail.js) costs nothing.
- once('			if ( scene === null ) scene = _emptyScene; // renderBufferDirect','			if ( geometry.index !== null && geometry.index.count === 0 ) return;\n\n			if ( scene === null ) scene = _emptyScene; // renderBufferDirect');
+ once('			if ( scene === null ) scene = _emptyScene; // renderBufferDirect',`			if ( geometry.index !== null && geometry.index.count === 0 ) return;
+			// Set while driving (Tools/quality.js): nor does a part with nothing in this view.
+			// The warm-up draws nothing on purpose, to prepare what it lists.
+			if ( _this.skipEmpty === true && ( object.isBatchedMesh ? object._multiDrawCount === 0 && object.userData.warm !== true : geometry.drawRange.count === 0 ) ) return;
+
+			if ( scene === null ) scene = _emptyScene; // renderBufferDirect`);
+ batchesFirst(once);
  return source;
 }
 
@@ -246,4 +252,160 @@ function lightsOnce(once){
 
 					}
 					markUniformsLightsNeedsUpdate( m_uniforms, lightsWanted );`);
+}
+
+// Every batch sends the list of what it shows as a small texture, from its
+// onBeforeRender, so in the middle of the picture. A phone's chip draws in
+// tiles and may have to put the unfinished picture aside for each of them.
+// Work the lists out and send them before the first draw of a pass, and give
+// the screen a list of its own, as the shadow map has just asked for another.
+function batchesFirst(once){
+ once('		function renderScene( currentRenderList, scene, camera, viewport ) {',`		let batchPass = 0;
+
+		this.beginBatches = function () {
+
+			batchPass ++;
+
+		};
+
+		function screenList( object ) {
+
+			const source = object._indirectTexture, from = source.image.data, n = object._multiDrawCount, grouped = object._multiDrawInstances;
+			// Tools/batch-groups.js: the last group's start and size give the end of the list.
+			const used = grouped === null || n === 0 ? n : from[ n - 1 ] + grouped[ n - 1 ];
+			let own = object.screenList;
+			if ( own === undefined || own.image.data.length !== from.length ) {
+
+				if ( own !== undefined ) own.dispose();
+				own = object.screenList = new DataTexture( new Uint32Array( from.length ), source.image.width, source.image.height, RedIntegerFormat, UnsignedIntType );
+				own.needsUpdate = true;
+				const gone = own;
+				source.addEventListener( 'dispose', () => gone.dispose() );
+
+			}
+			const to = own.image.data;
+			let i = 0;
+			while ( i < used && to[ i ] === from[ i ] ) i ++;
+			if ( i < used ) {
+
+				for ( ; i < used; i ++ ) to[ i ] = from[ i ];
+				own.needsUpdate = true;
+
+			}
+			return own;
+
+		}
+
+		// After the object's own onBeforeRender or onBeforeShadow for this pass.
+		this.sendBatch = function ( object ) {
+
+			object.batchPass = batchPass;
+			if ( object._multiDrawCount === 0 ) {
+
+				object.batchList = object._indirectTexture;
+				return;
+
+			}
+			object.batchList = _currentRenderTarget === null ? screenList( object ) : object._indirectTexture;
+			for ( let i = 0; i < 3; i ++ ) {
+
+				const texture = i === 0 ? object.batchList : i === 1 ? object._matricesTexture : object._colorsTexture;
+				if ( texture !== null && texture.version > 0 && properties.get( texture ).__version !== texture.version ) {
+
+					textures.setTexture2D( texture, 0 );
+					_currentMaterialId = - 1;
+
+				}
+
+			}
+
+		};
+
+		this.batchSent = function ( object ) {
+
+			return object.isBatchedMesh === true && object.batchPass === batchPass;
+
+		};
+
+		function sendBatches( list, scene, camera ) {
+
+			for ( let i = 0, l = list.length; i < l; i ++ ) {
+
+				const { object, geometry, material, group } = list[ i ];
+				if ( object.isBatchedMesh !== true || object.batchPass === batchPass ) continue;
+				object.onBeforeRender( _this, scene, camera, geometry, material, group );
+				_this.sendBatch( object );
+
+			}
+
+		}
+
+		function renderScene( currentRenderList, scene, camera, viewport ) {`);
+ once('			if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );',`			batchPass ++;
+			sendBatches( opaqueObjects, scene, camera );
+			sendBatches( transmissiveObjects, scene, camera );
+			sendBatches( transparentObjects, scene, camera );
+
+			if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );`);
+ once('			object.onBeforeRender( _this, scene, camera, geometry, material, group );\n\n			object.modelViewMatrix','			if ( _this.batchSent( object ) === false ) object.onBeforeRender( _this, scene, camera, geometry, material, group );\n\n			object.modelViewMatrix');
+ once("p_uniforms.setValue( _gl, 'batchingIdTexture', object._indirectTexture, textures );","p_uniforms.setValue( _gl, 'batchingIdTexture', _this.batchSent( object ) ? object.batchList : object._indirectTexture, textures );");
+ // The shadow map: list the casters, batches sent, then draw them in the same order.
+ once('				renderObject( scene, camera, shadow.camera, light, this.type );',`				renderer.beginBatches();
+				casterCount = 0;
+				listCasters( scene, camera, shadow.camera, light, this.type );
+				for ( let c = 0; c < casterCount; c ++ ) {
+
+					drawCaster( casters[ c ], camera, shadow.camera, light, this.type );
+					casters[ c ] = null;
+
+				}`);
+ once('	function renderObject( object, camera, shadowCamera, light, type ) {','	const casters = [];\n	let casterCount = 0;\n\n	function listCasters( object, camera, shadowCamera, light, type ) {');
+ once(`				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );
+
+				const geometry = objects.update( object );
+				const material = object.material;
+`,`				object.modelViewMatrix.multiplyMatrices( shadowCamera.matrixWorldInverse, object.matrixWorld );
+
+				const geometry = objects.update( object );
+				if ( object.isBatchedMesh === true && ! Array.isArray( object.material ) && object.material.visible ) {
+
+					object.onBeforeShadow( renderer, object, camera, shadowCamera, geometry, getDepthMaterial( object, object.material, light, type ), null );
+					renderer.sendBatch( object );
+
+				}
+				casters[ casterCount ++ ] = object;
+
+			}
+
+		}
+
+		const children = object.children;
+
+		for ( let i = 0, l = children.length; i < l; i ++ ) {
+
+			listCasters( children[ i ], camera, shadowCamera, light, type );
+
+		}
+
+	}
+
+	function drawCaster( object, camera, shadowCamera, light, type ) {
+
+		{
+
+			{
+
+				const geometry = objects.update( object );
+				const material = object.material;
+`);
+ once('					object.onBeforeShadow( renderer, object, camera, shadowCamera, geometry, depthMaterial, null );','					if ( renderer.batchSent( object ) === false ) object.onBeforeShadow( renderer, object, camera, shadowCamera, geometry, depthMaterial, null );');
+ once(`		const children = object.children;
+
+		for ( let i = 0, l = children.length; i < l; i ++ ) {
+
+			renderObject( children[ i ], camera, shadowCamera, light, type );
+
+		}
+
+`,'');
 }

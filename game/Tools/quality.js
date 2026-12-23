@@ -1127,6 +1127,7 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   if(stats)stats.shadowLight='shadow';
   this.needsUpdate=false;
  };
+ const driving=()=>globalThis.document?.body?.dataset.trial==='running';
  return {
   items,towns,floras,props,nets,cover,glow,canReuseIndex,select,
   // play.js passes the player car as the mover. daylight.capture
@@ -1161,9 +1162,12 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   // warmUp() draws everything once; culling must not interfere.
   suspend(on){
    suspended=on;
+   renderer.skipEmpty=!on&&driving();
    if(!on)for(const t of towns)t.object.autoUpdate=true;
   },
   frame(){
+   // Nothing left to prepare: parts with nothing in view cost no draw (Tools/instanced-fallback.mjs).
+   renderer.skipEmpty=!suspended&&driving();
    // Resize mirror targets between passes, never during one.
    if(!pending&&stats.mirrorTargets.size===sizedCount)return;
    pending=false;
