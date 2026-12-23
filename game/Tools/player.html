@@ -71,10 +71,15 @@ body:not([data-hud=on]) aside,body[data-camera=cockpit] aside{display:none}
 (()=>{const buildId='__PACK_BUILD_ID__',t0=performance.now(),q=[];let n=0;
 // The public build (Tools/leaderboard/package.py sets perfUrl) sends anonymous
 // performance summaries to its Worker instead of /log: a random id made per
-// page load and kept in memory only, the device class, browser, GPU, load
-// times and frame-time statistics while driving, and distinct errors. At most
-// four posts: once loaded, after 30 s of driving, at the first finish or pause,
-// and when the page is hidden. Nothing from file:, with Do Not Track or Global
+// page load, the device class, browser, GPU, load times, frame-time statistics
+// while driving, the longest pauses with what the game was doing, and distinct
+// errors. Limits: Tools/leaderboard/perf.js. Always the running totals into one
+// row: once loaded, every 30 s of driving (every 60 s after 5 min, every 2 min
+// after 15), at a pause or finish, 5 s after an error, and when the page is
+// hidden. Nothing in menus. While the page is on screen its last summary is also
+// kept in localStorage; hiding or leaving the page removes it, so one found by
+// the next visit is from a page that was killed: it is sent once and removed.
+// Nothing from file:, with Do Not Track or Global
 // Privacy Control, or once the server says stop. No await in the frame loop;
 // every failure is swallowed.
 const perfUrl='',perfSample=1;
@@ -82,7 +87,9 @@ const perf=perfUrl&&location.protocol!=='file:'?(()=>{try{return perfSession();}
 if(perfUrl&&!perf)return;
 function perfSession(){
  const nav=navigator,day=new Date().toISOString().slice(0,10),OFF='vouliagmeni.perf.off';
- if(nav.doNotTrack==='1'||nav.globalPrivacyControl===true||!(Math.random()<perfSample))return null;
+ const KEPT='vouliagmeni.perf.kept',drop=()=>{try{localStorage.removeItem(KEPT);}catch{}};
+ if(nav.doNotTrack==='1'||nav.globalPrivacyControl===true){drop();return null;}
+ if(!(Math.random()<perfSample))return null;
  try{if(localStorage.getItem(OFF)===day)return null;}catch{}
  // Parsed here; the user-agent string itself is never sent.
  const ua=nav.userAgent||'',has=re=>re.test(ua);
@@ -100,46 +107,135 @@ function perfSession(){
   worstMs:0,over50:0,over250:0,frames:0,distance:0,finished:0,resChanges:0,tierChanges:0,lost:0,errors:0};
  // Frame times while driving (running and visible), in quarter milliseconds; the last bin is 250 ms and over.
  const hist=new Uint32Array(1001),errs=new Map(),used={};
- let state='',tier='',last=0,counting=false,drivenMs=0,stationAt=0,posts=0,stopped=false,dirty=true,loaded=false,paused=false,drove=false;
+ let state='',tier='',last=0,counting=false,drivenMs=0,stationAt=0,posts=0,stopped=false,dirty=true,loaded=false,postedMs=0,fails=0;
  const later=f=>setTimeout(()=>{try{f();}catch{}},0);
- try{new PerformanceObserver(list=>{if(s.titleMs==null)for(const e of list.getEntries())s.longMs+=Math.round(e.duration);}).observe({type:'longtask',buffered:true});s.longMs=0;}catch{}
+ try{new PerformanceObserver(list=>{if(s.titleMs==null)for(const e of list.getEntries())s.longMs+=Math.round(e.duration);else for(const e of list.getEntries())busy(e.startTime,e.startTime+e.duration);}).observe({type:'longtask',buffered:true});s.longMs=0;}catch{}
  addEventListener('keydown',()=>{used.keyboard=1;},{capture:true,passive:true});
  addEventListener('pointerdown',e=>{if(e.pointerType==='touch')used.touch=1;},{capture:true,passive:true});
  addEventListener('gamepadconnected',()=>{used.gamepad=1;});
- addEventListener('pagehide',()=>post(true));
- document.addEventListener('visibilitychange',()=>{if(document.hidden){post(true);invalid=true;counting=false;}});
+ for(const type of ['focus','blur'])addEventListener(type,()=>note('focus'));
+ addEventListener('pagehide',()=>{try{post(true);}catch{}});
+ document.addEventListener('visibilitychange',()=>{try{if(document.hidden){invalid=true;counting=false;post(true);}else later(keep);}catch{}});
  setTimeout(()=>{if(!loaded){loaded=true;post();}},60000);
  const check=()=>{if(!loaded&&s.frameMs!=null&&s.titleMs!=null){loaded=true;post();}};
+ const sampleHist=new Uint32Array(1001);let sampleFrames=0;
  let sampleKey='',wall=0,callback=0,measured=0,invalid=false;
  const tiers=['potato','low','medium','high'];
  const bin=x=>Math.round(x/100)*100;
- // The two longest pauses of a drive: length, time since GO, camera, and what the frame before had just made.
- const pauses=[];let gate=null,goAt=0,programs=0,things=0,made=-1e9;
- function pause(ms,t,cpu,late,sent){
-  if(ms<=50||pauses.length===2&&ms<=pauses[1].ms)return;
-  pauses.push({ms:Math.round(ms),at:Math.round((t-ms-goAt)/100)/10,camera:document.body.dataset.camera,cause:late&&(cpu>ms/2||t-ms-made<100)?'shader':cpu>ms/2?'script':sent?'upload':'unknown'});
-  pauses.sort((a,b)=>b.ms-a.ms);pauses.length=Math.min(2,pauses.length);
+ // Milliseconds of the frame at share p of the n frames counted in hist since base.
+ const at=(p,n,base)=>{const k=Math.max(1,Math.ceil(n*p));let c=0;for(let i=0;i<hist.length;i++){c+=hist[i]-(base?base[i]:0);if(c>=k)return (i+.5)/4;}return 250;};
+ // Share of frames over 1.5 times the usual one, in percent.
+ const unevenness=(mid,n,base)=>{let c=0;for(let i=Math.ceil(mid*6);i<hist.length;i++)c+=hist[i]-(base?base[i]:0);return Math.round(1000*c/n)/10;};
+ const tenth=x=>Math.round(x*10)/10,fps=p=>s.frames?tenth(1000/at(p,s.frames)):null;
+ // The last thing that happened, for the pauses of the next 2 s.
+ let after='',afterAt=-1e9;const note=word=>{after=word;afterAt=performance.now();};
+ // The eight longest pauses, in slots made once: from, to, length, seconds since GO, run, metres, km/h, camera, script ms,
+ // main thread busy ms, programs, geometries and textures made, what was redrawn (diagnose.mjs WORK), after what, cause.
+ const slots=Array.from({length:8},()=>({from:0,to:0,ms:0,at:0,run:0,m:0,kmh:0,camera:'',cpu:0,busy:0,np:0,ng:0,nt:0,work:0,after:'',late:false}));
+ let slotted=0,least=50,gate=null,goAt=0,run=0,programs=0,geometries=0,textures=0,made=-1e9,saving=0,lastMode,lastLight,seen=0,scale=1,every=1;
+ // Long tasks (Chrome only) are told before or after the frame that ends the pause: remember the last few.
+ const tasks=new Float64Array(8);let task=0;
+ const shared=(p,from,to)=>Math.max(0,Math.min(p.to,to)-Math.max(p.from,from));
+ function busy(from,to){
+  tasks[task]=from;tasks[task+1]=to;task=(task+2)%8;
+  for(let i=0;i<slotted;i++)slots[i].busy+=shared(slots[i],from,to);
  }
- const fps=p=>{if(!s.frames)return null;const k=Math.ceil(s.frames*p);let c=0;for(let i=0;i<hist.length;i++){c+=hist[i];if(c>=k)return Math.round(40000/(i+.5))/10;}return null;};
- function post(final){
-  if(stopped||posts>=4||!final&&posts>=3||final&&!dirty)return;
-  const q=window.quality,out={...s,n:++posts,tier:q?.tier??tier,auto:q?(q.auto?1:0):null,resolution:q?.resolution??'',
+ function pause(ms,t,cpu,mode,sample,np,ng,nt,work){
+  let p=slots[0];
+  if(slotted<8)p=slots[slotted++];else for(const o of slots)if(o.ms<p.ms)p=o;
+  const from=t-ms,where=sample?.(),c=window.course;
+  p.from=from;p.to=t;p.ms=ms;p.at=Math.max(0,(from-goAt)/1000);p.run=run;p.cpu=cpu;
+  p.m=c&&Number.isFinite(where?.station)?Math.round((where.station-c.start)/100)*100:-1;p.kmh=where?.kmh??-1;
+  p.camera=mode===1?'cockpit':mode===0?'chase':'';
+  p.np=np;p.ng=ng;p.nt=nt;p.work=work;p.late=from-made<100;p.after=from-afterAt<2000?after:'';
+  p.busy=0;for(let i=0;i<8;i+=2)p.busy+=shared(p,tasks[i],tasks[i+1]);
+  if(slotted===8){least=Infinity;for(const o of slots)least=Math.min(least,o.ms);}
+ }
+ // outside: our script was short and the browser was not busy, as far as it says: graphics card, browser or another program.
+ const cause=p=>p.late?'shader':p.cpu>p.ms/2?'script':p.ng+p.nt?'upload':p.busy>p.ms/2?'task':Number.isFinite(p.cpu)?'outside':'unknown';
+ // Every 30 s driven, one line: usual frame, slowest 5%, longest, uneven %, level, graphics card ms (0: not measured).
+ const lines=[],lineHist=new Uint32Array(1001);let lineCount=0,lineFrames=0,lineWorst=0,lineGpu=0,ticks=0,tickAt=10000;
+ function line(){
+  const n=s.frames-lineFrames;if(n<10)return;
+  const mid=at(.5,n,lineHist);
+  lines.push([tenth(mid),tenth(at(.95,n,lineHist)),Math.round(lineWorst),Math.round(unevenness(mid,n,lineHist)),tiers.indexOf(tier),tenth(lineGpu)]);
+  if(lines.length>40)lines.shift();
+  lineCount++;lineHist.set(hist);lineFrames=s.frames;lineWorst=lineGpu=0;
+ }
+ // About every 10 s driven, outside the frame.
+ function tick(){
+  if(++ticks%3===0)line();
+  if(ticks%3===0&&(ticks<=30||ticks%6===0&&ticks<=90||ticks%12===0))post();else keep();
+ }
+ function summary(n){
+  const q=window.quality,out={...s,n,tier:q?.tier??tier,auto:q?(q.auto?1:0):null,resolution:q?.resolution??'',
    input:used.touch||document.documentElement.hasAttribute('data-touch')?'touch':used.gamepad?'gamepad':used.keyboard?'keyboard':'',
-   worstMs:Math.round(s.worstMs),drivenS:Math.round(drivenMs/100)/10,fpsMedian:fps(.5),fpsP5:fps(.95),errs:[]};
+   worstMs:Math.round(s.worstMs),drivenS:tenth(drivenMs/1000),fpsMedian:fps(.5),fpsP5:fps(.95),errs:[]};
   out.gpu=q?.family??'unknown';
   out.rw=bin(out.rw);out.rh=bin(out.rh);
   if(!out.timing&&measured>=30&&!invalid)out.timing={wall:wall/measured,callback:callback/measured,camera:document.body.dataset.camera,tier:out.tier,height:out.rh};
-  if(s.frames>=100)out.timing={...out.timing,hz:Math.round(fps(.1)),pauses};
-  // The first start: how long it waited for the shaders, and whether they were done or the time was up.
-  if(gate)out.timing={...out.timing,gate:gate.waited/1000,gateBy:gate.by};
-  for(const e of errs.values())if(out.errs.length<3&&e.count>e.sent){out.errs.push({message:e.message,at:e.at,count:e.count-e.sent});e.sent=e.count;}
+  if(s.frames>=100)out.timing={...out.timing,hz:Math.round(fps(.1)),uneven:unevenness(at(.5,s.frames),s.frames),scale,every,lines:lines.slice(),first:lineCount-lines.length,
+   pauses:slots.slice(0,slotted).sort((a,b)=>b.ms-a.ms).map(p=>({ms:Math.round(p.ms),at:tenth(p.at),run:p.run,m:p.m,kmh:p.kmh,camera:p.camera,cause:cause(p),
+    cpu:Math.round(p.cpu),busy:Math.round(p.busy),made:[p.np,p.ng,p.nt],work:p.work,after:p.after}))};
+  // The first start: how long it waited for the shaders, whether they were done or the time was up, and how much was left.
+  if(gate)out.timing={...out.timing,gate:gate.waited/1000,gateBy:gate.by,left:gate.left};
+  return out;
+ }
+ function text(out){
   let body=JSON.stringify(out);
-  if(new TextEncoder().encode(body).length>3800){out.errs.length=0;out.gpu=out.gpu.slice(0,60);body=JSON.stringify(out);}
-  dirty=false;
+  while(body.length>3800){
+   if(out.timing?.lines?.length){out.timing.lines.splice(0,10);out.timing.first=lineCount-out.timing.lines.length;}
+   else if(out.errs.length)out.errs.length=0;
+   else if(out.timing?.pauses?.length)out.timing.pauses.length--;
+   else break;
+   body=JSON.stringify(out);
+  }
+  return body;
+ }
+ // `unsent`: left in order, but without a network. Otherwise a summary found by the next visit means the page was killed.
+ function keep(out,unsent=0){
+  if(stopped||document.hidden&&!unsent)return;
+  try{localStorage.setItem(KEPT,JSON.stringify({t:Date.now(),unsent,body:text(out??summary(posts+1))}));}catch{}
+ }
+ function send(body,final,old){
   if(final&&nav.sendBeacon?.(perfUrl,body))return;
+  const failed=()=>{if(++fails>2)stopped=true;};
+  // Quiet when refused (4xx) or after three failures in a row, not after one bad moment of the server.
   fetch(perfUrl,{method:'POST',body,keepalive:true,headers:{'content-type':'application/json'}})
-   .then(r=>r.ok?null:r.json().then(d=>{stopped=true;if(d?.stop==='day')try{localStorage.setItem(OFF,day);}catch{}}))
-   .catch(()=>{});
+   .then(r=>{
+    if(r.ok){fails=0;return;}
+    if(r.status>=500)return failed();
+    if(!old)stopped=true;
+    return r.json().then(d=>{if(d?.stop==='day'){stopped=true;drop();try{localStorage.setItem(OFF,day);}catch{}}});
+   },failed).catch(()=>{});
+ }
+ // At most 34 ordinary posts, and 6 more for hiding or leaving.
+ function post(final){
+  if(final)drop();
+  if(stopped||posts>=(final?40:34)||final&&!dirty)return;
+  const out=summary(++posts);
+  for(const e of errs.values())if(out.errs.length<3&&e.count>e.sent){out.errs.push({message:e.message,at:e.at,count:e.count-e.sent});e.sent=e.count;}
+  dirty=false;postedMs=drivenMs;
+  if(final&&nav.onLine===false){keep(out,1);return;}
+  send(text(out),final);
+  // The kept one is never older than the last one sent.
+  if(!final){out.errs=[];keep(out);}
+ }
+ // What the last visit left behind, a moment after this one has begun.
+ try{
+  const kept=JSON.parse(localStorage.getItem(KEPT));drop();
+  const hours=(Date.now()-kept?.t)/36e5;
+  if(hours>=0&&hours<168){
+   const out=JSON.parse(kept.body);
+   out.timing={...out.timing,end:kept.unsent?'unsent':'killed',late:Math.round(hours)};
+   setTimeout(()=>{try{send(JSON.stringify(out),false,true);}catch{}},2000);
+  }
+ }catch{}
+ later(keep);
+ let errorPosts=0,errorTimer=0;
+ function soon(){
+  if(errorTimer||errorPosts>=3)return;
+  errorPosts++;errorTimer=setTimeout(()=>{errorTimer=0;try{post();}catch{}},5000);
  }
  return {
   event(kind,data){
@@ -150,22 +246,25 @@ function perfSession(){
    else if(kind==='state'){
     const next=data.state||'',quality=data.quality||'';
     if(next!==state){
-     if(s.titleMs==null&&(next==='menu'||next==='countdown')){s.titleMs=Math.round(performance.now());later(check);}
+     if(s.titleMs==null&&(next==='menu'||next==='countdown')){s.titleMs=Math.round(performance.now());later(check);later(keep);}
      if(next==='finished'&&!s.finished){s.finished=1;later(post);}
-     // The first count waiting behind "turn your phone" is not the player's pause: it sends nothing.
-     else if(next==='paused'&&!paused&&!(state==='countdown'&&document.getElementById('touch-rotate')?.hidden===false)){paused=true;later(post);}
-     if(next==='running'&&state==='countdown')goAt=performance.now();
+     else if((next==='paused'||next==='finished')&&drivenMs-postedMs>=10000)later(post);
+     if(next==='running'){
+      if(state==='countdown'){goAt=performance.now();run++;note('go');}else note('resume');
+     }
      state=next;dirty=true;
     }
-    if(quality&&tier&&quality!==tier)s.tierChanges++;
+    if(quality&&tier&&quality!==tier){s.tierChanges++;note('quality');}
     if(quality)tier=quality;
    }
-   else if(kind==='passStart'){wall=callback=measured=0;invalid=false;}
+   else if(kind==='passStart'){wall=callback=measured=0;invalid=false;sampleHist.set(hist);sampleFrames=s.frames;}
    else if(kind==='passes'&&!invalid&&measured>=30&&data.frames>=30){
-    const avg=wall/measured,gpu=data.total?.mean;
+    // Typical against typical: in the means one long stall outweighs the other 179 frames.
+    const avg=wall/measured,gpu=data.total?.p50??data.total?.mean,n=s.frames-sampleFrames,usual=n?at(.5,n,sampleHist):avg;
     // Allow for a few queued frames at the ends of the sample, never
     // turn invalid timing into a bottleneck claim or clamp it to wall.
-    const rejected=data.disjoint?'disjoint':!(gpu>0&&gpu<=avg*1.25)?'invalid':'';
+    const rejected=data.disjoint?'disjoint':!(gpu>0&&gpu<=Math.max(avg,usual)*1.25)?'invalid':'';
+    if(!rejected)lineGpu=gpu;
     const hottest=data.method==='frame'?null:Object.entries(data.passes).sort((a,b)=>b[1].mean-a[1].mean)[0];
     s.timing={wall:avg,callback:callback/measured,method:data.method,frames:data.frames,rejected,
      gpu:rejected?undefined:gpu,pass:rejected?undefined:hottest?.[0],passMs:rejected?undefined:hottest?.[1].mean,
@@ -173,10 +272,13 @@ function perfSession(){
     dirty=true;
    }
    else if(kind==='gate'){gate??=data;dirty=true;}
-   else if(kind==='governor')s.resChanges++;
+   else if(kind==='governor'){s.resChanges++;scale=data.scale??1;every=data.every??1;note(data.why==='rhythm'?'rhythm':'size');}
+   else if(kind==='resolution')note('size');
+   else if(kind==='recover')note('recover');
+   else if(kind==='saving')saving=data.on?128:0;
    else if(kind==='contextlost')s.lost++;
    else if(kind==='error'||kind==='rejection'||kind==='console.error'){
-    s.errors++;dirty=true;
+    s.errors++;dirty=true;soon();
     const message=kind,at=kind==='error'&&data.line?data.line+':'+data.column:'';
     const key=message+'|'+at;
     let e=errs.get(key);
@@ -185,8 +287,13 @@ function perfSession(){
    }
   },
   // Once per animation frame: counters only.
-  frame(t,width,height,sample,cpu,mode,info){
-   const p=info?.programs?.length??0,n=(info?.memory?.geometries??0)+(info?.memory?.textures??0),sent=n>things;if(p>programs)made=t;const late=t-made<2000;programs=p;things=n;
+  // work: what play.js redrew in the frame before (diagnose.mjs WORK).
+  frame(t,width,height,sample,cpu,mode,info,light,work=0){
+   const p=info?.programs?.length??0,g=info?.memory?.geometries??0,x=info?.memory?.textures??0,np=p-programs,ng=g-geometries,nt=x-textures;
+   if(np>0)made=t;
+   programs=p;geometries=g;textures=x;
+   if(mode!==lastMode){if(lastMode!==undefined)note(seen>>(mode+1)&1?'camera':'first camera');lastMode=mode;seen|=1<<(mode+1);}
+   if(light!==lastLight){if(lastLight!==undefined)note('light');lastLight=light;}
    if(s.frameMs==null){s.frameMs=Math.round(performance.now());later(check);}
    const running=state==='running'&&!document.hidden;
    if(!running){
@@ -209,9 +316,10 @@ function perfSession(){
      hist[Math.min(1000,dt*4|0)]++;s.frames++;drivenMs+=dt;dirty=true;
      if(dt>s.worstMs)s.worstMs=dt;
      if(dt>50)s.over50++;
-     pause(dt,t,cpu,late,sent);
+     if(dt>lineWorst)lineWorst=dt;
+     if(dt>least)pause(dt,t,cpu,mode,sample,Math.max(0,np),Math.max(0,ng),Math.max(0,nt),work|saving);
      if(dt>250)s.over250++;
-     if(!drove&&drivenMs>=30000){drove=true;later(post);}
+     if(drivenMs>=tickAt){tickAt=drivenMs+10000;later(tick);}
     }
     if(t-stationAt>=1000){
      stationAt=t;
@@ -265,8 +373,8 @@ let mixed=false,callbackTotal=0,callbackCount=0;
 // Compare primitives on each tick so an out-and-back switch is visible
 // without allocating a full render sample per frame.
 let lastMode,lastWidth,lastHeight,lastLight;
-window.reportFrame=(t,info,probe,previousCallbackMs,sample,mode,width,height,light)=>{
- if(perfUrl){try{perf?.frame(t,width,height,sample,previousCallbackMs,mode,info);}catch{}return;}
+window.reportFrame=(t,info,probe,previousCallbackMs,sample,mode,width,height,light,work)=>{
+ if(perfUrl){try{perf?.frame(t,width,height,sample,previousCallbackMs,mode,info,light,work);}catch{}return;}
  if(mode!=null){
   if(lastMode!=null&&(mode!==lastMode||width!==lastWidth||height!==lastHeight||light!==lastLight))mixed=true;
   lastMode=mode;lastWidth=width;lastHeight=height;lastLight=light;

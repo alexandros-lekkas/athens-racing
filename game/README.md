@@ -85,9 +85,13 @@ Wheels closes in on the front-left hub. Choose the casting and finish together. 
 
 Five consecutive two-second windows below 25 FPS trigger one offer per page load. Solo runs pause and multiplayer waits for a manual pause. Select Keep settings or press Back to decline. Otherwise the countdown applies the suggested settings after ten focused seconds. Resume when ready.
 
-The existing anonymous performance summary includes the offered preset, decision, and FPS from the driving windows before and after the choice. Paused and background time are excluded. The report only compares complete pairs. It shares the existing telemetry opt-outs, post limits and 30-day retention.
+The existing anonymous performance summary includes the offered preset, decision, and FPS from the driving windows before and after the choice. Paused and background time are excluded. The report only compares complete pairs.
 
-From the repository root, run `node game/Tools/leaderboard/perf-report.mjs --days 7` to review results by GPU family, build and settings. Sign in with Wrangler or provide the existing database ID in `ATHENS_D1_ID` along with Cloudflare credentials.
+## Performance log
+
+While somebody drives, the public page sends its running totals into one row: every 30 s at first, at a pause or finish, and when it is hidden. A row holds the usual and slowest frame rate, how uneven it was, one line for each 30 s, and the eight longest pauses with place, speed, camera and what the game was doing. A page killed on screen is reported by the next visit. Nothing is sent with Do Not Track or Global Privacy Control. Rows go after 30 days. The limits and their arithmetic are at the top of [Tools/leaderboard/perf.js](Tools/leaderboard/perf.js).
+
+From the repository root, run `node game/Tools/leaderboard/perf-report.mjs` for the latest 20 sessions in plain words, worst first (`--last`, `--days`, `--device phone`, `--gpu`). Add `--tables` to review results by GPU family, build and settings. Sign in with Wrangler or provide the existing database ID in `ATHENS_D1_ID` along with Cloudflare credentials.
 
 ## Controls, assists and accessibility
 

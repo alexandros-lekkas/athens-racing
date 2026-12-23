@@ -105,3 +105,138 @@ disjoint=false;timer.start(1,{wholeFrame:true});await tick();await tick();
 assert.equal(timer.disjoint,0);
 assert.equal(timer.frames,1);
 console.log('PASS whole-frame query lifetime, units, disjoint recovery and historical M4 rejection');
+
+// ---- The log while driving: when it posts, what it keeps, what it says about a pause ----
+function driveLog({kept,answer=()=>({ok:true,status:200}),online=true}={}){
+ const store=new Map(kept?[['vouliagmeni.perf.kept',kept]]:[]),posts=[],beacons=[],timers=[],events={};
+ let now=0;
+ const page={
+  document:{hidden:false,body:{dataset:{camera:'chase'}},documentElement:{hasAttribute:()=>false},addEventListener:(n,f)=>events[n]??=f},
+  location:{protocol:'https:',pathname:'/play'},crypto,performance:{now:()=>now},TextEncoder,course:{start:241,finish:10548},
+  localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+  MutationObserver:class{observe(){}},PerformanceObserver:class{constructor(f){page.longTasks=list=>f({getEntries:()=>list});}observe(){}},
+  screen:{width:1920,height:1080},matchMedia:()=>({matches:false}),
+  navigator:{onLine:online,sendBeacon:(url,body)=>{beacons.push(JSON.parse(body));return true;}},
+  fetch:async(url,{body})=>{posts.push(JSON.parse(body));return answer(posts.length);},
+  console:{warn(){},error(){}},quality:{tier:'low',family:'Apple',auto:true,resolution:'auto'},
+  clearTimeout(){},setTimeout:(f,ms)=>timers.push([now+ms,f]),addEventListener:(name,f)=>{if(name!=='focus'&&name!=='blur')events[name]??=f;},
+ };
+ page.window=page;runInNewContext(script,page);
+ const info={programs:{length:100},memory:{geometries:50,textures:20}};
+ const flush=async()=>{for(let i=0;i<timers.length;)if(timers[i][0]<=now)timers.splice(i,1)[0][1]();else i++;await new Promise(r=>setImmediate(r));};
+ const at={station:241,kmh:118};
+ const frame=(ms,{cpu=5,mode=1,work=0}={})=>{now+=ms;page.reportFrame(now,info,null,cpu,()=>at,mode,1280,720,'day',work);};
+ const state=async(state,quality='low')=>{page.report('state',{state,quality});await flush();};
+ return {page,store,posts,beacons,events,info,at,frame,state,flush,kept:()=>JSON.parse(JSON.parse(store.get('vouliagmeni.perf.kept')).body),
+  start:async()=>{frame(16);await state('countdown');await state('running');},
+  async drive(s,o){for(const end=now+s*1000;now<end;){frame(16.7,o);await flush();}}};
+}
+{
+ const g=driveLog();await g.flush();
+ assert.equal(g.kept().frames,0,'kept from the first moment');
+ await g.start();assert.equal(g.posts.length,1,'the load post');
+ await g.drive(12);assert.equal(g.posts.length,1);
+ g.info.memory.textures+=2;g.at.station=2400;g.page.report('recover',{});
+ g.frame(400,{cpu:20,work:1|2});                      // the picture stood still, our script did not
+ g.page.longTasks([{startTime:g.page.performance.now()-390,duration:350}]);
+ g.frame(16.7);g.frame(300,{cpu:290});await g.flush();
+ await g.drive(20);
+ assert.equal(g.posts.length,2,'one post after 30 s');
+ const t=g.posts[1].timing;
+ assert.equal(t.lines.length,1);assert.deepEqual(t.lines[0].slice(2,5),[400,0,1]);
+ assert.equal(t.pauses.length,2);
+ assert.deepEqual([t.pauses[0].ms,t.pauses[0].m,t.pauses[0].kmh,t.pauses[0].camera,t.pauses[0].cause,t.pauses[0].work,t.pauses[0].after,t.pauses[0].busy,t.pauses[0].made],
+  [400,2200,118,'cockpit','upload',3,'recover',350,[0,0,2]]);
+ assert.deepEqual([t.pauses[1].ms,t.pauses[1].cause,t.pauses[1].cpu],[300,'script',290]);
+ assert.ok(t.uneven<1&&t.uneven>=0);
+ g.frame(200,{cpu:4});await g.drive(1);
+ // Uneven: every fourth frame takes twice as long.
+ for(let i=0;i<3000;i++){g.frame(i%4?16.7:33.4);await g.flush();}
+ g.page.report('state',{state:'paused',quality:'low'});await g.flush();
+ const last=g.posts.at(-1).timing;
+ assert.ok(last.uneven>10&&last.uneven<25,'uneven '+last.uneven);
+ assert.equal(last.pauses[2].cause,'outside','a short script and an idle browser');
+ // Menus send nothing; hidden sends the news once and removes what was kept.
+ const n=g.posts.length;for(let i=0;i<4000;i++)g.frame(16.7);await g.flush();assert.equal(g.posts.length,n);
+ g.page.report('state',{state:'running',quality:'low'});await g.drive(11);
+ assert.ok(g.store.size);g.page.document.hidden=true;g.events.visibilitychange();
+ assert.equal(g.beacons.length,1);assert.equal(g.store.size,0);
+ g.events.pagehide();assert.equal(g.beacons.length,1,'nothing new, nothing sent');
+ // Back after a minute away: no pause of a minute.
+ g.page.document.hidden=false;g.frame(60000);g.frame(16.7);await g.drive(31);
+ assert.ok(g.posts.at(-1).worstMs===400,'time away is not a pause');
+}
+{
+ // A pause posts only if 10 s were driven since the last post; an error 5 s after it, wherever the player is, three times at most.
+ const g=driveLog();await g.start();await g.drive(5);await g.state('paused');assert.equal(g.posts.length,1);
+ await g.state('running');await g.drive(6);await g.state('paused');assert.equal(g.posts.length,2);
+ await g.state('running');await g.drive(1.5);await g.state('paused');assert.equal(g.posts.length,2);
+ for(let i=0;i<5;i++){
+  g.page.report('error',{line:1,column:i});g.page.report('error',{line:2,column:i});g.frame(4000);await g.flush();
+  assert.equal(g.posts.length,2+Math.min(3,i));g.frame(1100);await g.flush();assert.equal(g.posts.length,2+Math.min(3,i+1));
+ }
+}
+{
+ // An hour at the wheel: the cadence, the cap, the size, and what the last ones are kept for.
+ const g=driveLog();await g.start();
+ let longest=0;const minutes=[];
+ for(let i=0;i<72000;i++){const n=g.posts.length;g.frame(i%50?50:120+i%977,{cpu:200,work:255});await g.flush();if(g.posts.length>n)minutes.push(Math.round(g.posts.at(-1).drivenS/30)/2);}
+ for(const p of g.posts)longest=Math.max(longest,JSON.stringify(p).length);
+ assert.ok(minutes[9]<5.6&&minutes[10]>=5.9&&minutes[10]<6.6,'every 30 s for 5 min, then every minute: '+minutes);
+ assert.ok(minutes[23]-minutes[22]===2,'every 2 min after 15');
+ assert.equal(g.posts.length,34);assert.ok(longest<=3800,'longest '+longest);
+ assert.equal(g.posts.at(-1).timing.pauses.length,8);assert.equal(g.posts.at(-1).timing.lines.length,40);
+ for(let i=0;i<9;i++){g.page.report('state',{state:i%2?'running':'paused',quality:'low'});g.events.pagehide();}
+ assert.equal(g.beacons.length,6,'40 in all');
+ console.log('PASS an hour of driving: '+g.posts.length+' posts, the longest '+longest+' bytes');
+}
+{
+ // Killed: the next visit sends the kept summary once, under its own id, and then forgets it.
+ const g=driveLog();await g.start();await g.drive(25);
+ const kept=g.store.get('vouliagmeni.perf.kept'),id=g.kept().id;
+ const next=driveLog({kept});await next.drive(3);
+ const old=next.posts.filter(p=>p.id===id);
+ assert.equal(old.length,1);assert.equal(old[0].timing.end,'killed');assert.ok(old[0].drivenS>=20);
+ assert.ok(next.store.get('vouliagmeni.perf.kept').includes(id)===false);
+ const stale=driveLog({kept:JSON.stringify({...JSON.parse(kept),t:Date.now()-8*864e5})});await stale.drive(3);
+ assert.equal(stale.posts.filter(p=>p.id===id).length,0,'over a week old: only removed');
+ const broken=driveLog({kept:'{nonsense'});await broken.start();assert.equal(broken.posts.length,1,'a broken entry harms nothing');
+ // Without a network the last summary waits, and is not called killed.
+ const off=driveLog({online:false});await off.start();await off.drive(12);off.events.pagehide();
+ const later=driveLog({kept:off.store.get('vouliagmeni.perf.kept')});await later.drive(3);
+ assert.ok(later.posts.some(p=>p.timing?.end==='unsent'));
+}
+{
+ // One bad moment of the server does not silence the page, three in a row do. A refusal does at once.
+ const refuse=(status,stop)=>({ok:false,status,json:async()=>({stop})});
+ const once=driveLog({answer:n=>n===1?refuse(503):{ok:true,status:200}});await once.start();await once.drive(65);assert.equal(once.posts.length,3);
+ const down=driveLog({answer:()=>refuse(503)});await down.start();await down.drive(200);assert.equal(down.posts.length,3);
+ const full=driveLog({answer:()=>refuse(429,'day')});await full.start();await full.drive(65);
+ assert.equal(full.posts.length,1);assert.equal(full.store.get('vouliagmeni.perf.off'),new Date().toISOString().slice(0,10));assert.equal(full.store.size,1);
+}
+{
+ // The cost of a frame: well under 0.05 ms, and nothing thrown reaches the game.
+ const g=driveLog();await g.start();
+ const t0=performance.now();for(let i=0;i<200000;i++)g.frame(16.7);
+ const each=(performance.now()-t0)/200000;
+ assert.ok(each<.01,'ms a frame '+each);
+ g.page.reportFrame(NaN,{get programs(){throw Error('x');}},null,5,()=>{throw Error('x');},1,1,1,'day',0);
+ console.log('PASS cadence, pauses, killed pages, refusals; '+(each*1000).toFixed(2)+' µs a frame here');
+}
+
+// ---- The report in plain words ----
+{
+ const {report}=await import('../Tools/leaderboard/perf-words.mjs');
+ const row=(id,timing,more)=>({...checkPerf({id:id.repeat(32),device:'phone',os:'ios',browser:'safari',gpu:'Apple',tier:'low',titleMs:9000,frameMs:4000,fpsMedian:58,fpsP5:50,worstMs:60,frames:9000,drivenS:192,distance:5400,timing,...more}).value.row,
+  id:id.repeat(32),created:Date.UTC(2026,11,23,20),updated:Date.UTC(2026,11,23,20,4)});
+ const rows=[row('a',{}),row('b',{uneven:18,pauses:[{ms:812,at:41.3,run:1,m:2300,kmh:118,camera:'cockpit',cause:'outside',cpu:14,busy:0,made:[0,0,0],work:5,after:'recover'}],lines:[[16.7,33.3,812,18,1,9]]},{fpsMedian:42,fpsP5:21,worstMs:812}),
+  row('c',{end:'killed',late:3},{frames:0}),row('d',{pauses:[{ms:300,at:4,camera:'chase',cause:'shader'}]}),{...row('e'),timing:null}];
+ for(const r of rows)r.timing=JSON.parse(r.timing||'null');
+ const text=report(rows);
+ assert.deepEqual([...text.matchAll(/^\d+\. .*id (.)/gm)].map(m=>m[1]).slice(0,2),['c','b'],'worst first');
+ assert.match(text,/THE PAGE WAS KILLED on screen, before driving\. It was sent 3 h later/);
+ assert.match(text,/812 ms at 2\.3 km, 118 km\/h, 41\.3 s after GO, driver's seat: not the game's code.*own code 14 ms; redrawing far shadow and door mirrors; just after a recovery/);
+ assert.match(text,/18% came late/);assert.match(text,/0:00 60\/30 Low/);
+ assert.equal(report([]),'');
+ console.log('PASS the report in plain words');
+}

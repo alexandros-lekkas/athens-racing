@@ -1,12 +1,13 @@
-import {validTiming} from './diagnose.mjs';
+import {AFTER,CAUSES,WORK,validTiming} from './diagnose.mjs';
 // Anonymous performance telemetry for athensracing.com/play, served by the
 // same Worker as the leaderboard (Tools/leaderboard/worker.js):
 //
 //   POST /play/api/perf   one session summary from Tools/player.html
 //
-// The page makes a random id per load (memory only: no cookie, no stored
-// identifier) and posts a cumulative summary at most four times. Each post
-// upserts that session's single row in `perf_sessions`; distinct errors are
+// The page makes a random id per load (no cookie, no lasting identifier) and
+// posts the running totals while driving, at most 40 times. If the page is
+// killed on screen, the next visit sends its last kept summary, once, under the
+// old id: nothing connects the two visits. Each post upserts that session's single row in `perf_sessions`; distinct errors are
 // counted in `perf_errors` (one row per category, numeric location, build and
 // device class, incremented, never one row per occurrence). Nothing raw is
 // kept: no user-agent string, no address (not even hashed in these tables),
@@ -15,18 +16,22 @@ import {validTiming} from './diagnose.mjs';
 // Limits, on top of the Workers Free plan's hard daily caps (100,000 requests,
 // 100,000 D1 rows written) and inside what the leaderboard leaves (its own
 // budget is 20,000 rows written a day):
-//  - 4 posts per session (the page stops itself; the row refuses a fifth);
-//  - 30 posts per client per UTC day (a separate daily-salted address
-//    hash, in `perf_limits` only, pruned on later days);
-//  - a daily budget of 40,000 estimated rows written (32 per post, 4 per
-//    error); past it posts are refused and the page stops for the day;
+//  - 40 posts per session (the page stops itself; the row refuses more);
+//  - 240 posts per client per UTC day (a separate daily-salted hash of the
+//    address, an IPv6 one by its /64, in `perf_limits` only, pruned on later days);
+//  - a daily budget of 40,000 estimated rows written. A session's first post
+//    writes up to 12 with its later deletion and is charged 40, so that at most
+//    1,000 sessions a day are kept (30 days of 3.5 KB: 105 MB); a later post
+//    writes 3 and is charged 4, an error 5 and 6. Past it posts are refused
+//    and the page stops for the day;
 //  - bodies over 4 KB are refused; every field is validated and clamped;
 //  - at most 3 errors per post and 2,000 distinct error rows;
 //  - rows older than 30 days are deleted (in bounded batches).
 // Refusals answer {stop:'session'|'day'} and the page sends nothing more.
 export const PERF={
-  bodyBytes:4096,postsPerSession:4,perDay:30,
-  dailyWrites:40000,writeCost:32,errorCost:4,
+  bodyBytes:4096,postsPerSession:40,perDay:240,
+  dailyWrites:40000,firstCost:40,writeCost:4,errorCost:6,
+  pauses:8,lines:40,
   errorsPerPost:3,maxErrors:2000,keepDays:30,
 };
 const DAY_MS=24*3600e3;
@@ -48,6 +53,23 @@ const real=(v,max,digits=1)=>num(v)?+Math.min(max,Math.max(0,v)).toFixed(digits)
 const pick=(v,list,other='')=>list.includes(v)?v:other;
 const flag=v=>v===1||v===true?1:v===0||v===false?0:null;
 
+const some=(v,max,digits=1)=>num(v)?real(v,max,digits):undefined;
+// usual frame, slowest 5%, longest (ms), uneven %, level, graphics card ms (0: not measured)
+const LINE=[[1000,1],[1000,1],[60000,0],[100,0],[3,0],[1000,1]];
+// Only the length is certain: pages cached before 24 December send ms, at, camera and cause.
+const checkPause=p=>({ms:int(p.ms,60000),at:real(p.at,3600),camera:pick(p.camera,['chase','cockpit']),cause:pick(p.cause,CAUSES,'unknown'),
+  run:some(p.run,999,0),m:num(p.m)&&p.m>=0?Math.round(int(p.m,20000)/100)*100:undefined,kmh:num(p.kmh)&&p.kmh>=0?int(p.kmh,500):undefined,
+  cpu:some(p.cpu,60000,0),busy:some(p.busy,60000,0),made:Array.isArray(p.made)?[0,1,2].map(i=>int(p.made[i],9999)):undefined,
+  work:num(p.work)?int(p.work,2**WORK.length-1):undefined,after:AFTER.includes(p.after)?p.after:undefined});
+
+// Whom a limit counts as one: an address, or for IPv6 the /64 of one home, where addresses are endless.
+export function sender(ip){
+  if(!ip?.includes(':'))return ip||'unknown';
+  const [a,b]=ip.split('::'),left=a?a.split(':'):[],right=b?b.split(':'):[];
+  const all=b===undefined?left:[...left,...Array(Math.max(0,8-left.length-right.length)).fill('0'),...right];
+  return all.slice(0,4).map(g=>parseInt(g,16).toString(16)).join(':');
+}
+
 // Returns {value} (the row and its errors) or {error}.
 export function checkPerf(body,country){
   if(!body||typeof body!=='object'||Array.isArray(body))return {error:'body'};
@@ -66,11 +88,17 @@ export function checkPerf(body,country){
     rejected:['invalid','disjoint'].includes(t.rejected)?t.rejected:'',wall:real(t.wall,1000),callback:real(t.callback,1000),gpu:real(t.gpu,1000),
     camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,tiers),height:int(t.height,16384),
     pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000),
-    // The screen's own rate and the drive's two longest pauses (seconds since GO).
-    hz:num(t.hz)?int(t.hz,480):undefined,pauses:Array.isArray(t.pauses)?t.pauses.slice(0,2).filter(p=>p&&num(p.ms)).map(p=>({ms:int(p.ms,60000),
-     at:real(p.at,3600),camera:pick(p.camera,['chase','cockpit']),cause:pick(p.cause,['shader','upload','script'],'unknown')})):undefined,
+    // The screen's own rate, the share of frames over 1.5 times the usual one in percent, Auto's size and rhythm (Tools/pace.js),
+    // and the drive's longest pauses.
+    hz:num(t.hz)?int(t.hz,480):undefined,uneven:some(t.uneven,100),scale:some(t.scale,1,2),every:some(t.every,8,0),
+    pauses:Array.isArray(t.pauses)?t.pauses.slice(0,PERF.pauses).filter(p=>p&&num(p.ms)).map(checkPause):undefined,
+    // One line for each 30 s driven, the last 40; `first` is the number of lines before them.
+    lines:Array.isArray(t.lines)?t.lines.slice(-PERF.lines).filter(Array.isArray).map(l=>LINE.map(([max,digits],i)=>real(l[i],max,digits)??0)):undefined,
+    first:some(t.first,1e5,0),
+    // A summary the next visit sent: the page was killed on screen, or had no network. `late` is hours.
+    end:['killed','unsent'].includes(t.end)?t.end:undefined,late:some(t.late,168,0),
     // The first start's wait in seconds, and why it ended.
-    gate:num(t.gate)?real(t.gate,600):undefined,gateBy:t.gateBy==null?undefined:pick(t.gateBy,['ready','limit'],'')}));
+    gate:some(t.gate,600),left:some(t.left,100,0),gateBy:t.gateBy==null?undefined:pick(t.gateBy,['ready','limit'],'')}));
   const row={timing,
     build:typeof body.build==='string'&&/^[\w.-]{1,64}$/.test(body.build)?body.build.slice(0,16):'',   // the build id's first 16 characters
     route:pick(body.route,PERF_ENUMS.route,'other'),
@@ -110,7 +138,7 @@ export const PERF_COLUMNS=Object.keys(checkPerf({id:'0'.repeat(32)}).value.row);
 export function perfDaily(db,day,now){
   const before=now-PERF.keepDays*DAY_MS;
   return [
-    db.prepare('DELETE FROM perf_limits WHERE rowid IN (SELECT rowid FROM perf_limits WHERE day<? LIMIT 16)').bind(day),
+    db.prepare('DELETE FROM perf_limits WHERE rowid IN (SELECT rowid FROM perf_limits WHERE day<? LIMIT 32)').bind(day),
     db.prepare('DELETE FROM perf_budget WHERE day<?').bind(day),
     db.prepare('DELETE FROM perf_sessions WHERE rowid IN (SELECT rowid FROM perf_sessions WHERE created<? LIMIT 16)').bind(before),
     db.prepare('DELETE FROM perf_errors WHERE id IN (SELECT id FROM perf_errors WHERE last_seen<? LIMIT 16)').bind(before),
@@ -145,10 +173,11 @@ export async function perfPost({request,url,db,now,day,salt,hash,respond}){
     db.prepare('SELECT writes FROM perf_budget WHERE day=?').bind(day),
     db.prepare('SELECT salt FROM salts WHERE day=?').bind(day),
     db.prepare('SELECT posts FROM perf_sessions WHERE id=?').bind(id)]);
-  const writes=budget.results[0]?.writes??0,cost=PERF.writeCost+PERF.errorCost*errors.length;
-  if(writes+cost>PERF.dailyWrites)return respond({stop:'day'},503);
-  if((session.results[0]?.posts??0)>=PERF.postsPerSession)return respond({stop:'session'},429);
-  const client=await hash((await salt(salted.results[0]?.salt))+'|perf|'+(request.headers.get('cf-connecting-ip')??'unknown'));
+  const writes=budget.results[0]?.writes??0,known=session.results[0]?.posts??0,cost=(known?PERF.writeCost:PERF.firstCost)+PERF.errorCost*errors.length;
+  // 429, not 503: the page takes a 5xx for a bad moment and tries again.
+  if(writes+cost>PERF.dailyWrites)return respond({stop:'day'},429);
+  if(known>=PERF.postsPerSession)return respond({stop:'session'},429);
+  const client=await hash((await salt(salted.results[0]?.salt))+'|perf|'+sender(request.headers.get('cf-connecting-ip')));
   const seen=await db.prepare('SELECT count FROM perf_limits WHERE client=? AND day=?').bind(client,day).first();
   if(seen&&seen.count>=PERF.perDay)return respond({stop:'day'},429);
 

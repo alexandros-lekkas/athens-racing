@@ -198,7 +198,10 @@ async function api(request,env,ctx,url){
   const now=env.NOW?.()??Date.now(),day=dayOf(now),db=env.DB;
   if(url.pathname==='/play/api/perf'){
     if(request.method!=='POST')return json({error:'method'},405);
-    return perfPost({request,url,db,now,day,hash,respond:json,salt:known=>daySalt(db,day,now,known)});
+    // A page that is closing hangs up at once: the write is finished all the same.
+    const done=perfPost({request,url,db,now,day,hash,respond:json,salt:known=>daySalt(db,day,now,known)});
+    ctx?.waitUntil?.(done.catch(()=>{}));
+    return done;
   }
   // Ghosts: their own handler, limits and budget (ghost-store.js).
   if(url.pathname==='/play/api/ghosts'||url.pathname.startsWith('/play/api/ghosts/'))

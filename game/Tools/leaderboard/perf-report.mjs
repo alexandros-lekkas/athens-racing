@@ -1,15 +1,17 @@
 // Reads the anonymous performance telemetry (Tools/leaderboard/perf.js) from D1
-// and prints tables: sessions, median fps and worst frame by device class, GPU,
+// and prints the latest sessions in plain words, worst first (perf-words.mjs).
+// With --tables, tables instead: sessions, median fps and worst frame by device class, GPU,
 // quality tier and build, the share of sessions under 30 fps, the slowest
 // loads and the top errors.
 //
-//   node Tools/leaderboard/perf-report.mjs [--days 7] [--local <persist dir>]
+//   node Tools/leaderboard/perf-report.mjs [--last 20] [--days 7] [--device phone] [--gpu name] [--tables] [--local <persist dir>]
 //
 // Remote by default (`wrangler d1 execute vouliagmeni-leaderboard --remote`,
 // signed in with `npx wrangler login`). One run reads each session row of the
 // period once (a few thousand D1 rows read a day of data; the free plan allows
 // 5 million a day).
 import {diagnose,validTiming} from './diagnose.mjs';
+import {report} from './perf-words.mjs';
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +37,7 @@ function query(sql){
 const since=Date.now()-days*24*3600e3;
 let sessions,errors;
 try{
-  [sessions,errors]=query(`SELECT timing,device,os,browser,browser_major,gpu,tier,tier_auto,build,route,country,render_w,render_h,
+  [sessions,errors]=query(`SELECT id,created,updated,timing,device,os,browser,browser_major,gpu,tier,tier_auto,build,route,country,render_w,render_h,
       title_ms,first_frame_ms,long_task_ms,fps_median,fps_p5,worst_ms,over_50ms,over_250ms,frames,driven_s,distance_m,finished,
       res_changes,tier_changes,context_lost,errors FROM perf_sessions WHERE created>=${since};
     SELECT message,at,build,device,count,last_seen FROM perf_errors ORDER BY count DESC LIMIT 15`);
@@ -69,9 +71,15 @@ for(const s of sessions){
   s.sample=validTiming(JSON.parse(s.timing||'null'));
   s.limit=diagnose(s.sample);
 }
+for(const s of sessions)s.timing=s.sample;
 const gpu=opt('--gpu')?.toLowerCase(),limit=opt('--limit')?.toLowerCase();
-sessions=sessions.filter(s=>(!gpu||s.gpu.toLowerCase().includes(gpu))&&(!limit||s.limit.toLowerCase().includes(limit)));
+const device=opt('--device')?.toLowerCase();
+sessions=sessions.filter(s=>(!device||s.device===device)&&(!gpu||s.gpu.toLowerCase().includes(gpu))&&(!limit||s.limit.toLowerCase().includes(limit)));
 const d=sessions.filter(driving);
+if(!args.includes('--tables')){
+  console.log((local?'Local':'Live')+` log, last ${days} day${days>1?'s':''}, ${sessions.length} sessions.\n\n`+(report(sessions,Math.max(1,Number(opt('--last'))||20))||'Nobody drove.'));
+  process.exit(0);
+}
 console.log(`Performance telemetry, last ${days} day${days>1?'s':''} (${local?'local':'remote'} D1)`);
 table('Overview',['sessions','drove','fps median','<30 fps','worst ms','finished','context lost','with errors','title s'],[[
   sessions.length,d.length,f1(median(d.map(s=>s.fps_median))),pc(d.filter(s=>s.fps_median<30).length,d.length),median(d.map(s=>s.worst_ms))??'-',

@@ -903,7 +903,7 @@ async function play(){
    grid.drawn=true;
    if(grid.good>=2||grid.settled>=30||grid.waited>gateLimit()+3000){
     grid.open=true;grid.phase='';
-    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now()),by:grid.readyAt?'ready':'limit'};
+    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now()),by:grid.readyAt?'ready':'limit',left:Math.round(100*(1-warm.progress))};
     window.report?.('gate',warm.report.gate);
     if(grid.covering){grid.covering=false;show(1,'Ready');delete document.body.dataset.gate;}
    }
@@ -1214,15 +1214,18 @@ async function play(){
  function renderSample(){
   const {width,height}=renderer.domElement;
   return {width,height,resolution:quality.resolution,mode:inspecting?-1:mode,
-   station:Math.round(drive.s),light:scene.userData.daylight};
+   station:Math.round(drive.s),kmh:Math.round(Math.abs(drive.speed)*3.6),light:scene.userData.daylight};
  }
+ // What this frame redraws beside the picture, one bit each, for the performance log: Tools/leaderboard/diagnose.mjs WORK.
+ let work=0,recoveries=0;
  function animateFrame(t){
   brightness?.poll();
   // Moving between displays can change DPR without a window resize. Sample
   // before frame writes and debounce it with any simultaneous window event.
   checkScale();
   window.reportFrame?.(t,renderer.info,switchLight.probe,previousCallbackMs,renderSample,
-   inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight);
+   inspecting?-1:mode,renderer.domElement.width,renderer.domElement.height,scene.userData.daylight,work);
+  work=0;
   stats.frame(t);
   quality.frame(t);
   if(!quality.changing&&!bench)trial.performanceFrame(t,quality,renderer.domElement.height);
@@ -1288,6 +1291,7 @@ async function play(){
     if(race&&!practice.sector)race.tick(dt,state,state==='running'?controls:raw); // rivals lane: race
     else drive.tick(dt,controls);
    }
+   if((drive.recovered??0)!==recoveries){if(drive.recovered>recoveries)window.report?.('recover',{});recoveries=drive.recovered??0;}
    const current=bench||state!=='running'?raw:driver.merge(raw);
    trial.game.controls=current; // feel lane: the lesson reads what the player is doing
    // The engine free-revs on the grid while the car is held.
@@ -1397,7 +1401,7 @@ async function play(){
    extra=frameTurn(waits);
   }
   switchLight.probe.hold=sharing&&extra!=='probe';switchLight.cascade.hold=sharing&&extra!=='shadow';
-  if(viewReady&&!norender)switchLight.capture(cube,a,car);
+  if(viewReady&&!norender){if(switchLight.capture(cube,a,car))work|=32;else if(extra==='probe')work|=16;}
   const place=(x,y,z)=>spot.set(x,y,z).applyQuaternion(car.quaternion).add(a);
   const offset=OFFSETS[mode];
   if(active||cycle||restart)inspecting=false;
@@ -1466,6 +1470,7 @@ async function play(){
   const sent=!norender&&!frozen&&updateScreens(t,p,motor,mode!==1,sharing&&smallTier&&extra!=='screens');
   // The screens' turn, but nothing on them had changed: a mirror may have it.
   if(extra==='screens'&&!sent)extra=waits.rear>=1&&waits.rear>=waits.doors?'rear':waits.doors>=1?'doors':'';
+  if(sent)work|=8;
   if(extra==='rear')rearView(t);
   // Software drawing: both on their own clocks.
   if(cabin&&viewReady&&mirrorsWarm&&!sharing&&t-lastMirror>=(movingPreview?100:500))rearView(t);
@@ -1474,6 +1479,7 @@ async function play(){
    updateMirrors(t,cabin,camera,movingPreview,elapsed);
    if(cabin)lastSide=t;
   }
+  if(cabin)work|=(lastMirror===t?2:0)|(lastSide===t?4:0);
   // HUD: written only when its value changes (no per-frame DOM writes or lookups).
   setText(hud('aside b'),String(Math.round(Math.abs(p.speed)*3.6)));
   setText(hud('#gear'),p.speed<-.01?'R':String(motor.gear+1));
@@ -1515,12 +1521,14 @@ async function play(){
   // first visible draw. The title programs have their own preparation below.
   // Nothing is compiled or uploaded in the background through the count and the first three seconds of a run.
   const quiet=!bench&&(state==='countdown'&&grid.open||state==='running'&&drive.clock<3);
+  const warmed=warm.report.compile;
   if(profile.first&&!quiet)warm.frame(reversed?Math.max(0,along(p.s)-1000):p.s,state==='countdown'?'gate':state==='running'||bench&&!benchHeld?'drive':'title');
   // The start's rehearsal, one view a frame, as soon as its programs are in: on the title too, so Start finds it done.
   if(!rehearsal.done&&!norender&&profile.first&&!document.hidden&&(state==='menu'||state==='countdown'&&!grid.open)&&!bench&&!inspecting&&startWarm())rehearse(t,p);
   bar.set(warm.done?1:warm.progress);
   weatherFx.update(motionDt,camera);
-  if(!norender)switchLight.update(camera,car,brake>0);
+  if(warm.report.compile-warmed>1)work|=64;
+  if(!norender){switchLight.update(camera,car,brake>0);if(switchLight.cascade.frame===0)work|=1;}
   debugFleet?.update(camera,scene.userData.daylight); // rivals lane: debug fleet
   race?.fleet.update(camera,scene.userData.daylight); // rivals lane: race
   renderer.shadowMap.needsUpdate=true;

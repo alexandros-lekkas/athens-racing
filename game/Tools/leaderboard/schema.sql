@@ -48,14 +48,14 @@ CREATE TABLE IF NOT EXISTS budget(day TEXT PRIMARY KEY, writes INTEGER NOT NULL)
 -- Additive: none of the tables above change. No user-agent string and no
 -- address (not even hashed) is stored in these tables; rows go after 30 days.
 
--- One row per page load, upserted by at most 4 posts.
+-- One row per page load, upserted by at most 40 posts.
 CREATE TABLE IF NOT EXISTS perf_sessions(
-  id TEXT PRIMARY KEY,           -- random per page load, kept in memory only on the device
+  id TEXT PRIMARY KEY,           -- random per page load; on the device only until the page is left, or the next visit if it was killed
   day TEXT NOT NULL,             -- YYYY-MM-DD (UTC) of the first post
   created INTEGER NOT NULL,      -- unix ms, first post
   updated INTEGER NOT NULL,      -- unix ms, last post
   receipt TEXT, timing TEXT,
-  posts INTEGER NOT NULL,        -- 1 to 4
+  posts INTEGER NOT NULL,        -- 1 to 40
   build TEXT NOT NULL,           -- the page's build id
   route TEXT NOT NULL,           -- /play | /play/embed | other
   country TEXT NOT NULL,         -- Cloudflare's two-letter country, or ''
