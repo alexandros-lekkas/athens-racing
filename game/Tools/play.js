@@ -78,7 +78,6 @@ import {carLook} from './car-look.js';
 import {driverProfile} from './profile.js';
 import {garageScreen} from './garage.js';
 import {rude} from './leaderboard/worker.js';
-import {setText} from './set-text.js';
 const $=s=>document.querySelector(s), V=T.Vector3;
 // The HUD's fixed elements, looked up once (again only if one was replaced).
 const hudElements=new Map();
@@ -1098,7 +1097,7 @@ async function play(){
  const detail=await carDetail(car,quality,{phantom,plain:rims.far.material});
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
- const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,small:()=>/^(low|potato)$/.test(quality.tier)?stats.mirrorTargets:null,off:(params.get('nodraw')??'').split(',')});
+ const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,off:(params.get('nodraw')??'').split(',')});
  const presentTitle=titleScene(shell);
  if(params.get('damage'))drive.damageSetting=params.get('damage');
  if(window.__debug)Object.assign(window.__debug,{dents,wreck,puffs:sparkle});
@@ -1444,8 +1443,10 @@ async function play(){
    if(cabin)lastSide=t;
   }
   // HUD: written only when its value changes (no per-frame DOM writes or lookups).
-  setText(hud('aside b'),String(Math.round(Math.abs(p.speed)*3.6)));
-  setText(hud('#gear'),p.speed<-.01?'R':String(motor.gear+1));
+  const kmh=String(Math.round(Math.abs(p.speed)*3.6));
+  if(hud('aside b').textContent!==kmh)hud('aside b').textContent=kmh;
+  const gear=p.speed<-.01?'R':String(motor.gear+1);
+  if(hud('#gear').textContent!==gear)hud('#gear').textContent=gear;
   const done=p.s-route.start,progress=hud('progress');
   if(progress.value!==Math.min(progress.max,Math.max(0,done)))progress.value=done;
   if(!mainCleared&&hud('main').textContent)hud('main').textContent='';
