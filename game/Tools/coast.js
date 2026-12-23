@@ -56,12 +56,19 @@ export function coastStep(car,world,dt){
       // damped pull to the ground, never faster than LIFT up a wall. A landing arrives with its own speed.
       if(fell)c.up=Math.max(-3,c.vz-climb);
       c.up=Math.min(LIFT,c.up+(RIDE*RIDE*(target-c.z-climb*dt)-2*RIDE*c.up)*dt);
-      c.z=water?target:c.z+(climb+c.up)*dt;
-      c.vz=Math.min(0,climb);
+      // Over an edge it drops no faster than it can fall.
+      const rise=Math.max(climb+c.up,c.vz);
+      c.z=water?target:c.z+rise*dt;
+      c.vz=Math.min(0,rise);
       // The drivetrain already carries the road's own grade. Going up, the height gained is paid for in full,
       // however steep; the lean alone stops at 37 degrees.
       const up=(ahead-grade)*blend,dv=-9.81*(up*car.speed>0?up:Math.sin(pitch)-Math.sin(tilt))*dt;
       car.speed+=dv;car.wheelSpeed+=dv;
+      // Across the slope it pulls sideways, and the tyres hold what they can.
+      const pull=across*blend;
+      car.lateral-=9.81*pull*dt;
+      // Standing on the brakes holds it only up to the tyres' grip.
+      if(Math.abs(pull)>1.1*(car.groundGrip?.[0]??1)&&Math.abs(car.lateral)<.4)car.lateral=-.4*Math.sign(pull);
       if(water){
         c.wet=dt;
         car.onEdge=car.inContact=false;

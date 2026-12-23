@@ -36,4 +36,21 @@ for(const degrees of [20,40,60]){
   const paid=(v*v-d.speed*d.speed)/2/(9.81*(d.pose().z-z));
   assert.ok(paid>.85&&paid<1.6,`${degrees} degrees: ${paid.toFixed(2)} of the climb paid for`);
 }
+// Across the slope: standing, the tyres hold it at 25 degrees and not at 55.
+for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{},4,99],[55,{brake:1},4,99]]){
+  const {d}=hill(degrees);
+  d.offset=-40;d.relativeYaw=0;d.speed=d.wheelSpeed=0;
+  for(let i=0;i<180;i++)d.tick(1/120,controls);
+  const down=d.offset+40;
+  assert.ok(down>=low-.01&&down<=high,`${degrees} degrees, ${JSON.stringify(controls)}: slid ${down.toFixed(2)} m`);
+}
+// Over the edge of a bank the car falls, it is not pulled down.
+{
+  const {d}=hill(0);
+  d.world.terrain=(x,y)=>4-Math.min(8,Math.max(0,-y-17)*1.73);
+  d.offset=-6;d.relativeYaw=-1.3;d.speed=d.wheelSpeed=17;
+  let last=d.pose().z,was=0,pull=0;
+  for(let i=0;i<240;i++){d.tick(1/120,{});const z=d.pose().z,v=(z-last)*120;pull=Math.min(pull,v-was);was=v;last=z;}
+  assert.ok(last<0&&pull>-.2,`dropped by ${(-pull).toFixed(2)} m/s in one step`);
+}
 console.log('PASS a car on a hillside stands on the ground');
