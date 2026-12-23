@@ -166,10 +166,12 @@ for(const [side,steer] of [[1,-1],[-1,1]]){
   const R=reverseDrive({start:20,finish:580,points},w),Lw=w.length;
   for(const [steer,yaw] of [[-.6,.1],[-.3,.3]]){
     const run=(d,m)=>{d.reset();d.timing=true;d.s=m?Lw-150:150;d.offset=m?-4.875:4.875;d.relativeYaw=m?wrap(yaw+Math.PI):yaw;
-      d.speed=d.wheelSpeed=24;d.pt.parked=false;const path=[];
-      for(let i=0;i<900;i++){d.tick(dt,{steer,throttle:.3});path.push(world2(d));}return {path,hits:d.hits,knocked:d.knocked,dmg:[...d.damage.zone]};};
+      d.speed=d.wheelSpeed=24;d.pt.parked=false;const path=[],towed=d.recovered||0;
+      // The second run ends wedged between a lamp and the rail; its tow faces each car its own way.
+      for(let i=0;i<900;i++){d.tick(dt,{steer,throttle:.3});if((d.recovered||0)!==towed)break;path.push(world2(d));}return {path,hits:d.hits,knocked:d.knocked,dmg:[...d.damage.zone]};};
     const a=run(F,false),b=run(R,true);
     const worst=Math.max(...a.path.map((p,i)=>Math.hypot(p.x-b.path[i].x,p.y-b.path[i].y)));
+    assert.ok(a.path.length>600&&a.path.length===b.path.length);
     assert.ok(a.hits>0&&a.hits===b.hits&&a.knocked===b.knocked&&a.dmg.every((z,i)=>Math.abs(z-b.dmg[i])<1e-9));
     assert.ok(worst<1e-9,'identical to rounding');
   }
