@@ -2,26 +2,34 @@
 // about 390x220): a nearly wordless way forward. A rotating phone when turning it will help, Full
 // screen where the page can take the screen (or a new tab from the embed), and one small button to
 // carry on here. Tablets (shortest screen side 600 px or more) never get the rotate prompt.
+// Three times the id: Tools/tiles-lanes.js still has an older look for this screen.
+const R='#touch-rotate'.repeat(3);
 const CSS=`
-#touch-rotate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+${R}{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
  padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
- background:#070b11f2;color:#fff;font:italic 800 20px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;
+ background:#0d0e11;color:var(--t-tx,#f4f4f6);font:700 var(--t-f4,15px)/1 var(--t-ui,sans-serif);text-transform:uppercase;letter-spacing:.06em;
  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#touch-rotate[hidden],#touch-rotate [hidden]{display:none!important}
-#touch-rotate .phone{width:min(92px,24vmin);height:min(92px,24vmin);fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#touch-rotate .phone .body{transform-origin:32px 32px;animation:touch-turn 2.6s cubic-bezier(.6,0,.3,1) infinite}
-#touch-rotate .phone .arc{stroke:#ff3b2f}
-@keyframes touch-turn{0%,22%{transform:none}48%,78%{transform:rotate(-90deg)}100%{transform:none}}
-#touch-rotate button{appearance:none;border:0;margin:0;color:#fff;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;
- display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);-webkit-tap-highlight-color:transparent}
-#touch-rotate .full{background:#ff3b2f;font-size:22px}
-#touch-rotate .stay{min-height:44px;background:none;color:#ffffffb3;font-size:17px}
-#touch-rotate button:active{background:#fff;color:#0c1015}
-#touch-rotate svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#touch-rotate.tiny{flex-direction:row;flex-wrap:wrap;gap:6px 14px}
-@media(prefers-reduced-motion:reduce){#touch-rotate .phone .body{animation:none;transform:rotate(-90deg)}}
+${R}[hidden],${R} [hidden]{display:none!important}
+${R} .phone{width:min(132px,34vmin);height:min(132px,34vmin);fill:none;stroke:currentColor;stroke-width:1.6;overflow:visible}
+/* It turns once, rests on its side with the road on its screen, and starts over: one slow movement. */
+${R} .phone .body{transform-origin:32px 32px;animation:touch-turn 3.6s cubic-bezier(.5,0,.2,1) infinite}
+${R} .phone .road{animation:touch-road 3.6s linear infinite}
+${R} .phone .road path+path{stroke:var(--t-red,#ff3b2f)}
+@keyframes touch-turn{0%,16%{transform:none}46%,90%{transform:rotate(-90deg)}100%{transform:none}}
+@keyframes touch-road{0%,42%{opacity:0}54%,88%{opacity:1}94%,100%{opacity:0}}
+${R} button{appearance:none;border:0;margin:0;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:var(--t-r,5px);clip-path:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+${R} .full{background:var(--t-red-fill,#e5261c);color:#fff;font-size:var(--t-f3,18px)}
+${R} .stay{background:none;color:var(--t-tx2,rgba(255,255,255,.68))}
+${R} .full:active{background:var(--t-red-lo,#c81e16)}
+${R} .stay:active{background:var(--t-segbg,rgba(255,255,255,.08));color:#fff}
+${R} svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+${R}.tiny{flex-direction:row;flex-wrap:wrap;gap:6px 14px}
+${R}.tiny .phone{width:72px;height:72px}
+@media(prefers-reduced-motion:reduce){${R} .phone .body{animation:none;transform:rotate(-90deg)}${R} .phone .road{animation:none}}
 `;
-const PHONE=`<svg class="phone" viewBox="0 -2 64 64" aria-hidden="true"><g class="body"><rect x="21" y="8" width="22" height="48" rx="4"/><path d="M29 13h6"/></g><path class="arc" d="M47 6A30 30 0 0 0 21.7 3.8M26.6 1.2 21.7 3.8l3.4 4.3"/></svg>`;
+// The road is drawn on its side, so it stands upright once the phone lies down.
+const PHONE=`<svg class="phone" viewBox="0 0 64 64" aria-hidden="true"><g class="body"><rect x="18" y="5" width="28" height="54" rx="5"/><g class="road" transform="rotate(90 32 32)"><path d="M14 43 28 24M50 43 36 24"/><path d="M32 43V38M32 34V30.5M32 27.5V25"/></g></g></svg>`;
 const FULL='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 
 // What the overlay should show for a viewport, or null. Pure, for Tests/touch-controls.mjs.

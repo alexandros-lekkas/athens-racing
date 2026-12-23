@@ -8,24 +8,16 @@ import {loadTouch,saveTouch,defaults,sliderFull,sliderSteer,wheelSteer,angleAt,w
 import {tiltSensor} from './tilt.js';
 import {touchSetup} from './touch-setup.js';
 import {orientGuard} from './touch-orient.js';
+import {uiIcon} from './ui-icons.js';
 
-const svg=(body,cls='')=>`<svg viewBox="0 0 24 24" aria-hidden="true"${cls?` class="${cls}"`:''}>${body}</svg>`;
-export const ICONS={
-  left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',
-  recover:'<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M9 15l3-6 3 6-3-1Z"/>',
-  camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/>',
-  pause:'<path stroke-width="4" d="M8 5v14M16 5v14"/>',
-  // The parking brake lamp: a P in a drum.
-  handbrake:'<circle cx="12" cy="12" r="6.6"/><path d="M4.2 6.6a9.6 9.6 0 0 0 0 10.8M19.8 6.6a9.6 9.6 0 0 1 0 10.8M10.3 15.6V8.4h2.4a2 2 0 0 1 0 4h-2.4"/>'
-};
 // A three-spoke rim with a red top marker, drawn for the wheel and as the tilt gauge.
-export const RIM=`<svg class="rim" viewBox="-50 -50 100 100" aria-hidden="true"><g>
- <circle r="41" fill="none" stroke="#0a0f16" stroke-opacity=".55" stroke-width="12"/>
- <circle r="47.2" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.4"/><circle r="34.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/>
- <path d="M-34 4C-22 3-14 9-9 12M34 4C22 3 14 9 9 12M0 13V34" stroke="#0a0f16" stroke-opacity=".55" stroke-width="9" stroke-linecap="round" fill="none"/>
- <path d="M-34 4C-22 3-14 9-9 12M34 4C22 3 14 9 9 12M0 13V34" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round" fill="none"/>
- <circle r="12" fill="#0a0f16" fill-opacity=".6" stroke="#fff" stroke-opacity=".7" stroke-width="1.4"/>
- <rect x="-3" y="-47.5" width="6" height="12.5" rx="1.5" fill="#ff3b2f"/></g></svg>`;
+export const RIM=`<svg class="rim" viewBox="-50 -50 100 100" aria-hidden="true">
+ <circle r="41" fill="none" stroke="#0a0b0e" stroke-opacity=".42" stroke-width="12"/>
+ <path d="M-34 4C-22 3-14 9-9 12M34 4C22 3 14 9 9 12M0 13V34" stroke="#0a0b0e" stroke-opacity=".42" stroke-width="7" stroke-linecap="round" fill="none"/>
+ <path d="M-34 4C-22 3-14 9-9 12M34 4C22 3 14 9 9 12M0 13V34" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+ <circle r="47" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/><circle r="35" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1"/>
+ <circle r="9" fill="#0a0b0e" fill-opacity=".5" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>
+ <rect x="-3" y="-47" width="6" height="12" rx="1" fill="#ff3b2f"/></svg>`;
 
 const CSS=`
 html[data-touch]{overscroll-behavior:none}
@@ -34,16 +26,19 @@ html[data-touch] body{height:100dvh;user-select:none;-webkit-user-select:none}
 html[data-touch] aside{bottom:calc(10px + env(safe-area-inset-bottom));right:50%;translate:50% 0;transform-origin:center bottom;scale:.62;pointer-events:none}
 @media(orientation:portrait),(max-width:560px){html[data-touch] aside{bottom:calc(var(--touch-pedals,170px) + 22px + env(safe-area-inset-bottom));scale:.9}}
 #touch-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#touch-drive{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;--glass:#0a0f1670;--edge:#ffffffbf;
- font:700 14px/1 "Tile Chakra",Inter,sans-serif;color:#fff;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* One material for every control: a light smoked glass, so the road shows through, with a fine bright
+   edge that a dark hairline outside keeps visible on pale road and sea. A press lights the glass up.
+   No filters, no group opacity and no fades: each would be composited again over every frame. */
+#touch-drive{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;
+ --glass:rgba(10,11,14,.36);--edge:inset 0 0 0 1px rgba(255,255,255,.28),0 0 0 1px rgba(0,0,0,.2);
+ --lit:rgba(255,255,255,.34);--litedge:inset 0 0 0 1.5px #fff,0 0 0 1px rgba(0,0,0,.2);
+ font:700 13px/1 "Tile Chakra",Inter,sans-serif;color:#fff;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-drive,#touch-drive:is(.edit,.preview){display:block}
-#touch-drive .group{position:absolute;opacity:.9;transition:opacity .25s}
-#touch-drive .group.on{opacity:1;transition:none}
-#touch-drive button{appearance:none;position:absolute;display:grid;place-items:center;padding:0;margin:0;color:#fff;pointer-events:auto;touch-action:none;
- border:1.5px solid var(--edge);background:linear-gradient(#ffffff1c,#ffffff00 45%,#00000038),var(--glass);
- box-shadow:0 2px 8px #0005,inset 0 1px 0 #ffffff2e;font:inherit;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#touch-drive button svg{width:50%;height:50%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #0008);pointer-events:none}
-#touch-drive button.held,#touch-drive .utility button:active{border-color:#fff;background:linear-gradient(#ffffff38,#ffffff14),var(--glass);box-shadow:0 1px 3px #0006,inset 0 0 0 1px #ffffff70}
+#touch-drive .group{position:absolute}
+#touch-drive button{appearance:none;position:absolute;display:grid;place-items:center;padding:0;margin:0;border:0;color:#fff;pointer-events:auto;touch-action:none;
+ border-radius:var(--t-hr);background:var(--glass);box-shadow:var(--edge);font:inherit;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#touch-drive button svg{width:26px;height:26px;pointer-events:none}
+#touch-drive button.held{background:var(--lit);box-shadow:var(--litedge)}
 
 /* Steering zone: the thumb lands anywhere in it; the slider floats to the thumb. */
 #touch-drive .zone{position:absolute;inset:0;pointer-events:auto;touch-action:none}
@@ -52,55 +47,59 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive:not([data-mode=slider]) .slider,#touch-drive[data-mode=slider] .rim{display:none}
 #touch-drive .slider{position:absolute;left:0;top:0;width:var(--track);height:var(--knob);margin:calc(var(--knob)/-2) 0 0 calc(var(--track)/-2);transition:transform .22s cubic-bezier(.2,.9,.3,1)}
 #touch-drive .zone.held .slider{transition:none}
-#touch-drive .track{position:absolute;inset:30% calc(var(--knob)*.14);border-radius:99px;border:1.5px solid var(--edge);background:linear-gradient(#00000040,#ffffff12),var(--glass);box-shadow:0 2px 6px #0005}
-#touch-drive .track::before,#touch-drive .track::after{content:"";position:absolute;top:22%;bottom:22%;width:2px;background:#ffffff70;left:calc(var(--knob)*.36 - 1px)}
-#touch-drive .track::after{left:auto;right:calc(var(--knob)*.36 - 1px)}
-#touch-drive .fill{position:absolute;left:50%;top:calc(50% - 3px);width:1px;height:6px;transform-origin:0 50%;transform:scaleX(0);background:#fff;border-radius:3px}
-#touch-drive .knob{position:absolute;left:50%;top:0;width:var(--knob);height:var(--knob);margin-left:calc(var(--knob)/-2);border-radius:50%;
- border:2px solid #fff;background:radial-gradient(circle at 50% 30%,#ffffff47,#ffffff0d 55%),#0a0f1680;box-shadow:0 2px 8px #0009;transition:transform .22s cubic-bezier(.2,.9,.3,1)}
-#touch-drive .knob::before{content:"";position:absolute;inset:32% 30%;background:linear-gradient(90deg,#fffc 0 2px,transparent 2px calc(50% - 1px),#fffc calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px) calc(100% - 2px),#fffc calc(100% - 2px))}
-#touch-drive .zone.held .knob{transition:none;background:radial-gradient(circle at 50% 30%,#ffffff70,#ffffff26 55%),#0a0f1690}
-#touch-drive .rim{position:absolute;left:50%;top:50%;width:var(--rim);height:var(--rim);margin:calc(var(--rim)/-2) 0 0 calc(var(--rim)/-2);overflow:visible;filter:drop-shadow(0 2px 5px #0007)}
-#touch-drive .rim g{transition:transform .25s cubic-bezier(.2,.9,.3,1)}
-#touch-drive .zone.held .rim g,#touch-drive[data-mode=tilt] .rim g{transition:none}
-#touch-drive[data-mode=tilt] .rim{--rim:calc(var(--u)*1.5);opacity:.85}
-#touch-drive .arrows button{width:var(--u);height:var(--u);bottom:0;border-radius:24%}
+/* The rail ends where the knob stands at full lock. */
+#touch-drive .track{position:absolute;inset:calc(50% - 5px) 0;border-radius:5px;background:var(--glass);box-shadow:var(--edge)}
+#touch-drive .fill{position:absolute;left:50%;top:calc(50% - 2px);width:1px;height:4px;transform-origin:0 50%;transform:scaleX(0);background:#fff;will-change:transform}
+#touch-drive .knob{position:absolute;left:50%;top:0;box-sizing:border-box;width:var(--knob);height:var(--knob);margin-left:calc(var(--knob)/-2);border-radius:50%;display:grid;place-items:center;
+ background:rgba(10,11,14,.5);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8),0 0 0 1px rgba(0,0,0,.2);transition:transform .22s cubic-bezier(.2,.9,.3,1);will-change:transform}
+#touch-drive .knob svg{width:62%;height:62%;fill:none;stroke:#fff;stroke-width:2.2}
+#touch-drive .zone.held .knob{transition:none;background:rgba(244,244,246,.94);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+#touch-drive .zone.held .knob svg{stroke:#0a0b0e}
+#touch-drive .rim{position:absolute;left:50%;top:50%;width:var(--rim);height:var(--rim);margin:calc(var(--rim)/-2) 0 0 calc(var(--rim)/-2);overflow:visible;transition:transform .25s cubic-bezier(.2,.9,.3,1);will-change:transform}
+#touch-drive .zone.held .rim,#touch-drive[data-mode=tilt] .rim{transition:none}
+#touch-drive[data-mode=tilt] .rim{--rim:calc(var(--u)*1.5)}
+#touch-drive .arrows button{width:var(--u);height:var(--u);bottom:0}
 #touch-drive .arrows button{left:0}
 #touch-drive .arrows button+button{left:calc(var(--u)*1.18)}
 
-/* Pedals: ribbed rubber pads that fill from the bottom with the level. */
-#touch-drive .pedal{border-radius:12px 12px 17px 17px;overflow:hidden;--glass:#0d0e11e0}
-/* The brake keeps a red foot after the first countdown has named it. */
-#touch-drive .brake{box-shadow:0 2px 8px #0005,inset 0 1px 0 #ffffff2e,inset 0 -4px 0 #ff3b2f}
-#touch-drive .pedal::before{content:"";position:absolute;inset:13% 17% 15%;border-radius:5px;background:repeating-linear-gradient(0deg,#ffffff3d 0 3px,transparent 3px 10px)}
-#touch-drive .pedal .lvl{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(100%);border-top:2px solid #fff;
- background:linear-gradient(#fffffff0,#ffffffc8);will-change:transform}
-#touch-drive .brake .lvl{border-top-color:#ffd2ce;background:linear-gradient(#ff3b2ff5,#ff3b2fd0)}
-#touch-drive .hand{border-radius:12px;--glass:#0d0e11e0}
-#touch-drive .hand svg{width:auto;height:72%;aspect-ratio:1}
-#touch-drive .utility button{width:44px;height:44px;border-radius:50%;top:0;left:0}
-#touch-drive .utility button:nth-child(2){left:56px}
-#touch-drive .utility button:nth-child(3){left:112px}
-#touch-drive .utility svg{width:46%;height:46%}
+/* Pedals: pads with rubber ribs. The ribs are the gauge: they light up from the bottom with the pressure,
+   whole ribs at a time, so the lit pattern lies exactly on the dark one. The brake has a red foot. */
+#touch-drive .pedal{--ribs:8}
+#touch-drive .brake{--ribs:4}
+#touch-drive .gauge{position:absolute;inset:12px 20% 13px;overflow:hidden}
+#touch-drive :is(.gauge,.gauge .lvl){background:linear-gradient(0deg,transparent 30%,rgba(255,255,255,.34) 30% 70%,transparent 70%) 0 0/100% calc(100%/var(--ribs))}
+#touch-drive .gauge .lvl{position:absolute;inset:0;transform:translateY(100%);will-change:transform;background-image:linear-gradient(0deg,transparent 30%,#fffffff0 30% 70%,transparent 70%)}
+#touch-drive .brake .gauge .lvl{background-image:linear-gradient(0deg,transparent 30%,#ff3b2ff5 30% 70%,transparent 70%)}
+#touch-drive .pedal.held{background:rgba(10,11,14,.56)}
+#touch-drive .brake{box-shadow:var(--edge),inset 0 -4px 0 #ff3b2f}
+#touch-drive .brake.held{box-shadow:var(--litedge),inset 0 -4px 0 #ff3b2f}
+#touch-drive .hand.held{background:rgba(229,38,28,.5)}
+/* The three small buttons: 44 px to touch, 36 px to see. Twice the id: Tools/tiles-hud.js still has an older look for them. */
+#touch-drive#touch-drive .utility button{width:44px;height:44px;top:0;left:0;border-radius:50%;background:none;box-shadow:none}
+#touch-drive#touch-drive .utility button::before{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--glass);box-shadow:var(--edge)}
+#touch-drive#touch-drive .utility button:is(.held,:focus-visible)::before{background:var(--lit);box-shadow:var(--litedge)}
+#touch-drive#touch-drive .utility button:nth-child(2){left:56px}
+#touch-drive#touch-drive .utility button:nth-child(3){left:112px}
+#touch-drive#touch-drive .utility svg{position:relative;width:20px;height:20px}
 
 /* Until a first run is finished, the countdown lights the controls up and names them (Tools/trial.js sets data-intro). */
-body[data-intro] #touch-drive .group{opacity:1}
-body[data-intro] #touch-drive :is(button,.slider .track,.knob){border-color:#fff;animation:touch-intro .9s ease-in-out 3}
-@keyframes touch-intro{50%{background-color:#ffffff40;box-shadow:0 0 0 4px #ffffff40}}
-body[data-intro] #touch-drive [data-tip]::after{content:attr(data-tip);position:absolute;left:50%;top:50%;translate:-50% -50%;color:#fff;text-shadow:0 1px 4px #000;
- letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
-body[data-intro] #touch-drive .zone[data-tip]::after{top:calc(50% - var(--knob)*.5 - 14px)}
-body[data-intro] #touch-drive[data-mode=wheel] .zone[data-tip]::after{top:calc(50% - var(--rim)*.5 - 14px)}
-body[data-intro] #touch-drive .utility [data-tip]::after{top:calc(100% + 14px)}
-body[data-intro] #touch-drive .pedal::after{top:auto;bottom:14px;translate:-50% 0}
-body[data-intro] #touch-drive .pedal::before{bottom:36px}
-body[data-intro] #touch-drive .hand svg{opacity:0}
+body[data-intro] #touch-drive :is(button,.slider){animation:touch-intro .9s ease-in-out 3}
+@keyframes touch-intro{50%{opacity:.4}}
+body[data-intro] #touch-drive [data-tip]::after{content:attr(data-tip);position:absolute;left:50%;top:-18px;translate:-50% 0;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;
+ letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+body[data-intro] #touch-drive .zone[data-tip]::after{top:calc(50% - var(--knob)*.5 - 18px)}
+body[data-intro] #touch-drive[data-mode=wheel] .zone[data-tip]::after{top:calc(50% - var(--rim)*.5 - 18px)}
+body[data-intro] #touch-drive#touch-drive [data-tip]::after{font:700 var(--t-f5,13px)/1 var(--t-ui)}
+body[data-intro] #touch-drive#touch-drive .utility [data-tip]::after{top:calc(100% + 3px);padding:0;background:none}
+/* The handbrake stands on the brake, so the pedals carry their names inside. */
+body[data-intro] #touch-drive .pedal[data-tip]::after{top:calc(50% - 7px)}
+body[data-intro] #touch-drive .pedal:not(.held) .gauge{opacity:0}
 
 /* Setup: a live preview under the panel; then every group can be dragged to a new place. */
-#touch-drive.preview{z-index:7;opacity:.9}
+#touch-drive.preview{z-index:7}
 #touch-drive.preview *{pointer-events:none!important}
 #touch-drive.edit{z-index:9}
-#touch-drive.edit .group{opacity:1;pointer-events:auto;cursor:grab;touch-action:none;outline:1.5px dashed #ffffff8c;outline-offset:5px;border-radius:14px}
+#touch-drive.edit .group{pointer-events:auto;cursor:grab;touch-action:none;outline:1.5px dashed #ffffff8c;outline-offset:5px;border-radius:14px}
 #touch-drive.edit .group.on{outline-color:#fff;cursor:grabbing}
 #touch-drive.edit .group *{pointer-events:none!important}
 @media(prefers-reduced-motion:reduce){#touch-drive *{transition:none!important;animation:none!important}}
@@ -120,22 +119,22 @@ export function touchDrive(driver,trial){
   root.innerHTML=`<style>${CSS}</style><div id="touch-probe"></div>
 <div class="group steer" data-group="steer">
  <div class="zone" data-control="steer" data-tip="Steer" role="slider" aria-label="Steering" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
-  <div class="slider"><i class="track"></i><i class="fill"></i><i class="knob"></i></div>${RIM}</div>
- <div class="arrows">${key('ArrowLeft','Steer left',svg(ICONS.left))}${key('ArrowRight','Steer right',svg(ICONS.right))}</div>
+  <div class="slider"><i class="track"></i><i class="fill"></i><i class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7 2.5 12l5 5M16.5 7l5 5-5 5"/></svg></i></div>${RIM}</div>
+ <div class="arrows">${key('ArrowLeft','Steer left',uiIcon('left'))}${key('ArrowRight','Steer right',uiIcon('right'))}</div>
 </div>
 <div class="group pedals" data-group="pedals">
- ${key('handbrake','Handbrake',svg(ICONS.handbrake),'Handbrake','hand')}
- ${key('ArrowDown','Brake and reverse','<i class="lvl"></i>','Brake','pedal brake')}
- ${key('ArrowUp','Accelerate','<i class="lvl"></i>','Gas','pedal gas')}
+ ${key('handbrake','Handbrake',uiIcon('handbrake'),'Handbrake','hand')}
+ ${key('ArrowDown','Brake and reverse','<i class="gauge"><i class="lvl"></i></i>','Brake','pedal brake')}
+ ${key('ArrowUp','Accelerate','<i class="gauge"><i class="lvl"></i></i>','Gas','pedal gas')}
 </div>
 <div class="group utility" data-group="utility">
- ${key('recover','Recover car',svg(ICONS.recover),'Recover')}${key('camera','Switch camera',svg(ICONS.camera))}${key('pause','Pause',svg(ICONS.pause),'Pause')}
+ ${key('recover','Recover car',uiIcon('recover'),'Recover')}${key('camera','Switch camera',uiIcon('camera'))}${key('pause','Pause',uiIcon('pause'),'Pause')}
 </div>`;
   document.body.append(root);
   const $=s=>root.querySelector(s);
   const groups={steer:$('.steer'),pedals:$('.pedals'),utility:$('.utility')};
-  const zone=$('.zone'),slider=$('.slider'),knob=$('.knob'),fill=$('.fill'),rimG=$('.rim g');
-  const els={gas:$('.gas'),brake:$('.brake'),hand:$('.hand')};
+  const zone=$('.zone'),slider=$('.slider'),knob=$('.knob'),fill=$('.fill'),rimEl=$('.rim');
+  const els={gas:$('.gas'),brake:$('.brake'),hand:$('.hand')},levels={gas:$('.gas .lvl'),brake:$('.brake .lvl')};
   const arrows=[...root.querySelectorAll('.arrows button')];
 
   // ---- Layout: only on start, resize and setup changes ----------------------------------------
@@ -150,7 +149,7 @@ export function touchDrive(driver,trial){
     sizes=groupSizes(u,view);
     boxes=place(view,settings,sizes);
     root.dataset.mode=mode();
-    root.style.cssText=`--u:${u.toFixed(1)}px;--knob:${(.72*u).toFixed(1)}px;--track:${(2*full+.72*u).toFixed(1)}px;--rim:${rim.toFixed(1)}px`;
+    root.style.cssText=`--u:${u.toFixed(1)}px;--knob:${(.72*u).toFixed(1)}px;--track:${Math.min(2*full+.72*u,boxes.steer.w).toFixed(1)}px;--rim:${rim.toFixed(1)}px`;
     for(const [g,el] of Object.entries(groups)){
       const b=boxes[g];
       el.style.cssText=`left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
@@ -174,7 +173,7 @@ export function touchDrive(driver,trial){
   // id -> {kind:'slider'|'wheel'|'pedal'|'hand'|'key', ...}. Only pointer events touch this map.
   const fingers=new Map();
   const out={steer:0,steering:false,throttle:0,brake:0,handbrake:false,active:false};
-  const shown={steer:NaN,gas:NaN,brake:NaN,hand:null,zone:null,steerOn:null,pedalsOn:null,rim:NaN};
+  const shown={steer:NaN,gas:NaN,brake:NaN,hand:null,zone:null,rim:NaN};
   const keyHeld=new Map(); // arrow element -> finger count
   function keyEdge(el,down){
     const n=(keyHeld.get(el)||0)+(down?1:-1);
@@ -195,7 +194,8 @@ export function touchDrive(driver,trial){
       else if(f.kind==='hand')hand=true;
     }
     out.steer=steer;out.steering=!!steerFinger;out.throttle=gas;out.brake=brake;out.handbrake=hand;
-    out.active=fingers.size>0;
+    out.active=false;
+    for(const f of fingers.values())if(f.kind!=='tap')out.active=true;
     // Visuals, written only when something changed.
     const zoneOn=!!steerFinger;
     if(shown.zone!==zoneOn){
@@ -213,22 +213,20 @@ export function touchDrive(driver,trial){
     }
     level('gas',gas);level('brake',brake);
     if(shown.hand!==hand){shown.hand=hand;els.hand.classList.toggle('held',hand);}
-    const steerOn=zoneOn||[...keyHeld.values()].some(n=>n>0),pedalsOn=gas>0||brake>0||hand;
-    if(shown.steerOn!==steerOn){shown.steerOn=steerOn;groups.steer.classList.toggle('on',steerOn);}
-    if(shown.pedalsOn!==pedalsOn){shown.pedalsOn=pedalsOn;groups.pedals.classList.toggle('on',pedalsOn);}
   }
   function level(name,v){
     if(shown[name]===v)return;
     shown[name]=v;
     els[name].classList.toggle('held',v>0);
-    els[name].firstElementChild.style.transform=`translateY(${((1-v)*100).toFixed(1)}%)`;
+    const ribs=name==='gas'?8:4;
+    levels[name].style.transform=`translateY(${100-100*Math.round(v*ribs)/ribs}%)`;
   }
   function setRim(deg){
     if(Math.abs(shown.rim-deg)<.4)return;
-    shown.rim=deg;rimG.style.transform=`rotate(${deg.toFixed(1)}deg)`;
+    shown.rim=deg;rimEl.style.transform=`rotate(${deg.toFixed(1)}deg)`;
   }
   function clear(){
-    for(const f of fingers.values())if(f.kind==='key'&&f.el)keyEdge(f.el,false);
+    for(const f of fingers.values()){if(f.kind==='key'&&f.el)keyEdge(f.el,false);if(f.kind==='tap')f.el.classList.remove('held');}
     fingers.clear();
     update();
   }
@@ -272,12 +270,12 @@ export function touchDrive(driver,trial){
 
   // ---- Pointer events ----------------------------------------------------------------------
   // If a pedal disappears under a held finger at the finish, a synthetic
-  // tap can otherwise activate the results button that took its place.
-  for(const g of [groups.steer,groups.pedals])g.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+  // tap can otherwise activate the results button that took its place. The same for pause and the menu.
+  for(const g of Object.values(groups))g.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
   root.addEventListener('pointerdown',e=>{
     if(editing){dragDown(e);return;}
     const el=e.target.closest('[data-control]');
-    if(!el||e.button!==0||el.closest('.utility'))return;
+    if(!el||e.button!==0)return;
     e.preventDefault();
     try{el.setPointerCapture(e.pointerId);}catch{}
     const c=el.dataset.control,x=e.clientX,y=e.clientY;
@@ -290,7 +288,7 @@ export function touchDrive(driver,trial){
     }else if(c==='ArrowUp'||c==='ArrowDown'){f={kind:'pedal'};pedalFinger(f,x,y);}
     else if(c==='handbrake')f={kind:'hand'};
     else if(c==='ArrowLeft'||c==='ArrowRight'){f={kind:'key',el};keyEdge(el,true);}
-    if(!f)return;
+    else{f={kind:'tap',el};el.classList.add('held');}
     fingers.set(e.pointerId,f);
     update();
   });
@@ -319,7 +317,10 @@ export function touchDrive(driver,trial){
     if(editing){dragUp(e);return;}
     const f=fingers.get(e.pointerId);if(!f)return;
     if(f.kind==='key'&&f.el)keyEdge(f.el,false);
+    if(f.kind==='tap')f.el.classList.remove('held');
     fingers.delete(e.pointerId);update();
+    // A finger that slid off the button, or that the browser took away, does nothing.
+    if(f.kind==='tap'&&e.type==='pointerup'&&on(f.el,e))act(f.el.dataset.control);
   };
   for(const event of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(event,lift);
   for(const event of ['blur','pagehide'])addEventListener(event,clear);
@@ -339,13 +340,19 @@ export function touchDrive(driver,trial){
   addEventListener('resize',()=>{cancelAnimationFrame(resizing);resizing=requestAnimationFrame(()=>{layout();refit();});});
   new MutationObserver(()=>{if(!['running','countdown'].includes(document.body.dataset.trial))clear();})
     .observe(document.body,{attributes:true,attributeFilter:['data-trial']});
-  groups.utility.addEventListener('click',e=>{
-    if(editing)return;
-    const action=e.target.closest('button')?.dataset.control;
+  // Pause, camera and recover act when the finger lifts from them, read from its own pointer: iOS sends
+  // no click for a tap while another finger is down, and here one nearly always holds the gas.
+  function on(el,e){
+    const b=el.getBoundingClientRect();
+    return e.clientX>=b.left-6&&e.clientX<=b.right+6&&e.clientY>=b.top-6&&e.clientY<=b.bottom+6;
+  }
+  function act(action){
     if(action==='pause'){clear();document.getElementById('trial-pausebtn').click();}
     if(action==='camera')trial.game.mode(trial.game.mode()===1?0:1);
     if(action==='recover'&&trial.state==='running'){clear();trial.game.drive.recover();}
-  });
+  }
+  // Keys and Tools/trial.js's recovery prompt press the buttons without a pointer.
+  groups.utility.addEventListener('click',e=>{if(!editing&&e.detail===0)act(e.target.closest('button')?.dataset.control);});
 
   // ---- Tilt --------------------------------------------------------------------------------
   let tiltValue=0,lastRead=0;

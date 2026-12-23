@@ -4,8 +4,9 @@
 // alone while body[data-touch-setup] is set.
 import {MODES,SENS,SIZES} from './touch-math.js';
 import {connectedPad,controllerReader} from './gamepad.js';
+import {uiIcon} from './ui-icons.js';
 
-const icon=body=>`<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const icon=body=>`<svg class="ln" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const MODE_ART={
   slider:'<path d="M3 12h18"/><circle cx="14.5" cy="12" r="3.4" fill="currentColor"/>',
   wheel:'<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/><path d="M3.6 11.2 9.7 12M20.4 11.2 14.3 12M12 14.4v6"/>',
@@ -13,47 +14,48 @@ const MODE_ART={
   tilt:'<rect x="8" y="3.5" width="8" height="17" rx="1.8" transform="rotate(24 12 12)"/><path d="M3 9.5a9.5 9.5 0 0 0 1.8 7.8M21 14.5a9.5 9.5 0 0 0-1.8-7.8"/>'
 };
 const NAMES={slider:'Slider',wheel:'Wheel',buttons:'Arrows',tilt:'Tilt'};
-const ART={
-  minus:'<path d="M6 12h12"/>',plus:'<path d="M6 12h12M12 6v12"/>',
-  swap:'<path d="M4 8.5h15l-3.5-3.5M20 15.5H5l3.5 3.5"/>',
-  move:'<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
-  reset:'<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.6 6.6"/>'
-};
-
+// Three times the id: Tools/tiles-lanes.js still has an older look for this screen.
+const R='#touch-setup'.repeat(3);
 const CSS=`
-#touch-setup{position:fixed;inset:0;z-index:8;display:grid;place-items:start center;
+${R}{position:fixed;inset:0;z-index:8;display:grid;place-items:start center;
  padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
- background:#070b11b8;color:#fff;font:italic 800 18px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;
+ background:rgba(6,7,9,.5);color:var(--t-tx,#f4f4f6);font:700 var(--t-f4,15px)/1 var(--t-ui,sans-serif);text-transform:uppercase;letter-spacing:.06em;
  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#touch-setup[hidden],#touch-setup [hidden]{display:none!important}
-#touch-setup .panel{display:grid;gap:8px;width:min(100%,380px);max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px}
-#touch-setup h2{margin:0 0 2px;font:italic 900 30px/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em}
-#touch-setup button{appearance:none;border:0;margin:0;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;
- display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;min-width:46px;padding:0 10px;
- background:#141e2bee;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#touch-setup button:focus{outline:none}
-#touch-setup button:focus-visible{box-shadow:inset 0 -3px 0 #ff3b2f}
-#touch-setup button:active,#touch-setup button[aria-checked=true]{background:#fff;color:#0c1015}
-#touch-setup svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#touch-setup .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#touch-setup .modes button{flex-direction:column;gap:3px;min-height:58px;font-size:15px}
-#touch-setup .modes svg{width:26px;height:26px}
-#touch-setup .note{margin:0;font:500 14px/1.2 "Inter",sans-serif;text-transform:none;letter-spacing:0;color:#ffb3ad}
-#touch-setup .row{display:grid;grid-template-columns:1fr 46px auto 46px;align-items:center;gap:6px;background:#0c1219cc;padding-left:12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
-#touch-setup .pips{display:flex;gap:4px;padding:0 4px}
-#touch-setup .pips i{width:9px;height:16px;background:#ffffff38;transform:skewX(-12deg)}
-#touch-setup .pips i.on{background:#fff}
-#touch-setup .acts{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:6px}
-#touch-setup .acts button{font-size:16px}
-#touch-setup .done{background:#ff3b2f;font-size:20px}
-#touch-setup .done:active{background:#fff}
+${R}[hidden],${R} [hidden]{display:none!important}
+/* One panel; hairlines part its rows. */
+${R} .panel{display:grid;box-sizing:border-box;width:min(100%,400px);max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;
+ padding:6px 14px 10px;background:rgba(13,14,17,.94);border-radius:var(--t-r,5px)}
+${R} h2{margin:0;padding:12px 0 8px;font:700 var(--t-f2,22px)/1 var(--t-ui,sans-serif);letter-spacing:.04em}
+${R} button{appearance:none;border:0;margin:0;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;min-width:46px;padding:0 8px;
+ background:none;box-shadow:none;clip-path:none;border-radius:var(--t-r,5px);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+${R} button:focus{outline:none}
+${R} button svg{width:20px;height:20px;flex:none;color:inherit}
+${R} svg.ln{fill:none;stroke:currentColor;stroke-width:2}
+${R} button:disabled{color:var(--t-tx3,rgba(255,255,255,.46))}
+/* Chosen: white on grey. A finger or a key on it: red. */
+${R} button[aria-checked=true]{background:rgba(255,255,255,.16);color:#fff}
+${R} button:focus-visible{box-shadow:inset 0 0 0 2px var(--t-red-hi,#ff5a4e)}
+${R} button:active{background:var(--t-red-fill,#e5261c);color:#fff}
+${R} .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-bottom:8px}
+${R} .modes button{flex-direction:column;gap:6px;min-height:60px;font-size:var(--t-f5,13px)}
+${R} .modes svg{width:24px;height:24px}
+${R} .note{margin:0;padding:0 0 10px;font:500 var(--t-f5,13px)/1.2 var(--t-ui,sans-serif);text-transform:none;letter-spacing:0;color:var(--t-red-hi,#ff5a4e)}
+${R} .row{display:grid;grid-template-columns:1fr 46px auto 46px;align-items:center;gap:6px;padding:2px 0;background:none;box-shadow:none;border-radius:0;clip-path:none;border-top:1px solid var(--t-line,rgba(255,255,255,.1))}
+${R} .pips{display:flex;gap:4px;padding:0 4px}
+${R} .pips i{width:10px;height:16px;border-radius:1px;transform:none;background:rgba(255,255,255,.18)}
+${R} .pips i.on{background:var(--t-tx,#f4f4f6)}
+${R} .acts{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:6px;padding-top:8px;border-top:1px solid var(--t-line,rgba(255,255,255,.1))}
+${R} .acts button{padding:0 14px}
+${R} :is(.done,.finish){background:var(--t-red-fill,#e5261c);color:#fff;font-size:var(--t-f3,18px)}
+${R} :is(.done,.finish):active{background:var(--t-red-lo,#c81e16)}
 body[data-touch-setup] #trial{visibility:hidden}
-#touch-setup.moving{background:#070b1152;place-items:start center;pointer-events:none}
-#touch-setup.moving .panel{display:none}
-#touch-setup .finish{display:none;pointer-events:auto;margin-top:calc(54px + env(safe-area-inset-top));background:#ff3b2f;font-size:20px;padding:0 26px}
-#touch-setup.moving .finish{display:flex;position:relative;z-index:10}
-@media(max-height:340px){#touch-setup h2{display:none}#touch-setup .modes button{min-height:50px;flex-direction:row;gap:5px}}
-@media(max-width:420px){#touch-setup .acts{grid-template-columns:repeat(3,1fr)}#touch-setup .done{grid-column:1/-1}}
+${R}.moving{background:rgba(6,7,9,.3);place-items:start center;pointer-events:none}
+${R}.moving .panel{display:none}
+${R} .finish{display:none;pointer-events:auto;margin-top:calc(54px + env(safe-area-inset-top));padding:0 28px}
+${R}.moving .finish{display:flex;position:relative;z-index:10}
+@media(max-height:380px){${R} h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}${R} .modes button{min-height:46px;flex-direction:row}${R} .modes svg{width:20px;height:20px}}
+@media(max-width:420px){${R} .acts{grid-template-columns:repeat(3,1fr)}${R} .done{grid-column:1/-1}}
 `;
 
 export function touchSetup(api){
@@ -64,13 +66,13 @@ export function touchSetup(api){
     el=document.createElement('div');
     el.id='touch-setup';el.hidden=true;
     el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Touch controls');
-    const row=(id,label,steps)=>`<div class="row" data-row="${id}"><span>${label}</span><button type="button" data-step="-1" aria-label="Less ${label.toLowerCase()}">${icon(ART.minus)}</button><span class="pips" aria-hidden="true">${steps.map(()=>'<i></i>').join('')}</span><button type="button" data-step="1" aria-label="More ${label.toLowerCase()}">${icon(ART.plus)}</button></div>`;
+    const row=(id,label,steps)=>`<div class="row" data-row="${id}"><span>${label}</span><button type="button" data-step="-1" aria-label="Less ${label.toLowerCase()}">${uiIcon('minus')}</button><span class="pips" aria-hidden="true">${steps.map(()=>'<i></i>').join('')}</span><button type="button" data-step="1" aria-label="More ${label.toLowerCase()}">${uiIcon('plus')}</button></div>`;
     el.innerHTML=`<style>${CSS}</style><div class="panel">
  <h2>Controls</h2>
  <div class="modes" role="radiogroup" aria-label="Steering">${MODES.map(m=>`<button type="button" role="radio" data-mode="${m}">${icon(MODE_ART[m])}<span>${NAMES[m]}</span></button>`).join('')}</div>
  <p class="note" hidden>Tilt unavailable on this device</p>
  ${row('sens','Sensitivity',SENS)}${row('size','Size',SIZES)}
- <div class="acts"><button type="button" data-act="swap" aria-pressed="false">${icon(ART.swap)}<span>Swap</span></button><button type="button" data-act="move">${icon(ART.move)}<span>Move</span></button><button type="button" data-act="reset">${icon(ART.reset)}<span>Reset</span></button><button type="button" class="done" data-act="done">Done</button></div>
+ <div class="acts"><button type="button" data-act="swap" aria-pressed="false">Swap</button><button type="button" data-act="move">Move</button><button type="button" data-act="reset">Reset</button><button type="button" class="done" data-act="done">Done</button></div>
 </div><button type="button" class="finish" data-act="placed">Done</button>`;
     document.body.append(el);
     el.addEventListener('click',onClick);
