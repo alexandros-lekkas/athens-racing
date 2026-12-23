@@ -249,13 +249,12 @@ if(!perfUrl)try{const g=document.createElement('canvas').getContext('webgl2'),x=
 })();
 </script><header><progress max="500" value="0"></progress></header><style>
 #applying-graphics:not([hidden]){position:fixed;inset:0;z-index:25;background:#070b1199;display:grid;place-items:center}
-#applying-graphics div{width:min(16em,72vw);font-size:clamp(16px,1em,22px);letter-spacing:.02em}
-#applying-graphics span{float:right;color:#fffc;font:600 1em "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#applying-graphics div{width:min(16em,72vw);font:700 clamp(15px,1.8rem,22px)/1 var(--t-ui,Inter);letter-spacing:.06em;text-transform:uppercase}
+#applying-graphics span{float:right;font:600 1em/1 var(--t-num,Inter);font-variant-numeric:tabular-nums}
 #applying-graphics b{display:block;margin-top:.8em;height:4px;background:#ffffff30}
 #applying-graphics i{display:block;height:100%;background:var(--accent);transform-origin:left}
-body:has(#applying-graphics:not([hidden])) #trial{visibility:hidden}
-/* Settings offsets the chase camera to leave room for the panel. */
-body:has(#applying-graphics:not([hidden]))>canvas{transition:none!important;transform:none!important}
+/* Settings offsets the chase camera to leave room for the panel. The canvas follows this element in the body: no :has(). */
+#applying-graphics:not([hidden])~canvas{transition:none!important;transform:none!important}
 /* The front page's own picture, already in the cache from there, so Play does not cut to an empty
    screen. Opened as a file there is no picture and the ink stays. The bar sits centred under the car. */
 #boot{position:fixed;inset:0;z-index:6;display:grid;place-items:end center;padding:0 1.6rem max(9vh,env(safe-area-inset-bottom));pointer-events:none;background:#0d0e11}
