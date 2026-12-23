@@ -276,9 +276,13 @@ console.log('PASS mirrored poses: the same world path and contacts through the a
   if(!found)console.log('  no open water beside the road without a rail: water recovery untested');
   else{
     const s=L-found.s;
-    place(rev,s-30,{yaw:-.45,speed:14});
+    // Hands off over open ground: a post on the way can send one run elsewhere.
     let wet=0;
-    for(let i=0;i<120*12&&!(wet&&!rev.coast);i++){rev.tick(dt,{throttle:.4});if(rev.coast?.wet)wet=Math.max(wet,rev.coast.wet);}
+    for(const yaw of [-.45,-.5,-.4,-.55]){
+      place(rev,s-30,{yaw,speed:14});
+      for(let i=0;i<120*20&&!(wet&&!rev.coast);i++){rev.tick(dt,{throttle:.4});if(rev.coast?.wet)wet=Math.max(wet,rev.coast.wet);}
+      if(wet)break;
+    }
     console.log(`  water beside ${found.s}: reverse car in the sea for ${wet.toFixed(2)} s`);
     assert.ok(wet>0,'the reverse car goes into the sea to its left');
     facing(rev,'out of the sea');

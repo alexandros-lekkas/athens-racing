@@ -75,7 +75,11 @@ export const tune={
   // A released key (or a centred stick) lets the front wheels castor towards
   // the car's direction of travel (its centre of mass): castor[0] of the way
   // on keys, castor[1] on a stick, at `castorRate` per second.
-  castor:[.8,.5], castorRate:14,
+  // They lead by `castorLead` s of slip rate, as hands do: following behind it
+  // swung the car back past straight when a key was let go, 41% of the turn
+  // rate at 150 km/h and 77% at 200 (now 11 and 33%), and lost a third of the
+  // 20 deg slides at 120 km/h with DSC off (now none).
+  castor:[.8,.5], castorRate:14, castorLead:.15,
   // Steer (rad) per m/s² of difference in front braking force between the
   // two sides, with the wheel free (round 9: split surfaces; estimate for a
   // small positive scrub radius).
@@ -273,7 +277,13 @@ export function steering(car,dt,steer,keySteer,throttle,handbrake){
   // Unequal front braking (split surfaces, see splitMoment) turns free
   // front wheels towards the grippy side through the scrub radius.
   const scrub=tune.scrub*(car.brakePull||0)*(1-Math.abs(input));
-  car.steerAssist+=(castor*travel+scrub-car.steerAssist)*(1-Math.exp(-castorRate*dt));
+  // While the car grips, the lead damps only a slip that shrinks, so a turn
+  // builds as before, and by at most .15 rad/s of it, so a shove from another
+  // car does not steer. Past .06 rad at the rear it is a slide: all of it.
+  const loose=clamp((Math.abs(drift)-.06)/.06,0,1), most=mix(.15,9,loose);
+  const slipping=clamp((car.travelRate||0)-r,-most,most), wake=travel*slipping<0 ? 1 : loose;
+  const lead=u>0 ? tune.castorLead*slipping*wake*clamp((u-1)/3,0,1) : 0;
+  car.steerAssist+=(castor*(travel+lead)+scrub-car.steerAssist)*(1-Math.exp(-castorRate*dt));
   car.steer=clamp(car.steerCommand+car.steerAssist,-tune.oppositeLock,tune.oppositeLock);
   car.brakeAgo=car.braking ? 0 : (car.brakeAgo??9)+dt;
   if(car.wallTime>0){car.wallTime-=dt;throttle*=tune.wallCut.throttle;}
