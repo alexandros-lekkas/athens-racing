@@ -25,7 +25,7 @@ console.log('PASS graphics families, pressure estimates, unavailable timers and 
 // Run just the reporter with a synthetic clock, without a browser or renderer.
 import {runInNewContext} from 'node:vm';
 import {readFileSync} from 'node:fs';
-const script=readFileSync('Tools/player.html','utf8').split('<body><script>')[1].split('</script>')[0]
+const script=readFileSync('Tools/player.html','utf8').split('</style><script>')[1].split('</script>')[0]
  .replace("const perfUrl=''","const perfUrl='/play/api/perf'");
 function reporter(nav={}){
  const posts=[],events={},pending=[];
