@@ -9,9 +9,11 @@
 //
 // Each signal has its own place so the hands can tell them apart:
 //   strong (low) motor  the car's body: impacts, kerb strips, loose ground, a rail scrape,
-//                       and a low growl when the rear tyres slide sideways
+//                       a heavy thump into standing water, and a low growl when the rear
+//                       tyres slide sideways
 //   weak (high) motor   the drivetrain: wheelspin, the limiter, a gear change, ABS;
-//                       and a fine scrub when the front tyres slide past their grip
+//                       a fine scrub when the front tyres slide past their grip, and a
+//                       thin washed-out buzz while a tyre floats on water
 // Loose ground has its own grain (GROUND): gravel spits, sand drags evenly,
 // grass rolls slowly under the car, paving ticks.
 //   left trigger        the brakes: ABS pulsing, a locked wheel
@@ -28,7 +30,7 @@ export function feelRumble({pads=()=>globalThis.navigator?.getGamepads?.()??[]}=
   const effect={startDelay:0,duration:120,strongMagnitude:0,weakMagnitude:0,leftTrigger:0,rightTrigger:0};
   const noop=()=>{};
   const out={strong:0,weak:0,left:0,right:0,sends:0,type:''};
-  let seen=-1,kerbs=-1,gear=0,kick=0,kerb=0,shift=0,clock=0,run=0,sent=-1,last=[0,0,0,0];
+  let seen=-1,kerbs=-1,gear=0,kick=0,kerb=0,shift=0,pool=0,clock=0,run=0,sent=-1,last=[0,0,0,0];
   function actuator(){
     const list=pads();
     for(let i=0;i<(list?.length||0);i++){
@@ -71,7 +73,8 @@ export function feelRumble({pads=()=>globalThis.navigator?.getGamepads?.()??[]}=
     }
     const g=p.gear|0;
     if(g!==gear){if(gear>0&&g>0&&live)shift=.35;gear=g;}
-    if(!live){stop();return out;}
+    const water=p.puddle||0;
+    if(!live){pool=water;stop();return out;}
     clock+=dt;run+=Math.abs(p.speed||0)*dt;
     const decay=Math.exp(-dt/.12);
     kick*=decay;kerb*=decay;shift*=Math.exp(-dt/.08);
@@ -93,11 +96,15 @@ export function feelRumble({pads=()=>globalThis.navigator?.getGamepads?.()??[]}=
     // Tyres sliding across the road, from 7 degrees. Cornering grip peaks below that.
     const across=a=>Math.min(1,Math.max(0,(Math.abs(a||0)-.12)/.3))*pace;
     const tail=across(p.rearSlipAngle),nose=across(p.frontSlipAngle),chatter=.7+.3*grain(Math.floor(clock*18));
-    out.strong=Math.min(1,Math.max(kick,kerb,.5*onKerb*ridge*pace,low*pace,.3*tail*chatter,.55*scrape));
+    // Water: only the way in thumps, then the hand gets used to it.
+    pool=Math.min(water,pool+(water-pool)*(1-Math.exp(-dt/.2)));
+    const splash=Math.min(.8,1.3*(water-pool))*pace;
+    const float=Math.min(1,Math.max(0,((p.aquaplane||0)-.35)/.4))*(.6+.4*grain(Math.floor(clock*18)+7));
+    out.strong=Math.min(1,Math.max(kick,kerb,splash,.5*onKerb*ridge*pace,low*pace,.3*tail*chatter,.55*scrape));
     const spin=Math.max(0,((p.rearSlip||0)-.25)/.75);
     const limiter=p.limiter?(((clock*22)%1)<.5?.42:.08):0;
     const abs=p.abs?(p.absPulse?.42:.12):0;
-    out.weak=Math.min(1,Math.max(abs,.35*spin,limiter,shift,high*pace,.3*nose*chatter,.3*scrape));
+    out.weak=Math.min(1,Math.max(abs,.35*spin,limiter,shift,high*pace,.3*nose*chatter,.26*float,.3*scrape));
     out.left=Math.min(1,p.abs?(p.absPulse?.7:.2):Math.max(0,((p.lockup||0)-.12)*1.2));
     out.right=Math.min(1,.8*spin);
     out.strong*=level;out.weak*=level;out.left*=level;out.right*=level;

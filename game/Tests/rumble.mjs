@@ -37,6 +37,14 @@ run({},.3);
 o=run({frontSlipAngle:.4},.1);assert.ok(o.weak>.15&&o.strong<.05,'the nose washing out scrubs');
 run({},.3);
 o=run({frontSlipAngle:.08,rearSlipAngle:.08},.1);assert.ok(o.weak<.02&&o.strong<.02,'gripping corners are quiet');
+// Standing water: a thump on the way in that fades, then a thin buzz while a tyre floats.
+run({},.3);
+o=run({puddle:.7},.03);assert.ok(o.strong>.5&&o.weak<.05,'a puddle thumps');
+o=run({puddle:.7},1);assert.ok(o.strong<.05,'only on the way in');
+o=run({puddle:.7,aquaplane:.8},.1);assert.ok(o.weak>.12&&o.weak<.3&&o.strong<.05,'floating buzzes lightly');
+r.update({...base,puddle:.7},0);r.update({...base},0);r.update({...base,puddle:.7},0);
+o=run({puddle:.7},.03);assert.ok(o.strong<.05,'a puddle met while paused never thumps later');
+run({},.3);
 // Strength scales everything; zero sends nothing and stops the motors.
 o=run({rearSlip:.9},.1,.5);
 assert.ok(o.right>.25&&o.right<.45);
