@@ -46,3 +46,20 @@ for(const hz of [60,75,120,144,240]){
   }
 }
 console.log('PASS steady chase view over kerbs and hits, even motion at 60 to 240 Hz');
+
+// A car that has spun and starts to roll the other way: the direction of
+// travel flips end for end. The eye swings round, it doesn't whip.
+{
+  const camera=new PerspectiveCamera(56,16/9,.1,1000),car=new Object3D(),follow=chaseCamera(camera);
+  let last=null,step=0;
+  for(let i=0;i<240;i++){
+    const speed=Math.min(6,-14+i*.25);
+    follow.update({yaw:0,speed,lateral:0},car,1/60,{mode:0,aspect:16/9});
+    const q=camera.position;
+    if(last&&i>2)step=Math.max(step,Math.hypot(q.x-last.x,q.z-last.z));
+    last=q.clone();
+  }
+  assert.ok(step<.5,'the eye moves '+step.toFixed(2)+' m in a frame');
+  assert.ok(last.x<-5&&Math.abs(last.z)<.5,'and ends behind the car');
+  console.log('PASS the view swings round after a spin instead of whipping');
+}

@@ -71,6 +71,8 @@ const kmh=v=>v*3.6;
 // 180 km/h, closer and lower as speed rises, then a little more of both
 // distance and field above 180 km/h (67° at 250).
 const shape={fov:56, distance:6.55, height:1.82};
+// Fastest the boom swings round the car, rad/s: about 40 cm of eye travel a frame at 60 Hz.
+const SWING=4;
 export function framing(speed, out=shape) {
   const k=kmh(Math.abs(speed)), fast=Math.min(1,k/180), top=MathUtils.smoothstep(k,180,250);
   out.fov=56+8*fast+3*top;
@@ -189,7 +191,10 @@ export function chaseCamera(camera, {shake=true,world}={}) {
     const backing=MathUtils.smoothstep(-forward,.2,2)*(1-MathUtils.smoothstep(speed,10,15));
     const direction=(p.yaw||0)+(p.ahead||0)*(p.yawRate||0)+slip*travel*(1-backing);
     const delta=direction-bearing;
-    bearing+=Math.atan2(Math.sin(delta),Math.cos(delta));
+    // After a spin the travel direction can flip end for end in a few frames.
+    // Swing round the car at a followable pace instead of whipping past it.
+    const turnBy=Math.atan2(Math.sin(delta),Math.cos(delta)),most=SWING*dt;
+    bearing+=snap?turnBy:MathUtils.clamp(turnBy,-most,most);
     const yaw=heading(bearing,dt,snap), pitch=grade(p.pitch||0,dt,snap);
     const filtered=pace(speed,dt,snap), frame=framing(filtered);
     // The speed spring trails by 2/w seconds under steady acceleration and braking.
