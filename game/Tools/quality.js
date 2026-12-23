@@ -1409,6 +1409,7 @@ function shadowBlocks(mesh){
     ?(map.facing??=new Uint8Array(index.count/3)):null;
    map.direction.copy(direction);
    map.version=version;
+   const P=p.array,plain=P instanceof Float32Array&&!p.isInterleavedBufferAttribute;
    let n=0;
    for(let k=0;k<groups.length;k++)for(let bits=map.visible[k];bits;bits&=bits-1){
     // Visit the lowest remaining bit first to preserve index order.
@@ -1420,9 +1421,15 @@ function shadowBlocks(mesh){
      if(facing){
       const triangle=j/3;
       if(!facing[triangle]){
-       a.fromBufferAttribute(p,x);
-       ab.fromBufferAttribute(p,y).sub(a);
-       ac.fromBufferAttribute(p,z).sub(a);
+       if(plain){
+        a.set(P[3*x],P[3*x+1],P[3*x+2]);
+        ab.set(P[3*y]-a.x,P[3*y+1]-a.y,P[3*y+2]-a.z);
+        ac.set(P[3*z]-a.x,P[3*z+1]-a.y,P[3*z+2]-a.z);
+       }else{
+        a.fromBufferAttribute(p,x);
+        ab.fromBufferAttribute(p,y).sub(a);
+        ac.fromBufferAttribute(p,z).sub(a);
+       }
        const margin=.01*(ab.length()+ac.length());
        facing[triangle]=ab.cross(ac).dot(direction)>margin?2:1;
       }

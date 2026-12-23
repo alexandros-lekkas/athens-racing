@@ -2525,11 +2525,50 @@ function trackBounds(mesh){
   return bounds;
 }
 
-const clip=new T.Matrix4(),frustum=new T.Frustum();
+// The plants a pass can draw, as plain lists for the culling loop below:
+// instance ids in order, each one's geometry and fade class, and for every
+// 16 of them (neighbours were planted together) the box of their trunks on
+// the ground and of their crowns. Rebuilt when a plant changes.
+const RUN=16;
+function plantList(mesh,spheres){
+  const list={stale:true,n:0,ids:new Int32Array(0),geo:new Int32Array(0),kind:new Uint8Array(0),runs:new Float64Array(0)};
+  for(const name of ['addInstance','deleteInstance','setVisibleAt','setGeometryIdAt','setInstanceCount','optimize','setMatrixAt']){
+    const f=mesh[name];
+    if(f)mesh[name]=function(...args){list.stale=true;return f.apply(this,args);};
+  }
+  list.refresh=()=>{
+    list.stale=false;
+    const inst=mesh._instanceInfo,info=mesh._geometryInfo,sway=mesh.geometry.attributes.sway;
+    if(list.ids.length<inst.length){list.ids=new Int32Array(inst.length);list.geo=new Int32Array(inst.length);list.kind=new Uint8Array(inst.length);list.runs=new Float64Array(10*Math.ceil(inst.length/RUN));}
+    let n=0;
+    for(let i=0;i<inst.length;i++){
+      if(!inst[i].visible||!inst[i].active)continue;
+      const g=inst[i].geometryIndex;
+      list.ids[n]=i;list.geo[n]=g;list.kind[n++]=Math.floor(sway.getX(info[g].vertexStart)*.5+.001);
+    }
+    list.n=n;
+    const m=mesh._matricesTexture.image.data,S=spheres(),R=list.runs;
+    for(let a=0,o=0;a<n;a+=RUN,o+=10){
+      for(let k=0;k<5;k++){R[o+2*k]=Infinity;R[o+2*k+1]=-Infinity;}
+      for(let p=a;p<Math.min(n,a+RUN);p++){
+        const i=list.ids[p],r=S[4*i+3];
+        for(let k=0;k<5;k++){
+          const c=k<2?m[16*i+(k?14:12)]:S[4*i+k-2],e=k<2?0:r;
+          if(c-e<R[o+2*k])R[o+2*k]=c-e;
+          if(c+e>R[o+2*k+1])R[o+2*k+1]=c+e;
+        }
+      }
+    }
+  };
+  return list;
+}
+
+const clip=new T.Matrix4(),frustum=new T.Frustum(),planes=new Float64Array(24),ring=new Float64Array(16);
 function bandCulling(mesh,reach,lod,proxyOf,big,chunk){
   const base=mesh.onBeforeRender.bind(mesh);
   const fullReach=BANDS[chunk.kind][0][3];
   const bounds=reach?trackBounds(mesh):null;
+  const plants=reach?plantList(mesh,()=>bounds.spheres):null;
   let calls=0,triangles=0;
   mesh.onAfterRender=renderer=>{
     const r=renderer.info.render;
@@ -2582,30 +2621,42 @@ function bandCulling(mesh,reach,lod,proxyOf,big,chunk){
     // Unsorted BatchedMesh list, in instance order. Reject by the live
     // fade or cascade window before doing any per-plant frustum work.
     const m=mesh._matricesTexture.image.data,ind=mesh._indirectTexture.image.data;
-    const sway=geometry.attributes.sway,starts=mesh._multiDrawStarts,counts=mesh._multiDrawCounts;
-    const bytes=geometry.index.array.BYTES_PER_ELEMENT,info=mesh._geometryInfo,inst=mesh._instanceInfo;
+    const starts=mesh._multiDrawStarts,counts=mesh._multiDrawCounts,S=bounds.spheres;
+    const bytes=geometry.index.array.BYTES_PER_ELEMENT,info=mesh._geometryInfo;
+    if(plants.stale)plants.refresh();
+    const {n:total,ids,geo,kind,runs}=plants,wy=w[13];
+    for(let k=0;k<6;k++){
+      const {normal,constant}=frustum.planes[k];
+      planes[4*k]=normal.x;planes[4*k+1]=normal.y;planes[4*k+2]=normal.z;planes[4*k+3]=constant;
+    }
+    // Squared inner and outer edge of each class's band, a little wide.
+    if(!shadow&&bands)for(let k=0;k<bands.length;k++){
+      const lo=bands[k].x-.1,hi=bands[k].w+.1;
+      ring[2*k]=lo>0?lo*lo:-1;ring[2*k+1]=hi*hi;
+    }
     let kept=0,changed=false;
-    for(let i=0;i<inst.length;i++){
-      const item=inst[i];
-      if(!item.visible||!item.active)continue;
-      const gi=item.geometryIndex,j=i*16,dx=m[j+12]-cx,dz=m[j+14]-cz;
+    runs:for(let a=0,o=0;a<total;a+=RUN,o+=10){
+     const ex=Math.max(runs[o]-cx,0,cx-runs[o+1]),ez=Math.max(runs[o+2]-cz,0,cz-runs[o+3]);
+     if(ex*ex+ez*ez>r2)continue;
+     for(let k=0;k<24;k+=4){
+      const nx=planes[k],ny=planes[k+1],nz=planes[k+2];
+      if(nx*runs[nx>0?o+5:o+4]+ny*runs[ny>0?o+7:o+6]+nz*runs[nz>0?o+9:o+8]+planes[k+3]<-1e-6)continue runs;
+     }
+     plants:for(let p=a,end=Math.min(total,a+RUN);p<end;p++){
+      const i=ids[p],gi=geo[p],j=i*16,dx=m[j+12]-cx,dz=m[j+14]-cz;
       if(shadow){
         if(proxyOf[gi]<0||(wide&&!big[gi])||dx*dx+dz*dz>r2)continue;
       }else{
-        const dy=m[j+13]-w[13],d2=dx*dx+dy*dy+dz*dz;
+        const dy=m[j+13]-wy,d2=dx*dx+dy*dy+dz*dz;
         if(d2>r2)continue;
-        if(bands){
-          const band=bands[Math.floor(sway.getX(info[gi].vertexStart)*.5+.001)];
-          const lo=band.x-.1,hi=band.w+.1;
-          if(d2>hi*hi||(lo>0&&d2<lo*lo))continue;
-        }
+        if(bands&&(d2>ring[2*kind[p]+1]||d2<ring[2*kind[p]]))continue;
       }
-      plantSphere.center.fromArray(bounds.spheres,4*i);
-      plantSphere.radius=bounds.spheres[4*i+3];
-      if(!frustum.intersectsSphere(plantSphere))continue;
+      const x=S[4*i],y=S[4*i+1],z=S[4*i+2],r=S[4*i+3];
+      for(let k=0;k<24;k+=4)if(planes[k]*x+planes[k+1]*y+planes[k+2]*z+planes[k+3]< -r)continue plants;
       const g=info[shadow?proxyOf[gi]:gi];
       if(ind[kept]!==i){ind[kept]=i;changed=true;}
       starts[kept]=g.start*bytes;counts[kept]=g.count;kept++;
+     }
     }
     mesh._multiDrawCount=kept;
     // Re-send the instance list only when it changed (most passes repeat it).
