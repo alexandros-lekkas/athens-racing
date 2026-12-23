@@ -129,6 +129,8 @@ def build(shell, on, m, plate_x, skirt):
         lens=[(u,*ease(LAMP,u)) for u in us]
         def pt(row,f,d):
             u,lo,hi=row
+            # The tip reaches forward over the haunch (three owner photos).
+            u=max(u,.85+(u-.85)*1.41)
             return at(u,lerp(lo,hi,f),d*min(1,.15+(hi-lo)/.045))
         shell.grid(gap,[[pt(r,f,d) for f,d in ((-.045,-.004),(-.03,.0025),(.03,.0045))] for r in lens],s>0)
         shell.grid(gap,[[pt(r,f,d) for f,d in ((.97,.0045),(1.03,.0025),(1.045,-.004))] for r in lens],s>0)
@@ -179,16 +181,6 @@ def build(shell, on, m, plate_x, skirt):
                          (x-.009,y1,.268-kink),(x+.045,y1,.262-kink),(x+.18,y1,.245-kink*.5)])
         shell.grid(valance,rows,s>0)
         shell.emit(valance,rows[-1],[tuple(range(11))],reverse=s<0)
-        # Paired fins either side of the reversing lamp.
-        for lo in (.030,):
-            fin=[]
-            for w in (0,.007):
-                x=at(lo,.345)[0]
-                fin.append([(x-.016,s*(lo+w),.292),(x-.017,s*(lo+w),.262),(x-.004,s*(lo+w),.247),
-                            (x+.06,s*(lo+w),.256),(x+.06,s*(lo+w),.268)])
-            shell.grid(valance,fin,s<0,smooth=False)
-            shell.emit(valance,fin[0]+fin[1],[(0,1,2,3,4),(9,8,7,6,5)],reverse=s<0)
-            shell.emit(valance,[fin[0][4],fin[0][0],fin[1][0],fin[1][4]],[(0,1,2,3)],reverse=s>0)
         # Bay for the tailpipe: a satin arch along the paint edge, then black.
         bay=[]
         for u in line(.438,.745,18):

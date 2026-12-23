@@ -114,6 +114,8 @@ def windscreen(cabin, screen, glass, ink, gap, satin, paint, hoop_shell):
         leg=[(-.103,.893),(-.101,.967),(-.094,1.051)]
         leg += [(-.051+.036*cos(a),1.109+.036*sin(a)) for a in line(pi,pi/2,8)]
         path=leg+[(0,1.147)]+[(-u,z) for u,z in reversed(leg)]
+        # The owner's photos put the crown 1.5 cm higher over the same foot.
+        path=[(u,z+.015*ramp(.95,1.05,z)) for u,z in path]
         profile=[(-.039,.019),(-.033,.026),(-.022,.029),(.026,.029),
                  (.038,.022),(.041,.008),(.041,-.021),(.032,-.028),
                  (-.022,-.028),(-.032,-.025),(-.033,-.018),(-.039,-.015)]
@@ -130,8 +132,8 @@ def windscreen(cabin, screen, glass, ink, gap, satin, paint, hoop_shell):
         cabin.block(ink,(-1.096,centre,.911),(.135,.307,.042),radius=.016)
     # Wind blocker between the open-profile rollover bars.
     screen.grid(glass,[[(-1.129+.259*(z-.897),u,z) for u in (-.223,.223)]
-                       for z in (.925,1.142)])
-    for z in (.925,1.142):
+                       for z in (.925,1.156)])
+    for z in (.925,1.156):
         cabin.tube(ink,[(-1.129+.259*(z-.897),u,z) for u in (-.227,.227)],.009)
     # Laminated windscreen, black ceramic frit and moulded A-pillar caps.
     # Round the glass itself under the outer cap so no transparent
@@ -197,10 +199,10 @@ def build():
     blue = finish('Blue', (.012,.113,.47), .47,.27)
     white = finish('Enamel', (.83,.84,.88), .17,.32)
     red = finish('Lens', (.13,.0015,.004), .31,.16,coat=.8)
-    garnet = finish('Garnet', (.085,.002,.005), .2,.30,coat=.8)
+    garnet = finish('Garnet', (.085,.002,.005), .2,.36,coat=.4)
     diffuser = finish('TailCore', (.42,.002,.004), .10,.3,light=2.2)
     script = finish('BootChrome', (.67,.65,.61), .68,.23)
-    smoke = finish('TailSmoke', (.010,.003,.004), .0,.38,coat=.45)
+    smoke = finish('TailSmoke', (.010,.003,.004), .0,.48,coat=.22)
     oxblood = finish('TailReflector', (.040,.0015,.003), .2,.26,coat=.9)
     tail = finish('Ruby', (.85,.002,.004),0,.21,light=2.3)
     # Blue-white diffuser around the two brighter projector cores.
@@ -389,8 +391,8 @@ def build():
                         for u in line(0,.72,54)],.00185,6)
         # The boot joint turns outward to meet the lamp on the haunch.
         joint = .81
-        shell.tube(gap,[top(lerp(-1.455+.144*joint**3,-1.80,t),
-                            lerp(.735*joint,.95,t),side)
+        shell.tube(gap,[top(lerp(-1.455+.144*joint**3,-1.60,t),
+                            lerp(.735*joint,.93,t),side)
                         for t in line(0,1,48)],.0018,6)
         # Dark folded-roof cover, curved horseshoe rail and wind deflector.
         tonneau=[]
@@ -671,7 +673,7 @@ def build():
     seals=windscreen(cabin,screen,glass,ink,gap,satin,paint,hoop_shell)
     # The interior lives in roadster_cabin.py. It meets the body at the belt
     # line (top at each station xs) and at the windscreen seals.
-    import roadster_cabin, roadster_flank, roadster_nose, roadster_tail
+    import roadster_boot, roadster_cabin, roadster_flank, roadster_nose, roadster_tail
     roadster_cabin.build(cabin,root,top,xs,wind,seals,dict(
         gap=gap, ink=ink, satin=satin, iron=iron, rubber=rubber, metal=metal, trim=trim, leather=leather,
         silver=silver, blue=blue, white=white, red=red, violet=violet,
@@ -717,6 +719,7 @@ def build():
         z += sweep*(.049+.025*upper)*ramp(.813,.678,z)
         return (u+amount*shift,v*(1 if y>=0 else -1),z)
     shell.vertices = [p if j in untouched else style_vertex(p) for j,p in enumerate(shell.vertices)]
+    roadster_boot.fit(shell,skin,cross,sum(x <= -1.05 for x in xs),untouched)
     # Trim both overhangs, leaving the 2.47 m wheelbase and tyre
     # openings untouched. Include the rigid optics, plates and badges.
     shell.vertices=[(x-.035*ramp(1.66,2.12,x),y,z)
@@ -849,6 +852,15 @@ def build():
                 if w>0:total+=normals[k]*w*w
             smooth[j]=normals[j].lerp(total.normalized(),blend).normalized()
         normals.update(smooth)
+    # From the door handle back over the rear arch the shoulder rolls over in
+    # a broad band, so it carries one soft highlight (owner rear-dusk photo).
+    # Up to five degrees more lift, in the reflections only.
+    for j,n in normals.items():
+        x,y,z=pts[j]
+        w=ramp(.10,-.35,x)*ramp(-1.66,-1.38,x)*ramp(.78,.84,abs(y))
+        if w>0 and .62<z<.86:
+            n=n+Vector((0,0,w*ease([(.62,0),(.70,.035),(.765,.088),(.81,.055),(.86,0)],z)[0]))
+            normals[j]=n.normalized()
     bpy.data.meshes.remove(mesh)
     # Rays from outside place every rear part on this uncut sheet.
     from mathutils.bvhtree import BVHTree

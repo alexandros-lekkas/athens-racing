@@ -140,33 +140,34 @@ def build(shell, on, m):
             (gap,[(.017,-.024),(.020,-.060)])])
         fill(core,[at(u,z,-.060) for u,z in inset(kidney,.020)],eye)
         clip=inset(kidney,.017)
-        for j in range(12):
-            for k in range(16):
-                u=.030+.0325*k
-                z=.456+.0415*j/2
-                if (j+k)%2 or not any(inside(clip,(u,z+h)) for h in (.002,-.020)):continue
-                lo=z-.0235
+        # Measured on the owner's front-on photo: broad hanging pins, joined
+        # by thin arms that rise to the middle of the next pin along.
+        for j in range(11):
+            for k in range(15):
+                u=.027+.0350*k
+                z=.452+.0480*j/2
+                if (j+k)%2 or not any(inside(clip,(u,z+h)) for h in (.002,-.026)):continue
+                lo=z-.0330
                 while lo<z and not inside(clip,(u,lo)):lo+=.004
                 hi=z
                 while hi>lo and not inside(clip,(u,hi)):hi-=.004
                 if hi-lo>.006:
-                    # Upright pin: bright narrow face, dark flanks.
-                    face=[[at(u+e,h,d) for e in (-.0018,.0018)] for h,d in ((lo,-.026),(lerp(lo,hi,.55),-.018),(hi,-.013))]
-                    skin(ink,face[:2],eye,smooth=False)
-                    skin(satin,face[1:],eye,smooth=False)
+                    # Pin: a bright face leaning forward at its foot, dark flanks.
+                    wide=.0034
+                    face=[[at(u+e*w,h,d) for e in (-1,1)] for h,d,w in ((lo,-.016,wide*.8),(lerp(lo,hi,.62),-.013,wide),(hi,-.022,wide))]
+                    skin(satin,face[:2],eye,smooth=False)
+                    skin(ink,face[1:],eye+Vector((0,0,1)),smooth=False)
                     for e in (-1,1):
-                        skin(core,[[at(u+.0018*e,h,d),at(u+.0026*e,h,-.044)] for h,d in ((lo,-.026),(hi,-.013))],
-                             eye+Vector((0,-s*e*3 if False else s*e*3,0)),smooth=False)
-                    skin(core,[[at(u-.0018,hi,-.013),at(u+.0018,hi,-.013)],[at(u-.0026,hi+.002,-.044),at(u+.0026,hi+.002,-.044)]],
-                         eye+Vector((0,0,3)),smooth=False)
+                        skin(core,[[at(u+wide*e*q,h,d),at(u+(wide+.0006)*e,h,-.044)] for h,d,q in ((lo,-.016,.8),(lerp(lo,hi,.62),-.013,1),(hi,-.022,1))],
+                             eye+Vector((0,s*e*3,0)),smooth=False)
                 if not inside(clip,(u,z)):continue
                 for e in (-1,1):
-                    # Swept arm to the next pin, with a lit upper bevel.
-                    tip=(u+e*.0318,z+.0105)
-                    if not inside(clip,tip):tip=(u+e*.016,z+.0055)
+                    # Thin arm to the next pin, with a fine lit upper bevel.
+                    tip=(u+e*.0330,z+.0125)
+                    if not inside(clip,tip):tip=(u+e*.016,z+.0060)
                     if not inside(clip,tip):continue
-                    a=[at(u,z-.0030,-.032),at(u,z-.0008,-.0160),at(u,z+.0016,-.019),at(u,z+.0034,-.040)]
-                    b=[at(tip[0],tip[1]-.0015,-.036),at(tip[0],tip[1],-.027),at(tip[0],tip[1]+.0015,-.029),at(tip[0],tip[1]+.002,-.042)]
+                    a=[at(u,z-.0040,-.030),at(u,z-.0006,-.0205),at(u,z+.0010,-.0235),at(u,z+.0006,-.034)]
+                    b=[at(tip[0],tip[1]-.0020,-.034),at(tip[0],tip[1],-.028),at(tip[0],tip[1]+.0010,-.030),at(tip[0],tip[1]+.0006,-.036)]
                     skin(core,[a[:2],b[:2]],eye,smooth=False)
                     skin(ink,[a[1:3],b[1:3]],eye+Vector((0,0,2)),smooth=False)
                     skin(core,[a[2:],b[2:]],eye+Vector((0,0,3)),smooth=False)

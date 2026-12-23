@@ -139,7 +139,11 @@ export function liveryShader(material,uniforms){
     }
     diffuseColor.rgb=mix(diffuseColor.rgb,liveryPin,pin);
     diffuseColor.rgb=mix(diffuseColor.rgb,liveryStripe,band);
-   }`);
+   }`)
+   .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+   // Road film thrown up behind the rear wheels: the tight corner there
+   // would otherwise squeeze a zebra crossing into fine stripes.
+   material.clearcoatRoughness=max(material.clearcoatRoughness,.26*(1.-smoothstep(.46,.70,vLiveryP.y))*(1.-smoothstep(-1.62,-1.42,vLiveryP.x)));`);
  };
  material.customProgramCacheKey=function(){return (key?key.call(this):'')+'|livery';};
  material.needsUpdate=true;
