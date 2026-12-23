@@ -1051,6 +1051,10 @@ const water = `
     float lane = texture2D(wind,vec2(dot(p,down)*.00011,dot(p,across2)*.0021+.25*gust.x)+vec2(.43,.17)).g;
     float rows = smoothstep(.56,.8,lane)*smoothstep(.2,.6,slick+.25);
     slick *= 1. - .55*rows;
+    // The last degree below the horizon is a few pixels tall: lanes there would
+    // draw broken dark and light lines along the sky's edge.
+    float far = smoothstep(.03,.004,-d.y);
+    slick = mix(slick,.25,far);
     vec2 tilt = rough*(.045*swell + .035*gust + .089*chop + .056*fine)*mix(.3,1.35,slick);
     slopeWeight *= mix(.62,1.22,slick);
     vec2 normalXZ = vec2(dot(kx + bendX*turn,slopeWeight),dot(kz + bendZ*turn,slopeWeight));
@@ -1234,7 +1238,7 @@ const water = `
     float variance = .0004 + .002*daylight + rough*rough*dot(texels*texels/(1.+texels*texels),vec3(.0015,.00264,.001045));
     variance += dot(1.-resolved*resolved,vec4(.001,.0011,.0014,.0008));
     // Slicks and wind rows are smoother: they mirror the sky more evenly.
-    variance *= mix(.27,1.7,slick);
+    variance *= mix(.27,1.7,slick)*(1. - .45*far);
     // Unresolved facets tilt toward the eye. They raise the mirrored
     // sky above the horizon and keep grazing water short of a mirror.
     float incidence = min(1.,sqrt(pow(clamp(-dot(d,n),0.,1.),2.) + 6.*variance));
@@ -1298,7 +1302,8 @@ const water = `
     color = mix(color,white,clamp(.03*breakingSea + .45*fleck,0.,1.));
     // Foam is lit, not luminous: grey at dusk, white by day.
     color = mix(color,white,foam);
-    return mix(airlight(d), color, clearAir(range,cameraPosition.y,0.));
+    // The horizon is a soft edge: the last few pixels thin into its haze.
+    return mix(airlight(d), color, clearAir(range,cameraPosition.y,0.)*(1.-.7*smoothstep(.016,.0,-d.y)));
     #endif
   }
 `;
