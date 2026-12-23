@@ -111,6 +111,8 @@ export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
   const draw=renderer.renderBufferDirect;
   let inside=false;
   renderer.renderBufferDirect=function(view,scene,geometry,material,object,group){
+    // The head-up readout away from the driver's eye: fully clear, so not drawn (Tools/instruments.js).
+    if(object.userData.unseen)return;
     const pair=material.userData.depthFirst;
     if(!pair&&!(inside&&hidden.has(object)))return draw.apply(this,arguments);
     // The screen only: mirrors, the probe and shadows keep one plain draw.

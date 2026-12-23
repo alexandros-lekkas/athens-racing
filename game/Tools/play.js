@@ -786,7 +786,7 @@ async function play(){
  const mirror=new T.Mesh(lens,new T.MeshBasicMaterial({map:view.texture}));
  mirror.position.set(-.162,1.141,0);mirror.rotation.y=-Math.PI/2-Math.PI/12;
  shell.add(mirror);
- const updateScreens=instruments(shell,drive.knots,route.finish,{course:route,drive,scene});
+ const updateScreens=instruments(shell,drive.knots,route.finish,{course:route,drive,scene,renderer,low:()=>/^(low|potato)$/.test(quality.tier)});
  // A fixed inspection view (Tools/town-shots.mjs inspect: views).
  // Heading is clockwise from north, local +X points south and +Z west.
  const params=new URLSearchParams(location.hash.slice(1));

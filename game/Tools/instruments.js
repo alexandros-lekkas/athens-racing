@@ -17,6 +17,10 @@ import {cabinGlow} from './cabin-glow.js';
 // Rates: the cluster redraws at 30 Hz (needles and digits), its centre map at
 // 10 Hz; the centre display at 8 Hz and only the regions whose content changed.
 export const RATES = {cluster: 30, clusterMap: 10, centre: 8, outside: 4};
+// On Low and Potato (phones) the screens are a few hundred pixels wide: fewer
+// redraws, one canvas a frame, and none from outside, where the whole cluster
+// is some 16 pixels wide.
+export const LOW_RATES = {cluster: 15, clusterMap: 4, centre: 4, outside: 0};
 // Screen brightness per light state (the cabin is dark at dusk, so the
 // screens dim as the real ones do with the headlights on).
 const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .8, night: .72};
@@ -54,6 +58,7 @@ function windshieldHUD(body) {
     body.worldToLocal(camera.getWorldPosition(local));
     const seen = 1 - T.MathUtils.smoothstep(local.distanceToSquared(eye), .01, .04);
     material.opacity = seen;
+    mesh.userData.unseen = !seen; // not drawn at all (Tools/draw-order.js)
     if (!seen) return;
     // Pixels per metre at the image. Small windows and phones get it larger.
     const rows = renderer.domElement.height * camera.projectionMatrix.elements[5] / 2 / (mesh.position.x - eye.x);
@@ -70,7 +75,7 @@ function windshieldHUD(body) {
   const LED = ['#3ddc84', '#3ddc84', '#3ddc84', '#3ddc84', '#ffc233', '#ffc233', '#ffc233', '#ff3b2f', '#ff3b2f', '#ff3b2f'];
   function draw(s) {
     const lit = s.shift > 0 ? (s.limiter ? (s.flash ? 11 : 0) : Math.ceil(s.shift * 10)) : -1;
-    if (speed === s.kmh && letter === s.gear && number === s.gearNo && lit === leds) return;
+    if (speed === s.kmh && letter === s.gear && number === s.gearNo && lit === leds) return false;
     speed = s.kmh; letter = s.gear; number = s.gearNo; leds = lit;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -93,6 +98,7 @@ function windshieldHUD(body) {
     tabular(g, number, 257 * px, BASE * px, `600 ${Math.round(58 * px)}px "Cluster Semi Condensed"`, '#dff3ff', 'center');
     g.shadowBlur = 0; g.shadowColor = 'transparent';
     map.needsUpdate = true;
+    return true;
   }
   return {draw, canvas, map};
 }
@@ -124,7 +130,7 @@ function screenUpdates(mesh, map, canvas) {
     q.x = x; q.y = y; q.r = r; q.b = b;
   }
   map.onUpdate = () => { count = 0; full = false; };
-  mesh.onBeforeRender = renderer => {
+  const flush = mesh.onBeforeRender = renderer => {
     if (!count || full) return;
     const texture = renderer.properties.get(map).__webglTexture;
     if (!texture) { map.needsUpdate = true; return; }
@@ -150,7 +156,7 @@ function screenUpdates(mesh, map, canvas) {
     renderer.state.unbindTexture();
     count = 0;
   };
-  return dirty;
+  return {dirty, flush};
 }
 
 export function instruments(body, knots, finish, opts = {}) {
@@ -192,7 +198,7 @@ export function instruments(body, knots, finish, opts = {}) {
     glass.position.copy(mesh.position); glass.position.x -= .0015;
     glass.name = 'ScreenGlass';
     body.add(glass);
-    return {canvas, map, material, mesh, glass, dirty: screenUpdates(mesh, map, canvas)};
+    return {canvas, map, material, mesh, glass, ...screenUpdates(mesh, map, canvas)};
   }
   // BMW's switch legends glow red-orange and the owner's ambient line is a
   // blue violet. The film curve bends both toward yellow and pink, so these
@@ -241,11 +247,21 @@ export function instruments(body, knots, finish, opts = {}) {
   // Each screen keeps its own schedule: the next due time steps by the period,
   // so the average rate holds whatever the frame rate.
   let dueDial = -Infinity, dueMap = -Infinity, dueCentre = -Infinity, lastFrame = -Infinity;
+  // Uploads go out before the frame's first pass: in the middle of the main
+  // picture one makes a phone's GPU finish what it has drawn so far.
+  const {renderer, low = () => false} = opts, sent = new Map();
+  function send(map, flush) {
+    if (!renderer) return;
+    if (sent.get(map) !== map.version) { renderer.initTexture(map); sent.set(map, map.version); }
+    flush?.(renderer);
+  }
+  let hudDue = false, still = false;
   const due = (at, t, hz) => Math.max(at + 1000 / hz, t - 1000 / hz / 2);
   let clockEl = null, lastShown = '';
   let heat = 0, start = null, fuelUsed = 0, lastS = null, light = '', level = -1;
   // `outside`: seen over the seats from the chase camera. The dials alone, a few times a second.
   const update = (t, p, motor, outside = false) => {
+    const small = low(), rates = small ? LOW_RATES : RATES;
     const dt = Math.min(.25, Math.max(0, (t - lastFrame) / 1000 || 0));
     lastFrame = t;
     start ??= t;
@@ -270,13 +286,21 @@ export function instruments(body, knots, finish, opts = {}) {
     const rk = Math.round(fuel * 52 / 9.5 * 100);
     if (rk !== rangeKey) { rangeKey = rk; rangeText = String(rk); }
 
-    if (t >= dueDial - .5) {
+    if (outside && !rates.outside) { still = true; stats.mode = mode; return; }
+    // Back in the seat after standing still: everything is current in the first frame.
+    const spread = small && !still;
+    if (still) { still = hudDue = false; dueDial = dueMap = dueCentre = -Infinity; }
+    // Low: the head-up readout follows the dials by a frame, the centre screen waits for a free one.
+    let busy = false;
+    if (hudDue) { hudDue = false; if (hud.draw(dialState)) { busy = true; send(hud.map); } }
+    if (t >= dueDial - .5 && !busy) {
       const t0 = performance.now();
-      dueDial = due(dueDial, t, outside ? RATES.outside : RATES.cluster);
-      if (!outside && t >= dueMap - .5) { dueMap = due(dueMap, t, RATES.clusterMap); if (dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
+      dueDial = due(dueDial, t, outside ? rates.outside : rates.cluster);
+      if (!outside && t >= dueMap - .5) { dueMap = due(dueMap, t, rates.clusterMap); if (dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
       const s = dialState;
       s.kmh = Math.round(Math.abs(p.speed) * 3.6);
       s.krpm = Math.max(0, Math.min(7.4, motor.rpm / 1000));
+      if (small) s.krpm = Math.round(s.krpm * 20) / 20; // steps of 50 rpm, under a pixel there
       // The selector and temporary paddle mode are independent of Sport artwork.
       if (p.gear < 0 || (p.gear == null && p.speed < -.01)) { s.gear = 'R'; s.gearNo = ''; }
       else {
@@ -294,14 +318,15 @@ export function instruments(body, knots, finish, opts = {}) {
       else s.lap = lapString(drive?.clock ?? 0);
       s.clock = clock; s.range = rangeText; s.outside = OUTSIDE[light] ?? OUTSIDE.dusk;
       s.fuel = fuel; s.coolant = Math.min(.5, .32 + (t - start) / 600000);
-      if (dial.draw(s) !== false) stats.clusterDraws++;
-      hud.draw(s);
+      if (dial.draw(s) !== false) { stats.clusterDraws++; busy = spread; if (!outside) send(cluster.map, cluster.flush); }
+      if (busy) hudDue = true;
+      else if (hud.draw(s)) { busy = spread; if (!outside) send(hud.map); }
       stats.cluster++;
       stats.clusterMs += performance.now() - t0;
     }
-    if (!outside && t >= dueCentre - .5) {
+    if (!outside && !busy && t >= dueCentre - .5) {
       const t0 = performance.now();
-      dueCentre = due(dueCentre, t, RATES.centre);
+      dueCentre = due(dueCentre, t, rates.centre);
       const c = centreState;
       c.mode = mode; c.light = light; c.clock = clock;
       // Signal drops a bar under the cliffs past Kavouri and in the cuttings.
@@ -317,7 +342,7 @@ export function instruments(body, knots, finish, opts = {}) {
       c.range = rangeText; c.outside = OUTSIDE[light] ?? OUTSIDE.dusk;
       // Made-up limits: 50 through Vouliagmeni and Varkiza, 70 on the open coast.
       c.limit = p.s < 1600 || p.s > 9600 ? 50 : 70;
-      if (display.draw(c, p)) stats.centreUploads++;
+      if (display.draw(c, p)) { stats.centreUploads++; send(centre.map, centre.flush); }
       stats.centre++;
       stats.centreMs += performance.now() - t0;
     }
