@@ -198,8 +198,15 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
         PhysicalMaterial poolMaterial = material;
         if ( night[ ${WEATHER} ].y > 0. ) {
           vec3 poolView = ( viewMatrix*vec4( pool.xyz, 1. ) ).xyz;
-          float poolSeen = 1. - smoothstep( .45, .75, poolView.y/max( -poolView.z, .1 ) );
+          float poolSeen = 1. - smoothstep( .5, 1., poolView.y/max( -poolView.z, .1 ) );
           poolMaterial.roughness = mix( max( material.roughness, .55 ), material.roughness, poolSeen );
+          #ifdef WET_STREAKS
+          // Under a water film most of a lamp's light is mirrored on, not
+          // scattered back: the road stays dark and glossy in its pool.
+          poolMaterial.diffuseColor *= 1. - .5*night[ ${WEATHER} ].y;
+          // Its mirror image is wetStreaks' (Tools/weather-look.js).
+          if ( night[ ${WEATHER+1} ].x > 0. && tint.w > 2. ) poolMaterial.roughness = max( material.roughness, .55 );
+          #endif
         }
         RE_Direct( nightLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, poolMaterial, reflectedLight );
       #else

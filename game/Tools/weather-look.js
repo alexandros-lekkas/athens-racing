@@ -160,6 +160,7 @@ setPuddles();
 
 export const wetHeader = `
 #define WET_OWN
+#define WET_STREAKS
 uniform vec4 wetZones[ ${ZONES} ];
 uniform float wetDepth[ ${ZONES} ];
 uniform float wetTime;
@@ -230,12 +231,12 @@ export const wetRoughness = `
 `;
 
 // Reflections of lights on the wet road, added before the lights end. The
-// pools of Tools/night-light.js only light points within their reach; the
+// pools of Tools/night-light.js only light points within their reach (and
+// leave their highlight on the road to this function); the
 // mirror image of a distant lamp lies near the viewer, far outside it. Here
 // every lamp, shop front and signal in the block and the car's headlamps are a point source seen through the road's GGX lobe with no
 // reach limit: on a wet road at a low view that lobe is a streak under each
-// source. Inside a lamp's own pool its direct light already carries the
-// highlight, so only the rest is added. Potato (reflections 0) skips it all.
+// source. Potato (reflections 0) skips it all.
 export const wetStreaks = () => { slots(); return `
 #if defined( RE_Direct )
 if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
@@ -243,6 +244,12 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
   vec3 sum = vec3( 0. );
   if ( night[ 2 ].w > 0. ) {
     vec3 toEye = normalize( cameraPosition - sP ), facing = ( vec4( geometryNormal, 0. )*viewMatrix ).xyz;
+    // The film's ripples lean mostly along the line of sight as the eye sees
+    // them, so a lamp's image is drawn out long and narrow toward the lamp,
+    // and the chippings break it up. Standing water keeps it tighter.
+    vec2 sight = normalize( toEye.xz + 1e-4 );
+    float along = mix( .2, .1, wetPool ), across = mix( .026, .02, wetPool );
+    float broken = mix( .3*smoothstep( .25, .7, .6*agg.b + .4*midR.x ) + .08, .3, wetPool )/( 12.57*along*across*max( toEye.y, .15 ) );
     float count = floor( night[ ${W1} ].x*${POINTS}. + .5 );
     for ( int i = 0; i < ${POINTS}; i ++ ) {
       if ( float( i ) >= count ) break;
@@ -254,20 +261,19 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
       float d2 = dot( toLamp, toLamp );
       vec3 l = toLamp*inversesqrt( d2 );
       // Most lamps' mirror images are nowhere near this pixel: leave early.
-      if ( dot( normalize( l + toEye ), facing ) < .86 ) continue;
+      vec3 between = normalize( l + toEye );
+      if ( dot( between, facing ) < .86 ) continue;
       // Hanging lamps throw most light down, but the head shows from afar.
       float emit = tint.w > 0. ? .3 + .7*smoothstep( .25, .8, l.y ) : .6;
-      if ( tint.w > 0. && d2 < tint.w*tint.w ) {
-        float q = d2/( tint.w*tint.w );
-        emit *= 1. - min( 1., ( 1. - q*q )*( 1. - q*q )*smoothstep( .32, .7, l.y )/max( l.y, .3 ) );
-      }
       // A reflection needs its source in view: lamps well above the top
       // of the frame (near the eye, overhead) leave no bright patch on the
       // road with nothing to explain it.
       vec3 lampView = ( viewMatrix*vec4( pool.xyz, 1. ) ).xyz;
-      emit *= 1. - smoothstep( .45, .75, lampView.y/max( -lampView.z, .1 ) );
-      vec3 lv = ( viewMatrix*vec4( l, 0. ) ).xyz;
-      sum += tint.rgb*pool.w*emit/( d2 + 1.5 )*saturate( dot( geometryNormal, lv ) )*BRDF_GGX( lv, geometryViewDir, geometryNormal, material );
+      emit *= 1. - smoothstep( .5, 1., lampView.y/max( -lampView.z, .1 ) );
+      vec2 tilt = between.xz/between.y - facing.xz/max( facing.y, .5 );
+      vec2 lobe = vec2( dot( tilt, sight )/along, ( tilt.x*sight.y - tilt.y*sight.x )/across );
+      float mirror = 1. - dot( between, toEye ), mirror2 = mirror*mirror;
+      sum += tint.rgb*pool.w*emit/( d2 + 1.5 )*broken*( .02 + .98*mirror2*mirror2*mirror )*exp( -dot( lobe, lobe ) );
     }
   }
   vec3 forward = night[ 1 ].xyz, side = normalize( cross( forward, night[ 2 ].xyz ) );
