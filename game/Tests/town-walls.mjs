@@ -10,11 +10,16 @@ import {buildTown,claimFrontage} from '../Tools/course-town.js';
 import {courseColliders} from '../Tools/colliders.js';
 import {inside} from '../Tools/town-kit.js';
 import {Drive} from '../Tools/browser-drive.js';
+import {shopFronts} from '../Tools/night-light.js';
 c.street=fs.readdirSync('Content/street').filter(f=>f.endsWith('.json')).sort().map(f=>JSON.parse(fs.readFileSync('Content/street/'+f)));
 c.slice=[840,1340];liftCliff(c);claimFrontage(c);
 const g=new T.Group(),town=buildTown(g,c);g.userData.scenery={town,placed:[]};
 const w=courseColliders(g,c);if(!w.grid?.length)w.finish();
 assert.ok(w.terrain,'the ground is there');
+// Shop fronts light the pavement at night. night-light.js finds them by the colour of their glow, so a new
+// glow value can put them all out without an error (262 in December 2026).
+const fronts=shopFronts(g).length;
+assert.ok(fronts>=250,`${fronts} shop fronts light the pavement at night, at least 250 expected`);
 const near=[];
 for(const b of w.bodies)if(b.run&&b.kind!=='rail')for(let q=(b.s/12|0)-1;q<=(b.s/12|0)+1;q++)(near[q]??=[]).push(b);
 const local=(b,[x,y])=>[(x-b.x)*b.c+(y-b.y)*b.sn,-(x-b.x)*b.sn+(y-b.y)*b.c];

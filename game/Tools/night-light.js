@@ -240,7 +240,8 @@ export function lampHeads(road) {
 // (Tools/course-town.js): one spill point per bay, a metre outside it.
 export function shopFronts(road) {
   const fronts = [], a = new T.Vector3(), n = new T.Vector3(), v = new T.Vector3();
-  const lit = [[217,153,87]];
+  // SHOP in town-kit.js at any strength: each shop front has its own.
+  const shop = (r, g, b) => r > 12 && Math.abs(g/r - .706) < .055 && Math.abs(b/r - .4) < .055;
   road.traverse(o => {
     const g = o.isMesh && /^Riviera buildings detail/.test(o.name) && o.geometry.attributes.glow;
     if (!g) return;
@@ -248,7 +249,7 @@ export function shopFronts(road) {
     const pos = o.geometry.attributes.position, nor = o.geometry.attributes.normal, arr = g.array;
     for (let i = 0; i + 3 < g.count; i += 4) {
       const k = i*3;
-      if (!lit.some(([r,gg,b]) => arr[k] === r && arr[k+1] === gg && arr[k+2] === b)) continue;
+      if (!shop(arr[k], arr[k+1], arr[k+2])) continue;
       a.set(0,0,0);
       let low = Infinity;
       for (let j = 0; j < 4; j++) {
