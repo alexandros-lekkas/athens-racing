@@ -4,7 +4,7 @@ import * as T from 'three';
 // Stations are metres along the course, u is metres right of the route,
 // h is metres above the route and d is metres forward along it.
 
-export const CHUNK=256;   // stations (2 m samples) per spatial batch
+export const CHUNK=512;   // stations (2 m samples) per spatial batch
 
 export function smooth(x){
  x=Math.max(0,Math.min(1,x));
