@@ -2093,6 +2093,14 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    for(const j of pending)if(j.variant===1&&j.need<=metres&&j.state<2)return false;
    return true;
   },
+  // How much of what ready() waits for is still to do: the loading bar's last stretch.
+  left(metres=1000){
+   if(done)return 0;
+   let n=0;
+   for(const j of pending)if(j.stage===0&&j.need<=metres&&j.state<2)n++;
+   for(const q of queue)if(q.need<=metres&&q.state<2)n++;
+   return n;
+  },
   // The programs a full capture of the sky probe draws with at station s: play.js holds the capture until then.
   probeReady(s){
    if(done)return true;

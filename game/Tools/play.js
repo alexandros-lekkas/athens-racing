@@ -407,13 +407,17 @@ async function play(){
  const offThread=worldWorker(window.course);
  const boot=$('#boot'),stageLine=$('#load-stage'),pct=$('#load-pct');
  let percent=-1;
+ // The last 14% of the bar are the start's own work (`gated`, 0 to 1), done behind the loading screen.
+ let gated=0;
+ const total=()=>percent>=100?100:Math.floor(percent*.86+14*gated);
+ const showTotal=()=>{boot.setAttribute('aria-valuenow',total());pct.textContent=total()+'%';};
+ const showGate=share=>{gated=share;boot.style.setProperty('--gate',String(share));showTotal();};
  const show=(fraction,label=stageLine.textContent)=>{
   const next=Math.max(percent,Math.min(100,Math.floor(fraction*100)));
   if(next!==percent){
    percent=next;
    boot.style.setProperty('--load',String(next/100));
-   boot.setAttribute('aria-valuenow',next);
-   pct.textContent=next+'%';
+   if(next===100)showGate(1);else showTotal();
   }
   if(stageLine.textContent!==label){
    stageLine.textContent=label;
@@ -865,18 +869,26 @@ async function play(){
  // It waits 12 s at most, on High and Medium 30: their shaders take longer, and those still being built after GO
  // stop the picture for up to seconds at a time. A computer that is ready sooner starts sooner.
  const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
- const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,recent:[],
+ const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,most:0,share:0,recent:[],
   // The usual frame on this machine: the median of the last frames that were not hitches.
   note(elapsed){if(elapsed>0&&elapsed<250){grid.recent.push(elapsed);if(grid.recent.length>24)grid.recent.shift();}},
   usual(){const a=[...grid.recent].sort((x,y)=>x-y);return a.length?a[a.length>>1]:16.7;},
   // Logic tests that draw nothing (#norender) have nothing to wait for.
-  arm(){grid.open=location.hash.includes('norender');grid.phase=grid.open?'':'warm';grid.from=0;grid.good=0;grid.drawn=false;grid.readyAt=0;grid.settled=0;},
+  arm(){grid.open=location.hash.includes('norender');grid.phase=grid.open?'':'warm';grid.from=0;grid.good=0;grid.drawn=false;grid.readyAt=0;grid.settled=0;grid.most=0;grid.share=0;},
+  // The share of the start's work that is done, on the loading bar. It never goes back.
+  progress(){
+   const left=(warm.left?.(1000)??0)+(rehearsal.done?0:REHEARSE.length+8-rehearsal.step);
+   grid.most=Math.max(grid.most,left);
+   const share=grid.most?Math.floor(100*(1-left/grid.most))/100:1;
+   if(share>grid.share)showGate(grid.share=share);
+  },
   // Once per countdown frame before the count has begun; `elapsed` is how long the previous frame took.
   frame(t,elapsed,ready){
    if(!grid.from)grid.from=t;
    grid.waited=t-grid.from;
    if(grid.phase==='warm'){
     if(grid.waited<gateLimit()){
+     if(grid.covering)grid.progress();
      if(!ready)return;
      // The start is ready: let the rest of the route finish warming if that is close.
      if(!grid.readyAt)grid.readyAt=t;
