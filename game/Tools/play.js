@@ -714,6 +714,7 @@ async function play(){
  // (Tools/reverse.js). `route` is the course the car and the timing follow;
  // `along(s)` turns its station into the forward one the world is indexed by.
  const reversed=new URLSearchParams(location.hash.slice(1)).has('reverse');
+ switchLight.dress(car); // soft tree shade on the car and cabin (Tools/daylight.js)
  const drive=reversed?reverseDrive(course,world):new Drive(course.points),motor=new Motor();
  const route=reversed?{...drive.route,mainland:course.mainland,finishName:'Vouliagmeni'}:course;
  const along=s=>reversed?drive.length-s:s;

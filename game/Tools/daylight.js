@@ -180,7 +180,13 @@ vec3 finiteUnit(vec3 v) {
     'radiance += mix( 1., air[2].y, smoothstep( .5, .85, material.roughness ) ) * getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
 
   // Headlamps, tail lamps, street lamps and shop spill (Tools/night-light.js).
-  C.lights_fragment_end = nightShading + C.lights_fragment_end;
+  C.lights_fragment_end = `
+#if defined( CAR_LIGHT ) && !defined( USE_CLEARCOAT ) && defined( RE_IndirectDiffuse )
+  // An open cabin takes light from the whole sky; the film curve would
+  // otherwise crush its dark leather to black in every patch of shade.
+  irradiance *= 1.5;
+#endif
+` + nightShading + C.lights_fragment_end;
   // Weather lane: a lightning strike lights the land (Tools/weather-look.js).
   C.lights_fragment_end = weatherFlash() + C.lights_fragment_end;
   // Weather lane: rain darkens the ground (Tools/weather-look.js).
@@ -198,7 +204,37 @@ vec3 finiteUnit(vec3 v) {
     vec2 edge = min( c.xy, 1. - c.xy );
     return c.z <= 1. ? smoothstep( 0., margin, min( edge.x, edge.y ) ) : 0.;
   }
+  #ifdef CAR_LIGHT
+  // The player's car and cabin. Its own parts shade it sharply; a crown or a
+  // wall further than 2.5 m sunward does so over a wide edge, so the dash
+  // dims over a few frames at speed and does not blink. shadowRadius carries
+  // the near map's half width in metres (the soft filter leaves it unused).
+  float carShadow() {
+    DirectionalLightShadow s = directionalLightShadows[ 0 ];
+    vec3 c = vDirectionalShadowCoord[ 0 ].xyz/vDirectionalShadowCoord[ 0 ].w;
+    float z = c.z + s.shadowBias, high = z - .0021;
+    // Its own parts, through the same 4 by 4 filter as the world's shadows.
+    vec2 texel = 1./s.shadowMapSize, f = fract( c.xy*s.shadowMapSize + .5 ), uv = c.xy - f*texel;
+    vec4 wx = vec4( 1. - f.x, 1., 1., f.x ), wy = vec4( 1. - f.y, 1., 1., f.y );
+    float open = 0.;
+    for ( int y = 0; y < 4; y ++ ) for ( int x = 0; x < 4; x ++ ) {
+      float d = unpackRGBAToDepth( texture2D( directionalShadowMap[ 0 ], uv + vec2( float( x - 1 ), float( y - 1 ) )*texel ) );
+      open += wx[ x ]*wy[ y ]*( 1. - step( d, z )*step( high, d ) );
+    }
+    // The crowns and walls: seven looks across two metres.
+    vec2 metre = vec2( .5/max( s.shadowRadius, 1. ) );
+    float clear = texture2DCompare( directionalShadowMap[ 0 ], c.xy, high );
+    for ( int k = 0; k < 6; k ++ ) {
+      float turn = float( k )*1.0471976 + .3;
+      clear += texture2DCompare( directionalShadowMap[ 0 ], c.xy + metre*vec2( cos( turn ), sin( turn ) ), high );
+    }
+    return open/9.*( .1 + .9*clear/7. );
+  }
+  #endif
   float sunShadow() {
+    #ifdef CAR_LIGHT
+      return carShadow();
+    #else
     float nearWeight = cascadeEdge( vDirectionalShadowCoord[ 0 ], .14 );
     float shadow = 1.;
     if ( nearWeight > 0. ) shadow = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize,
@@ -213,6 +249,7 @@ vec3 finiteUnit(vec3 v) {
       shadow = mix( mix( 1., far, farWeight ), shadow, nearWeight );
     }
     return shadow;
+    #endif
   }
 #endif
 `;
@@ -365,6 +402,12 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   next.lamps = lamps;
   next.decor = decor;
   next.presets = presets;
+  // Mark the player's car, cabin and driver for the soft shade above. Called
+  // once, before their programs are made.
+  next.dress = car => car.traverse(o => {
+    for (const m of o.isMesh ? [o.material].flat() : [])
+      if (m.isMeshStandardMaterial) m.defines = {...m.defines, CAR_LIGHT: ''};
+  });
   next.missed = nightMissed;
   // Review tools and tests reach the cycle through the scene.
   scene.userData.lightCycle = next;
@@ -373,11 +416,72 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
   // state or a jump), otherwise one face per frame once the car has moved
   // `every` metres from the last capture, published when the sixth face is
   // drawn. 0 turns the rolling refresh off.
-  const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0};
+  // Faces are drawn into a cube of their own and dissolved into the one the
+  // materials use over `fade` ms, so paint and ambient light never jump.
+  const probe = {every: 120, face: -1, at: new T.Vector3(Infinity,0,0), captures: 0, fade: 550, step: 45};
   next.probe = probe;
+  let fresh = null, mixer = null, fadeFrom = -1, mixed = 0, lastStep = 0;
+  // Mix share `alpha` of the fresh cube into the shown one, every texel onto
+  // itself. A capture under a crown or beside a wall keeps some of the open
+  // sky the car is about to drive back into, or the paint would go dead.
+  function dissolve(cube, target, alpha) {
+    if (!mixer) {
+      const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+        name: 'Sky probe mix', transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+        uniforms: {fresh: {value: null}, alpha: {value: 1}, side: {value: 0}, air: {value: air}, night: {value: night}},
+        vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = vec4( position.xy, 0., 1. ); }',
+        fragmentShader: `
+          uniform samplerCube fresh; uniform float alpha; uniform int side; varying vec2 at;
+          uniform vec4 air[4];
+          ${nightGlsl}
+          ${sharedAir(twilightAtmosphere(atmosphere.glsl))}
+          void main() {
+            // OpenGL's own face axes.
+            vec3 d = side == 0 ? vec3( 1., -at.y, -at.x ) : side == 1 ? vec3( -1., -at.y, at.x )
+              : side == 2 ? vec3( at.x, 1., at.y ) : side == 3 ? vec3( at.x, -1., -at.y )
+              : side == 4 ? vec3( at.x, -at.y, 1. ) : vec3( -at.x, -at.y, -1. );
+            vec3 color = textureLod( fresh, d, 0. ).rgb;
+            vec3 w = normalize( d );
+            if ( w.y > 0. ) {
+              float r = length( w - air[0].xyz );
+              vec3 open = air_gradient( w.y, exp( -1.6*r*r ) ) + min( air_glow( r ), vec3( .4 ) );
+              vec3 weight = vec3( .2126, .7152, .0722 );
+              float dim = 1. - smoothstep( .35, .8, dot( color, weight )/max( dot( open, weight ), 1e-5 ) );
+              color = mix( color, open, .42*dim*smoothstep( .05, .5, w.y ) );
+            }
+            gl_FragColor = vec4( color, alpha );
+          }`
+      }));
+      quad.frustumCulled = false;
+      mixer = {quad, scene: new T.Scene().add(quad), camera: new T.Camera()};
+      mixer.scene.matrixWorldAutoUpdate = false;
+    }
+    const u = mixer.quad.material.uniforms, current = renderer.getRenderTarget(), mips = target.texture.generateMipmaps;
+    const clear = renderer.autoClear;
+    renderer.autoClear = false;
+    u.fresh.value = fresh.texture;
+    u.alpha.value = alpha;
+    for (let i = 0; i < 6; i++) {
+      u.side.value = i;
+      target.texture.generateMipmaps = mips && i === 5;
+      renderer.setRenderTarget(target, i);
+      renderer.render(mixer.scene, mixer.camera);
+    }
+    renderer.setRenderTarget(current);
+    renderer.autoClear = clear;
+    target.texture.generateMipmaps = mips;
+    target.texture.needsPMREMUpdate = true;
+  }
+  function freshCube(target) {
+    if (!fresh) fresh = new T.WebGLCubeRenderTarget(target.width, {type: target.texture.type, generateMipmaps: false, minFilter: T.LinearFilter});
+    else if (fresh.width !== target.width) fresh.setSize(target.width, target.width);
+    return fresh;
+  }
   next.capture = (cube, position, car, face = null) => {
     if (!Number.isFinite(position.lengthSq())) return false;
     const target = cube.renderTarget;
+    freshCube(target);
+    if (fadeFrom >= 0 && (face !== null || !scene.environment)) fadeFrom = -1;
     // A paused preset change uses the rolling path with no environment
     // bound, so each face matches a full capture without a six-draw task.
     if (face === 0) {
@@ -389,13 +493,26 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     if (!scene.environment && face === null) {
       car.visible = false;
       cube.position.copy(position).y += 3;
+      cube.renderTarget = fresh;
       cube.update(renderer, scene);
+      cube.renderTarget = target;
       car.visible = true;
+      dissolve(cube, target, 1);
       scene.environment = target.texture;
       probe.at.copy(position);
       probe.face = -1;
       probe.captures++;
       return true;
+    }
+    if (fadeFrom >= 0) {
+      const now = performance.now();
+      if (now - lastStep < probe.step) return false;
+      lastStep = now;
+      const share = Math.min(1, (now - fadeFrom)/probe.fade), eased = share*share*(3 - 2*share);
+      dissolve(cube, target, share < 1 ? (eased - mixed)/(1 - mixed) : 1);
+      mixed = eased;
+      if (share >= 1) { fadeFrom = -1; probe.captures++; }
+      return false;
     }
     if (probe.face < 0) {
       if (!probe.every || probe.at.distanceTo(position) < probe.every) return false;
@@ -405,19 +522,18 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
       probe.face = 0;
     }
     const current = renderer.getRenderTarget();
-    const mips = target.texture.generateMipmaps;
-    target.texture.generateMipmaps = probe.face === 5 && mips;
     car.visible = false;
-    renderer.setRenderTarget(target, probe.face);
+    renderer.setRenderTarget(fresh, probe.face);
     renderer.render(scene, cube.children[probe.face]);
     renderer.setRenderTarget(current);
     car.visible = true;
-    target.texture.generateMipmaps = mips;
     if (probe.face++ === 5) {
       probe.face = -1;
-      target.texture.needsPMREMUpdate = true;
-      if (face !== null) scene.environment = target.texture;
-      probe.captures++;
+      if (face !== null) {
+        dissolve(cube, target, 1);
+        scene.environment = target.texture;
+        probe.captures++;
+      } else { fadeFrom = lastStep = performance.now(); mixed = 0; }
     }
     return false;
   };
@@ -434,6 +550,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     ahead.normalize();
     // Keep the car well inside the near map and spend the rest ahead of it.
     center.copy(sun.target.position).addScaledVector(ahead, cascade.near.ahead);
+    sun.shadow.radius = cascade.near.half;
     fit(sun, lightward, center, cascade.near.half, cascade.near.back);
     center.copy(camera.position).addScaledVector(ahead, reach.ahead);
     center.y = sun.target.position.y;
