@@ -288,7 +288,7 @@ export function capeGrid(){
 function* capeRock(frames){
  const {step,S,U,H,nx,ny,nz}=capeGridSize();
  const id=(i,j,k)=>(k*ny+j)*nx+i;
- const F=shipped('cape-field',capeGrid);
+ const F=shipped('cape-field',capeGrid,{once:true});
  // One vertex per cell with a sign change: the mean of its edge crossings.
  const cell=new Int32Array((nx-1)*(ny-1)*(nz-1)).fill(-1);
  const cid=(i,j,k)=>(k*(ny-1)+j)*(nx-1)+i;

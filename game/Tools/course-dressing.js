@@ -1948,6 +1948,16 @@ function* rockCut(W,out){
   yield* cutFace(W,out,r,toe);
 }
 
+// The driving ground asks for this as long as the page lives: made out here it holds the index alone,
+// not the whole build of the rock face.
+function heightOver(byCell){
+  return (x,z)=>{
+    const list=byCell.get(Math.floor(x/4)*65536+Math.floor(z/4));
+    let height=-Infinity;
+    if(list)for(const src of list)height=Math.max(height,soupHeight(src,x,z)??-Infinity);
+    return height;
+  };
+}
 // The face skin: a grid about 0.5 m along the cut and 0.4 m up it, laid
 // over the terrain toward the road (never into it). Rows follow the bedding
 // level, with a doubled row at every bed boundary so the steps are sharp:
@@ -2272,12 +2282,7 @@ function* cutFace(W,out,r,toe){
     }
   }
   out.layout.cutRuns=cutRuns;
-  out.layout.cutHeight=(x,z)=>{
-    const list=byCell.get(Math.floor(x/4)*65536+Math.floor(z/4));
-    let height=-Infinity;
-    if(list)for(const src of list)height=Math.max(height,soupHeight(src,x,z)??-Infinity);
-    return height;
-  };
+  out.layout.cutHeight=heightOver(byCell);
   for(const i in net){
     const list=net[i];if(+i%2||r()>.55)continue;
     for(let n=1;n<list.length;n++){
@@ -3234,6 +3239,7 @@ export function* courseDressingSteps(road,course){
   L.stats={triangles,tally,meshes,droppedAtKerb:dropped,lines:out.lines.length/6,hidden,ms:typeof performance!=='undefined'?Math.round(performance.now()-t0):0,
     counts:Object.fromEntries(Object.entries(L).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]))};
   road.userData.dressing=L;
+  terrainSoup=null; // the terrain's triangles, indexed for this build alone
   yield;
   if(typeof window!=='undefined')yield* courseReliefSteps(road,course); // hills lane: until play.js calls it after courseDressing
   return L;

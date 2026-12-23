@@ -75,7 +75,7 @@ function bake(course){
   if(field)return field;
   const t0=performance.now();
   let steps=null;
-  const source=baked('relief-field',()=>{const {steps:s,...f}=reliefField(course,typeof window!=='undefined');steps=s;return f;});
+  const source=baked('relief-field',()=>{const {steps:s,...f}=reliefField(course,typeof window!=='undefined');steps=s;return f;},{once:true});
   // Move the one-use lattice out of the bake cache. The long-lived field
   // needs only the relief maps after the bank geometry is built.
   let lattice=null;
@@ -1374,6 +1374,16 @@ function vertexIndex(slotOf){
   return (I,K)=>{const c=(K>>3)*NX+(I>>3);if(I<0||K<0||I>=NX*SUB||K>=NZ*SUB)return -1;const sl=slotOf[c];return sl<0?-1:sl*SS+(K&7)*SUB+(I&7);};
 }
 
+// The skin's height above the ground. The driving ground asks for it for as long as the page lives, so
+// it is made out here, where it holds these two tables and not the whole build of the skin (50 MB).
+function skinHeight(vidx,D){
+  return (x,z)=>{
+    const fi=(x-X0)/SH,fk=(z-Z0)/SH,I=Math.floor(fi),K=Math.floor(fk),tx=fi-I,tz=fk-K;
+    const q=(a,b)=>{const id=vidx(I+a,K+b);return id<0?-.2:D[id];};
+    return (q(0,0)*(1-tx)+q(1,0)*tx)*(1-tz)+(q(0,1)*(1-tx)+q(1,1)*tx)*tz;
+  };
+}
+
 // Only terrain and centreline data are needed for steps 1 and 2. Run
 // these in the loading worker while the main thread builds the road.
 function* bankLattice(course,f){
@@ -1529,11 +1539,7 @@ function* cutBankSkinJob(course,f,blocked,gap,plants,rockAvoid,lib){
   }
   const tR=performance.now();
   // the visible surface: ground plus the skin where it is above it
-  const at=(x,z)=>{
-    const fi=(x-X0)/SH,fk=(z-Z0)/SH,I=Math.floor(fi),K=Math.floor(fk),tx=fi-I,tz=fk-K;
-    const q=(a,b)=>{const id=vidx(I+a,K+b);return id<0?-.2:D[id];};
-    return (q(0,0)*(1-tx)+q(1,0)*tx)*(1-tz)+(q(0,1)*(1-tx)+q(1,1)*tx)*tz;
-  };
+  const at=skinHeight(vidx,D);
   const o2=new Float64Array(5);
   const surf=(x,z)=>{const y=tinAt(x,z,o2);return y<.3?-1:y+Math.max(0,at(x,z));};
   // 5. Geometry in 6 x 6-cell chunks, two levels of detail.
@@ -1821,20 +1827,20 @@ export function* courseReliefSteps(road,course,opts={}){
   // either way), so timed apart.
   const tm=performance.now();surfaceMaps();const sharedMs=performance.now()-tm;
   const t0=performance.now();
-  const f=bake(course);
+  let f=bake(course);
   const tBake=performance.now()-t0;
   const ph=[performance.now()];
-  const blocked=obstacles(road,course);ph.push(performance.now());
-  const gap=corridor(course,f);
+  let blocked=obstacles(road,course);ph.push(performance.now());
+  let gap=corridor(course,f);
   const shapes=rockLibrary();ph.push(performance.now());const gc=[GC];
   yield;
-  const {near}=yield* place(course,f,blocked,gap,shapes,'near');ph.push(performance.now());gc.push(GC);
+  let {near}=yield* place(course,f,blocked,gap,shapes,'near');ph.push(performance.now());gc.push(GC);
   yield;
-  const streets=streetSides(course,f,blocked,gap,shapes);
+  let streets=streetSides(course,f,blocked,gap,shapes);
   near.push(...streets.rocks);ph.push(performance.now());gc.push(GC);
   skirts(f,near,streets.fills);ph.push(performance.now());
-  const far=[];
-  const job=farCoverJob(course,f,blocked,gap,shapes,far,function*(){
+  let far=[];
+  let job=farCoverJob(course,f,blocked,gap,shapes,far,function*(){
     // the far outcrops first, merged into the tiles; their scree into the texture
     far.push(...(yield* place(course,f,blocked,gap,shapes,'far')).far);
     yield;
@@ -1882,7 +1888,7 @@ export function* courseReliefSteps(road,course,opts={}){
     clumps:[],walls:[],
     stats:{near:near.length,streetRocks:streets.rocks.length,streetFills:streets.fills.length,far:0,
       nearTriangles:nearTris,hooked,bakeMs:Math.round(tBake),bakeSteps:f.steps,groundCalls:GC,gc,phases:ph.slice(1).map((t,k)=>Math.round(t-ph[k])),ms:0,deferred:defer},
-    tally,shapes,meshes:[rocks,null,net,null,null,null],tileGeometries:[],nearGeometries:geos,texture:{width:NX,height:NZ},
+    tally,shapes,meshes:[rocks,null,net,null,null,null],tileGeometries:0,nearGeometries:geos,texture:{width:NX,height:NZ},
   };
   // The cut-bank skin, with the ground's material; then the near outcrops
   // and the plants on it are lifted onto it.
@@ -1894,7 +1900,7 @@ export function* courseReliefSteps(road,course,opts={}){
     const plants=[];
     road.traverse(o=>{if(Array.isArray(o.plants))for(const p of o.plants)plants.push(p);});
     const S=yield* cutBankSkinJob(course,f,blocked,gap,plants,()=>false,shapes);
-    layout.skin=S;layout.stats.skin=S.stats;
+    layout.skin={at:S.at,stats:S.stats};layout.stats.skin=S.stats;
     let ground=null;
     road.traverse(o=>{if(!ground&&o.isMesh&&o.name==='Mainland'&&o.material?.userData?.relief)ground=o.material;});
     if(!ground||!S.chunks.length)return null;
@@ -1947,6 +1953,7 @@ export function* courseReliefSteps(road,course,opts={}){
     if(early)yield;
     if(S.bank.length||shelves.length){lod=plantFlora(target,S.bank.concat(shelves),'Relief bank flora');lod.userData.ownShading=true;layout.bankFlora=lod;}
     tm.flora=performance.now()-tt;S.stats.finishMs=Object.fromEntries(Object.entries(tm).map(([k,v])=>[k,Math.round(v)]));
+    TIN=null; // the last lookup in the terrain's triangles was above
     // everything appears in the same frame
     target.add(mesh);layout.meshes[4]=mesh;
     if(sc){target.add(sc);layout.meshes[5]=sc;}
@@ -1957,6 +1964,7 @@ export function* courseReliefSteps(road,course,opts={}){
   function* prepare(){
     const face=cutFaceMesh(road.userData.dressing?.cutFaceMesh,tally);
     if(face)target.add(face);
+    if(face)road.userData.dressing.cutFaceMesh.chunks=null; // copied into the batch above
     layout.meshes[3]=face;
     yield;
     yield* skinSteps();
@@ -1983,21 +1991,26 @@ export function* courseReliefSteps(road,course,opts={}){
     cover.castShadow=false;cover.receiveShadow=true;cover.userData.ownShading=true;
     reachCulling(cover,2600,tally);
     target.add(cover);
-    layout.tileGeometries=tileGeos;
+    layout.tileGeometries=tileGeos.length; // the batch above holds their data
     layout.clumps=items.clumps;layout.walls=items.walls;
     layout.farOutcrops=far.map(o=>({x:o.x,z:o.z,base:o.base,top:o.top,L:o.L,D:o.D,v:o.v,j:o.j,matrix:o.matrix.elements.slice()}));layout.stats.far=far.length;
     Object.assign(layout.stats,{clumps:items.clumps.length/4,walls:items.walls.length,tiles:tileGeos.length,
       farTriangles:tileGeos.reduce((a,g)=>a+g.index.count/3,0),groundCalls:GC});
     return cover;
   }
-  const steps=prepare();
+  let steps=prepare();
   let cover=null;
   const work=ms=>{
     if(cover)return;
     const t=performance.now();
     do{
       const r=steps.next();
-      if(r.done){cover=r.value;break;}
+      if(r.done){
+        cover=r.value;
+        // The functions below live as long as the page. Nothing else needs the working data they could still reach.
+        f=field=blocked=gap=streets=near=far=job=steps=null;
+        break;
+      }
     }while(performance.now()-t<ms);
     const dt=performance.now()-t;
     farMs+=dt;

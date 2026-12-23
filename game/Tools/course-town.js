@@ -1413,6 +1413,18 @@ export function townBuildings(course){
 // performance round 4: the build is a generator (yield between pieces of
 // work) so the loading page can run it in slices (Tools/steps.js);
 // buildTown() drains it in one go as before.
+// Outside buildTownSteps: a function made in there keeps all its working data for as long as the mesh lives.
+function duskUpdate(dusk){
+  return (renderer,scene)=>{
+    const {daylight,townWindowStrength}=scene.userData;
+    dusk.value=townWindowStrength??windowStrength(daylight,scene.fog?.density);
+  };
+}
+function castInShadow(mesh){
+  const g=mesh.geometry,full=g.index;
+  mesh.onBeforeShadow=()=>g.setIndex(g.userData.cast);
+  mesh.onAfterShadow=()=>g.setIndex(full);
+}
 export function buildTown(group,course){return drain(buildTownSteps(group,course));}
 export function* buildTownSteps(group,course){
   const {road,list}=townBuildings(course);
@@ -1547,7 +1559,7 @@ export function* buildTownSteps(group,course){
   report.plants=plants.length;
   // The plan holds about a million cells: only keep it for Node tools.
   if(typeof window==='undefined'){report.plan=plan;report.debugList=list;}
-  report.plantList=plants;
+  if(typeof window==='undefined')report.plantList=plants;
   if(plants.length)report.flora=plantFlora(group,plants,'Town gardens');
   count('flora');
   yield;
@@ -1555,11 +1567,9 @@ export function* buildTownSteps(group,course){
   // One uniform across both LODs, all cells and all three atlases. The
   // atmosphere can animate scene.userData.townWindowStrength continuously.
   report.windowStrength=uniforms.townDusk;
-  const update=(renderer,scene)=>{
-    const {daylight,townWindowStrength}=scene.userData;
-    uniforms.townDusk.value=townWindowStrength??windowStrength(daylight,scene.fog?.density);
-  };
-  for(const cell of cells.values()){
+  const update=duskUpdate(uniforms.townDusk);
+  for(const [key,cell] of cells){
+    cells.delete(key); // its builders (120 MB in all) go as soon as its meshes exist
     if(!cell.detail.triangles)continue;
     // Bounds from the detailed geometry itself.
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
@@ -1579,10 +1589,8 @@ export function* buildTownSteps(group,course){
       mesh.castShadow=name==='detail';mesh.receiveShadow=true;
       mesh.onBeforeRender=update;
       if(name==='detail'&&mesh.geometry.userData.cast.count){
-        const g=mesh.geometry,full=g.index;
-        mesh.onBeforeShadow=()=>g.setIndex(g.userData.cast);
-        mesh.onAfterShadow=()=>g.setIndex(full);
-        report.triangles.shadow=(report.triangles.shadow??0)+g.userData.cast.count/3;
+        castInShadow(mesh);
+        report.triangles.shadow=(report.triangles.shadow??0)+mesh.geometry.userData.cast.count/3;
       }
       lod.addLevel(mesh,distance);
       report.triangles[name==='detail'?'detail':'far']+=B.triangles;

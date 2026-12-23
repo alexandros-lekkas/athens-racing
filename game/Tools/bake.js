@@ -43,9 +43,11 @@ const checking=()=>typeof location!=='undefined'&&location.hash.includes('bakech
 // (or fixed-length tuple) ships as whole multiples of `step`, optionally as differences from
 // the previous row (positions along the route). The page sees the rounded values, and so
 // does #bakecheck, which rounds a fresh computation the same way.
-export function baked(name,compute,{float32=false,quantize=null}={}){
+// {once:true}: the page asks for it a single time, so the copy kept here is let go when it does.
+export function baked(name,compute,{float32=false,quantize=null,once=false}={}){
   if(shipped&&name in shipped){
     const value=shipped[name];
+    if(once)delete shipped[name];
     if(checking()){
       const computed=compute(),fresh=encodeValue(computed,[],float32,quantize);
       const same=equal(fresh,encodeValue(value,[],float32,quantize));
@@ -70,7 +72,8 @@ export function baked(name,compute,{float32=false,quantize=null}={}){
 // the page has it, else `steps` runs in slices. `use` may refuse a shipped
 // value that does not fit what is on the page (then it is computed).
 export function* bakedSteps(name,steps,{float32=false,quantize=null,use=()=>true}={}){
-  if(shipped&&name in shipped&&use(shipped[name])&&!checking())return shipped[name];
+  // A build step runs a single time: the copy kept here goes with it.
+  if(shipped&&name in shipped&&use(shipped[name])&&!checking()){const value=shipped[name];delete shipped[name];return value;}
   const value=yield* steps();
   return baked(name,()=>value,{float32,quantize});
 }
@@ -241,8 +244,9 @@ export function pack(map,fingerprint){
 function parse(bytes){
   const n=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
   const {fingerprint,index,meta}=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+n)));
-  const head=Math.ceil((4+n)/8)*8,buffer=bytes.buffer.slice(bytes.byteOffset+head,bytes.byteOffset+bytes.byteLength);
-  const chunks=meta.map(([type,offset,length])=>new TYPED[type](buffer,offset,length));
+  const head=bytes.byteOffset+Math.ceil((4+n)/8)*8;
+  // Each its own piece of memory: as views on one buffer, the smallest array still in use kept all 28 MB.
+  const chunks=meta.map(([type,offset,length])=>new TYPED[type](bytes.buffer.slice(head+offset,head+offset+length*TYPED[type].BYTES_PER_ELEMENT)));
   return {fingerprint,index,chunks};
 }
 export function decode(bytes){

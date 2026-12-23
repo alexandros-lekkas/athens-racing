@@ -75,6 +75,7 @@ export function chunked(material){
   for(const [k,b] of [...chunks].sort((a,b)=>a[0]-b[0])){
    const m=b.emit(parent,label+' '+k*CHUNK*2,options);
    if(m)meshes.push(m);
+   chunks.delete(k); // its lists are in the mesh now
   }
   return meshes;
  }

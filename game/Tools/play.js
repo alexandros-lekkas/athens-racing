@@ -505,7 +505,7 @@ async function play(){
  }
  // The cape rock's field from the worker (else the road computes it).
  const caped=await offThread.cape;
- if(caped?.cape)provide('cape-field',caped.cape);
+ if(caped?.cape){provide('cape-field',caped.cape);caped.cape=null;}
  profile.step('wait for the worker (cape field '+(caped?Math.round(caped.capeMs)+' ms there':'not used')+')');
  await step('road',()=>courseRoadSteps(road,course));
  await step('terrain',()=>courseTerrain(road,course));

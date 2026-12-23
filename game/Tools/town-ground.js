@@ -212,6 +212,8 @@ export function banks(plan,road,course,cellAt,plants,report){
       if(get(x,z)===FREE)set(x,z,BANK);
     }
   }
+  // Each section's pt() can reach the whole town plan (a million cells): only Node tools keep them.
+  if(typeof window!=='undefined')out.samples.length=0;
   function nearBuildings(i,side){return plan.nearRoad?.has(i*2+side)??false;}
 }
 

@@ -1411,7 +1411,7 @@ export function floraSupport(shape,reach=1.2){
 export function floraAtlas(){return buildTexture();}
 function buildTexture(){
   if(typeof document==='undefined')return null;
-  const {base}=packBake('flora-atlas',()=>({base:paintBase()}));
+  const {base}=packBake('flora-atlas',()=>({base:paintBase()}),{once:true});
   const tex=new T.DataTexture(base,ATLAS,ATLAS,T.RGBAFormat);
   tex.colorSpace=T.SRGBColorSpace;
   tex.mipmaps=coverageMips(base);
@@ -1904,7 +1904,7 @@ const KIOSKS=[185,2200,2420,2580,2730];
 // Shipped in whole steps (Tools/bake.js quantize): 5 mm positions, 0.09 degree angles, 0.2% scales.
 // Rows run along the route, so positions travel as differences. 3.1 MB of gzip becomes 1.5 MB.
 const PLAN_STEPS={x:[.005,'delta'],z:[.005,'delta'],y:[.005,'delta'],s:.002,sy:.002,yaw:.0015,lean:.0005,tilt:.0015,tint:.001,r:.005,gn:.001};
-export function floraPlan(course){return packBake('flora-plan',()=>planFlora(course),{float32:true,quantize:PLAN_STEPS});}
+export function floraPlan(course){return packBake('flora-plan',()=>planFlora(course),{float32:true,quantize:PLAN_STEPS,once:true});}
 // Rails, fences and walls from the audited street (course-street.js places
 // them): offsets from the centreline, keyed by point index times side.
 function roadsideBarriers(course,site,kinds){

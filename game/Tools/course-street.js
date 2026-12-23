@@ -2780,16 +2780,12 @@ export function* courseStreetSteps(road,course,data){
   yield;
   const s=c.k*STREET.chunk;
   const solid=c.solid.emit(solidMat,'Street furniture '+s),paint=c.paint.emit(paintMat,'Street paint '+s);
+  c.solid=c.paint=null; // the builders' lists (90 MB in all) are not needed once the meshes exist
   for(const m of [solid,paint]){
    if(!m)continue;
    m.userData.ownShading=true;m.receiveShadow=true;m.castShadow=m===solid;
    // Bolts, slats, plates and other small parts stay out of the shadow maps.
-   const lod=m===solid&&m.geometry.streetLOD;
-   if(lod){
-    let shown=null;
-    m.onBeforeShadow=()=>{shown=m.geometry.index;m.geometry.setIndex(lod.far);};
-    m.onAfterShadow=()=>{m.geometry.setIndex(shown);};
-   }
+   if(m===solid&&m.geometry.streetLOD)farInShadow(m);
    m.onBeforeRender=tick;
    group.add(m);triangles+=m.geometry.index.count/3;
   }
@@ -2833,11 +2829,17 @@ export function* courseStreetSteps(road,course,data){
  log.atlas={regions:atlas.list.length,full:[...atlas.keys.values()].some(r=>r.full),height:atlas.canvas?.height??null};
  log.ms={parse:t1-t0,build:t2-t1,total:performance.now()-t0};
  Object.defineProperty(log,'group',{value:group,enumerable:false});
- // The ground model, for tests: {y, on} at (s, u).
- Object.defineProperty(log,'ground',{value:(s,u)=>{const b=base(s,u);return {y:b.y,on:b.on};},enumerable:false});
+ // The ground model, for Node tools: {y, on} at (s, u). In the page it would keep the whole build in memory.
+ if(typeof window==='undefined')Object.defineProperty(log,'ground',{value:(s,u)=>{const b=base(s,u);return {y:b.y,on:b.on};},enumerable:false});
  road.userData.street=log;
  if(typeof window!=='undefined'&&/street/.test(location.hash))window.street={items:log.labels,log,claims:claims(course,data)};
  return log;
+}
+// Outside courseStreetSteps: a function made in there keeps all its working data for as long as the mesh lives.
+function farInShadow(m){
+ const g=m.geometry,{far}=g.streetLOD;let shown=null;
+ m.onBeforeShadow=()=>{shown=g.index;g.setIndex(far);};
+ m.onAfterShadow=()=>{g.setIndex(shown);};
 }
 function tick(renderer,scene){
  uniforms.streetTime.value=performance.now()/1000;
