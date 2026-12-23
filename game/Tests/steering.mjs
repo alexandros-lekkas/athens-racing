@@ -13,10 +13,11 @@ const turn=(kmh,input)=>{
   return {ms:(rates.findIndex(x=>x/held>=.9)-35)/.12,back:Math.max(0,...rates.slice(192).map(x=>-x/held))};
 };
 const out=[];
-for(const [kmh,keyBack,stickBack] of [[50,.02,.02],[100,.03,.03],[150,.18,.14],[200,.42,.42]]){
+for(const [kmh,keyBack,stickBack,keyMs] of [[50,.02,.02,400],[100,.03,.03,310],[150,.18,.14,350],[200,.42,.42,370]]){
   const key=turn(kmh,{keySteer:1}),stick=turn(kmh,{steer:1});
   out.push(`${kmh}: key ${key.ms.toFixed(0)} ms, back ${(100*key.back).toFixed(0)}%, stick ${stick.ms.toFixed(0)} ms, back ${(100*stick.back).toFixed(0)}%`);
   assert.ok(key.back<keyBack,`${kmh} km/h: a released key swings back ${(100*key.back).toFixed(0)}%`);
+  assert.ok(key.ms<keyMs,`${kmh} km/h: a key takes ${key.ms.toFixed(0)} ms to 90% of the turn rate`);
   assert.ok(stick.back<stickBack,`${kmh} km/h: a released stick swings back ${(100*stick.back).toFixed(0)}%`);
 }
 // A 20 deg slide at 120 km/h with DSC off: seen 0.25 s late, countersteered on

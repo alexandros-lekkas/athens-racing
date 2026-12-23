@@ -65,7 +65,9 @@ export const tune={
   peakLock:[.05,1.3,100,.8],
   // Rack response to the input, per second, falling above rackSpeed m/s to
   // no less than rackFloor.
-  rack:11, rackSpeed:25.5, rackPower:3, rackFloor:1.6,
+  // At 150 and 200 km/h a held key now reaches 90% of the turn rate in 0.32 s
+  // (0.49 and 0.53 with 25.5 and 1.6).
+  rack:11, rackSpeed:32, rackPower:3, rackFloor:2.5,
   // A stick, a touch slider, tilt or a wheel is already a hand moving at its
   // own pace: the keys' slowing rack on top of it put 90% of the yaw rate
   // 0.45 s behind the hand at 100 km/h and 1.2 s at 180. Its own rate, per
