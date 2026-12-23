@@ -1852,18 +1852,52 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   }
   for(const j of batch)j.state=1;
   inflight++;issued+=batch.length;
-  const settle=()=>{for(const j of batch){j.state=2;if(j.variant===0)j.unit.screen=true;}finished+=batch.length;inflight--;};
+  const settle=()=>{for(const j of batch){j.state=2;if(j.variant===0)j.unit.screen=true;}if(variant)firstDraws(batch);finished+=batch.length;inflight--;};
   // Without KHR_parallel_shader_compile there is nothing to wait for: the
   // driver links on first use either way (and compileAsync would only
   // resolve between tasks, which stepped test frames do not give it).
   if(!parallel)settle();else promise.then(settle);
   return tally(before);
  }
+ // The mirrors and the probe draw most shaders for the first time while
+ // driving, and a phone's driver finishes a shader only then. Draw each once
+ // beforehand like an upload, one triangle with the same vertex layout, into
+ // a pixel of the same kind as the mirrors' or the probe's.
+ const drawnOnce=new Set(),pixels=[];
+ function pixel(variant){
+  const type=variant===2?T.HalfFloatType:target.texture.type,samples=variant===2?0:target.samples;
+  const old=pixels[variant];
+  if(old&&old.texture.type===type&&old.samples===samples)return old;
+  old?.dispose();
+  return pixels[variant]=new T.WebGLRenderTarget(1,1,{type,samples,colorSpace:target.texture.colorSpace});
+ }
+ function firstDraws(batch){
+  for(const {unit,variant,need} of batch)for(const m of unit.compileMeshes??unit.meshes){
+   const g=m.geometry,all=Object.entries(g?.attributes??{});
+   if(!m.isMesh||m.isBatchedMesh||m.isInstancedMesh||m.isSkinnedMesh||Array.isArray(m.material)||g.isInstancedBufferGeometry||
+      !g.attributes.position||all.some(([,a])=>!a.array||a.isInterleavedBufferAttribute||a.count<3))continue;
+   const key=[variant,m.material.uuid,!!g.index,...all.map(([k,a])=>k+a.itemSize+a.normalized+a.array.constructor.name)].join();
+   if(drawnOnce.has(key))continue;
+   drawnOnce.add(key);
+   const tiny=new T.BufferGeometry();
+   for(const [k,a] of all){
+    const b=new T.BufferAttribute(new a.array.constructor(a.itemSize*3),a.itemSize,a.normalized);
+    b.gpuType=a.gpuType;tiny.setAttribute(k,b);
+   }
+   if(g.index)tiny.setIndex(new T.BufferAttribute(new g.index.array.constructor([0,1,2]),1));
+   const standIn=new T.Mesh(tiny,m.material);
+   standIn.receiveShadow=m.receiveShadow;
+   queue.push({unit:{object:standIn,meshes:[standIn],kind:'first',up:[],screen:true},meshes:[standIn],standIn,to:variant,box:null,
+    span:variant===1?unit.off:unit.probe,need,state:0});
+   total++;
+  }
+  queue.sort((a,b)=>a.need-b.need);
+ }
  // Upload: one draw of only these objects into a 1×1 pixel of the canvas,
  // no shadow pass, culling suspended. Flora batches draw no instances.
  const textures=new Set();
  function upload(list){
-  const before=count();
+  const before=count(),to=list[0].to;
   const saved=[];
   const keep=(o,k,v)=>{saved.push(o,k,o[k]);o[k]=v;};
   // Expose only paths to the requested meshes. Re-enabling a car or
@@ -1909,14 +1943,15 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   }
   const shadow=renderer.shadowMap,auto=shadow.autoUpdate,needs=shadow.needsUpdate;
   const scissor=renderer.getScissorTest(),area=renderer.getScissor(new T.Vector4()),previous=renderer.getRenderTarget();
+  if(to===2)keep(scene,'environment',null);
   world?.suspend(true);stats&&(stats.paused=true);
   try{
    shadow.autoUpdate=false;shadow.needsUpdate=false;
    for(const q of list)if(q.standIn)scene.add(q.standIn);
-   renderer.setRenderTarget(null);renderer.setScissorTest(true);renderer.setScissor(0,0,1,1);
+   renderer.setRenderTarget(to?pixel(to):null);renderer.setScissorTest(true);renderer.setScissor(0,0,1,1);
    renderer.render(scene,camera);
   }finally{
-   for(const q of list)if(q.standIn)scene.remove(q.standIn);
+   for(const q of list)if(q.standIn){scene.remove(q.standIn);if(to)q.standIn.geometry.dispose();}
    renderer.setScissorTest(scissor);renderer.setScissor(area);renderer.setRenderTarget(previous);
    shadow.autoUpdate=auto;shadow.needsUpdate=needs;
    world?.suspend(false);stats&&(stats.paused=false);
@@ -2267,7 +2302,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    const ready=[],deadline=(batchSlow?performance.now():t+budget)+(interactive?0:4);
    let vertices=0;
    for(const q of queue){
-    if(ready.length>=uploadLimit||performance.now()>deadline)break;
+    if(ready.length>=uploadLimit||performance.now()>deadline||ready.length&&(ready[0].to!==q.to||q.to&&phase==='drive'))break;
     if(!q.unit.screen){
      if(q.need>0)break;
      continue;
