@@ -26,12 +26,15 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
 
 | Token | Use |
 |---|---|
-| `--t-red`, `--t-red-hi`, `--t-red-fill`, `--t-red-lo`, `--t-red-glow` | the accent: on dark (5.2:1), lighter step, focused fill gradient (white text 4.5 to 5.8:1), glow |
+| `--t-red`, `--t-red-hi`, `--t-red-fill`, `--t-red-lo`, `--t-red-glow` | the accent: on dark (5.2:1), lighter step, the flat focused fill (`--t-red-fill`) |
 | `--t-ui`, `--t-num`, `--t-numw` | interface face, numerals face and weight |
+| `--t-f1` … `--t-f5` | the only five text sizes (5.6, 3.4, 2.2, 1.8, 1.5 rem; 28, 22, 18, 15, 13 px on phones): title, screen name, primary action and values, labels and rows, small print and key caps. Only the finish time, the speed and the count are larger |
+| `--t-tx`, `--t-tx2`, `--t-tx3` | the only text whites: text, secondary, switched off |
+| `--t-field` | the ground of a menu: dark on the left, fading out; rows stand on it without a panel. Panels are for tables (leaderboard, runs, sectors, credits) |
 | `--t-disp`, `--t-dsz`, `--t-case`, `--t-dls` | display (course name, screen titles) |
 | `--t-tf`, `--t-tsz`, `--t-tls`, `--t-uls`, `--t-kcase` | tile labels, tracking, prompt case |
 | `--t-tile`, `--t-tb`, `--t-tfg`, `--t-r` | tile fill, border, text, radius |
-| `--t-icon`, `--t-on`, `--t-onfg`, `--t-onicon`, `--t-onb`, `--t-onsh` | icon colour; focused fill, text, icon, border, glow |
+| `--t-icon`, `--t-on`, `--t-onfg`, `--t-onicon`, `--t-onb`, `--t-onsh` | icon colour; focused fill, text, icon (no rim, no glow) |
 | `--t-panel`, `--t-panel-filter`, `--t-panel-flat`, `.t-panel` | panels over the scene: a light tint on a real backdrop blur (no full-screen darkening); Potato and Low get the flat tint and no blur. Limit blur to the panels. |
 | `--t-line` | list hairlines |
 | `--t-kbg`, `--t-kfg`, `--t-kb`, `--t-kr` | key caps and pad buttons |
@@ -48,7 +51,7 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
   `.sub` (`word(id, icon, label, cls, sub)` in trial.js).
 - **Primary tile**: `.item.big` (Start, Resume, Retry): larger, same treatment otherwise.
 - **Row of tiles** (title) and **column of tiles** (pause, practice, confirm): DOM order is the focus order.
-- **Focused item**: `:focus` fills with `--t-on`, white text and icon, red border and glow. One per screen.
+- **Focused item**: `:focus` fills flat with `--t-on`, white text and icon, no rim or glow. One per screen. Inside a panel or on `--t-field` the other rows carry no box.
 - **Plate**: `.act` (Back, actions): a tile in a row.
 - **Settings**: tabs (`.tab`) beside the list of the open one (above it on an upright phone), no box. A row is
   label left, control right, no help text; which rows a tab holds is `PAGES` in `Tools/settings.js`. Segmented control, stepper, slider, switch in the accent; the focused row's label in red.
