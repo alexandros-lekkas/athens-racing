@@ -31,6 +31,7 @@ import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, 
 // ground and the sun: what hides the sun (a crown, a wall, a car) hides sky
 // as well. `lift` raises the darkest tones before the tone curve, whose toe
 // would crush them: [gain, luminance where it has halved].
+// `lowSky` tints the clear sky near the horizon (sunrise: rose).
 export const presets = {
   day: {
     name: 'day', direction: [-.34,.69,.64], direct: 0xfff1da, power: 5.3, daylight: 1,
@@ -50,11 +51,11 @@ export const presets = {
   // east-north-east, so the coast is lit across the land and the sea lies in
   // the cooler half of the sky; morning haze is thicker over the water.
   sunrise: {
-    name: 'sunrise', direction: [-.49,.2,-.85], direct: 0xffcfae, power: 4.1, daylight: .22,
-    sky: [.255,.26,.3], bounce: .55, envDiffuse: .72, environment: .78, matte: .6,
-    tint: [1.02,.99,.98], chroma: .32, beams: .4, lamps: 0,
-    fog: 0xdcd3d6, density: .0034, islands: 0x5c5d6c, haze: .00009, exposure: 1.18,
-    open: .78, lift: [1.1,.035]
+    name: 'sunrise', direction: [-.58,.225,-.785], direct: 0xffc08e, power: 5.6, daylight: .1,
+    sky: [.33,.35,.41], bounce: .8, envDiffuse: .8, environment: .82, matte: .6,
+    tint: [1,.99,1], chroma: .4, beams: .4, lamps: 0,
+    fog: 0xdcd3d6, density: .0036, islands: 0x5c5d6c, haze: .00013, exposure: 1.16,
+    open: .88, lift: [.9,.035], colour: .1, lowSky: [.13,-.01,.005]
   }
 };
 

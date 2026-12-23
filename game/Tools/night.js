@@ -30,8 +30,8 @@ import {air as weatherAir, deck as weatherDeck} from './weather-look.js';
 export const presets = {
   dusk: {
     name: 'dusk', direction: [.77,-.045,.63], light: [.77,.18,.63], direct: 0xffb182, power: .32, daylight: 0,
-    sky: [.075,.118,.24], bounce: .38, envDiffuse: .78, environment: .85, matte: .57,
-    tint: [.96,.99,1.07], chroma: .7, beams: .85, lamps: 1, cabin: .11,
+    sky: [.08,.12,.215], bounce: .38, envDiffuse: .78, environment: .85, matte: .57,
+    tint: [.98,1,1.02], chroma: .45, beams: .85, lamps: 1, cabin: .11,
     fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 1.95, open: .7, lift: [1.6,.012],
     twilight: {dark: 1, zenith: [.01,.036,.125], horizon: [.062,.086,.158], band: .62, width: .085,
       bandColour: [1,.36,.1], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
@@ -52,7 +52,7 @@ export const presets = {
 const S = SKY;
 const off = {dark: 0, stars: 0};
 export function setTwilight(light) {
-  const t = light.twilight ?? off, z = t.zenith ?? [0,0,0], h = t.horizon ?? [0,0,0], b = t.bandColour ?? [0,0,0];
+  const t = light.twilight ?? off, z = t.zenith ?? [0,0,0], h = t.horizon ?? light.lowSky ?? [0,0,0], b = t.bandColour ?? [0,0,0];
   const sea = t.seaSky ?? [0,0,0], glint = t.glint ?? [0,0,0], grade = t.grade ?? [0,0,0];
   night[S].set(t.dark ?? 0, t.stars ?? 0, t.sea ?? 1, t.halo ?? 0);
   night[S+1].set(z[0], z[1], z[2], t.band ?? 0);
@@ -84,10 +84,10 @@ vec3 twilightGlow( float r ) {
 ${weatherAir()}
 vec3 horizon( float facing ) {
   // One model or the other: the lit sky by day, the twilight one after sunset.
-  return wxSky( night[ ${S} ].x > .5 ? twilight( 0., facing ) : horizonLit( facing ), 0. );
+  return wxSky( night[ ${S} ].x > .5 ? twilight( 0., facing ) : horizonLit( facing ) + night[ ${S+2} ].rgb, 0. );
 }
 vec3 gradient( float h, float facing ) {
-  return wxSky( night[ ${S} ].x > .5 ? twilight( h, facing ) : gradientLit( h, facing ), h );
+  return wxSky( night[ ${S} ].x > .5 ? twilight( h, facing ) : gradientLit( h, facing ) + night[ ${S+2} ].rgb*exp( -5.*max( h, 0. ) ), h );
 }
 vec3 glow( float r ) {
   return wxGlow( night[ ${S} ].x > .5 ? twilightGlow( r ) : glowLit( r ) );
