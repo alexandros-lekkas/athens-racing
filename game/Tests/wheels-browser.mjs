@@ -135,7 +135,6 @@ async function drive(i){
  await p.waitForFunction(()=>document.body.dataset.trial==='running');
  await p.keyboard.down('w');
  await p.waitForFunction(()=>game.trace()[12]>6);
- await p.waitForSelector('#trial-help',{state:'hidden'});
  await p.evaluate(()=>{
   const {scene,renderer,camera}=window.__debug;
   const car=scene.children.find(o=>o.getObjectByName('Steering'));

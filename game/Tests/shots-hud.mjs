@@ -13,7 +13,7 @@ mkdirSync(out,{recursive:true});
 const url=pathToFileURL(path.resolve('dist/index.html')).href+'#debug&chase&quality=medium';
 const browser=await chromium.launch({args:process.platform==='win32'?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const errors=[],metrics={};
-const selectors=['#trial-top','#trial-clock','#trial-gap','#trial-banner','#trial-pen','#trial-lights','#trial-help','#trial-help kbd',
+const selectors=['#trial-top','#trial-clock','#trial-gap','#trial-banner','#trial-pen','#trial-lights',
   '#race-place','#race-place span','#peer-gap','#trial-map','#trial-rescue','#trial-pausebtn','aside','#gear','aside b','#unit',
   '#touch-drive [data-control=pause]','#touch-drive [data-control=recover]','#trial-hold','#touch-drive .utility button'];
 // Every plate should take its corner from --t-hr: one radius per viewport.
@@ -85,7 +85,7 @@ async function capture(touch,light,race){
   await p.waitForFunction(()=>document.body.dataset.trial==='running',null,{polling:40});
   if(!race&&light==='day')await shot('go');
   await p.keyboard.down('KeyW');
-  await p.waitForFunction(()=>document.querySelector('#trial-help').hidden,null,{timeout:25000,polling:150});
+  await p.waitForFunction(()=>__debug.drive.speed>2,null,{timeout:25000,polling:150});
   await p.keyboard.up('KeyW');
   await camera(0);
   if(race){

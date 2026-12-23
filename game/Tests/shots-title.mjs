@@ -55,7 +55,7 @@ async function capture(page,name,quality){
  const f=path.join(out,name+'.jpg');
  // Include the footer (a sibling of the title), but exclude the driving HUD
  // when measuring the first-countdown strip. Touch hides the entire strip.
- const root=name.endsWith('-boot-load')?'#boot':name.includes('-help')?'#trial-help':'#trial';
+ const root=name.endsWith('-boot-load')?'#boot':'#trial';
  metrics[name]=await uiMetrics(page,root);
  await page.screenshot({path:f,quality,timeout:180000});
  files.push(f);
@@ -76,7 +76,7 @@ async function pad(page,id,button,destination){
 }
 // Geometry for the log: every visible title element's box, and the focused tile.
 const boxes=page=>page.evaluate(()=>{const r=e=>{const b=e.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];};
- const o={};for(const s of ['#trial-head h1','#trial-event','#trial-facts','#trial-prompts','#trial-help'])
+ const o={};for(const s of ['#trial-head h1','#trial-event','#trial-facts','#trial-prompts'])
   {const e=document.querySelector(s);if(e&&e.getClientRects().length)o[s]=r(e);}
  o.tiles=[...document.querySelectorAll('#trial-menu .tower .item')].filter(e=>e.getClientRects().length).map(e=>[e.id.replace('trial-',''),...r(e)]);
  o.focus=document.activeElement?.id||null;
@@ -123,10 +123,6 @@ async function help(page,name,withPad){
  await page.waitForTimeout(900);
  await shot(page,name);
  measure[name]=await boxes(page);
- if(!name.includes('phone')){
-  const [x,,width]=measure[name]['#trial-help']||[];
-  if(!(x>0&&Math.abs(2*x+width-page.viewportSize().width)<=2))errors.push(name+' guide missing or off centre');
- }
 }
 
 try{

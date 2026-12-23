@@ -37,7 +37,6 @@ try{
  await size(844,390);await shot('landscape');
  if(!baseline)assert.ok(await page.locator('#touch-rotate').isHidden(),'no prompt in landscape');
  await tap('#trial-start');await shot('lights');
- if(!baseline)assert.ok(await page.evaluate(()=>document.body.hasAttribute('data-intro')),'the first countdown lights up and names the controls');
  await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:26000});
  await shot('drive');
  if(!baseline){

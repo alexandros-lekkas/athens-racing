@@ -133,7 +133,7 @@ try{
  for(const [tag,w,h] of [['390x844',390,844],['390x220',390,220],['220x390',220,390]]){await size(w,h);await shot(tag+'-title');}
  await size(844,390);
  await tap('#trial-start');
- await page.waitForFunction(()=>document.body.dataset.trial==='countdown'&&document.body.hasAttribute('data-intro'),null,{timeout:60000}).catch(()=>{});
+ await page.waitForFunction(()=>document.body.dataset.trial==='countdown',null,{timeout:60000}).catch(()=>{});
  await wait(1200);await notch(true);await shot('844x390-countdown');await notch(false);
  // The first start waits at the gate while the scene warms, which can take minutes here.
  await page.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:400000});

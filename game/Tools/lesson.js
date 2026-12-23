@@ -1,3 +1,2 @@
-// First-run lesson (feel lane): build a of three, chosen by the judges — one
-// glass plate low on the dash with the device's own control and one word.
+// The first drive: small pictures of the controls inside the normal, timed run.
 export {createLesson} from './lesson-a.js';

@@ -52,9 +52,9 @@ try{
  await key('ArrowRight');assert.equal(await view(),'trial-cb','left and right stay on it (addScreen horizontal)');
  assert.ok(await p.evaluate(()=>!document.querySelector('#trial-prompts').hidden&&document.querySelector('#trial-prompts').innerHTML.length>0),'its own prompt bar');
  await key('Escape');assert.equal(await view(),'trial-settings','back to Settings');
- // Lesson: replayed from the same page; it starts a run with the lesson on.
+ // Lesson: the first drive's pictures again (Tests/lesson.mjs), over a new run from the title.
  await click('#trial-lesson');
- assert.ok(await p.evaluate(()=>document.querySelector('#trial').hasAttribute('data-lesson')),'the lesson runs');
+ assert.ok(await p.evaluate(()=>document.querySelector('#trial').hasAttribute('data-lesson')),'the pictures are due');
  assert.ok(['countdown','running'].includes(await p.evaluate(()=>document.body.dataset.trial)));
  assert.deepEqual(errors,[]);
  console.log('screens: garage (all open), modes, room, controls and lesson open; ok');

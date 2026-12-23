@@ -140,7 +140,7 @@ body[data-view=drive]:not([data-mouse=on]),body[data-view=drive]:not([data-mouse
 #trial-facts b{font:italic 800 3.7rem/1 var(--display);color:#fff;letter-spacing:0}
 #trial-facts>div>.ic{font-size:3rem;color:var(--mute)}
 #trial .act .num{margin-left:.8rem;font:italic 800 2.3rem/1 var(--display);color:#fff}
-body:not([data-ready]) #trial-menu>*,body:not([data-ready]) #trial-prompts,body:not([data-ready]) #trial-help{display:none!important}
+body:not([data-ready]) #trial-menu>*,body:not([data-ready]) #trial-prompts{display:none!important}
 body:not([data-ready]) #trial #trial-menu{background:none}
 /* Pit wall. The five instruments share a pitch and never reflow on focus. */
 #trial .screen.dark{--e:68rem;background:linear-gradient(90deg,#090e1770,transparent 76%)}
@@ -316,17 +316,7 @@ body[data-trial=paused] #trial-map,body[data-trial=paused] #trial-banner,body[da
 #trial-pausebtn{--h:4rem;position:absolute;top:6.2rem;right:0;height:var(--h);padding:0 2.4rem 0 calc(var(--h)*var(--k) + 1.4rem);border:0;background:var(--plate);color:#fff;font:italic 900 2.4rem/1 var(--display);letter-spacing:.12em;cursor:pointer;pointer-events:auto;opacity:0;transition:opacity .3s;
  clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,100% 100%,0 100%)}
 body[data-mouse=on] #trial-pausebtn{opacity:1}
-/* ---- First-run keys: caps on an ink plate at the foot, gone after the first input ---- */
-#trial-help{--h:5rem;position:absolute;left:50%;bottom:3rem;transform:translateX(-50%);height:var(--h);padding:0 calc(var(--h)*var(--k) + 2.4rem);display:grid;grid-template-columns:repeat(4,max-content max-content);align-content:center;gap:.8rem .9rem;align-items:center;
- background:var(--plate);font:600 1.9rem/1 var(--display);letter-spacing:.03em;color:#eef2f6;clip-path:polygon(calc(var(--h)*var(--k)) 0,100% 0,calc(100% - var(--h)*var(--k)) 100%,0 100%);transition:opacity 1.2s var(--out)}
-#trial-help kbd{justify-self:end;height:2.6rem;min-width:2.6rem;padding:0 .8rem;display:grid;place-items:center;background:#fff;color:var(--ink);font:800 2.4rem/1 var(--display);letter-spacing:.04em;clip-path:polygon(0 0,100% 0,100% calc(100% - .7rem),calc(100% - .7rem) 100%,0 100%)}
-/* Centre the strip between the 10.8rem map and the 20.74rem speed display. */
-body[data-camera=chase] #trial-help{left:calc(50% - 5rem)}
-#trial-help .kb,#trial-help .gp{display:contents}
-#trial-help span{margin-right:1.2rem}
-#trial-help .seconds,#trial-keys .seconds,#trial-hold{text-transform:none}
-#trial-help.gone{opacity:0}
-body[data-trial=menu] #trial-help{display:none}
+#trial-keys .seconds,#trial-hold{text-transform:none}
 /* A narrow strip of smoked glass keeps the orbit visible beside the type. */
 #trial-menu,#trial-pause,#trial-modes{--e:43rem}
 #trial #trial-pause{background:radial-gradient(ellipse at 53% 61%,transparent 18%,#050b175e 75%)}
@@ -579,14 +569,12 @@ body[data-trial=paused] #trial-hud,body[data-trial=paused] aside{visibility:hidd
 #trial-quit{--slot:5}
 #trial-online-pause{--slot:3}
 #trial-pause .tower:has(#trial-online-pause:focus){--pause-row:3}
-#trial-skip-lesson{--slot:3}
 #trial-history .aid{display:inline-grid;margin-left:.6rem;vertical-align:-.15em;color:var(--mute)}
 aside.manual .rev{opacity:1}
 aside.limit .rev{animation:shift-flash .125s steps(1) infinite}
 @keyframes shift-flash{0%{fill:var(--accent)}50%{fill:#3b4654}}
 html[data-motion] aside.limit .rev,html[data-motion] aside.limit .rev{animation:none;fill:var(--accent)}
 @media (prefers-reduced-motion:reduce){aside.limit .rev{animation:none;fill:var(--accent)}}
-#trial-pause .tower:has(#trial-skip-lesson:focus){--pause-row:3}
 #trial #trial-menu .tower #trial-online{position:absolute;bottom:6.5rem;left:24.6rem;height:7.8rem;padding:0 2.8rem;clip-path:polygon(1.54rem 0,100% 0,calc(100% - 1.54rem) 100%,0 100%);background:linear-gradient(163deg,#45586ceb,#111e30ed)}
 #trial #trial-menu .tower #trial-online:focus{background:linear-gradient(163deg,var(--accent),#bd1714 55%,#961016)}
 #trial #trial-menu .tower #trial-online .lab{font:italic 800 3.1rem/1 var(--display);color:white}
@@ -775,7 +763,7 @@ body[data-trial=menu] #trial #trial-device{left:calc(50% + 30rem)}
 // Only the active screen scrolls. Driving gestures pass through the HUD.
 const touchCss=`
 html[data-touch] #trial{-webkit-text-size-adjust:100%}
-#trial-prompts,#trial-help,#trial-pausebtn,#trial-hold,#trial-pen.reverse,body[data-trial=paused] #trial-hud{display:none}
+#trial-prompts,#trial-pausebtn,#trial-hold,#trial-pen.reverse,body[data-trial=paused] #trial-hud{display:none}
 #trial .screen{
  position:absolute;inset:0;pointer-events:auto;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
  display:flex;flex-direction:column;align-items:flex-start;gap:12px;
@@ -901,8 +889,6 @@ const controlRow=([label,key,pad,line,slot=''])=>{
   const binding=!pad?'—':/^[AXY]$/.test(pad)?btn(pad):pad;
   return `<span class="${slot}" style="--line:${line}">${label}</span><kbd style="--line:${line}"${pad?'':' class="shortcut" aria-label="Keyboard '+key+'"'}>${key}</kbd><kbd>${binding}</kbd>`;
 };
-const introKeys=cost=>[[`${k('left')} ${k('right')}`,'Steer'],[k('gas'),'Gas'],[k('brake'),'Brake'],[k('recover'),'Recover','+'+cost+' s'],['Esc','Pause']];
-const introPad=(cost,pad,stick)=>[['L stick','Steer'],[stick?'↑':p('gas',pad),'Gas'],[stick?'↓':p('brake',pad),'Brake'],[p('recover',pad),'Recover','+'+cost+' s'],[pad.Start,'Pause']];
 
 // ---- Vector parts ------------------------------------------------------------------
 // Everything is inline SVG on one 24-unit grid; shapes scale with the type.
@@ -1058,7 +1044,7 @@ export function trialMenu(course,onReset,hooks={}){
   addEventListener('settingsundo',e=>{Object.assign(settings,e.detail);if(visible()==='settings')renderSettings();});
   let padId=connectedPad()?.id??'',labels;
   const id=course?.id??'10307';
-  const introKey='vouliagmeni.intro.v1',penaltyKey='vouliagmeni.penalty.v1';
+  const penaltyKey='vouliagmeni.penalty.v1';
   // The run's records (Tools/modes.js RUNS): the full course keeps its keys.
   let run=COURSE_RUN,key,sectorKey,splitKey,wallKey,historyKey;
   const span=course.finish-course.start,first=course.start;
@@ -1183,8 +1169,7 @@ export function trialMenu(course,onReset,hooks={}){
  </dl>
  <button class="item act back" id="trial-credits-back">${icon('back')}${back}</button>
 </div>
-<div id="trial-prompts" hidden></div>
-<div id="trial-help" hidden></div>`;
+<div id="trial-prompts" hidden></div>`;
   document.body.append(root);
   const get=id=>root.querySelector('#trial-'+id);
   // Desktop Settings: Back is the Esc / B prompt in the footer (Tools/interface.js); touch keeps the tile.
@@ -1197,7 +1182,8 @@ export function trialMenu(course,onReset,hooks={}){
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   // Rooms race the forward course.
   if(course.reversed||params.has('race'))get('online-pause').hidden=true;
-  get('skip-lesson').hidden=true;
+  // Until Tools/tiles-pause.js drops it: the lesson has no Skip.
+  get('skip-lesson')?.setAttribute('hidden','');
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
   // Settings shows one list at a time and opens on the last one used.
@@ -1312,18 +1298,12 @@ export function trialMenu(course,onReset,hooks={}){
    if(want&&want!=='full'&&!course.reversed&&!params.has('race'))queueMicrotask(()=>game.useRun(want));}
 
   let state,prior,remaining=FULL,marks,lastS,lastTime,splitUntil,top=0,from=null,lit=0,tenth=-1,green=0,penUntil=0,penShown=0;
-  let unfocused=0,overlay=null,stack=[],introDone=false,applied=false,lastMode=null,orbitClock=0,blend=null,applyTimer=0;
+  let unfocused=0,overlay=null,stack=[],applied=false,lastMode=null,orbitClock=0,blend=null,applyTimer=0;
   let lastServed=0,blocked=0,hint='',padThrottle=false;
   let recoveryUnits=0,recoveries=0,towUnits=0,seenTows=0;
   let pens=[],seenContacts=0,seenHits=0,seenRecovered=0,lastWall=0,lastSpeed=0,resultsAge=0,openedAt=0,confirmAction=null,photoPending=false,mouseIdle=0;
   let penaltySeen=false,counting=null,pending=false,drift=null;
-  try{introDone=!!store?.getItem(introKey);penaltySeen=!!store?.getItem(penaltyKey);}catch{}
-  const help=get('help');
-  // Even returning players get the guide on the first start of a page.
-  // Auto-start can finish the countdown before the player looks at the tab.
-  let firstStart=true,guide=false,movingFor=0;
-  const card=rows=>rows.map(([k,v,extra])=>`<kbd>${k}</kbd><span>${v}${extra?` <em>${extra}</em>`:''}</span>`).join('');
-  help.innerHTML=`<div class="kb">${card(introKeys(recoveryCost))}</div><div class="gp"></div>`;
+  try{penaltySeen=!!store?.getItem(penaltyKey);}catch{}
   function labelButtons(scope){
     for(const el of scope.querySelectorAll('[data-button]')){
       const k=el.dataset.button;
@@ -1342,42 +1322,20 @@ export function trialMenu(course,onReset,hooks={}){
     labels=padLabels(id,settings.padLabels);
     const stick=settings.pedals==='stick';
     get('keys').innerHTML=controlRows(recoveryCost,labels,stick).map(controlRow).join('');
-    help.querySelector('.kb').innerHTML=card(introKeys(recoveryCost));
-    help.querySelector('.gp').innerHTML=card(introPad(recoveryCost,labels,stick));
     if(rescueReady)rescueLabel();
     labelButtons(root);
     if(setup)previewPad();
   }
   updateLabels(padId);
-  help.classList.add('intro');
-  help.hidden=true;
   const sound=name=>hooks.sound?.(name);
 
-  // ---- First-run lesson (feel lane, Tools/lesson.js) ---------------------------------
-  // The first Start runs a short untimed lesson on the opening stretch, then the
-  // real run. Finished or skipped, it never comes back by itself; Settings ›
-  // Lesson replays it. Automated browsers skip it unless the link says #lesson.
-  const lessonKey='vouliagmeni.lesson.v1';
-  let lessonOn=false,lessonDue=!(globalThis.navigator?.webdriver&&!params.has('lesson'));
-  try{if(store?.getItem(lessonKey))lessonDue=false;}catch{}
-  const lesson=createLesson({root,touch,sound,recoveryCost,variant:params.get('lesson'),
-    device:()=>touch?'touch':root.dataset.input==='pad'?'pad':'keys',
-    labels:()=>labels,padId:()=>padId,stick:()=>settings.pedals==='stick',
-    // The player's own keys and buttons for an action (Tools/bindings.js ids: gas, brake, left, right, recover...).
+  // ---- The first drive (Tools/lesson.js) ---------------------------------------------
+  // Small pictures of the controls over a new player's first run, each gone once
+  // used. Automated browsers get none unless the link says #lesson.
+  const lesson=createLesson({root,touch,store,enabled:!globalThis.navigator?.webdriver||params.has('lesson'),
+    device:()=>touch?'touch':root.dataset.input==='pad'?'pad':'keys',labels:()=>labels,stick:()=>settings.pedals==='stick',
+    // The player's own keys and buttons for an action (Tools/bindings.js ids).
     keys:id=>keysFor(bindings,id),button:id=>padButton(id)});
-  function lessonEnd(finished){
-    if(!lessonOn)return;
-    lessonOn=false;lesson.stop();
-    root.removeAttribute('data-lesson');
-    get('skip-lesson').hidden=true;get('online-pause').hidden=false;
-    if(finished){lessonDue=false;try{store?.setItem(lessonKey,'1');}catch{}}
-  }
-  function lessonFrame(dt,p){
-    const d=game.drive;
-    const verdict=lesson.frame(dt,{state,s:p.s-first,speed:p.speed,offset:d?.offset??0,width:d?.courseWidth?.(p.s)??5,
-      yaw:d?.relativeYaw??0,recoveries:d?.recovered??0,trouble:!rescue.hidden},game.controls??{});
-    if(verdict==='done'||verdict==='skip'){lessonEnd(true);retry(false);}
-  }
 
   // ---- Leaderboard (Tools/scoreboard.js) ---------------------------------------------
   const nameInput=get('name');
@@ -1506,7 +1464,6 @@ export function trialMenu(course,onReset,hooks={}){
     added[view]?.render?.();
     // The prompt bar names what the pad or the keys do on this screen.
     prompts(view);
-    updateHelp();
   }
   function prompts(view){
     const bar=get('prompts'),item=current();
@@ -1739,8 +1696,6 @@ export function trialMenu(course,onReset,hooks={}){
   }
   function start(){
     sound('select');
-    // The lesson drives the opening stretch of the full course (Tools/modes.js runs).
-    if(lessonDue&&!practice&&run.id==='full'&&!session?.sector&&!game.rooms?.active)lessonOn=true;
     retry(false);
   }
   // Weather lane: a run is wet if it was ever wet from the count to the finish (switching to Clear late keeps it wet).
@@ -1753,10 +1708,9 @@ export function trialMenu(course,onReset,hooks={}){
     onReset('run');
     timing.predicted=null;
     game.ghosts?.sync(best?.at(-1),bestWalls);
-    if(lessonOn&&game.ghosts)game.ghosts.disabled=true;
     runAids.clear();
-    if(lessonOn){root.dataset.lesson='';get('skip-lesson').hidden=false;get('online-pause').hidden=true;lesson.start();}
-    remaining=quick||lessonOn?QUICK:FULL;
+    lesson.start();
+    remaining=quick?QUICK:FULL;
     marks=[];pens=[];recoveryUnits=recoveries=towUnits=seenTows=0;
     lastS=lastTime=lastServed=splitUntil=top=green=penUntil=0;
     seenContacts=seenHits=seenRecovered=lastWall=lastSpeed=blocked=0;hint='';
@@ -1772,11 +1726,10 @@ export function trialMenu(course,onReset,hooks={}){
     for(let n=1;n<=SN;n++)get('seg'+n).setAttribute('class','seg');
     get('top').classList.toggle('solo',practice);
     get('top').classList.toggle('stage',!!session?.sector);
-    guide=firstStart||!introDone;firstStart=false;movingFor=0;
     show('countdown');
   }
   function menu(){
-    lessonEnd(false);
+    lesson.stop();
     timing.predicted=null;
     ghosts.pinned=null;
     onReset('menu');
@@ -2037,9 +1990,8 @@ export function trialMenu(course,onReset,hooks={}){
   on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
   on('psettings',()=>{layoutRows();enter('settings','trial-psettings');});
-  on('skip-lesson',()=>{lessonEnd(true);retry(false);});
-  // The lesson drives the opening stretch of the full course: a chosen stage or the daily is set aside for it.
-  on('lesson',()=>{if(game.rooms?.active||course.reversed)return;if(run.id!=='full'&&!game.useRun('full'))return;lessonOn=true;while(leave());retry(false);});
+  // The pictures again: over the paused run, which goes on, or over a new one.
+  on('lesson',()=>{while(leave());lesson.again();if(state==='paused')pause();else start();});
   on('quit',()=>game.rooms?.active?game.rooms.open():ask('Leave this run?',menu,'Leave',null,'menu'));
   on('retry',()=>retry(true));
   on('photo',photo);
@@ -2284,16 +2236,6 @@ export function trialMenu(course,onReset,hooks={}){
     if(row?.matches('.row'))change(row.dataset.id,x);
     else if(ui==='menu'||ui==='modes'||ui==='confirm'||ui==='finished'||row?.matches('.acts .act'))moveFocus(x);
   }
-  // ---- Help ------------------------------------------------------------------------
-  function updateHelp(){
-    const on=guide&&(state==='countdown'||state==='running')&&!overlay;
-    if(touch)document.body.toggleAttribute('data-intro',on);
-    if(on){help.hidden=false;help.classList.remove('gone');return;}
-    if(help.hidden||help.classList.contains('gone'))return;
-    if(state!=='running'||overlay){help.hidden=true;return;}
-    help.classList.add('gone');
-    setTimeout(()=>{if(help.classList.contains('gone'))help.hidden=true;},700);
-  }
 
   // The clock: minutes and seconds large, the fraction smaller. Two text
   // nodes. Replacing a span's children each tick makes Blink re-evaluate
@@ -2459,10 +2401,6 @@ export function trialMenu(course,onReset,hooks={}){
     // Feel lane: every assist used at any point of the run tags it.
     if(settings.autobrake)runAids.add('autobrake');if(settings.steerhelp)runAids.add('steer');
     if(settings.line&&settings.line!=='off')runAids.add('line');if(settings.gearbox==='manual')runAids.add('manual');
-    if(guide){
-      movingFor=Math.abs(drive.speed)>1?movingFor+dt:0;
-      if(movingFor>=1.25){guide=false;updateHelp();}
-    }
     const raw=drive.clock;
     // Clear the sight line early without shortening the gantry or changing launch timing.
     if(green>0){
@@ -2750,7 +2688,6 @@ export function trialMenu(course,onReset,hooks={}){
       // Feel lane: the run's assists; automatic braking sets no best (Tools/profile.js).
       assists:[...runAids].sort().join(',')};
     for(const f of runListeners)try{f(summary);}catch(e){console.warn(e);}
-    if(!practising&&complete&&!introDone){introDone=true;try{store?.setItem(introKey,'1');}catch{}}
     const device=touch?'touch':root.dataset.input==='pad'?'pad':'keyboard',assists=[...runAids].sort().join(',');
     // Only dry runs go to the board until it has a wet category (lane 3 keys on `condition`).
     // Feel lane: automatic braking keeps a run off every board; other assists post
@@ -2852,7 +2789,7 @@ export function trialMenu(course,onReset,hooks={}){
       else if(++unfocused>2){unfocused=0;open(v);}
     }
     pollPad(dt);
-    if(lessonOn&&(state==='running'||state==='countdown'||state==='paused'))lessonFrame(dt,p);
+    if(state==='running'||state==='countdown')lesson.frame(dt,state,!rescue.hidden,game.controls??{});
     if(state==='finished')resultsAge+=dt;
     if(counting){
       counting.t+=dt;

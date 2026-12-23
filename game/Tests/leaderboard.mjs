@@ -462,16 +462,9 @@ async function page(file){
     const shown=sel=>p.locator(sel).isVisible();
     await p.goto(base+'/play#debug&norender');
     await trial('countdown');
-    assert.ok(await shown('#trial-help.intro'),'the controls card during the first countdown');
-    assert.match(await p.locator('#trial-help').innerText(),/A D\s+STEER[\s\S]*BACKSPACE\s+RECOVER \+10 s[\s\S]*ESC\s+PAUSE/);
-    await p.keyboard.down('KeyW');await p.waitForTimeout(400);
-    assert.ok(await shown('#trial-help'),'the card stays while the throttle is held on the grid');
-    await p.keyboard.up('KeyW');
     await trial('running');
-    // The card now stays until the car has been moving for a moment.
-    assert.ok(await shown('#trial-help'),'the card stays at GO while the car is stopped');
     await p.keyboard.down('KeyW');
-    await p.waitForFunction(()=>document.querySelector('#trial-help').hidden,null,{timeout:20000});
+    await p.waitForFunction(()=>__debug.drive.speed>2,null,{timeout:20000});
     await p.keyboard.up('KeyW');
     // The recover hint: turned round on the road for two seconds, then straightened.
     assert.ok(!await shown('#trial-rescue'));
@@ -516,7 +509,6 @@ async function page(file){
     // The name is remembered; a busy board says so and keeps the result.
     await p.route('**/play/api/scores',r=>r.request().method()==='POST'?r.fulfill({status:429,contentType:'application/json',body:'{"busy":true}'}):r.continue());
     await p.reload();await trial('countdown');
-    assert.ok(await shown('#trial-help'),'the card shows on every fresh load, finished run or not');
     await trial('running');await p.waitForTimeout(600);
     await jump(1/3+.0005,111.2);await jump(2/3+.0005,222.4);await jump(1.0003,333.6);
     await trial('finished');
@@ -554,11 +546,8 @@ async function page(file){
       // Upright, the count waits behind the turn prompt until the player turns the phone or plays on.
       if(height>width){await q.waitForFunction(()=>document.body.dataset.trial==='paused',null,{timeout:90000});await q.locator('#touch-rotate .stay').tap();}
       await q.waitForFunction(()=>document.body.dataset.trial==='countdown',null,{timeout:90000});
-      assert.ok(await q.evaluate(()=>document.body.hasAttribute('data-intro')),'the on-screen controls are highlighted');
-      assert.ok(await q.locator('#trial-help').isHidden());
       await q.waitForFunction(()=>document.body.dataset.trial==='running',null,{timeout:60000});
       await q.waitForTimeout(600);
-      assert.ok(await q.evaluate(()=>document.body.hasAttribute('data-intro')),'the labels stay at GO until the car moves');
       await q.evaluate(()=>{const d=__debug.drive;d.relativeYaw=Math.PI;d.speed=d.wheelSpeed=0;});
       await q.waitForSelector('#trial-rescue:not([hidden])',{timeout:8000});
       await q.waitForTimeout(400);

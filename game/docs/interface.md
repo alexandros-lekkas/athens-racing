@@ -70,24 +70,17 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
 
 One bespoke family in `Tools/ui-icons.js`, drawn for this game. A new icon follows these rules or does not ship.
 
-- **Grid**: 24 x 24, live area 2..22. A circle is at most r 9 (an 18 square reads as heavy as an 18 circle
-  only once it loses its corners, so squares take chamfers). Centre optically: a shape heavy at the bottom sits
-  half a unit high.
-- **Solids first**: an icon is one or two solid silhouettes. Detail is cut out of a solid (`cut()`, evenodd),
-  never drawn on top in the same colour (it would vanish). Each solid is a skeleton traced with a 1 unit
-  round-joined stroke, so edges sit 0.5 outside the coordinates and cut-outs shrink 0.5 a side.
-- **Gaps and counters**: a cut-out, or the gap between two solids, is at least 1.5 units once traced (1.25 px
-  at 20 px). Anything thinner fills in at 16 px: leave it out.
-- **Corners**: square corners are cut at 45 degrees, as Chakra Petch cuts its letters (`box(x, y, w, h, c)`:
-  2 on large shapes, 1-1.5 on small). Round things from the car stay true circles: tyres, wheels, dials, lenses.
-- **One line weight**: 2 units, butt caps, mitred joins, for marks that can only be lines (sound waves, tracks,
-  dial ticks, the racing line, rings). Check and close are 3. Gamepad face glyphs are the one exception (1.25).
-- **Motorsport first**: when a concept allows, draw the thing from the car or the circuit: the chequered flag,
-  the podium, the stopwatch, the flat-bottomed wheel, the gear gate, the dash warning lamps (DSC car with skid
-  marks, brake and handbrake lamps in brackets), the tyre, the sector bar, the tyre wall, the cone.
-- **Restraint**: fewest parts that carry the meaning; no decoration; nothing that vanishes at 20 px. Read
-  every new icon at 16 and 20 px on the dark tile and on the red focus fill (white) before it ships.
-- **Colour**: `currentColor` only. No opacity except the faded parts of the sector bars.
+- **One line**: 24 x 24 grid, 2 units wide, butt ends, mitred corners, its centre within 2.5..21.5. No second
+  weight and no scaled copy of another icon (that changes its line).
+- **Outlines**: solid (`solid()`, `dot()`) only for what is too small to have an inside (a dot, a play head, the
+  squares of the flag) and for the one part an icon points out.
+- **Corners**: square corners are cut at 45 degrees, as Chakra Petch cuts its letters (`box(x, y, w, h, c)`).
+  Round things stay true circles: tyres, wheels, dials, lenses.
+- **Restraint**: fewest parts that carry the meaning, two units apart where they can be. It must be plain without
+  its word. Read it at 16 and 20 px on the dark tile and on the red focus fill before it ships.
+- **Motorsport first**: when a concept allows, draw the thing from the car or the circuit: the flag, the podium,
+  the stopwatch, the gear gate, the warning lamps of the dash.
+- **Colour**: `currentColor` only.
 - **Naming**: tiles and actions by what they do (`start`, `restart`, `ghost`); setting rows `set-<setting id>`
   (picked up by `ROW_ICON`); option chips `opt-<setting id>-<value>` (`OPT_ICON`); camera modes `cam-<mode>`.
   A second name for the same drawing goes in `SAME`, not a copy. trial.js's `icon()` reads this set first, so
@@ -95,6 +88,19 @@ One bespoke family in `Tools/ui-icons.js`, drawn for this game. A new icon follo
 - **Check**: `node Tests/icon-sheet.mjs <out-dir> --resvg <dir>` writes the contact sheet (every icon at
   16, 20, 24 and 40 px on #121317 and on #e5261c, 1x and @2x); its last page lists names trial.js still
   draws itself.
+
+## Sounds
+
+`Tools/ui-sound.js`: one family, the switchgear of the car. A dry click over a short knock, no notes, no tail,
+under 0.1 s. The smaller the thing that moves, the higher and shorter. Hovering is silent; on a phone moving the
+focus is too.
+
+## The first drive
+
+`Tools/lesson-a.js`: small pictures of the controls in hand over a new player's first run, from the count on. The
+one to try next moves; each goes once it is used; Restart follows, at the latest 17 s in. No words, nothing to
+dismiss, the run is timed as any other. What was used is stored per device (`vouliagmeni.lesson.v1`) and never
+shown again; what was ignored returns once. Settings brings all of it back. Checked by `Tests/lesson.mjs`.
 
 ## Screens from other lanes
 

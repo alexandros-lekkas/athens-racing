@@ -1,4 +1,6 @@
-// Tile menu sounds: move, select, back, toggle and tab. Synthesised with Web
+// Menu sounds: move, select, back, toggle and tab. One family, the switchgear
+// of the car: a dry click over a short knock, no notes and no tail. The higher
+// and shorter the sound, the smaller the thing that moved. Synthesised with Web
 // Audio; nothing is loaded. Each sound is a list of short voices (a tone or a
 // band of noise with a pitch glide and a percussive envelope). The same specs
 // drive the browser player and render(), a pure-JS copy for offline checks.
@@ -8,48 +10,27 @@
 //
 // Held directions stay quiet: at most one sound per `gap` seconds, and a sound
 // repeated within `streak` seconds of the last one plays softer. Every sound
-// is detuned by a few random cents so a run of ticks does not drill.
-
-// Notes from D major, as in ambience.js.
-const hz = n => 440 * 2 ** ((n - 69) / 12);
-const D5 = 74, A5 = 81, D6 = 86, Fs6 = 90, A6 = 93, D7 = 98;
+// is detuned by a few random cents so a run of ticks does not drill. A phone
+// has no focus to move, so `move` is silent there.
 
 // A voice: kind 'sine' | 'triangle' | 'noise'; f0 -> f1 over `glide` seconds
 // (noise: the band centre, q its width); level after a linear `attack`, then
 // an exponential decay with time constant `tau`; `at` delays it.
 const v = (kind, f0, level, tau, more = {}) => ({kind, f0, f1: f0, glide: .01, level, tau, attack: .0015, at: 0, q: 1, ...more});
+const click = (f0, level, at = 0) => v('noise', f0, level, .0035, {q: 1.3, at});
+const knock = (f0, level, tau, at = 0) => v('triangle', f0, level, tau, {f1: f0 * .72, glide: .025, at});
 
 export const specs = {
-  // Soft woody tick: a short high sine falling a touch, a breath of click.
-  move: [
-    v('sine', hz(D7), .14, .009, {f1: hz(D7) * .93, glide: .012}),
-    v('noise', 3600, .07, .0035, {q: 1.4}),
-  ],
-  // Firmer confirm: a body under a quick rising fifth.
-  select: [
-    v('triangle', hz(D5), .22, .035, {f1: hz(D5) * .97, glide: .04, attack: .002}),
-    v('sine', hz(D6), .22, .030, {attack: .002}),
-    v('sine', hz(A6), .24, .055, {at: .045, attack: .002}),
-    v('noise', 3000, .10, .004, {q: 1.2}),
-  ],
-  // Back: the confirm turned down and darker, a falling fourth.
-  back: [
-    v('sine', hz(A5) * 2, .18, .028, {attack: .002}),
-    v('sine', hz(D6), .20, .050, {at: .042, f1: hz(D6) * .985, glide: .05, attack: .002}),
-    v('triangle', hz(A5) / 2, .11, .040, {at: .042, attack: .003}),
-  ],
-  // Toggle, a switch or a stepper changing value: a two-part mechanical snap.
-  toggle: [
-    v('noise', 2600, .23, .0045, {q: 1.6}),
-    v('sine', hz(Fs6), .16, .014),
-    v('noise', 4200, .12, .0035, {at: .022, q: 1.8}),
-    v('sine', hz(A6), .11, .012, {at: .022}),
-  ],
-  // Tab: a short airy sweep upward ending on a light tick.
-  tab: [
-    v('noise', 1700, .18, .022, {f1: 4600, glide: .045, q: 2.2, attack: .012}),
-    v('sine', hz(Fs6), .21, .020, {at: .030, attack: .002}),
-  ],
+  // A detent passing under the finger.
+  move: [click(2600, .16), knock(520, .065, .007)],
+  // A button pressed home, and its small release.
+  select: [click(2100, .246), knock(230, .246, .02), click(3000, .116, .06), knock(420, .072, .008, .06)],
+  // The same button let go: duller, one part.
+  back: [click(1500, .217), knock(170, .232, .022)],
+  // A switch thrown: two detents close together.
+  toggle: [click(2900, .174), click(2200, .203, .026), knock(330, .145, .011, .026)],
+  // A selector turned one stop: a short slide into its detent.
+  tab: [v('noise', 1300, .12, .012, {f1: 2300, glide: .03, q: 1.6, attack: .008}), click(2400, .16, .03), knock(400, .102, .009, .03)],
 };
 
 export const names = new Set(Object.keys(specs));
@@ -141,6 +122,7 @@ export function uiSound(c, out) {
     play(name) {
       const spec = specs[name];
       if (!spec) return false;
+      if (name === 'move' && globalThis.document?.documentElement.hasAttribute('data-touch')) return true;
       if (!allowed()) return true;
       const now = c.currentTime, prev = last.get(name);
       for (const [other, p] of last) if (now - p.at < gap && rank[name] <= rank[other]) return true;

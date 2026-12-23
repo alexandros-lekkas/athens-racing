@@ -6,7 +6,7 @@
 //    -confirm, -confirm-focus, -offer, -offer-focus, -note, at 1366x768 and 1920x1080;
 //  - 844x390-phone[-night]-pause, -pause-touch (a held press), -confirm, -offer, -note;
 //  - 1366x768-day-pause-glide-0..7 and -confirm-glide-0..7: one key press at a tenth of the speed.
-//  - Day lesson pause, released touch and the offer halfway through the countdown.
+//  - Released touch and the offer halfway through the countdown.
 // The Photo item is shown (the replay lane installs photo mode; this branch may not have it).
 // Medium preset, the scene drawn at 8 fps. The low-FPS offer comes from that throttle itself:
 // ten seconds of driving at 8 fps is what the real offer waits for.
@@ -25,7 +25,7 @@ const browser=await chromium.launch({args:win?['--ignore-gpu-blocklist','--use-a
 const KEY='vouliagmeni.settings.v1';
 const errors=[],files=[];
 
-async function open({w,h,light='day',touch=false,lesson=false}){
+async function open({w,h,light='day',touch=false}){
  const quality='medium';
  const context=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:1,hasTouch:touch,isMobile:touch,
   ...(touch?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'}:{})});
@@ -36,7 +36,7 @@ async function open({w,h,light='day',touch=false,lesson=false}){
  const page=await context.newPage();
  page.setDefaultTimeout(180000);
  page.on('pageerror',e=>{errors.push(e.message);console.log('page error:',e.message);});
- await page.goto(pathToFileURL(path.resolve(file)).href+'#debug&quality='+quality+(lesson?'&lesson':''),{timeout:240000});
+ await page.goto(pathToFileURL(path.resolve(file)).href+'#debug&quality='+quality,{timeout:240000});
  await page.waitForFunction(()=>document.body.dataset.ready==='1'&&document.body.dataset.view==='menu',null,{timeout:400000});
  await page.waitForTimeout(2000);
  return {context,page};
@@ -126,14 +126,6 @@ async function pauseNow(page,touch){
  await photo(page);
  await page.waitForTimeout(800);
 }
-async function lessonPause(page,tag,touch){
- await pauseNow(page,touch);
- const skip=page.locator('#trial-skip-lesson');
- await skip.focus({timeout:3000});
- await shot(page,tag+'-lesson');await measure(page,tag+'-lesson');
- if(!await click(page,'#trial-skip-lesson'))throw new Error('missing Skip lesson');
- await trial(page,'running');await page.waitForTimeout(500);
-}
 async function halfway(page,tag){
  await page.waitForFunction(()=>Number(document.querySelector('#trial-erase .dial b')?.textContent)<=5,null,{timeout:9000,polling:60});
  await shot(page,tag+'-offer-half',0);await measure(page,tag+'-offer-half');
@@ -165,12 +157,11 @@ async function glide(page,name,key){
 
 async function desktop(w,h,light){
  const tag=`${w}x${h}-${light}`,full=w===1366&&light==='day';
- const {context,page}=await open({w,h,light,lesson:full});
+ const {context,page}=await open({w,h,light});
  try{
   await page.mouse.move(2,2);
   if(full)await bestTime(page,tag);
   await startRun(page);
-  if(full)await lessonPause(page,tag,false);
   await pauseNow(page);
   await shot(page,tag+'-pause');await measure(page,tag+'-pause');
   await press(page,'ArrowDown');await shot(page,tag+'-pause-focus');await measure(page,tag+'-pause-focus');
@@ -202,10 +193,9 @@ async function desktop(w,h,light){
 }
 async function phone(light){
  const P='844x390-phone'+(light==='night'?'-night':'');
- const {context,page}=await open({w:844,h:390,light,touch:true,lesson:light==='day'});
+ const {context,page}=await open({w:844,h:390,light,touch:true});
  try{
   await startRun(page);
-  if(light==='day')await lessonPause(page,P,true);
   await pauseNow(page,true);
   await shot(page,P+'-pause');await measure(page,P+'-pause');
   if(light==='day'){

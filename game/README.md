@@ -91,12 +91,12 @@ From the repository root, run `node game/Tools/leaderboard/perf-report.mjs --day
 
 ## Controls, assists and accessibility
 
-The first Start runs a lesson of about a minute on the opening stretch (steer, brake for a corner, recover, pause) with prompts for the device in use. Finishing or skipping it marks it done; Settings › Controls › Lesson replays it. Automated browsers skip it unless the link has `#lesson`.
+A new player's first run shows small pictures of the controls in hand (keys, pad or thumbs), each gone once it is used, then how to restart. They are never shown again once used; Settings › Controls brings them back.
 
 Settings keeps the everyday rows and three pages:
 
 - **Driving**: racing line, auto brake, steering help (keyboard), ABS, gearbox (automatic or manual sequential on the paddles, with a shift light), DSC and damage.
-- **Controls**: gas and brake on triggers or the left stick, button labels, vibration strength, Buttons (rebind keys and controller buttons; calibrate a wheel and pedals) and Lesson.
+- **Controls**: gas and brake on triggers or the left stick, button labels, vibration strength, Buttons (rebind keys and controller buttons; calibrate a wheel and pedals) and Show controls.
 - **Accessibility**: motion, colour-blind HUD colours, HUD size, high contrast, throttle hold or toggle, one-handed key layouts.
 
 Assists and the leaderboard: a run that used auto brake is never posted. Runs with the racing line, steering help or the manual gearbox post with a tag shown as a dashed-line mark on the board (`scores.assists`; existing databases need `Tools/leaderboard/assists.sql`). The evidence is `Tests/assist-evidence.mjs`.
