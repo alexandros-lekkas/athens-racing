@@ -1441,6 +1441,8 @@ function shadowBlocks(mesh){
 // additions (the ghost, mirrors and main render retain the original meshes).
 export function carShadowBatches(root){
  const batches=[];
+ // Tools/car-detail.js may give a part a simpler list for its shadow alone.
+ const cast=g=>g.userData.shadowIndex??g.index;
  root.traverse(parent=>{
   // The steering wheel's parts sit in an unnamed group under Steering.
   if(!/^(Body|Interior|Steering|Wheel_[FR][LR]|Paddle_[LR])$/.test(parent.name||parent.parent?.name||''))return;
@@ -1471,16 +1473,16 @@ export function carShadowBatches(root){
    // One merged list for each set of lists the parts have been given: Tools/car-detail.js
    // swaps them with the level and the view. Each is kept, as a view can change often.
    const lists=[];let list=null;
-   const fits=l=>sources.every(({g},i)=>l.of[i]===g.index&&l.versions[i]===g.index.version);
+   const fits=l=>sources.every(({g},i)=>l.of[i]===cast(g)&&l.versions[i]===cast(g).version);
    function merged(){
     if(list&&fits(list))return;
     list=lists.find(fits);
     if(!list){
-     const count=sources.reduce((n,{g})=>n+g.index.count,0);
+     const count=sources.reduce((n,{g})=>n+cast(g).count,0);
      const indices=vertices>65535?new Uint32Array(count):new Uint16Array(count);
      let k=0;
-     for(const {g,offset} of sources)for(let i=0,a=g.index.array,n=g.index.count;i<n;i++)indices[k++]=a[i]+offset;
-     list={of:sources.map(({g})=>g.index),versions:sources.map(({g})=>g.index.version),index:new T.BufferAttribute(indices,1)};
+     for(const {g,offset} of sources)for(let i=0,a=cast(g).array,n=cast(g).count;i<n;i++)indices[k++]=a[i]+offset;
+     list={of:sources.map(({g})=>cast(g)),versions:sources.map(({g})=>cast(g).version),index:new T.BufferAttribute(indices,1)};
      // An edited list replaces its older copy.
      const old=lists.findIndex(l=>l.of.every((x,i)=>x===list.of[i]));
      if(old<0)lists.push(list);

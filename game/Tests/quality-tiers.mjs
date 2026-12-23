@@ -115,14 +115,29 @@ await carDetail(detail,potato);
  for(let i=0;i<200&&at(7)===whole;i++)await new Promise(r=>setTimeout(r,20));
  const far=at(7),one=body.getObjectByName('Body far');
  assert.ok(far.count<whole.count&&one.visible&&one.material===plain&&one.geometry.index.count>0);
- for(const m of trim)assert.equal(m.geometry.index.count,0);
+ const shade=paint.geometry.userData.shadowIndex;assert.equal(shade,far);assert.ok(!one.castShadow);
+ for(const m of trim){assert.equal(m.geometry.index.count,0);assert.ok(m.geometry.userData.shadowIndex.count>0);}
  assert.equal(at(3.8),far);// the gap between on and off
  const close=at(3);assert.ok(close!==far&&close!==whole&&!one.visible);
  for(const m of trim)assert.ok(m.geometry.index.count>0);
  assert.equal(at(3.8),close);assert.equal(at(7),far);
- assert.equal(at(7,1),close);assert.ok(!one.visible);// dented
+ assert.equal(at(7,1),close);assert.ok(!one.visible);assert.equal(paint.geometry.userData.shadowIndex,shade);// dented
  damage.reset=1;assert.equal(at(7,1),far);
- low.set('high',{save:false});assert.equal(paint.geometry.index,whole);assert.ok(!one.visible);
+ // Another driver's copy follows the same lists by its own distance, undented and pale when told.
+ const copy=car.clone(true),[theirs,t1,t2]=copy.getObjectByName('Body').children,full=theirs.geometry,peer=kept.dress(copy);
+ copy.getObjectByName('Body far').removeFromParent(); // the game copies the car before that is made
+ copy.position.x=20;at(7,1);
+ assert.equal(theirs.geometry.index,far);assert.equal(theirs.geometry.attributes.position,full.attributes.position);
+ const shell=copy.getObjectByName('Body far');
+ assert.ok(shell.visible&&shell.geometry===one.geometry&&!t1.visible&&!t2.visible);
+ const pale=new T.MeshBasicMaterial(),solid=t1.material;for(const m of [theirs,t1,t2])m.material=pale;
+ at(7,1);assert.equal(shell.material,pale);t1.material=solid;at(7,1);assert.equal(shell.material,plain);
+ at(18,1);assert.ok(theirs.geometry.index===close&&t1.visible&&!shell.visible);at(7,1);
+ low.set('high',{save:false});kept.frame(eye,damage);
+ assert.equal(paint.geometry.index,whole);assert.ok(!one.visible);assert.equal(paint.geometry.userData.shadowIndex,undefined);
+ assert.ok(theirs.geometry===full&&t1.visible&&!shell.visible);
+ let gone=0;full.addEventListener('dispose',()=>gone++);peer.dispose();
+ assert.equal(gone,0);assert.ok(full.attributes.position&&full.index);
  location.hash=hash;
 }
 delete globalThis.Worker;
@@ -144,6 +159,14 @@ assert.equal(detail.geometry.index,reduced);
  boxes.forEach((m,i)=>m.geometry.setIndex(some[i]));
  const light=merged();assert.deepEqual([...light.array],[...some[0].array,...[...some[1].array].map(v=>v+24)]);
  boxes.forEach((m,i)=>m.geometry.setIndex(all[i]));
+ assert.equal(merged(),first);
+ // A list for the shadow alone wins over the drawn one, whatever the view does to that;
+ // an empty one adds nothing to the one draw, and without it the part casts whole again.
+ boxes.forEach((m,i)=>m.geometry.userData.shadowIndex=some[i]);
+ assert.equal(merged(),light);
+ boxes[0].geometry.setIndex(some[2]);assert.equal(merged(),light);boxes[0].geometry.setIndex(all[0]);
+ boxes[2].geometry.userData.shadowIndex=undefined;assert.equal(merged().count,3+6+36);
+ for(const m of boxes)m.geometry.userData.shadowIndex=undefined;
  assert.equal(merged(),first);
 }
 location.hash='';

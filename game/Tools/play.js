@@ -1099,6 +1099,7 @@ async function play(){
  const rims=wheelBatches(wheels,quality,wheelLibrary,phantom,tyre);
  carStyle.wheels=rims;
  const detail=await carDetail(car,quality,{phantom,plain:rims.far.material});
+ carStyle.detail=detail; // other drivers' cars take its lists too (Tools/car-look.js dress)
  // Main-pass draw order, parts the cabin hides, depth-first vegetation (Tools/draw-order.js).
  let cabinView=false;
  const ordered=drawOrder({renderer,camera,car,cockpit:()=>cabinView,small:()=>/^(low|potato)$/.test(quality.tier)?stats.mirrorTargets:null,off:(params.get('nodraw')??'').split(',')});
@@ -1481,7 +1482,7 @@ async function play(){
   if(!inspecting)rooms.camera(camera,dt);
   // Wheels lane: near or distance wheel models from the final camera.
   // Tread motion: the drive's own wheel speed, or the car's speed while a finish or full replay owns the pose.
-  rims.frame(camera,dt,p.speed,replay.active||staged?p.speed:drive.wheelSpeed);
+  rims.frame(camera,dt,p.speed,replay.active||staged?p.speed:drive.wheelSpeed,trial.view==='garage'?'garage':cabinView?'seat':'');
   detail.frame(camera,drive.damage);
   if(mode===1&&!inspecting&&intro.active)person.fade(intro.figure);
   // Use the final camera owner and post-tick state, including the finish cut.

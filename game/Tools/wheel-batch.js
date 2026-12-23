@@ -64,11 +64,24 @@ function merge(parts,w,atlas,axle){
   // shaded side where the Garage camera starts.
   const polished=(turned&&!tint)||(tint&&black);
   const probe=polished?1.2:stock||turned||tint ? .6 : -1;
+  const cut=w.design==='standard'&&m.name==='Z4_DiamondCut';
   for(let i=0;i<n;i++){
    if(tyre){
     atlas.paint(color,i,g.attributes.uv.getY(i));
     finish.setXYZW(i,rough,0,axle==='F'?-1:-2,probe);
     continue;
+   }
+   if(cut){
+    // The far 800 M is one cut face from hub to lip. Near, the lip is cut, the outer spokes
+    // only along their edges, and in Jet Black the spokes stay black.
+    const p=g.attributes.position,at=Math.hypot(p.getX(i),p.getY(i));
+    if(at<.249){
+     if(own){const k=at>.15?.7:.12;color.setXYZ(i,c.r*k,c.g*k,c.b*k);}
+     else color.setXYZ(i,w.color.r*1.4,w.color.g*1.4,w.color.b*1.4);
+     if(own)finish.setXYZW(i,rough,metal,coat,probe);
+     else finish.setXYZW(i,w.rough,w.metal,.45,1.2);
+     continue;
+    }
    }
    color.setXYZ(i,c.r*gain,c.g*gain,c.b*gain);
    finish.setXYZW(i,rough,metal,coat,probe);
@@ -141,12 +154,13 @@ export function wheelBatches(wheels,quality,library,phantom,data){
    mesh.material=car.low?material:car.material;
   }
  }
- function frame(camera,dt=0,front=0,rear=front){
+ function frame(camera,dt=0,front=0,rear=front,view=''){
   // On Low, a phone, the far wheels do for the chase camera, some 6.8 m away,
-  // with a gap between on and off so they can't flicker.
+  // with a gap between on and off so they can't flicker. The garage shows the near ones, the seat
+  // the far ones: from there only the shadow and the mirrors draw them.
   const light=quality.tier==='potato',phone=quality.tier==='low';
   for(const car of cars){
-   const low=light||car.root.position.distanceToSquared(camera.position)>(phone?car.low?5.4:5.9:16)**2;
+   const low=light||phone&&car===own&&view==='seat'||car.root.position.distanceToSquared(camera.position)>(phone&&!(view==='garage'&&car===own)?car.low?5.4:5.9:16)**2;
    if(car.low!==low){car.low=low;fit(car);}
    if(car===own){
     car.blur.set(T.MathUtils.smoothstep(Math.abs(front),.7,10),T.MathUtils.smoothstep(Math.abs(rear),.7,10));

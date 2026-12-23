@@ -12,6 +12,8 @@ import {BufferAttribute,BufferGeometry,Matrix3,Matrix4,Mesh,Vector3} from 'three
 //           Beyond NEAR the plain trim of the body, the cabin and the steering wheel is
 //           one draw each, in the far wheels' material (Tools/wheel-batch.js).
 //   Medium, High   the car as modelled.
+// Another driver's car in a room (Tools/rooms.js) is a copy of the same shell and follows the same
+// lists by its own distance.
 const POTATO=[.006,.008,1/15];
 const FINE={Body:[.001,.1,0,true],Windshield:[.001,.1,0,true]},FINE_CABIN=[.0004,.1,0,true];
 // Raised letters, stitches and lights a driver reads from the seat stay as modelled there.
@@ -27,10 +29,11 @@ function together(name,parts,material){
  const root=parts.find(({o})=>!/^Paddle/.test(o.parent.name)).o.parent,position=[],normal=[],color=[],finish=[],index=[];
  const local=new Matrix4(),turn=new Matrix3(),v=new Vector3();
  root.updateWorldMatrix(true,true);
- for(const {o,g,light} of parts){
-  const m=o.material,{position:p,normal:n}=g.attributes,at=new Map();
+ for(const part of parts){
+  const {o,g}=part;
+  const m=o.material,{position:p,normal:n}=part.clean??g.attributes,at=new Map();
   local.copy(root.matrixWorld).invert().multiply(o.matrixWorld);turn.getNormalMatrix(local);
-  for(const i of light.array){
+  for(const i of part.light.array){
    let k=at.get(i);
    if(k===undefined){
     at.set(i,k=position.length/3);
@@ -47,7 +50,7 @@ function together(name,parts,material){
  g.setIndex(new BufferAttribute(new (position.length>3*65535?Uint32Array:Uint16Array)(index),1));
  const mesh=new Mesh(g,material);
  mesh.name=name+' far';mesh.receiveShadow=true;mesh.visible=false;
- mesh.castShadow=name==='Body'; // its floor keeps the sun off the road below
+ mesh.castShadow=false; // the parts cast their own lists (shadowIndex)
  mesh.userData.drawRank=name==='Body'?1:2;
  root.add(mesh);
  return mesh;
@@ -76,6 +79,7 @@ export async function carDetail(car,quality,{phantom,plain}={}){
   for(const [k,a] of Object.entries(g.attributes))light.setAttribute(k,a);
   light.boundingSphere=g.boundingSphere;light.boundingBox=g.boundingBox;
   ghosts.push({o,g,light,part});
+  part.clean=g.attributes; // never dented (Tools/damage.js)
  });
  let worker=null,job=Promise.resolve();
  const made={potato:null,low:null},ready={potato:false,low:false};
@@ -94,13 +98,13 @@ export async function carDetail(car,quality,{phantom,plain}={}){
    for(const part of parts){
     if(kind==='potato'&&!part.large)continue;
     // Copy one part per task, as modelled. The originals are still bound by the renderer.
-    const {position,normal}=part.g.attributes;
+    const {position,normal}=part.clean??part.g.attributes;
     const lists=await run({index:part.full.array,position:position.array,normal:normal.array,lists:kind==='potato'?[POTATO]:[part.far,part.near].filter(Boolean)});
     if(!lists)return;
     done.push([part,lists.map(a=>new BufferAttribute(a,1))]);
    }
    // All parts at once: neighbours reduced alike.
-   for(const [part,lists] of done){if(kind==='potato')part.potato=lists[0];else [part.light,part.fine=part.full]=lists;}
+   for(const [part,lists] of done){if(kind==='potato')part.potato=lists[0];else{[part.light,part.fine=part.full]=lists;part.shade=part.light;}}
    if(kind==='low'&&plain)for(const name in PLAIN){
     const some=done.map(([part])=>part).filter(({o,light,name:n})=>n===name&&light.count&&o.material.isMeshStandardMaterial&&
      !o.material.transparent&&!o.material.vertexColors&&PLAIN[name].test(o.material.name));
@@ -114,19 +118,66 @@ export async function carDetail(car,quality,{phantom,plain}={}){
   // An unavailable simplifier leaves the original car drivable.
   console.warn('Car detail:',e);
  }).then(()=>{ready[kind]=true;state='';});
+ // Other drivers' cars, by `dress`. Copies share geometry, so each list has its own beside it,
+ // over the same vertices.
+ const peers=new Set();
+ function thin(geometry,list){
+  const g=new BufferGeometry();
+  for(const [k,a] of Object.entries(geometry.attributes))g.setAttribute(k,a);
+  g.boundingSphere=geometry.boundingSphere;g.boundingBox=geometry.boundingBox;
+  return g.setIndex(list);
+ }
+ // Its vertices belong to the copy's own geometry: let go of them before disposing.
+ function release(g){for(const k in g.attributes)g.deleteAttribute(k);g.setIndex(null);g.dispose();}
+ function peerShow(peer,camera){
+  const tier=quality.tier,d=camera.position.distanceToSquared(peer.copy.position);
+  peer.near=d<(peer.near?NEAR*1.1:NEAR)**2;
+  const now=tier==='potato'?ready.potato&&'potato':tier==='low'?ready.low&&(peer.near?'fine':'light'):'full';
+  if(now&&now!==peer.state){
+   peer.state=now;
+   for(const {o,g,part,lists} of peer.parts){
+    const list=now==='full'?null:part[now];
+    o.visible=list!==NONE&&list?.count!==0;
+    if(o.visible)o.geometry=!list||list===part.full?g:lists[now]??=thin(g,list);
+   }
+   const one=merged.find(m=>m.body);
+   if(now==='light'&&one&&!peer.one){
+    const from=peer.parts.find(({part})=>part.o===one.from);
+    if(from){
+     peer.one=new Mesh(one.mesh.geometry,plain);
+     peer.one.name='Body far';peer.from=from.o;from.o.parent.add(peer.one);
+    }
+   }
+   if(peer.one)peer.one.visible=now==='light';
+  }
+  // A car you cannot hit is drawn pale, all of it (Tools/rooms.js fade).
+  if(peer.one)peer.one.material=peer.from.material.isMeshBasicMaterial?peer.from.material:plain;
+ }
+ function dress(copy){
+  const peer={copy,near:true,state:'full',parts:[],one:null};
+  copy.getObjectByName('Body')?.traverse(o=>{
+   const part=o.isMesh&&byName.get(o.name);
+   if(part&&o.geometry.attributes.position.count===part.g.attributes.position.count)peer.parts.push({o,g:o.geometry,part,lists:{}});
+  });
+  peers.add(peer);
+  return {dispose(){peers.delete(peer);for(const {lists} of peer.parts)for(const g of Object.values(lists))release(g);}};
+ }
  let state='',near=true,hurt=false,reset=-1,clean=0;
  function show(){
-  const tier=quality.tier,now=tier==='potato'?'potato':tier==='low'?(near?'fine':'light')+(hurt?' hurt':''):'full';
+  const tier=quality.tier,view=near?'fine':'light',now=tier==='potato'?'potato':tier==='low'?view+(hurt?' hurt':''):'full';
   if(now===state)return;
   state=now;
   for(const part of parts){
-   const list=(tier==='potato'?part.potato:tier==='low'?(near||hurt&&part.body?part.fine:part.light):null)??part.full;
+   const list=(tier==='potato'?part.potato:tier==='low'?(hurt&&part.body?part.fine:part[view]):null)??part.full;
    // A part that lost a piece keeps its own list (Tools/loose-parts.js).
-   if([part.full,part.potato,part.light,part.fine].includes(part.g.index))part.g.setIndex(list);
+   const whole=[part.full,part.potato,part.light,part.fine].includes(part.g.index);
+   if(whole)part.g.setIndex(list);
+   // One list for its shadow in every view of Low (Tools/quality.js carShadowBatches): a new
+   // view or a dent makes no new one.
+   part.g.userData.shadowIndex=whole&&tier==='low'?part.shade:undefined;
   }
-  for(const {mesh,body,from} of merged){
-   mesh.visible=tier==='low'&&!near&&!(hurt&&body);
-   mesh.customDepthMaterial=from.customDepthMaterial; // the parts' own shadow program (Tools/quality.js), not one more
+  for(const {mesh,body} of merged){
+   mesh.visible=tier==='low'&&view==='light'&&!(hurt&&body);
   }
   for(const {o,g,light,part} of ghosts){
    const list=tier==='low'?part.light:tier==='potato'?part.potato:null;
@@ -142,6 +193,7 @@ export async function carDetail(car,quality,{phantom,plain}={}){
  }
  // Each frame, from the final camera.
  function frame(camera,damage){
+  for(const peer of peers)peerShow(peer,camera);
   if(quality.tier!=='low')return;
   const d=camera.position.distanceToSquared(car.position);
   near=d<(near?NEAR*1.1:NEAR)**2;
@@ -153,5 +205,5 @@ export async function carDetail(car,quality,{phantom,plain}={}){
  }
  quality.onChange(apply);
  await apply();
- return {frame,parts,get state(){return state;}};
+ return {frame,dress,parts,get state(){return state;}};
 }

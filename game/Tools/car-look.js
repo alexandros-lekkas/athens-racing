@@ -308,7 +308,7 @@ export function carLook(shell,{windscreen}={}){
  });
  const plate=plateMesh();
  shell.add(plate);
- let wheelBatch=null;
+ let wheelBatch=null,detail=null;
  const exterior={opacity:windscreen?.opacity??.32};
  const state={look:{...DEFAULT_LOOK}};
 
@@ -346,6 +346,7 @@ export function carLook(shell,{windscreen}={}){
    }
   });
   if(wheelBatch?.dress)made.push(wheelBatch.dress(copy,option(look)));
+  if(detail?.dress)made.push(detail.dress(copy)); // its lists by distance (Tools/car-detail.js)
   return made;
  }
  // In a room the player's own car may have to drive the room paint instead.
@@ -356,6 +357,7 @@ export function carLook(shell,{windscreen}={}){
  return {get look(){return state.look;},apply,dress,room,plate,
   get exteriorOpacity(){return exterior.opacity;},
   // Install after the pristine room and ghost copies have been made.
+  set detail(handle){detail=handle;},
   set wheels(handle){wheelBatch=handle;handle?.refresh(option(state.look));}};
 }
 
