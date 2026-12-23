@@ -1170,7 +1170,9 @@ function reachCulling(mesh,reach,tally,hook){
     cull(renderer,!camera.isPerspectiveCamera||camera.far<=reach?camera:pull(camera),geometry);
   };
   function pull(camera){
-    const n=camera.near,fa=Math.min(reach,globalThis.quality?.settings?.rockDetail??Infinity);
+    const set=globalThis.quality?.settings,n=camera.near;
+    // Low draws the hills' far plants to coverReach (Tools/quality.js).
+    const fa=Math.min(reach,set?.rockDetail??Infinity,mesh.name==='Relief far cover'?set?.coverReach??Infinity:Infinity);
     proxy.projectionMatrix.copy(camera.projectionMatrix);
     const e=proxy.projectionMatrix.elements;
     e[10]=-(fa+n)/(fa-n);e[14]=-2*fa*n/(fa-n);

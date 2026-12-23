@@ -368,7 +368,7 @@ const PROBE={view:2000,town:900,dressing:400,small:150,ghost:0,flora:250};
 export const TIERS={
  low:{pixelRatio:1,pixels:1,shadowSize:1024,shadowRange:18,farShadowSize:512,farShadowHalf:70,farShadowEvery:6,
   mirrorScale:.6,mirrorPeriod:160,sea:3,probe:64,probeEvery:400,particles:100,flora:{density:.4,reach:.6},
-  view:1800,town:700,dressing:450,small:300,ghost:150,townShadowDetail:40,floraFarShadow:false,cabinShadow:false,
+  view:1800,coverReach:1200,town:700,dressing:450,small:300,ghost:150,townShadowDetail:40,floraFarShadow:false,cabinShadow:false,
   mirror:{...MIRROR,view:200,town:150,dressing:80,small:40,ghost:60,flora:40},probeCull:{...PROBE,view:700,town:300,dressing:150,small:60,flora:80}},
  medium:{pixelRatio:1.5,pixels:1.5,shadowSize:1536,shadowRange:24,farShadowSize:1024,farShadowHalf:90,farShadowEvery:4,
   mirrorScale:.9,mirrorPeriod:145,sea:2,probe:128,probeEvery:200,particles:250,flora:{density:.7,reach:.8},
