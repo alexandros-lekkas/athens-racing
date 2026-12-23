@@ -101,6 +101,30 @@ globalThis.Worker=class extends Worker{
  }
 };
 await carDetail(detail,potato);
+// Low swaps the car's lists by the camera's distance: reduced trim is one draw
+// beyond it, a dented body keeps more, and the lists are made once.
+{
+ const car=new T.Group(),body=new T.Group(),hash=location.hash;body.name='Body';car.add(body);
+ const part=(name,material)=>{const m=new T.Mesh(new T.SphereGeometry(1,96,64),new T.MeshPhysicalMaterial({name:material}));m.name=name;body.add(m);return m;};
+ const paint=part('Body_1','Z4_CarbonBlack'),trim=[part('Body_2','Z4_Recess'),part('Body_3','Z4_Graphite')];
+ location.hash='#quality=low';
+ const low=start(),plain=new T.MeshPhysicalMaterial(),whole=paint.geometry.index,eye=new T.PerspectiveCamera(),damage={reset:0,serial:0};
+ const kept=await carDetail(car,low,{plain});
+ const at=(x,serial=0)=>{eye.position.set(x,0,0);damage.serial=serial;kept.frame(eye,damage);return paint.geometry.index;};
+ assert.equal(at(7),whole);// Low does not wait
+ for(let i=0;i<200&&at(7)===whole;i++)await new Promise(r=>setTimeout(r,20));
+ const far=at(7),one=body.getObjectByName('Body far');
+ assert.ok(far.count<whole.count&&one.visible&&one.material===plain&&one.geometry.index.count>0);
+ for(const m of trim)assert.equal(m.geometry.index.count,0);
+ assert.equal(at(3.8),far);// the gap between on and off
+ const close=at(3);assert.ok(close!==far&&close!==whole&&!one.visible);
+ for(const m of trim)assert.ok(m.geometry.index.count>0);
+ assert.equal(at(3.8),close);assert.equal(at(7),far);
+ assert.equal(at(7,1),close);assert.ok(!one.visible);// dented
+ damage.reset=1;assert.equal(at(7,1),far);
+ low.set('high',{save:false});assert.equal(paint.geometry.index,whole);assert.ok(!one.visible);
+ location.hash=hash;
+}
 delete globalThis.Worker;
 delete document.getElementById;
 const reduced=detail.geometry.index;

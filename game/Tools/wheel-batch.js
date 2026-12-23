@@ -142,9 +142,11 @@ export function wheelBatches(wheels,quality,library,phantom,data){
   }
  }
  function frame(camera,dt=0,front=0,rear=front){
-  const light=quality.tier==='potato';
+  // On Low, a phone, the far wheels do for the chase camera, some 6.8 m away,
+  // with a gap between on and off so they can't flicker.
+  const light=quality.tier==='potato',phone=quality.tier==='low';
   for(const car of cars){
-   const low=light||car.root.position.distanceToSquared(camera.position)>16*16;
+   const low=light||car.root.position.distanceToSquared(camera.position)>(phone?car.low?5.4:5.9:16)**2;
    if(car.low!==low){car.low=low;fit(car);}
    if(car===own){
     car.blur.set(T.MathUtils.smoothstep(Math.abs(front),.7,10),T.MathUtils.smoothstep(Math.abs(rear),.7,10));
