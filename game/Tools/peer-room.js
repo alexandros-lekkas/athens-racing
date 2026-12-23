@@ -588,8 +588,10 @@ export class PeerRoom {
     const v=new DataView(new ArrayBuffer(4+STRIDE*(relay?this.players.length:1)));
     v.setUint32(0,this.tag);
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw),speed=p.speed||0,lateral=p.lateral||0;
-    writePose(v,4,me.paint,[++this.sequence,p.x,p.y,p.z,p.yaw,p.pitch,p.groundRoll,p.s,
-      speed*c-lateral*s,speed*s+lateral*c,p.yawRate||0,this.flags,this.now()]);
+    // The packet is stamped now, so send where the car is now, not at the last physics step.
+    const vx=speed*c-lateral*s,vy=speed*s+lateral*c,ahead=p.ahead||0;
+    writePose(v,4,me.paint,[++this.sequence,p.x+ahead*vx,p.y+ahead*vy,p.z,p.yaw+ahead*(p.yawRate||0),p.pitch,p.groundRoll,p.s,
+      vx,vy,p.yawRate||0,this.flags,this.now()]);
     // A parked car only needs a periodic refresh for losses and reconnects.
     // In bigger rooms the host must still forward the other cars' movement.
     if(!relay){
