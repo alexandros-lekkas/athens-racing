@@ -13,6 +13,7 @@ const ROUGH=[.52,.88,.56,.2,.05,.16,.62,.86]; // skin, cloth, hair, frame, lens,
 
 const SHADE=`
 float figHash(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float figCalm=0.; // 1 where a pixel covers several strands: their glints would sparkle
 float figNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(figHash(i),figHash(i+vec3(1,0,0)),f.x),mix(figHash(i+vec3(0,1,0)),figHash(i+vec3(1,1,0)),f.x),f.y),
   mix(mix(figHash(i+vec3(0,0,1)),figHash(i+vec3(1,0,1)),f.x),mix(figHash(i+vec3(0,1,1)),figHash(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -49,6 +50,9 @@ function figureMaterial(src,wind,crown,night){
  #endif
  float strand=.5,along=0.,strandFade=0.;
  if(hairy){// Single hairs, running out from the crown.
+  figCalm=smoothstep(.0008,.0035,length(fwidth(vFigP)));
+  // From afar the small mip levels mix in the shirt's white at the seams: hair is never that light.
+  diffuseColor.rgb=min(diffuseColor.rgb,mix(vec3(.2,.15,.12),vec3(.062,.040,.026),figCalm));
   vec3 q=vFigP-figCrown;along=length(q);float turn=atan(q.z,q.x+.0001);
   vec2 h=vec2(turn*95.+3.*figNoise(q*70.),along*38.);
   strandFade=1.-smoothstep(.25,.7,length(fwidth(h.x)));
@@ -61,6 +65,7 @@ function figureMaterial(src,wind,crown,night){
  if(cloth){weave=figWeave(vFigP,slub);diffuseColor.rgb*=.9+.2*slub;}`)
    .replace('#include <roughnessmap_fragment>',`float roughnessFactor=${ROUGH.map((r,i)=>i<7?`kind==${i}?${r.toFixed(2)}:`:r.toFixed(2)).join('')};`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ if(hairy)normal=normalize(mix(normal,nonPerturbedNormal,figCalm*.85));
  if(kind==1||kind==0){
   vec3 dx=-dFdx(vViewPosition),dy=-dFdy(vViewPosition),r1=cross(dy,normal),r2=cross(normal,dx);float det=dot(dx,r1);
   normal=normalize(abs(det)*normal-sign(det)*(dFdx(weave)*r1+dFdy(weave)*r2));
@@ -85,7 +90,7 @@ void RE_Direct_Figure(const in IncidentLight directLight,const in vec3 geometryP
  if(figKind==2){// A band of light across the strands, and a second, browner one behind it.
   vec3 H=normalize(L+geometryViewDir);float a=dot(figHair,H),b=dot(normalize(figHair+N*.16),H);
   float lit=smoothstep(-.1,.5,nl)*open;
-  reflectedLight.directSpecular+=directLight.color*lit*(.020*pow(max(1.-a*a,0.),70.)+material.diffuseColor*.9*pow(max(1.-b*b,0.),18.)*.35);
+  reflectedLight.directSpecular+=directLight.color*lit*(.020*(1.-figCalm)*pow(max(1.-a*a,0.),70.)+material.diffuseColor*.9*(1.-.6*figCalm)*pow(max(1.-b*b,0.),18.)*.35);
   return;
  }
  reflectedLight.directSpecular+=directLight.color*open*clamp(nl,0.,1.)*BRDF_GGX(L,geometryViewDir,N,material);
@@ -98,9 +103,9 @@ void RE_Direct_Figure(const in IncidentLight directLight,const in vec3 geometryP
   vec3 n=normalize(vFigN),a=vec3(-.131,.826,-.040)-vFigP,b=vec3(-.104,.858,-.362)-vFigP;
   reflectedLight.indirectDiffuse+=material.diffuseColor*(vec3(.010,.015,.025)*max(0.,dot(n,normalize(a))+.22)/(.065+dot(a,a))+vec3(.016,.012,.018)*max(0.,dot(n,normalize(b))+.22)/(.05+dot(b,b)));
  }
- reflectedLight.indirectDiffuse*=ao*(kind==0?vec3(1.1,.98,.92):vec3(1.));reflectedLight.indirectSpecular*=ao*ao;`);
+ reflectedLight.indirectDiffuse*=ao*(kind==0?vec3(1.1,.98,.92):vec3(1.));reflectedLight.indirectSpecular*=ao*ao*(1.-.7*figCalm);`);
  };
- m.customProgramCacheKey=()=>'driver-figure-3';
+ m.customProgramCacheKey=()=>'driver-figure-4';
  return m;
 }
 
