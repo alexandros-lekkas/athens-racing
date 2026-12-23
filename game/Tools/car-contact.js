@@ -71,7 +71,7 @@ const E = KINDS.car.e, MU = KINDS.car.mu;
 const REST = 1, SLOP = .005;  // m/s from which restitution ramps in; m of overlap kept (one rub, one contact)
 const BUMP = .03;             // m: a bumper's give, over which a face shares the load
 const CENTRES = .01, ALIGN = .3; // m of overlap, and cos to the normal, past which closing centres are stopped
-const SEPARATE = 3, SETTLE = .3, MOVE = .1, PASSES = 3; // slowest push-out m/s; s an overlap takes; most moved a step, m
+const SEPARATE = 3, SETTLE = .3, MOVE = .1, PASSES = 5; // slowest push-out m/s; s an overlap takes; most moved a step, m
 const STUCK = 5, JAM = .05, SHRINK = .002; // steps an overlap over JAM m shrinks under SHRINK m before parting along the road
 const EDGE = .94, ON_EDGE = .01; // m: Drive's barrier inset from courseWidth; within ON_EDGE of it, a car is on it
 const SPIN = 8, GAP = 30;     // rad/s written back at most; steps apart that end an episode
@@ -307,6 +307,11 @@ function impulse(a, b, C, sweep) {
     // barely turns) a closing pair can read as parting at the point: stop the
     // centres' approach along their line too, within friction (|jc c·t| ≤
     // MU (jn + jc c·n)), energy only lost.
+    // First along the normal, only beside a barrier (it takes the torque):
+    // with the point reading as parting jn is near nothing, and so is the
+    // friction below, while the cars drive into each other (9040: 0.29 m).
+    const jm = !a.drive ? 0 : -((b.vx-a.vx)*nx+(b.vy-a.vy)*ny)/(ima+imb);
+    if (jm > 0) { a.vx -= jm*nx*ima; a.vy -= jm*ny*ima; b.vx += jm*nx*imb; b.vy += jm*ny*imb; jn += jm; a.shoved = b.shoved = true; }
     const gx = b.x-a.x, gy = b.y-a.y, cl = Math.sqrt(gx*gx+gy*gy), cx = gx/cl, cy = gy/cl, cn = cx*nx+cy*ny, ct = Math.abs(cx*tx+cy*ty);
     let jc = -((b.vx-a.vx)*cx+(b.vy-a.vy)*cy)/(ima+imb);
     if (ct > MU*cn) jc = Math.min(jc, MU*jn/(ct-MU*cn));
