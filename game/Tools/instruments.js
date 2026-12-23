@@ -25,21 +25,23 @@ const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .8, night: .72};
 const CLOCK = {sunrise: 6 * 60 + 25, day: 14 * 60 + 10, golden: 19 * 60 + 25, dusk: 20 * 60 + 40, night: 23 * 60 + 15};
 const OUTSIDE = {sunrise: '+22.5', day: '+29.5', golden: '+26.0', dusk: '+24.0', night: '+21.5'};
 
-// A small virtual image at the foot of the windscreen. Like the cluster,
-// it moves with the sprung shell and depth-tests against the driver and trim.
+// The head-up display: speed, then a smaller gear, floating at the foot of
+// the windscreen. Like the cluster, it moves with the sprung shell and
+// depth-tests against the driver and trim. Laid out in units of 0.6 mm (a
+// digit is 70 tall, 42 mm) and painted at twice its drawn size in a 1080
+// row window, so the first mip level lands on the pixels.
 function windshieldHUD(body) {
+  const UNIT = .0006, W = 304, H = 128, BASE = 104, px = 1.375;
   const canvas = document.createElement('canvas');
-  // Feel lane: 24 px on top hold the shift light (manual and paddle driving).
-  const TOP = 24;
-  canvas.width = 352; canvas.height = 112 + TOP;
+  canvas.width = W * px; canvas.height = H * px;
   const g = canvas.getContext('2d');
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   const material = new T.MeshBasicMaterial({map, transparent: true, depthWrite: false, toneMapped: false, fog: false});
-  const mesh = new T.Mesh(new T.PlaneGeometry(.110, .035 * canvas.height / 112), material);
+  // It grows from its foot, so it never reaches down to the bonnet.
+  const mesh = new T.Mesh(new T.PlaneGeometry(W * UNIT, H * UNIT).translate(0, H * UNIT / 2, 0), material);
   mesh.name = 'WindshieldHUD';
-  // Keep the figures below the bright verge on bends and above the bonnet.
-  mesh.position.set(.32, .9965 + .035 * TOP / 112 / 2, -.381);
+  mesh.position.set(.32, .9725, -.381);
   mesh.rotation.y = -Math.PI / 2;
   mesh.userData.mirror = false;
   body.add(mesh);
@@ -47,23 +49,20 @@ function windshieldHUD(body) {
   // The projection can only be seen from near the driver's eye. Fade on
   // the way into the seat and keep the image out of exterior views.
   const eye = new T.Vector3(-.765, 1.095, -.362), local = new T.Vector3();
-  // Headlights brighten the road behind the digits. Keep daytime opacity
-  // even when the dashboard dims.
+  let speed = -1, letter, number, leds = -1;
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    // At 360p the native projection leaves only six rows for the gear.
-    // Keep the optical centre fixed and ease back to native size by 540p.
-    const scale = T.MathUtils.clamp(540 / renderer.domElement.height, 1, 1.5);
-    if (mesh.scale.x !== scale) {
+    body.worldToLocal(camera.getWorldPosition(local));
+    const seen = 1 - T.MathUtils.smoothstep(local.distanceToSquared(eye), .01, .04);
+    material.opacity = seen;
+    if (!seen) return;
+    // Pixels per metre at the image. Small windows and phones get it larger.
+    const rows = renderer.domElement.height * camera.projectionMatrix.elements[5] / 2 / (mesh.position.x - eye.x);
+    const scale = T.MathUtils.clamp(620 * renderer.getPixelRatio() / rows, 1, 1.4);
+    if (Math.abs(mesh.scale.x - scale) > .01) {
       mesh.scale.set(scale, scale, 1);
       mesh.updateMatrixWorld();
     }
-    // Recover light lost to minification and the night headlight wash.
-    const night = scene.userData.daylight === 'night';
-    material.color.setScalar(night ? 1.45 + 3 * (scale - 1) : 1 + 1.2 * (scale - 1));
-    body.worldToLocal(camera.getWorldPosition(local));
-    material.opacity = (night ? 1 : .96) * (1 - T.MathUtils.smoothstep(local.distanceToSquared(eye), .01, .04));
   };
-  let speed = -1, letter, number, leds = -1;
   clusterFont.then(() => { speed = -1; });
   // Ten LEDs fill green, amber, red from 5,500 rpm to the cut (z4.js
   // shiftLights); on the limiter they all flash. The canvas is redrawn only
@@ -73,22 +72,26 @@ function windshieldHUD(body) {
     const lit = s.shift > 0 ? (s.limiter ? (s.flash ? 11 : 0) : Math.ceil(s.shift * 10)) : -1;
     if (speed === s.kmh && letter === s.gear && number === s.gearNo && lit === leds) return;
     speed = s.kmh; letter = s.gear; number = s.gearNo; leds = lit;
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
+    // A soft shade, fading to nothing, keeps white figures clear of pale
+    // road and headlight spill. It follows the number of digits.
+    const text = String(speed), left = 178 - 53 * text.length, wide = 280 - left;
+    g.setTransform(wide * .55 * px, 0, 0, 52 * px, (left + wide / 2) * px, (BASE - 35) * px);
+    const shade = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0, '#060b1284'); shade.addColorStop(.4, '#060b126e'); shade.addColorStop(.75, '#060b1226'); shade.addColorStop(1, '#060b1200');
+    g.fillStyle = shade; g.fillRect(-1, -1, 2, 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     if (lit >= 0) for (let i = 0; i < 10; i++) {
-      g.fillStyle = lit === 11 ? '#ff3b2f' : i < lit ? LED[i] : '#ffffff26';
-      g.fillRect(66 + i * 23, 4, 18, 12);
+      g.fillStyle = lit === 11 ? '#ff3b2f' : i < lit ? LED[i] : '#ffffff40';
+      g.fillRect(Math.round((38 + i * 23) * px), Math.round(4 * px), Math.round(18 * px), Math.round(11 * px));
     }
-    g.save(); g.translate(0, TOP);
-    // A dark edge keeps white lane stripes and headlight
-    // spill from washing out the digits. Leave the space between them clear.
-    g.lineJoin = 'round';
-    g.lineWidth = 20;
-    g.strokeStyle = '#030913';
-    tabular(g, String(speed), 195, 86, '600 94px "Cluster Semi Condensed"', '#ffffff', 'right', true);
+    g.shadowColor = '#04080ecc'; g.shadowBlur = 7 * px;
+    tabular(g, text, 178 * px, BASE * px, `600 ${Math.round(100 * px)}px "Cluster Semi Condensed"`, '#ffffff', 'right');
     // A flat stem and round bowl distinguish D from the squared speed zero.
-    tabular(g, letter, 245, 86, '750 78px Inter', '#e4f7ff', 'center', true);
-    tabular(g, number, 308, 86, '600 86px "Cluster Semi Condensed"', '#e4f7ff', 'center', true);
-    g.restore();
+    tabular(g, letter, 218 * px, BASE * px, `700 ${Math.round(54 * px)}px Inter`, '#dff3ff', 'center');
+    tabular(g, number, 257 * px, BASE * px, `600 ${Math.round(58 * px)}px "Cluster Semi Condensed"`, '#dff3ff', 'center');
+    g.shadowBlur = 0; g.shadowColor = 'transparent';
     map.needsUpdate = true;
   }
   return {draw, canvas, map};
