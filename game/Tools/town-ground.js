@@ -1,5 +1,6 @@
 import * as T from 'three';
 import terrain from '../Content/Terrain.json' with {type:'json'};
+import {bakedSteps,fingerprint} from './bake.js';
 import {groundAt} from './course-terrain.js';
 import {PART,BAY_W,stoneUV} from './town-facades.js';
 import {random,hash,lin,scale,WHITE,STEEL,WARM,NONE,add,mul,inside,segDist,signedArea,segmentsCross,norm2} from './town-kit.js';
@@ -80,6 +81,8 @@ const vx=id=>[terrain.vertices[id*5]/100,terrain.vertices[id*5+1]/100,terrain.ve
 // Run a step generator to its end in one go.
 function drain(steps){for(;;){const r=steps.next();if(r.done)return r.value;}}
 export function planGround(list,road,course){return drain(planGroundSteps(list,road,course));}
+// The buildings a stored plan was laid for: another list lays its own.
+const listPrint=list=>fingerprint(list.map(b=>[b.o,b.lot??[],b.gap,REACH(b),b.family==='kiosk'||b.beach?1:0]));
 // planGround in steps for the load's 8 ms slices (course-town.js buildTownSteps).
 export function* planGroundSteps(list,road,course){
   const cells=new Map();
@@ -87,6 +90,12 @@ export function* planGroundSteps(list,road,course){
   const set=(x,z,v)=>cells.set(key(x,z),v);
   const P=course.points;
   const inTown=i=>i*2>=TOWN[0]&&i*2<TOWN[1];
+  // The cells and the streets among them, shipped by the pack (Tools/bake.js) or laid here.
+  const [ids,codes,kept]=yield* bakedSteps('town-cells '+listPrint(list),laid);
+  if(!cells.size)for(let k=0;k<ids.length;k++)cells.set(ids[k],codes[k]);
+  const near=[];
+  for(let k=0;k<kept.length;k+=4)near.push([vx(kept[k]),vx(kept[k+1]),vx(kept[k+2]),kept[k+3]]);
+  function* laid(){
   // Buildings and their level terraces.
   let n=0;
   for(const b of list){
@@ -96,6 +105,24 @@ export function* planGroundSteps(list,road,course){
       for(let x=Math.floor(x0);x<=x1;x++)for(let z=Math.floor(z0);z<=z1;z++)
         if(polygonDistance(x+.5,z+.5,poly)<.7)set(x+.5,z+.5,OCC);
     }
+  }
+  // Streets and car parks, with a 2 m pavement band around them.
+  const faces=streetFaces(),kept=[];
+  for(const [a,b,c,pa] of faces){
+    if(++n%256===0)yield;
+    const A=vx(a),B=vx(b),C=vx(c);
+    const cx=(A[0]+B[0]+C[0])/3,cz=(A[2]+B[2]+C[2])/3;
+    const r=road(cx,cz,120);
+    if(r.gap>130)continue;
+    kept.push(a,b,c,pa);
+    const tri=[[A[0],A[2]],[B[0],B[2]],[C[0],C[2]]];
+    const [x0,x1,z0,z1]=bbox(tri,2.2);
+    for(let x=Math.floor(x0);x<=x1;x++)for(let z=Math.floor(z0);z<=z1;z++){
+      const d=polygonDistance(x+.5,z+.5,tri);
+      if(d<2.2&&get(x+.5,z+.5)!==OCC)set(x+.5,z+.5,STREET);
+    }
+  }
+  return [Int32Array.from(cells.keys()),Int8Array.from(cells.values()),Int32Array.from(kept)];
   }
   // Footprints by 40 m cell, for exact inside tests.
   const feet=new Map(),fk=(x,z)=>Math.floor(x/40)*100000+Math.floor(z/40);
@@ -111,22 +138,6 @@ export function* planGroundSteps(list,road,course){
   for(const b of list){
     const [x0,x1,z0,z1]=bbox(b.o,45);
     for(let x=Math.floor(x0/10);x<=x1/10;x++)for(let z=Math.floor(z0/10);z<=z1/10;z++)nearBuild.add(x*100000+z);
-  }
-  // Streets and car parks, with a 2 m pavement band around them.
-  const faces=streetFaces(),near=[];
-  for(const [a,b,c,pa] of faces){
-    if(++n%256===0)yield;
-    const A=vx(a),B=vx(b),C=vx(c);
-    const cx=(A[0]+B[0]+C[0])/3,cz=(A[2]+B[2]+C[2])/3;
-    const r=road(cx,cz,120);
-    if(r.gap>130)continue;
-    near.push([A,B,C,pa]);
-    const tri=[[A[0],A[2]],[B[0],B[2]],[C[0],C[2]]];
-    const [x0,x1,z0,z1]=bbox(tri,2.2);
-    for(let x=Math.floor(x0);x<=x1;x++)for(let z=Math.floor(z0);z<=z1;z++){
-      const d=polygonDistance(x+.5,z+.5,tri);
-      if(d<2.2&&get(x+.5,z+.5)!==OCC)set(x+.5,z+.5,STREET);
-    }
   }
   return {cells,get,set,inTown,streets:near,P,inFootprint,
     nearBuildings:(x,z)=>nearBuild.has(Math.floor(x/10)*100000+Math.floor(z/10))};
@@ -400,7 +411,11 @@ function seaward(plan,i,x,z){
 export function ownership(plan,list,road){return drain(ownershipSteps(plan,list,road));}
 // ownership in steps for the load's 8 ms slices.
 export function* ownershipSteps(plan,list,road){
-  const {inTown}=plan;
+  const [ids,owners]=yield* bakedSteps('town-lots '+listPrint(list),()=>lotCells(plan,list,road));
+  for(let k=0;k<ids.length;k++)plan.cells.set(ids[k],owners[k]);
+}
+function* lotCells(plan,list,road){
+  const {inTown}=plan,ids=[],owners=[];
   const best=new Map(),dist=new Map();
   for(let k=0;k<list.length;k++){
     const b=list[k];
@@ -433,8 +448,9 @@ export function* ownershipSteps(plan,list,road){
     if(!gc){const s={};gc=[groundAt(Math.floor(X/2)*2+1,Math.floor(Z/2)*2+1,s),s.code];coarse.set(gk,gc);}
     // Beaches lie seaward of the road; sand inland is just bare lot.
     if(gc[0]<.5||gc[1]===3&&seaward(plan,road(X,Z,40).i,X,Z))continue;
-    plan.cells.set(id,k);
+    ids.push(id);owners.push(k);
   }
+  return [Int32Array.from(ids),Int16Array.from(owners)];
 }
 
 // Dry ground from bare earth to straw, in patches a few metres wide.

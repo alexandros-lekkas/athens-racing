@@ -859,11 +859,19 @@ function roofClutter(b,style,G,far,outline,y,rnd){
 }
 
 
+// Within a metre of the outline's bounding box: only then can a point be inside it or within 0.8 m.
+const boxes=new WeakMap();
+function nearOutline(b,x,z){
+  let q=boxes.get(b.o);
+  if(!q){const X=b.o.map(p=>p[0]),Z=b.o.map(p=>p[1]);boxes.set(b.o,q=[Math.min(...X)-1,Math.max(...X)+1,Math.min(...Z)-1,Math.max(...Z)+1]);}
+  return x>q[0]&&x<q[1]&&z>q[2]&&z<q[3];
+}
+
 // Clear of the road, other footprints and the sea.
 function freeAt(x,z,road,others,self,margin=1){
   if(road(x,z,40).gap<margin)return false;
   if(groundAt(x,z)<.4)return false;
-  for(const o of others)if(o!==self&&Math.abs(o.centre[0]-x)<60&&Math.abs(o.centre[1]-z)<60){
+  for(const o of others)if(o!==self&&Math.abs(o.centre[0]-x)<60&&Math.abs(o.centre[1]-z)<60&&nearOutline(o,x,z)){
     if(inside([x,z],o.o)||o.o.some((q,j)=>segDist([x,z],q,o.o[(j+1)%o.o.length])<.6))return false;
   }
   return true;
@@ -906,7 +914,7 @@ function lot(b,style,G,far,road,others){
   const want=family==='villa'?rnd.range(4,6):rnd.range(1.8,3);
   let r=Math.min(want,b.gap-1.4),ring=null;
   const clear=([x,z])=>road(x,z,40).gap>=1.1&&groundAt(x,z)>(b.beach?.12:.3)&&
-    !others.some(o=>o!==b&&Math.abs(o.centre[0]-x)<80&&Math.abs(o.centre[1]-z)<80&&
+    !others.some(o=>o!==b&&Math.abs(o.centre[0]-x)<80&&Math.abs(o.centre[1]-z)<80&&nearOutline(o,x,z)&&
       (inside([x,z],o.o)||o.o.some((q,j)=>segDist([x,z],q,o.o[(j+1)%o.o.length])<.8)));
   while(r>=.7){
     ring=outset(b.o,r);
