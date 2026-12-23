@@ -354,6 +354,10 @@ void RE_Direct_Skin(const in IncidentLight directLight,const in vec3 geometryPos
   float b=max(0.,dot(n,normalize(binnacle))+.22)/(.05+dot(binnacle,binnacle));
   reflectedLight.indirectDiffuse+=panelSpill*material.diffuseColor*
     (vec3(.004,.006,.010)*a+vec3(.004,.003,.006)*b);
+  // At night the hands sit in the cabin's dark: dimmer than the road, and not pink.
+  #define SKIN_NIGHT( c ) c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(1.08,.98,.92),.8*panelSpill)*mix(1.,.5,panelSpill)
+  SKIN_NIGHT(reflectedLight.directDiffuse);SKIN_NIGHT(reflectedLight.indirectDiffuse);
+  reflectedLight.indirectSpecular*=mix(1.,.5,panelSpill);
  }
  float aoAll=skinAO*mix(.45,1.,skinCav);
  reflectedLight.indirectDiffuse*=aoAll*mix(vec3(1.),vec3(1.08,.99,.88),skinOn);

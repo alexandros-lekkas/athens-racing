@@ -4,7 +4,7 @@ import {cabinGlow} from './cabin-glow.js';
 
 // The car's two screens: canvases painted by Tools/screens.js on planes that
 // sit just above the moulded glass in Art/roadster.py. The cluster keeps the
-// model's .212 × .080 m glass. The centre display is the dash lane's flush
+// model's .190 × .0717 m glass, clear of the wheel's hub (owner 4512). The centre display is the dash lane's flush
 // glass slab: an exactly 8:3 lit panel of 243.2 × 91.2 mm (1920 × 720
 // canvas); the black glass round it belongs to the housing.
 // docs/screens.md has the measured layouts.
@@ -16,7 +16,7 @@ import {cabinGlow} from './cabin-glow.js';
 //
 // Rates: the cluster redraws at 30 Hz (needles and digits), its centre map at
 // 10 Hz; the centre display at 8 Hz and only the regions whose content changed.
-export const RATES = {cluster: 30, clusterMap: 10, centre: 8};
+export const RATES = {cluster: 30, clusterMap: 10, centre: 8, outside: 4};
 // Screen brightness per light state (the cabin is dark at dusk, so the
 // screens dim as the real ones do with the headlights on).
 const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .8, night: .72};
@@ -206,7 +206,7 @@ export function instruments(body, knots, finish, opts = {}) {
     if (key) { m.emissive.setRGB(1, .085, .03); m.emissiveIntensity = .9; }
     else { m.emissive.setRGB(.17, .055, 1); ambient.add(m); }
   });
-  const cluster = screen(.362, .874, .212, .080, CLUSTER_SIZE, .014);
+  const cluster = screen(.362, .8792, .190, .0717, CLUSTER_SIZE, .0125);
   const centre = screen(-.0215, .8685, .2432, .0912, CENTRE_SIZE);
   const hud = windshieldHUD(body);
   const dial = clusterPainter(cluster.canvas, {course, routeXY, dirty: cluster.dirty});
@@ -244,7 +244,8 @@ export function instruments(body, knots, finish, opts = {}) {
   const due = (at, t, hz) => Math.max(at + 1000 / hz, t - 1000 / hz / 2);
   let clockEl = null, lastShown = '';
   let heat = 0, start = null, fuelUsed = 0, lastS = null, light = '', level = -1;
-  const update = (t, p, motor) => {
+  // `outside`: seen over the seats from the chase camera. The dials alone, a few times a second.
+  const update = (t, p, motor, outside = false) => {
     const dt = Math.min(.25, Math.max(0, (t - lastFrame) / 1000 || 0));
     lastFrame = t;
     start ??= t;
@@ -271,8 +272,8 @@ export function instruments(body, knots, finish, opts = {}) {
 
     if (t >= dueDial - .5) {
       const t0 = performance.now();
-      dueDial = due(dueDial, t, RATES.cluster);
-      if (t >= dueMap - .5) { dueMap = due(dueMap, t, RATES.clusterMap); if (dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
+      dueDial = due(dueDial, t, outside ? RATES.outside : RATES.cluster);
+      if (!outside && t >= dueMap - .5) { dueMap = due(dueMap, t, RATES.clusterMap); if (dial.drawMap(p)) stats.clusterMapDraws++; stats.clusterMap++; }
       const s = dialState;
       s.kmh = Math.round(Math.abs(p.speed) * 3.6);
       s.krpm = Math.max(0, Math.min(7.4, motor.rpm / 1000));
@@ -298,7 +299,7 @@ export function instruments(body, knots, finish, opts = {}) {
       stats.cluster++;
       stats.clusterMs += performance.now() - t0;
     }
-    if (t >= dueCentre - .5) {
+    if (!outside && t >= dueCentre - .5) {
       const t0 = performance.now();
       dueCentre = due(dueCentre, t, RATES.centre);
       const c = centreState;

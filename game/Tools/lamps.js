@@ -75,6 +75,8 @@ export function lamps(shell){
  shell.getObjectByName('Interior').traverse(mesh=>{
   if(mesh.material?.name==='Z4_DashPad')pad=mesh.material;
   if(mesh.material?.name==='Z4_Nappa')hide=mesh.material;
+  // Thread close to the leather's own colour (4512, 4473).
+  if(mesh.material?.name==='Z4_Stitch')mesh.material.color.setRGB(.085,.078,.069);
   if(mesh.material?.name!=='Z4_PullLight')return;
   mesh.material.onBeforeCompile=shader=>{
    const varying='varying float pocketDepth;\n';
@@ -105,9 +107,9 @@ export function lamps(shell){
     normal=normalize(abs(hideArea)*normal-hideRise*sign(hideArea)*(dFdx(pore)*riseX+dFdy(pore)*riseY));`);
  };
  if(pad && hide){
-  hide.onBeforeCompile=shader=>pebble(shader,'.00035');
+  hide.onBeforeCompile=shader=>pebble(shader,'.0002');
   pad.onBeforeCompile=shader=>{
-   pebble(shader,'.0006');
+   pebble(shader,'.0004');
    shader.fragmentShader=shader.fragmentShader.replace('.52*pore','.8*pore').replace('#include <metalnessmap_fragment>',`
     #include <metalnessmap_fragment>
     roughnessFactor=min(1.,roughnessFactor+.15);`);

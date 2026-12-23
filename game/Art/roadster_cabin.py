@@ -885,9 +885,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         return point,stroke
     # Keep the glass inside the wheel at the driver eye. The original
     # static markings share the same smaller footprint as both live panels.
-    _,draw_dial=display(.362,.874,.212,.080,.014)
+    _,draw_dial=display(.362,.8792,.190,.0717,.0125)
     def dial(m,path,r,d=0):
-        scale=.212/.333
+        scale=.190/.333
         draw_dial(m,[(u*scale,v*scale*.94) for u,v in path],r*scale,d)
     # The brow peaks over the wheel, then sweeps back to the centre stack.
     # Keep the shadow return above the sightline to the top of the glass.
@@ -971,7 +971,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # Chamfered outline: the driver's end leans out at the foot, the top
     # edge is straight and the passenger's top corner is cut down at 30
     # degrees from upright. Counter-clockwise seen from the seat.
-    outline=[(-173,-60.5),(191,-60.5),(196,-55.5),(196,-25),(146.6,60.5),
+    outline=[(-173,-60.5),(191,-60.5),(196,-55.5),(196,-25),(155.5,45),(152,50.5),(147.5,55),(142,58.4),(135.5,60.2),(128,60.5),
              (-160,60.5),(-164.5,56.5),(-177.4,-55.5)]
     def inset(points,k):
         out=[]
@@ -1017,7 +1017,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # The dash pad closes over the glass: its face meets each edge, rolls
     # over a straight top and falls away to the passenger, wrapping the cut
     # corner, then sinks into the fascia below the driver's sightline.
-    envelope=[(-177.4,-55.5),(-164.5,56.5),(-160,60.5),(146.6,60.5),(196,-25),(196,-55.5)]
+    envelope=[(-177.4,-55.5),(-164.5,56.5),(-160,60.5),(128,60.5),(135.5,60.2),(142,58.4),(147.5,55),(152,50.5),(155.5,45),(196,-25),(196,-55.5)]
     def glass_top(s):
         if s<envelope[0][0] or s>envelope[-1][0]:return -63.5
         for (a,p),(b,q) in zip(envelope,envelope[1:]):
@@ -1029,7 +1029,7 @@ def build(cabin, root, top, xs, wind, seals, finishes):
         return .821
     hood=[]
     for s in [-240,-232,-225,-218,-211,-204,-198,-192,-183,-177.4,-171,-164.5,-160,-130,-90,-50,-10,30,70,
-              110,140,146.6,160,175,186,196,196.6,206,218,230,242,255]:
+              110,128,135.5,142,147.5,152,155.5,165,175,186,196,196.6,206,218,230,242,255]:
         tl=glass_top(s)
         top=61.5-125*ramp(168,252,s)
         top=lerp(26,top,ramp(-238,-184,s))
@@ -1046,7 +1046,10 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             # Beside the cluster the crown sinks into the binnacle's flank.
             row.append((x,-.001*s,lerp(fascia_at(max(x,-.06),-.001*s).z-.004,z,ramp(-238,-184,s))))
         hood.append(row)
-    cabin.grid(dash_pad,hood,True)
+    # The band round the glass is the same smooth black, so screen and housing
+    # read as one piece (4465); the leather starts over its edge.
+    cabin.grid(resin,[row[:6] for row in hood])
+    cabin.grid(dash_pad,[row[5:] for row in hood])
     # The gloss insert narrows below the outlets. Roll the moulding
     # back into the knee pads below the separate audio bezel.
     stack=[]
@@ -1458,8 +1461,8 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                             ((101,-18.3),(101,-3)),((121.6,-18.3),(121.6,-3)),((101.8,-36),(101.8,-18.3)),
                             ((121.8,-34),(121.8,-18.3))):
             length=sqrt((c-a)**2+(d-b)**2)
-            u,v=.16*(d-b)/length,.16*(c-a)/length
-            steer.emit(satin,[switch_point(side*x,y,36.36-.105*x) for x,y in
+            u,v=.34*(d-b)/length,.34*(c-a)/length
+            steer.emit(iron,[switch_point(side*x,y,36.38-.105*x) for x,y in
                             ((a-u,b+v),(a+u,b-v),(c+u,d-v),(c-u,d+v))],[(0,1,2,3)],reverse=side<0)
         wheel_panel(satin,mirror([grown(x,y) for x,y in ((99,-16),(117,-16),(117,-6),(99,-6))]),35,39,1,.105)
         for i in range(7):

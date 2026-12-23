@@ -68,6 +68,16 @@ if ( night[ 0 ].w > 0. && air[ 0 ].w < .5 ) {
     #endif
   }
 }
+#ifdef RE_IndirectDiffuse
+// By day black leather and trim read as neutral charcoal (4506, 4495), not as the sky's blue.
+else if ( air[ 0 ].w >= .5 ) {
+  #define CABIN_DAY( c ) c = mix( c, dot( c, vec3( .2126, .7152, .0722 ) )*vec3( 1.03, 1., .96 ), .75 )
+  CABIN_DAY( irradiance ); CABIN_DAY( iblIrradiance );
+  #ifdef RE_IndirectSpecular
+    CABIN_DAY( radiance );
+  #endif
+}
+#endif
 `;
 export function cabinGlow(shell) {
   const uniform = {value: GLOW}, done = new Set();

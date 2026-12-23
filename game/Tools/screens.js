@@ -171,7 +171,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   // Outer frame of the speedometer, from the base line round to the top end.
   // The tachometer is its mirror image.
   const frame = track(rounded([F(.372, .893), F(.150, .893), F(.046, .50), F(.170, .135), F(.368, .048)],
-    [.05 * H, .11 * H, .09 * H]));
+    [.12 * H, .42 * H, .17 * H]));
   // Numeral centres, measured on the reference (left gauge; right = 1 - x).
   const LABELS = [[.212, .832], [.150, .786], [.117, .637], [.084, .48], [.128, .312], [.197, .192], [.285, .142], [.364, .124]];
   const labelU = LABELS.map(([x, y]) => frame.nearest(x * W, y * H));
@@ -184,7 +184,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
 
   // Inner plate: a chevron parallel to the frame, with a fine grid. It starts
   // at the inner edge of the band.
-  const plateEdge = rounded([F(.405, .872), F(.30, .872), F(.212, .52), F(.300, .205), F(.405, .165)], [.04 * H, .12 * H, .08 * H]);
+  const plateEdge = rounded([F(.405, .872), F(.30, .872), F(.212, .52), F(.300, .205), F(.405, .165)], [.09 * H, .36 * H, .14 * H]);
   const fuel = track(rounded([F(.11, .9), F(.058, .9), F(.02, .665)], [.07 * H]));
   const FUELW = .03 * H;
   const MX = .29 * W, MY = .1 * H, MW = .42 * W, MH = .8 * H;
@@ -239,7 +239,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
       <linearGradient id="glassSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".06"/><stop offset=".3" stop-color="#fff" stop-opacity=".012"/><stop offset=".31" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
     const body = `
       <g mask="url(#strip)">
-        <rect width="${W}" height="${H}" fill="#000" mask="url(#window)"/>
+        <rect width="${W}" height="${H}" fill="#14182a" mask="url(#window)"/>
         ${[false, true].map(r => side(r, `<path d="${plateD}" fill="url(#plate)"/><path d="${plateD}" fill="url(#grid)"/><path d="${plateD}" fill="url(#plateTop)"/>`)).join('')}
       </g>
       ${[false, true].map(r => side(r, `
@@ -398,7 +398,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     // Needle glow sprite.
     const [glow, s] = surface(128, 128);
     const grad = s.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, `rgba(${m.glow},.75)`); grad.addColorStop(.45, `rgba(${m.glow},.25)`); grad.addColorStop(1, `rgba(${m.glow},0)`);
+    grad.addColorStop(0, `rgba(${m.glow},.38)`); grad.addColorStop(.45, `rgba(${m.glow},.10)`); grad.addColorStop(1, `rgba(${m.glow},0)`);
     s.fillStyle = grad; s.fillRect(0, 0, 128, 128);
     return (layers[key] = {base, glow, m});
   }

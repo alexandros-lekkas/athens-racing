@@ -21,10 +21,13 @@ const box=(name,x,parent=car)=>{
 const dash=box('Interior_1',.8),bonnet=box('Body_1',2.5),wheelGroup=new T.Group();
 wheelGroup.name='Wheel_FL';car.add(wheelGroup);
 const tyre=box('Wheel_FL_1',1.6,wheelGroup),rim=box('Steering_1',.4);
+// The lamps at both ends are out of sight from the seat; the bonnet is not.
+const body=new T.Group();body.name='Body';car.add(body);
+const tail=box('Z4_TailCore',-2,body);tail.name='Body_2';
 car.updateMatrixWorld(true);
 let inside=false;
 const order=drawOrder({renderer,camera,car,cockpit:()=>inside});
-assert.equal(order.hiddenParts,1);
+assert.equal(order.hiddenParts,2);
 camera.position.set(0,0,0);camera.updateMatrixWorld(true);
 order.frame(1000);
 
@@ -58,6 +61,9 @@ order.frame(2000);
 assert.deepEqual(draw(camera,tyre),['Wheel_FL_1']);
 inside=true;order.frame(2001);
 assert.deepEqual(draw(camera,tyre),[]);
+assert.deepEqual(draw(camera,tail),[]);
+assert.deepEqual(draw(camera,bonnet),['Body_1']);
+assert.deepEqual(draw(other,tail),['Z4_TailCore']);
 assert.deepEqual(draw(camera,dash),['Interior_1']);
 assert.deepEqual(draw(other,tyre),['Wheel_FL_1']); // mirror, probe, shadow
 target={};

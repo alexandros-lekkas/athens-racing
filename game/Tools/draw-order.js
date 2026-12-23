@@ -15,7 +15,7 @@ import * as T from 'three';
 //    ground; far hills; the sea. The sky was already last (renderOrder).
 //    Within a rank the order is Three's (material, then depth).
 //  - Parts of the car that the cabin hides from the driver's seat (the four
-//    wheels) are not drawn in the main view from there. Shadows, mirrors
+//    wheels, the lamps, the badges) are not drawn in the main view from there. Shadows, mirrors
 //    and the probe still draw them.
 //  - Vegetation is drawn depth-first (Tools/course-flora.js depthFirst): a
 //    depth-only draw of each batch, then its lit draw with an EQUAL test.
@@ -34,6 +34,14 @@ const WORLD=[
   [/^(Saronic|Aegean)/,160]
 ];
 const DEFAULT=105;
+// Finishes of the car that show no pixel from the driver's seat with the head
+// turned anywhere (100 degrees each way, 25 up and down; occlusion queries on
+// the final depth, 23 December): badges, the lamps at both ends, the rear
+// valance, and the printed dials behind the live screens.
+const UNSEEN={
+  Body:/^Z4_(Rotor|Lens|Blue|Brushed|LED|RearValance|Turned|Enamel|DayGuide|ShadowMesh|TailSmoke|Garnet|TailCore|TailReflector)$/,
+  Interior:/^Z4_(LED|Lens)$/
+};
 
 // `off` names parts to leave out, for comparing on a device: the page takes
 // #nodraw=order,hidden,depthFirst (Tools/play.js).
@@ -53,7 +61,7 @@ export function drawOrder({renderer,camera,car,cockpit=()=>false,off=[]}){
     }
     parts.push({o,samples});
     o.userData.drawRank=0;
-    for(let a=o;a&&a!==car;a=a.parent)if(/^Wheel_(FL|FR|RL|RR)$/.test(a.name)){hidden.add(o);break;}
+    for(let a=o;a&&a!==car;a=a.parent)if(/^Wheel_(FL|FR|RL|RR)$/.test(a.name)||UNSEEN[a.name]?.test(o.material?.name)){hidden.add(o);break;}
   });
   let rankedAt=-Infinity;
   const eye=new T.Vector3(),local=new T.Vector3(),inverse=new T.Matrix4();

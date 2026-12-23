@@ -652,7 +652,7 @@ async function play(){
   if(!o.isMesh)return;
   const m=o.material;
   // The dash and header lining only stripe themselves with their own shadow.
-  o.castShadow=!m.transparent&&m.name!=='Z4_DashPad'&&m.name!=='Z4_Headliner';
+  o.castShadow=!m.transparent&&!/^Z4_(DashPad|Headliner|Stitch|Key|WheelKey|KeySatin)$/.test(m.name);
   o.receiveShadow=true;
   // Black enamel over a slightly diffuse base keeps the shoulder readable
   // below the clearcoat highlight. Leave the rubber and recesses dark.
@@ -1421,9 +1421,8 @@ async function play(){
   // linear light. Approximate this in the canvas's sRGB blend space.
   windscreen.opacity=T.MathUtils.lerp(carStyle.exteriorOpacity??exteriorOpacity,.10,mode===1?(intro.active?intro.enter:1):0);
   mirror.visible=mode===1;
-  if(mode===1&&!norender){
-   updateScreens(t,p,motor);
-  }
+  // From outside the dials still show over the seats: the needles only, a few times a second.
+  if(!norender)updateScreens(t,p,motor,mode!==1);
   // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
   const mirrorsWarm=!norender&&(warm.offReady?.(300)??true);
   // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
