@@ -60,6 +60,12 @@ async function unit(){
   assert.ok(!PERF_COLUMNS.some(c=>/ua|agent|ip|addr|city|client/.test(c)),'no column for a user agent, address or city');
   assert.ok(!('ua' in v.row)&&!('ip' in v.row),'unknown fields are dropped');
 
+  // The two longest pauses and the screen's rate: known words only, at most two.
+  const paused=JSON.parse(checkPerf(summary(hexId(4),{timing:{gate:9.44,gateBy:'limit',hz:120.4,pauses:[{ms:746.2,at:9.44,camera:'chase',cause:'shader',url:'x'},{ms:260,at:-3,camera:'moon',cause:'<b>'},{ms:51}]}})).value.row.timing);
+  assert.equal(paused.hz,120);
+  assert.deepEqual([paused.gate,paused.gateBy],[9.4,'limit']);
+  assert.deepEqual(paused.pauses,[{ms:746,at:9.4,camera:'chase',cause:'shader'},{ms:260,at:0,camera:'',cause:'unknown'}]);
+
   // ---- The handler ----
   let now=Date.UTC(2026,11,14,10,0,0);
   const DB=fakeD1(),pending=[];

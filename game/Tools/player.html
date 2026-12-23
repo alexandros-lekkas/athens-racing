@@ -113,6 +113,13 @@ function perfSession(){
  let sampleKey='',wall=0,callback=0,measured=0,invalid=false;
  const tiers=['potato','low','medium','high'];
  const bin=x=>Math.round(x/100)*100;
+ // The two longest pauses of a drive: length, time since GO, camera, and what the frame before had just made.
+ const pauses=[];let gate=null,goAt=0,programs=0,things=0,made=-1e9;
+ function pause(ms,t,cpu,late,sent){
+  if(ms<=50||pauses.length===2&&ms<=pauses[1].ms)return;
+  pauses.push({ms:Math.round(ms),at:Math.round((t-ms-goAt)/100)/10,camera:document.body.dataset.camera,cause:late&&(cpu>ms/2||t-ms-made<100)?'shader':cpu>ms/2?'script':sent?'upload':'unknown'});
+  pauses.sort((a,b)=>b.ms-a.ms);pauses.length=Math.min(2,pauses.length);
+ }
  const fps=p=>{if(!s.frames)return null;const k=Math.ceil(s.frames*p);let c=0;for(let i=0;i<hist.length;i++){c+=hist[i];if(c>=k)return Math.round(40000/(i+.5))/10;}return null;};
  function post(final){
   if(stopped||posts>=4||!final&&posts>=3||final&&!dirty)return;
@@ -122,6 +129,9 @@ function perfSession(){
   out.gpu=q?.family??'unknown';
   out.rw=bin(out.rw);out.rh=bin(out.rh);
   if(!out.timing&&measured>=30&&!invalid)out.timing={wall:wall/measured,callback:callback/measured,camera:document.body.dataset.camera,tier:out.tier,height:out.rh};
+  if(s.frames>=100)out.timing={...out.timing,hz:Math.round(fps(.1)),pauses};
+  // The first start: how long it waited for the shaders, and whether they were done or the time was up.
+  if(gate)out.timing={...out.timing,gate:gate.waited/1000,gateBy:gate.by};
   for(const e of errs.values())if(out.errs.length<3&&e.count>e.sent){out.errs.push({message:e.message,at:e.at,count:e.count-e.sent});e.sent=e.count;}
   let body=JSON.stringify(out);
   if(new TextEncoder().encode(body).length>3800){out.errs.length=0;out.gpu=out.gpu.slice(0,60);body=JSON.stringify(out);}
@@ -144,6 +154,7 @@ function perfSession(){
      if(next==='finished'&&!s.finished){s.finished=1;later(post);}
      // The first count waiting behind "turn your phone" is not the player's pause: it sends nothing.
      else if(next==='paused'&&!paused&&!(state==='countdown'&&document.getElementById('touch-rotate')?.hidden===false)){paused=true;later(post);}
+     if(next==='running'&&state==='countdown')goAt=performance.now();
      state=next;dirty=true;
     }
     if(quality&&tier&&quality!==tier)s.tierChanges++;
@@ -161,6 +172,7 @@ function perfSession(){
      camera:data.camera,tier:data.quality,height:bin(data.buffer[1])};
     dirty=true;
    }
+   else if(kind==='gate'){gate??=data;dirty=true;}
    else if(kind==='governor')s.resChanges++;
    else if(kind==='contextlost')s.lost++;
    else if(kind==='error'||kind==='rejection'||kind==='console.error'){
@@ -173,7 +185,8 @@ function perfSession(){
    }
   },
   // Once per animation frame: counters only.
-  frame(t,width,height,sample,cpu,mode){
+  frame(t,width,height,sample,cpu,mode,info){
+   const p=info?.programs?.length??0,n=(info?.memory?.geometries??0)+(info?.memory?.textures??0),sent=n>things;if(p>programs)made=t;const late=t-made<2000;programs=p;things=n;
    if(s.frameMs==null){s.frameMs=Math.round(performance.now());later(check);}
    const running=state==='running'&&!document.hidden;
    if(!running){
@@ -196,6 +209,7 @@ function perfSession(){
      hist[Math.min(1000,dt*4|0)]++;s.frames++;drivenMs+=dt;dirty=true;
      if(dt>s.worstMs)s.worstMs=dt;
      if(dt>50)s.over50++;
+     pause(dt,t,cpu,late,sent);
      if(dt>250)s.over250++;
      if(!drove&&drivenMs>=30000){drove=true;later(post);}
     }
@@ -252,7 +266,7 @@ let mixed=false,callbackTotal=0,callbackCount=0;
 // without allocating a full render sample per frame.
 let lastMode,lastWidth,lastHeight,lastLight;
 window.reportFrame=(t,info,probe,previousCallbackMs,sample,mode,width,height,light)=>{
- if(perfUrl){try{perf?.frame(t,width,height,sample,previousCallbackMs,mode);}catch{}return;}
+ if(perfUrl){try{perf?.frame(t,width,height,sample,previousCallbackMs,mode,info);}catch{}return;}
  if(mode!=null){
   if(lastMode!=null&&(mode!==lastMode||width!==lastWidth||height!==lastHeight||light!==lastLight))mixed=true;
   lastMode=mode;lastWidth=width;lastHeight=height;lastLight=light;

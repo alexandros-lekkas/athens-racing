@@ -903,7 +903,8 @@ async function play(){
    grid.drawn=true;
    if(grid.good>=2||grid.settled>=30||grid.waited>gateLimit()+3000){
     grid.open=true;grid.phase='';
-    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now())};
+    warm.report.gate={waited:Math.round(grid.waited),at:Math.round(performance.now()),by:grid.readyAt?'ready':'limit'};
+    window.report?.('gate',warm.report.gate);
     if(grid.covering){grid.covering=false;show(1,'Ready');delete document.body.dataset.gate;}
    }
   }};

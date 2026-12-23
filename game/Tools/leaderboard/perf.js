@@ -65,7 +65,12 @@ export function checkPerf(body,country){
   const timing=JSON.stringify(validTiming({tuning,method:pick(t.method,['frame']),frames:int(t.frames,1200),
     rejected:['invalid','disjoint'].includes(t.rejected)?t.rejected:'',wall:real(t.wall,1000),callback:real(t.callback,1000),gpu:real(t.gpu,1000),
     camera:pick(t.camera,['chase','cockpit']),tier:pick(t.tier,tiers),height:int(t.height,16384),
-    pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000)}));
+    pass:pick(t.pass,['main opaque','main transparent','post','warm','offscreen','shadow far','shadow near','probe','pmrem','mirror rear','mirror doors','upload canvas','upload other']),passMs:real(t.passMs,1000),
+    // The screen's own rate and the drive's two longest pauses (seconds since GO).
+    hz:num(t.hz)?int(t.hz,480):undefined,pauses:Array.isArray(t.pauses)?t.pauses.slice(0,2).filter(p=>p&&num(p.ms)).map(p=>({ms:int(p.ms,60000),
+     at:real(p.at,3600),camera:pick(p.camera,['chase','cockpit']),cause:pick(p.cause,['shader','upload','script'],'unknown')})):undefined,
+    // The first start's wait in seconds, and why it ended.
+    gate:num(t.gate)?real(t.gate,600):undefined,gateBy:t.gateBy==null?undefined:pick(t.gateBy,['ready','limit'],'')}));
   const row={timing,
     build:typeof body.build==='string'&&/^[\w.-]{1,64}$/.test(body.build)?body.build.slice(0,16):'',   // the build id's first 16 characters
     route:pick(body.route,PERF_ENUMS.route,'other'),
