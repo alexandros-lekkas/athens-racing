@@ -1270,7 +1270,7 @@ async function play(){
   steering.quaternion.setFromAxisAngle(column,rimAngle(p.steer));
   person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode});
   wheels.forEach((w,i)=>{const r=stage.replay.active?stage.wheel(i):null;
-   w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll-p.ahead*drive.wheelSpeed/.335,'YXZ');});
+   w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll-p.ahead*(i<2?drive.speed:drive.wheelSpeed)/.335,'YXZ');});
   dents.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,p);
   const motionDt=staged?stage.motionDt:started && state!=='paused' ? dt : 0;
   animatePaddles(car,p,motionDt);
