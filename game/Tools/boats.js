@@ -219,6 +219,7 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
     blendSrcAlpha:T.OneFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor,
     vertexShader:water+vertex,fragmentShader:lighting+fragment
   });
+  mat.name='Saronic fleet';
   const fleet=new T.BatchedMesh(256,vertices,indices,mat);
   // The Aegean dome draws at 1000. Blend stays over the sky as well.
   fleet.renderOrder=1001;
