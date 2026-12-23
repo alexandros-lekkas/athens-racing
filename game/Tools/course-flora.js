@@ -132,11 +132,11 @@ function paintAtlas(){
   function pine(k,dense){
     const [X,Y,W,H]=px(k),cx=X+W/2,cy=Y+H/2;
     const brush=(x,y,a,size,l)=>{
-      const n=dense?30:26;
+      const n=dense?20:9;
       for(let j=0;j<n;j++){
-        const b=a+(r()+r()-1)*1.9,len=size*rr(.6,1)*(1-.22*Math.abs(b-a)),back=rr(0,size*.5);
+        const b=a+(r()+r()-1)*1.7,len=size*rr(.5,1.3),back=rr(0,size*.8);
         const x0=x-Math.cos(a)*back,y0=y-Math.sin(a)*back,sag=rr(-.12,.12);
-        g.strokeStyle=hsl(rr(68,86),rr(20,31),l+rr(-4,5));g.lineWidth=rr(1.1,1.6);g.lineCap='butt';
+        g.strokeStyle=hsl(rr(76,96),rr(20,30),l+rr(-5,5));g.lineWidth=rr(.9,1.3);g.lineCap='butt';
         g.beginPath();g.moveTo(x0,y0);
         g.quadraticCurveTo(x0+Math.cos(b+sag)*len*.5,y0+Math.sin(b+sag)*len*.5,x0+Math.cos(b)*len,y0+Math.sin(b)*len);g.stroke();
       }
@@ -165,9 +165,9 @@ function paintAtlas(){
       }
       tips.push([x,y,a,1]);
     }
-    for(const [x,y,a] of tips)if(r()<(dense?1:.55))brush(x+rr(-7,7),y+rr(-7,7),a+rr(-.6,.6),rr(17,23),rr(17,22));
+    for(const [x,y,a] of tips)if(r()<(dense?1:.3))brush(x+rr(-7,7),y+rr(-7,7),a+rr(-.6,.6),rr(22,30),rr(15,20));
     tips.sort((p,q)=>p[3]-q[3]);
-    for(const [x,y,a,f] of tips)brush(x,y,a,rr(15,22),rr(27,33)+f*8);
+    for(const [x,y,a,f] of tips)brush(x,y,a,rr(22,30),rr(24,30)+f*8);
   }
   pine('pine',false);pine('pineDense',true);
   // Garrigue: folded, pointed sprays of dry leaves as in the hand-made
@@ -1920,9 +1920,11 @@ function roadsideBarriers(course,site,kinds){
   return out;
 }
 // Shrubs that other lanes plant (dressing, hills, town, street) are checked
-// against the guard rails here, where all of them pass: one whose crown
-// would grow through a rail is left out.
+// here, where all of them pass: one whose crown would grow through a guard
+// rail is left out, and one whose crown hangs over the asphalt steps back
+// until it ends behind the kerb (the scrub at 2310 covered the car's corner).
 let rails=null;
+const KERB=.35;
 function clearOfRails(plants){
   if(!rails)return plants;
   const {site,points,barriers}=rails;
@@ -1932,10 +1934,17 @@ function clearOfRails(plants){
     const {gap,i}=site.road(p.x,p.z),rad=item.radius*p.s;
     if(i<0||gap>rad+4||gap<-.6)return true;
     const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const u=((x,z)=>(-(b[1]-a[1])*x+(b[0]-a[0])*z)/l)(p.x-points[i][0],p.z-points[i][1]);
+    let u=((x,z)=>(-(b[1]-a[1])*x+(b[0]-a[0])*z)/l)(p.x-points[i][0],p.z-points[i][1]);
     // Plants on a bank or terrace well above the rail do not meet it.
     if(p.y>points[i][2]+1.1)return true;
-    return !(barriers.get(u<0?-i:i)??[]).some(r=>Math.abs(Math.abs(u)-r)<rad*.92);
+    const over=rad*.92+KERB-gap;
+    if(over>.05){
+      // Out to 1.6 m further, onto the ground there; the rest it gives up in size.
+      const d=Math.min(over,1.6),k=d*Math.sign(u)/l,x=p.x-(b[1]-a[1])*k,z=p.z+(b[0]-a[0])*k,y0=groundAt(p.x,p.z),y=groundAt(x,z);
+      if(y>0&&y0>0&&Math.abs(y-y0)<.8&&site.building(x,z)>.2){p.x=x;p.z=z;p.y+=Math.min(0,y-y0);u+=d*Math.sign(u);if(over>d){const f=Math.max(.6,1-(over-d)/rad);p.s*=f;if(p.sy!=null)p.sy*=f;}}
+      else{const f=Math.max(.6,1-over/rad);p.s*=f;if(p.sy!=null)p.sy*=f;}
+    }
+    return !(barriers.get(u<0?-i:i)??[]).some(r=>Math.abs(Math.abs(u)-r)<item.radius*p.s*.92);
   };
   const kept=plants.filter(ok);
   return kept.length===plants.length?plants:kept;

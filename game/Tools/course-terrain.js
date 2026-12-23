@@ -179,6 +179,17 @@ function trimWallFoot(points){
   grid.clear();
 }
 
+// The drawn ground sinks under the rock faces of the shorter cuts (bank() in
+// Tools/course-dressing.js: stations, width from the asphalt). A face meets the
+// ground at its own points only, so ledges of the bake stood out between them
+// as pale shards. Drawing only: groundAt() and what is driven on stay.
+const BANKS=[[1566,1714,17],[6760,7228,10],[7600,8248,10]],SINK=1.2;
+function sunk(gap,s,u){
+  if(u<0)for(const [from,to,width] of BANKS)if(s>from&&s<to&&gap>2.6&&gap<width+2)
+    return SINK*Math.min(1,(s-from)/3,(to-s)/3,(width+2-gap)/1.5);
+  return 0;
+}
+
 export function courseTerrain(road,course){
   meetReturnBend(road);
   if(course)liftCliff(course);
@@ -201,8 +212,8 @@ export function courseTerrain(road,course){
     const indices=[],xyz=[],site=[],surf=[],track=[],ids=new Map();
     function vertex(id,dx=0,y=v[id*5+1]*.01,dz=0){
       const j=id*5,x=v[j]*.01+dx,z=v[j+2]*.01+dz;
-      xyz.push(x,y,z);
       const a=at?at(x,y,z,v[j+3]):{site:[999,0,0,0],surf:[0,0,0,0],track:[0,0]};
+      xyz.push(x,y-sunk(a.site[0],...a.track),z);
       site.push(...a.site);surf.push(...a.surf);track.push(...a.track);
     }
     // Three outline points can form a level cap. The shore bake treats it

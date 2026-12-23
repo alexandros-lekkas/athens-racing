@@ -1735,14 +1735,18 @@ const HILLSIDE=`
     // Phrygana: a cushion in most 70 cm cells near the camera, 3 m clumps
     // beyond, thicker in hollows, thin on ribs, rooted in the ledges too.
     float hug=clamp(.47+.9*(mid.a-.5)+.5*(mac.g-.5)+.4*hr.a+.25*hr.r-.3*max(0.,hr.g*2.-1.)+.2*maquis,.15,.92)*(1.-.75*rockW)*(1.-.6*steep);
-    float inCell=smoothstep(.48,.72,top.g+.3*(fine.a-.5))*smoothstep(-.06,.06,hug-top.b);
+    // Few are round or alike: each cell has its own size, the noise eats the
+    // rim, and they gather in patches with bare ground between (seen from
+    // above, one even spot in every cell was polka dots).
+    float knot=smoothstep(.44,.62,mid.g+.5*(big.a-.5)+.35*(mid.b-.5));
+    float inCell=smoothstep(.62,.8,top.g-.34*fract(top.b*7.3)+1.3*(fine.a-.5)+.5*(mid.a-.5)+.22*knot)*smoothstep(-.06,.06,hug*(.25+.95*knot)-top.b);
     float clumpF=sFade(pix,3.);
     float clumps=smoothstep(.70-.55*hug-.04,.70-.55*hug+.12,.62*(far3.g-.08)+.38*far3.a);
     float cover=mix(mix(hug*.85,clumps*.95,clumpF),max(inCell,.55*clumps),1.-farT);
     vec3 bushC=mix(vec3(.070,.080,.040),vec3(.130,.122,.072),.5+.5*sin(mix(far3.b,top.b,1.-farT)*14.));
     bushC=mix(bushC,vec3(.165,.155,.10),smoothstep(.5,.75,mid.r)*.4)*(.72+.5*fine.a);
-    g=mix(g,bushC,cover*wild*.9);
-    groundH=mix(groundH,.12*sGrad(top.g*top.g)*sFade(pix,.7),inCell*wild*(1.-farT)*.7);
+    g=mix(g,bushC,cover*wild*mix(.62,.9,farT)*(1.-.85*rockW));
+    groundH=mix(groundH,.12*sGrad(top.g*top.g)*sFade(pix,.7),inCell*wild*(1.-farT)*.7*(1.-.85*rockW));
     // The 3 m clumps stand up as mounds: a lit and a dark side each.
     groundH=mix(groundH,.75*sGrad(far3.g*far3.g)*sFade(pix,3.),clumps*wild*(1.-rockW)*farT*.8);
     // The open verge, 1.5 to 14 m out: stones, thyme cushions between the
@@ -1753,8 +1757,8 @@ const HILLSIDE=`
       float worn=smoothstep(.42,.6,mid.r+.35*(mac.b-.5));
       float wheel=max(1.-abs(gap-2.7-.8*(mac.g-.5))/.34,1.-abs(gap-4.2-.8*(mac.g-.5))/.34);
       g*=1.-.2*smoothstep(0.,.6,wheel+.5*(fine.a-.5))*worn*verge;
-      float thyme=smoothstep(.55,.78,top.g+.4*(fine.a-.5))*step(top.b,.12+.3*mid.a)*(1.-farT);
-      g=mix(g,mix(vec3(.12,.12,.07),vec3(.20,.18,.115),fine.a),thyme*verge*.85);
+      float thyme=smoothstep(.62,.82,top.g-.34*fract(top.b*7.3)+1.3*(fine.a-.5)+.2*knot)*step(top.b,.3*knot)*(1.-farT);
+      g=mix(g,mix(vec3(.12,.12,.07),vec3(.20,.18,.115),fine.a),thyme*verge*.55);
       float stone=smoothstep(.5,.72,fine.g)*step(.8,fine.b+.25*(mid.b-.5))*sFade(pix,.09);
       g=mix(g,mix(vec3(.43,.41,.36),vec3(.25,.24,.215),fract(fine.b*23.)),stone*verge*.8);
       groundH=mix(groundH,.1*sGrad(top.g*top.g)*sFade(pix,.7),thyme*verge)+.02*sGrad(fine.g*fine.g)*stone*verge;
@@ -1793,7 +1797,7 @@ function skinShader(m){
     const last='groundH*=1.-paved;',at=s.fragmentShader.lastIndexOf(last);
     if(at>0)s.fragmentShader=s.fragmentShader.slice(0,at)+HILLSIDE+s.fragmentShader.slice(at);
   };
-  m.customProgramCacheKey=()=>key+'|relief-skin7';
+  m.customProgramCacheKey=()=>key+'|relief-skin10';
 }
 // Plants and rocks on the skin stand on it: lift each by the skin's height
 // above the ground at its foot (the lowest of five points).
