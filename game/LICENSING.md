@@ -156,3 +156,7 @@ The stock 19-inch wheel in `Art/roadster.py` is an approximation of the 800 M do
 ### Summer tyres
 
 [The 2023 BMW Z4 Roadster, BMW of North America](https://www.press.bmwgroup.com/usa/article/detail/T0404166EN_US/the-2023-bmw-z4-roadster%3A-pure-driving-pleasure?language=en_US) lists 255/40 ZR18 and 275/40 ZR18, and 255/35 ZR19 and 275/35 ZR19. [BMW's UK launch notes](https://www.press.bmwgroup.com/united-kingdom/article/detail/T0404076EN_GB/the-updated-bmw-z4?showMedia=photo) also list the narrower 225/45 and 255/40 R18 combination for the other trims represented in the Garage. These references supplied dimensions only. The profile, mould pattern, lettering strokes and packed texture are original procedural work in `Art/tyres.py`. No external font, tyre photograph, brand mark or third-party texture is used.
+
+## The fall into the sea
+
+The water thrown up, the foam, the car seen under water and the sounds of it (slap, rushing water, bubbles) are written for this project in `Tools/splash.js` and `seaSounds()` in `Tools/world-sound.js` on 23 December 2026. The sounds are synthesised when the game loads. No recording, picture or third-party shader is used.

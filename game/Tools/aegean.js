@@ -4,6 +4,7 @@ import * as T from 'three';
 import {drain} from './steps.js';
 import {bakedSteps} from './bake.js';
 import {dayClouds} from './day-clouds.js';
+import {seaSplash} from './splash.js';
 
 function windTexture() {
   // Independent, repeatable slope components. Mipmaps integrate distant ripples.
@@ -1743,6 +1744,9 @@ export function aegean(scene, road, sun, course, given={}) {
     collars.userData.ownShading=true;
     scene.add(collars);
   }
+  // A car falling in (Tools/splash.js): made here so the hour and the night light it as they do the foam.
+  const splash=seaSplash(scene,waterMesh,uniforms,{common,lighting,surface:seaSurface},
+    (x,z)=>seaLevel(field.sample,x,z,uniforms.seconds.value));
   let prepared=false, preset=null;
   const color=new T.Color();
   // The boats, spray and caustics follow the live light preset.
@@ -1785,6 +1789,7 @@ export function aegean(scene, road, sun, course, given={}) {
     level: (x,z,range=0) => seaLevel(field.sample,x,z,uniforms.seconds.value,range),
     normal: (x,z,range=0) => seaNormal(field.sample,x,z,uniforms.seconds.value,range)
   };
+  update.splash=splash;
   return update;
 }
 

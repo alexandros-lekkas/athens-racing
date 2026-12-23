@@ -7,6 +7,61 @@ const unit = x => Math.max(0, Math.min(1, x));
 const ramp = (x, a, b) => { const t = unit((x-a)/(b-a)); return t*t*(3-2*t); };
 const empty = {};
 
+// The sea, made here: no recordings. A heavy flat slap, water falling back
+// and running off, and five seconds under the surface: big bubbles, each a
+// short tone that rises as it nears the top, over a dull roar. Each at the
+// lowest rate that carries it, and made one at a time between two tasks.
+export async function seaSounds(c, rest = () => new Promise(r => setTimeout(r))) {
+  const make = async (seconds, rate, fill) => {
+    await rest();
+    const buffer = c.createBuffer(1,Math.round(rate*seconds),rate);
+    fill(buffer.getChannelData(0),rate);
+    return buffer;
+  };
+  const noise = () => Math.random()*2-1;
+  const slap = await make(.9, 24000, (x, rate) => {
+    let low = 0, body = 0, phase = 0;
+    for (let i=0; i<x.length; i++) {
+      const t = i/rate, n = noise();
+      low += (n-low)*(.1+.6*Math.exp(-t/.02));
+      body += (low-body)*.3;
+      phase += 2*Math.PI*(38+62*Math.exp(-t/.05))/rate;
+      x[i] = ramp(t,0,.003)*(.5*Math.sin(phase)*Math.exp(-t/.13) + .6*low*Math.exp(-t/.035) + .8*body*Math.exp(-t/.2))*(1-ramp(t,.6,.9));
+    }
+  });
+  const rush = await make(2.8, 24000, (x, rate) => {
+    let a = 0, b = 0, swell = 0;
+    for (let i=0; i<x.length; i++) {
+      const t = i/rate, n = noise();
+      // It opens into spray, then darkens as the last of it runs off.
+      a += (n-a)*(.19+.6*ramp(t,.03,.35)*Math.exp(-t/1.1));
+      b += (a-b)*.024;
+      swell += (noise()-swell)*.0022;
+      x[i] = 1.2*(a-b)*ramp(t,.01,.12)*Math.exp(-t/.95)*(1-ramp(t,2.2,2.8))*(1+9*swell);
+    }
+  });
+  const under = await make(5, 8000, (x, rate) => {
+    let a = 0, b = 0;
+    for (let i=0; i<x.length; i++) {
+      const t = i/rate;
+      a += (noise()-a)*.17; b += (a-b)*.17;
+      x[i] = 1.1*b*ramp(t,0,.4)*(1-.55*ramp(t,1,4));
+    }
+    for (let t=.05; t<4.6; t+=.02+Math.random()*(.05+.05*t)) {
+      const size = Math.random(), f = 120+520*(1-Math.sqrt(size)), n = Math.round(rate*(.035+.12*size)), at = Math.round(t*rate);
+      const level = (.1+.3*size)*(1-.5*ramp(t,1.5,4.5));
+      let phase = 0;
+      for (let i=0; i<n && at+i<x.length; i++) {
+        const u = i/n;
+        phase += 2*Math.PI*f*(1+.55*u*u)/rate;
+        x[at+i] += level*Math.sin(phase)*ramp(u,0,.08)*Math.pow(1-u,1.6);
+      }
+    }
+    for (let i=0, n=Math.round(.25*rate); i<n; i++) x[x.length-1-i] *= i/n;
+  });
+  return {slap, rush, under};
+}
+
 // rear-drive.js keeps sxF local. Approximate its rising branch with the
 // measured longitudinal load transfer and nominal brake bias. ABS caps it.
 // Prefer solver telemetry when present (also useful for offline renders).
@@ -167,6 +222,7 @@ export class WorldSound {
     this.body.reset();
     this.nextKerb = this.nextProp = this.nextVent = this.nextPass = 0;
     this.station = null;
+    if (this.inWater) this.water(empty);
     this.inWater = false;
   }
 
@@ -197,6 +253,7 @@ export class WorldSound {
       low+=(Math.random()*2-1-low)*(.08+.35*ramp(t,.04,.3));
       spray[i]=low*ramp(t,0,.009)*(1-ramp(t,.02,.99))*(1.5-ramp(t,.02,.24));
     }
+    Object.assign(this.buffers,await seaSounds(c));
     const at = this.motor.ctx.currentTime;
     for (const [key, {source, name}] of Object.entries(this.voices)) {
       const item = world[name], duration = item.samples/sampleRate;
@@ -214,7 +271,7 @@ export class WorldSound {
 
   playSample(name, bus, level, rate, pan, delay) {
     const m = this.motor, c = m.ctx;
-    if (!this.buffers[name] || level < .001) return;
+    if (!this.buffers[name] || level < .001) return null;
     const source = c.createBufferSource(), gain = c.createGain(), side = c.createStereoPanner();
     source.buffer = this.buffers[name];
     source.playbackRate.value = rate;
@@ -230,6 +287,48 @@ export class WorldSound {
       gain.gain.setTargetAtTime(0,at+.075,.016);
       source.start(at,.08,.2);
     } else source.start(at);
+    return {source,gain};
+  }
+
+  // Into the sea and out of it. The engine goes behind a wall of water within
+  // a third of a second and dies; none of this is in the graph while dry.
+  water(p, inside) {
+    const m = this.motor, c = m.ctx, engine = [m.buses.exhaust,m.buses.intake];
+    this.inWater = !!p.submerged;
+    const now = c.currentTime;
+    if (!this.inWater) {
+      for (const {source, gain} of this.sea || []) {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0,now,.04);
+        source.stop(now+.25);
+      }
+      this.sea = null;
+      if (this.muffle) {
+        engine[0].disconnect(); engine[1].disconnect();
+        engine[0].connect(m.mix); engine[1].connect(m.mix);
+        this.muffle.lid.disconnect(); this.muffle.fade.disconnect();
+        this.muffle = null;
+      }
+      return;
+    }
+    const e = p.entry || empty, along = Math.abs(e.speed ?? m.v), down = Math.max(0,e.down ?? 2);
+    const hard = unit(Math.hypot(1.5*down,.5*along)/20);
+    this.shot('slap','contact',.45+1.15*hard,1.18-.4*hard,0);
+    if (hard > .4) this.shot('pulse','contact',.9*hard,.7,0);
+    const rush = this.playSample('rush','place',(.5+1.1*hard)*(inside ? .8 : 1),1.12-.3*hard,0,.03);
+    const under = this.playSample('under','place',.05,1,0,.25);
+    under?.gain.gain.setTargetAtTime(.95,now+.5,.35);
+    this.sea = [rush,under].filter(Boolean);
+    const lid = c.createBiquadFilter(), fade = c.createGain();
+    lid.type = 'lowpass'; lid.Q.value = .6;
+    lid.frequency.setValueAtTime(9000,now);
+    lid.frequency.setTargetAtTime(240,now+.05,.12);
+    fade.gain.setValueAtTime(1,now);
+    fade.gain.setTargetAtTime(0,now+1.7,.35);
+    lid.connect(fade); fade.connect(m.mix);
+    engine[0].disconnect(); engine[1].disconnect();
+    engine[0].connect(lid); engine[1].connect(lid);
+    this.muffle = {lid,fade};
   }
 
   contact(I, edge, side) {
@@ -299,11 +398,7 @@ export class WorldSound {
   update(inside, pose, pops) {
     const p = pose || empty, m = this.motor, v = m.v, a = this.voices;
     m.target[this.route] = p.environment?.paused ? 0 : 1;
-    if(p.submerged&&!this.inWater){
-      this.shot('splash','place',.85,1,0);
-      this.shot('pulse','contact',.45,.78,0);
-    }
-    this.inWater=!!p.submerged;
+    if (!!p.submerged !== this.inWater) this.water(p,inside);
     const speed = unit(v/60), moving = p.submerged?0:ramp(v,0,4)*(p.air?p.air.touch:1); // silent off the ground
     let gravel = 0, dirt = 0, kerb = 0, front = 0, rear = 0;
     let gSide = 0, dSide = 0, kSide = 0;

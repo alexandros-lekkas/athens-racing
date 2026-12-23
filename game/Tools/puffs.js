@@ -11,7 +11,6 @@ import {night} from './night-light.js';
 // Kinds: colour, alpha, size (m) start and end, life (s), gravity (m/s²,
 // negative rises), drag (1/s), additive.
 export const PUFF={
-  spray: {color:[.72,.91,1],alpha:.68,size:[.18,.64],life:1.1,gravity:9.81,drag:1.2,ground:true},
   dust:  {color:[.56,.49,.40],alpha:.24,size:[.2,1.1],life:1.8,gravity:-.15,drag:2.2},
   chips: {color:[.62,.60,.56],alpha:1,  size:[.05,.05],life:2.5,gravity:9.81,drag:.3,ground:true},
   leaves:{color:[.30,.42,.18],alpha:1,  size:[.09,.09],life:4,  gravity:1.6,drag:1.4,ground:true,flutter:true},

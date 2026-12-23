@@ -21,6 +21,7 @@ import {sideMirrors} from './mirrors.js';
 import {frameTurn} from './frame-turns.js';
 import {createDriver} from './driver.js';
 import {lamps} from './lamps.js';
+import {night} from './night-light.js';
 import * as T from 'three';
 import {aegean,shoreFieldSteps} from './aegean.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -817,6 +818,10 @@ async function play(){
  wreck.warm(renderer,camera);
  await yieldToPage();
  warmEffects(renderer,scene,camera);
+ // A fall into the sea (Tools/splash.js): its programs are built here and drawn once in the start's rehearsal.
+ const swim=updateSea.splash;
+ swim.attach(shell,camera);
+ if(!location.hash.includes('norender'))swim.warm(renderer,camera);
  await yieldToPage();
  warmStreet(renderer,scene,camera);
  const patches=wheels.map(()=>new V());
@@ -852,7 +857,7 @@ async function play(){
   arm(){grid.open=location.hash.includes('norender');grid.phase=grid.open?'':'warm';grid.from=0;grid.good=0;grid.drawn=false;grid.readyAt=0;grid.settled=0;grid.most=0;grid.share=0;},
   // The share of the start's work that is done, on the loading bar. It never goes back.
   progress(){
-   const left=(warm.left?.(1000)??0)+(rehearsal.done?0:REHEARSE.length+8-rehearsal.step);
+   const left=(warm.left?.(1000)??0)+(rehearsal.done?0:REHEARSE.length+9-rehearsal.step);
    grid.most=Math.max(grid.most,left);
    const share=grid.most?Math.floor(100*(1-left/grid.most))/100:1;
    if(share>grid.share)showGate(grid.share=share);
@@ -954,6 +959,7 @@ async function play(){
    }
   }
   else if(k===n+6)updateScreens(t,p,motor);
+  else if(k===n+7)swim.warm(renderer,camera,()=>tiny(()=>renderer.render(scene,camera)));
   else{rehearsal.done=true;warm.report.rehearsal={steps:k,ms:Math.round(rehearsal.ms),worst:Math.round(rehearsal.worst),at:Math.round(performance.now())};}
   const ms=performance.now()-start;
   rehearsal.ms+=ms;rehearsal.worst=Math.max(rehearsal.worst,ms);
@@ -965,6 +971,7 @@ async function play(){
  const startReady=()=>norender||soundReady()&&startWarm()&&rehearsal.done;
  function reset(){
   fx.reset();
+  swim.reset();
   follow.reset();
   look.reset();
   intro.restart();
@@ -1084,7 +1091,7 @@ async function play(){
  trial.onRun(r=>driverFile.record(r));
  const garage=trial.game.garage=garageScreen({trial,look:carStyle,profile:driverFile,touch});
  // Contact lane: the Z4 shows what it hit (after the ghost has its own copy of the body). #damage=full|cosmetic|off.
- let splashed=false,sinceReplay=0;
+ let sinceReplay=0,cutIn=0;
  const dents=carDamage(shell,wheels,drive,{puffs:sparkle,scene});
  const rims=wheelBatches(wheels,quality,wheelLibrary,phantom,tyre);
  carStyle.wheels=rims;
@@ -1116,7 +1123,7 @@ async function play(){
   shell.traverse(o=>{for(const m of [o.material].flat())if(!paint&&m?.name==='Z4_CarbonBlack')paint=m;});
   stage=makeTheatre({T,drive,trial,camera,course,store:safeStorage(),ghosts:ghost,mode:v=>v==null?mode:(mode=v),
    paint:()=>paint?.userData.paint??'',light:()=>scene.userData.daylight,
-   jumped:soft=>{follow.reset();if(!soft){fx.reset();look.reset();probeDue=true;}},
+   jumped:soft=>{follow.reset();if(!soft){fx.reset();swim.reset();look.reset();probeDue=true;}},
    // Photo mode: the renderer, and one frame drawn at another size (the PNG), then the screen's size again.
    studio:{renderer,scene,camera,get film(){return film;},light:name=>trial.game.light(name),lightName:()=>scene.userData.daylight,
     still(width,height,draw){
@@ -1308,10 +1315,14 @@ async function play(){
   if(p.air&&p.ahead){const [x,y,z]=p.air.spin,w=Math.hypot(x,y,z);if(w>.01)car.rotateOnWorldAxis(spin.set(x/w,y/w,z/w),w*p.ahead);}
   // Contact lane: each wheel on its own ground (a kerb, the verge).
   for(let i=0;i<4;i++)wheels[i].position.y=hubHeight(wheels[i])+(p.wheelLift?.[i]??0);
-  if(p.submerged&&!splashed){
-   for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
+  // In the sea: the splash, and the way it goes under. Back on the road it is a cut, out of black in a third of a second.
+  if(p.submerged||swim.age>=0){
+   const wet=swim.age>=0;
+   swim.update(p,staged?stage.motionDt:started&&state!=='paused'?dt:0,{simple:software||/^(low|potato)$/.test(quality.tier),
+    beams:Math.min(1,switchLight.lamps.level.beams/5200),seat:mode===1&&!inspecting&&!replay.active});
+   if(wet&&swim.age<0){cutIn=.34;follow.reset();lastMirror=lastSide=-Infinity;}
   }
-  splashed=!!p.submerged;
+  if(cutIn>0){cutIn=Math.max(0,cutIn-dt);renderer.domElement.style.opacity=cutIn>0?String(1-cutIn/.34):'';}
   wreck.update(staged?stage.motionDt:started&&state!=='paused'?dt:0,reversed?{...p,s:along(p.s)}:p);colliders?.update(along(p.s));
   axles.position.set(p.axleForward,p.axleUp,0);
   axles.rotation.z=p.axlePitch;
@@ -1413,7 +1424,7 @@ async function play(){
    camera.up.set(0,1,0);
    if(mode===1&&!inspecting)look.head(camera,car);
   }
-  if(p.submerged&&!inspecting){
+  if(p.submerged&&!inspecting&&!(mode===1&&swim.seated&&camera.position.y>swim.level+.35)){
    // Watch the car disappear from above the waterline, even in cockpit view.
    follow.outside(p,car,motionDt,mode!==0);
   }else if(mode===1&&!inspecting&&follow.tumbling(p,car,motionDt))follow.outside(p,car,motionDt,true);
@@ -1514,6 +1525,7 @@ async function play(){
   weatherFx.update(motionDt,camera);
   if(warm.report.compile-warmed>1)work|=64;
   if(!norender){switchLight.update(camera,car,brake>0);if(switchLight.cascade.frame===0)work|=1;}
+  if(swim.age>=0){night[0].w*=swim.lamps;night[3].w*=swim.lamps;night[1].w*=swim.tails;}
   debugFleet?.update(camera,scene.userData.daylight); // rivals lane: debug fleet
   race?.fleet.update(camera,scene.userData.daylight); // rivals lane: race
   renderer.shadowMap.needsUpdate=true;
