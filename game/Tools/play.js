@@ -615,7 +615,8 @@ async function play(){
  car.traverse(o=>{
   if(!o.isMesh)return;
   const m=o.material;
-  o.castShadow=!m.transparent;
+  // The dash and header lining only stripe themselves with their own shadow.
+  o.castShadow=!m.transparent&&m.name!=='Z4_DashPad'&&m.name!=='Z4_Headliner';
   o.receiveShadow=true;
   // Black enamel over a slightly diffuse base keeps the shoulder readable
   // below the clearcoat highlight. Leave the rubber and recesses dark.
