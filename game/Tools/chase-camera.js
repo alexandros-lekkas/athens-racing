@@ -153,7 +153,7 @@ export function chaseCamera(camera, {shake=true,world}={}) {
   const headX=wobble(10,.55), headY=wobble(12,.5), headZ=wobble(10,.55);
   let snap=true, bearing=0, phase=0, reverseSide=1, scrapeSlow=0, wallSide=1, level=1;
   let impactSeen=-1, headImpact=-1, lastSpeed=0, accel=0;
-  const cockpit={speed:0, z:0, vz:0, ax:0, az:0, primed:false, phase:0};
+  const cockpit={speed:0, z:0, ax:0, primed:false, phase:0, wide:0};
   // The chase rig only: the cockpit's head keeps its filters across view changes.
   function resetChase() {
     snap=true;clearance=0;recovering=false;
@@ -294,29 +294,29 @@ export function chaseCamera(camera, {shake=true,world}={}) {
       camera.updateProjectionMatrix();
     }
   }
-  // The driver's head on its neck: a few millimetres back under acceleration,
+  // The driver's head on its neck: a centimetre or two back under acceleration,
   // forward under braking and at a gearshift torque cut, outwards in a
   // bend, down over a bump, a short shake on kerbs and gravel and a kick on
   // an impact. Car-local metres, x forward, y up, z right. Add it to the
   // cockpit eye before shell.localToWorld.
   function cockpitOffset(p, dt) {
-    const speed=p.speed||0, z=(p.z||0);
+    // The body's own bounce over bumps and kerbs, and the load of a dip or a crest (1 on the flat).
+    // Taking the acceleration from the drawn height changed with the frame rate.
+    const speed=p.speed||0, z=(p.groundLift||0)+(p.heave||0), load=Number.isFinite(p.lift)?p.lift:1;
     const I=p.impact;
     if(!(dt>0))return head;
     if(!cockpit.primed){
-      cockpit.speed=speed;cockpit.z=z;cockpit.vz=0;cockpit.ax=cockpit.az=0;cockpit.primed=true;
+      cockpit.speed=speed;cockpit.z=z;cockpit.ax=0;cockpit.primed=true;
       headImpact=I?I.id:-1;
     }
     // Physics runs at 120 Hz, so smooth the finite differences over ~40 ms.
     const k=1-Math.exp(-dt/.04);
-    const vz=(z-cockpit.z)/dt;
     cockpit.ax+=((speed-cockpit.speed)/dt-cockpit.ax)*k;
-    cockpit.az+=((vz-cockpit.vz)/dt-cockpit.az)*k;
-    cockpit.vz+=(vz-cockpit.vz)*k;
-    cockpit.speed=speed;cockpit.z=z;cockpit.phase+=dt;
+    cockpit.z+=(z-cockpit.z)*(1-Math.exp(-dt/.25));
+    cockpit.speed=speed;cockpit.phase+=dt;
     const ay=speed*(p.yawRate||0);
     const g=9.81, mm=.001;
-    const ax=MathUtils.clamp(cockpit.ax,-15,15), az=MathUtils.clamp(cockpit.az,-25,25);
+    const ax=MathUtils.clamp(cockpit.ax,-15,15), bob=MathUtils.clamp(-.012*(load-1)-.2*(z-cockpit.z),-.015,.015);
     // The torque cut of an upshift under power nods the head forward.
     const cut=(p.shifting||0)>0&&(p.shiftTo||0)>(p.shiftFrom||0)&&(p.pedal??1)>.3 ? Math.min(1,Math.abs(speed)/8) : 0;
     let kx=0,ky=0,kz=0,ago=0;
@@ -333,14 +333,18 @@ export function chaseCamera(camera, {shake=true,world}={}) {
         ago=Math.min(dt,back);
       }
     }
+    const quick=Math.min(1.25,Math.abs(speed)/55.6), tremor=level*.8*mm*quick**1.5;
+    // Up to 3 degrees wider at 200 km/h, from the head's own eased speed.
+    cockpit.wide+=(3*level*Math.min(1,quick)**1.3-cockpit.wide)*(1-Math.exp(-dt/.35));
     const t=cockpit.phase, buzz=level*Math.min(1,Math.abs(speed)/12)*roughness(p)*1.2*mm;
     head.set(
-      headX(-4*mm*ax/g+2.5*mm*cut*level,dt,kx,ago),
-      headY(-4*mm*az/g,dt,ky,ago)+buzz*Math.sin(t*181),
-      headZ(-3.5*mm*MathUtils.clamp(ay,-15,15)/g,dt,kz,ago)+.5*buzz*Math.sin(t*223));
+      headX((-14*ax/g+5*cut)*mm*level,dt,kx,ago),
+      headY(level*bob,dt,ky,ago)+buzz*Math.sin(t*181)+tremor*(.6*Math.sin(t*79)+.4*Math.sin(t*58)),
+      headZ(-11*mm*level*MathUtils.clamp(ay,-15,15)/g,dt,kz,ago)+.5*buzz*Math.sin(t*223));
     return head;
   }
   return {update,reset,cockpitOffset,terms,clearParked,
+    get cockpitWide(){return cockpit.wide;},
     get shake(){return level;},
     set shake(v){level=Number.isFinite(+v)?MathUtils.clamp(+v,0,1):1;}};
 }

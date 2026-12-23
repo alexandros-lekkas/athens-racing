@@ -63,6 +63,34 @@ console.log('PASS steady chase view over kerbs and hits, even motion at 60 to 24
   assert.ok(last.x<-5&&Math.abs(last.z)<.5,'and ends behind the car');
   console.log('PASS the view swings round after a spin instead of whipping');
 }
+
+// The cockpit: wider and livelier with speed, the head moves with the car, the same at any frame
+// rate, and nothing at all with Motion on Minimal.
+{
+  function ride(kmh,{hz=60,level=1,brake=0,yawRate=0,lift=1,seconds=3}={}){
+    const follow=chaseCamera(new PerspectiveCamera(56,16/9,.1,1000));follow.shake=level;
+    let speed=kmh/3.6,last=null,low=9,high=-9;
+    for(let i=0;i<seconds*hz;i++){
+      speed=Math.max(0,speed-brake/hz);
+      last=follow.cockpitOffset({speed,yawRate,lift,z:0},1/hz).clone();
+      if(i>hz){low=Math.min(low,last.y);high=Math.max(high,last.y);}
+    }
+    return {wide:follow.cockpitWide,head:last,tremble:high-low};
+  }
+  const [slow,mid,fast]=[60,120,200].map(v=>ride(v));
+  assert.ok(slow.wide>.3&&mid.wide>slow.wide+.6&&fast.wide>mid.wide+1&&ride(250).wide<=3,'wider with speed, never over 3 degrees');
+  assert.ok(slow.tremble<.0004&&fast.tremble>.001&&fast.tremble<.002,'a tremor under 2 mm: '+fast.tremble);
+  const brake=ride(200,{brake:9.8,seconds:2}),bend=ride(120,{yawRate:.8*9.81/33.3});
+  assert.ok(brake.head.x>.01&&brake.head.x<.02,'forward under braking '+brake.head.x);
+  assert.ok(bend.head.z<-.004&&bend.head.z>-.012,'outwards in a left bend '+bend.head.z);
+  for(const hz of [30,144]){
+    const other=ride(200,{hz,brake:9.8,seconds:2});
+    assert.ok(Math.abs(other.head.x-brake.head.x)<.001&&Math.abs(other.wide-brake.wide)<.06,hz+' Hz: the same head and view');
+  }
+  const still=ride(200,{level:0,brake:9.8,yawRate:.1,lift:1.4,seconds:2});
+  assert.ok(still.wide===0&&still.head.length()<1e-6,'Motion Minimal: a still head and a fixed view');
+  console.log('PASS cockpit: +'+[slow,mid,fast].map(r=>r.wide.toFixed(1)).join('/')+' degrees at 60/120/200, head and view the same at 30 to 144 Hz, still on Minimal');
+}
 // Other players' cars lean as the physics leans the player's own.
 {
   const {bodyLean,leaning}=await import('../Tools/car-lean.js');
