@@ -186,8 +186,9 @@ for(const n of ['low','medium','high']){mac.set(n,{save:false});mp[n]=pixels();}
 assert.ok(Math.abs(mp.high-2.1)<.01,JSON.stringify(mp));
 assert.ok(Math.abs(mp.medium-1.5)<.01&&Math.abs(mp.low-1)<.01,JSON.stringify(mp));
 
-// Auto steps down while driving when the frame rate stays under 50, once
-// per two slow windows, never up, and stops when a step did not help.
+// Auto steps down while driving when the frame rate stays under 50, after a
+// smaller render size has not helped (Tools/pace.js), once per two slow
+// windows, never up, and stops when a step did not help.
 storage.clear();location.hash='';
 const reports=[];globalThis.report=(k,d)=>reports.push([k,d]);
 const auto=start('Apple M4 Pro');
@@ -198,8 +199,11 @@ const drive=(ms,frame)=>{for(const end=clock+ms;clock<end;clock+=frame)auto.fram
 drive(3000,16);                      // start-up warm-up: fast, keeps High
 assert.equal(auto.tier,'high');
 drive(4000,25);                      // one slow window is not enough
-assert.equal(auto.tier,'high');
-drive(10000,25);                     // two: one tier down
+assert.equal(auto.governor.scale,1);
+drive(5000,25);                      // two: a smaller render size
+assert.ok(auto.governor.scale<1);assert.equal(auto.tier,'high');
+drive(18000,25);                     // which did not help: one tier down, at full size
+assert.equal(auto.governor.scale,1);
 assert.equal(auto.tier,'medium');
 drive(30000,25);                     // the drop did not help: stop there
 assert.equal(auto.tier,'medium');
@@ -208,18 +212,18 @@ const fixed=start('Apple M4 Pro');fixed.set('high',{save:false});
 for(let t=1000;t<40000;t+=25)fixed.frame(t);
 assert.equal(fixed.tier,'high','a chosen tier is never changed');
 const helped=start('Apple M4 Pro');clock=1000;
-for(const [ms,frame] of [[3000,16],[14000,25],[6000,19],[16000,30]])for(const end=clock+ms;clock<end;clock+=frame)helped.frame(clock);
+for(const [ms,frame] of [[3000,16],[24500,25],[6000,19],[32000,30]])for(const end=clock+ms;clock<end;clock+=frame)helped.frame(clock);
 assert.equal(helped.tier,'low','a drop that helped allows the next');
 // The interactive game queues that decision until a safe stop.
 const interactive=start('Apple M4 Pro');
 let changes=0;
 interactive.transition=()=>{changes++;};
 document.body.dataset.ready='1';
-for(let t=1000;t<30000;t+=25)interactive.frame(t);
+for(let t=1000;t<45000;t+=25)interactive.frame(t);
 assert.equal(interactive.tier,'high');
 assert.equal(changes,0);
 document.body.dataset.trial='paused';
-interactive.frame(30000);
+interactive.frame(45000);
 assert.equal(interactive.tier,'medium');
 assert.equal(changes,1);
 document.body.dataset.trial='';

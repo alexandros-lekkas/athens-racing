@@ -1,3 +1,4 @@
+import {framePace} from './pace.js';
 import {capStartTier} from './device-class.js';
 import * as T from 'three';
 import {PROP_BANDS} from './props.js';
@@ -306,6 +307,7 @@ export function passTimer(renderer,{paused,mirrors}){
   autoAt=t+60000;
   timer.onDone=summary=>{
    timer.onDone=null;
+   timer.latest=summary.total;
    const c=renderer.domElement;
    try{globalThis.report('passes',{...summary,method:'frame',quality:document.body.dataset.quality,camera:document.body.dataset.camera,buffer:[c.width,c.height]});}catch{}
   };
@@ -323,7 +325,8 @@ export function passTimer(renderer,{paused,mirrors}){
 //  pixelRatio, pixels   cap on devicePixelRatio and on drawing-buffer megapixels
 //  shadowSize, shadowRange      near sun cascade: map size, half-width in metres
 //  farShadowSize, farShadowHalf, farShadowEvery   far cascade: map size,
-//                       half-width, refresh every Nth frame (daylight.js)
+//                       half-width, refresh every Nth frame (daylight.js);
+//  farShadowPeriod      the same in ms, for screens faster than 60 Hz
 //  mirrorScale, mirrorPeriod    mirror resolution factor and refresh in ms
 //  sea                  stride through the 252² sea grid (1 = every vertex)
 //  probe                environment cube size
@@ -368,15 +371,15 @@ export function passTimer(renderer,{paused,mirrors}){
 const MIRROR={view:450,town:450,dressing:250,small:120,ghost:80,flora:120};
 const PROBE={view:2000,town:900,dressing:400,small:150,ghost:0,flora:250};
 export const TIERS={
- low:{pixelRatio:1,pixels:1,shadowSize:1024,shadowRange:18,farShadowSize:512,farShadowHalf:70,farShadowEvery:6,
+ low:{pixelRatio:1,pixels:1,shadowSize:1024,shadowRange:18,farShadowSize:512,farShadowHalf:70,farShadowEvery:6,farShadowPeriod:100,
   mirrorScale:.6,mirrorPeriod:160,sea:3,probe:64,probeEvery:400,particles:100,flora:{density:.4,reach:.6},
   view:1800,coverReach:1200,town:700,dressing:450,small:300,ghost:150,townShadowDetail:40,floraFarShadow:false,cabinShadow:false,
   mirror:{...MIRROR,view:200,town:150,dressing:80,small:40,ghost:60,flora:40},probeCull:{...PROBE,view:700,town:300,dressing:150,small:60,flora:80}},
- medium:{pixelRatio:1.5,pixels:1.5,shadowSize:1536,shadowRange:24,farShadowSize:1024,farShadowHalf:90,farShadowEvery:4,
+ medium:{pixelRatio:1.5,pixels:1.5,shadowSize:1536,shadowRange:24,farShadowSize:1024,farShadowHalf:90,farShadowEvery:4,farShadowPeriod:67,
   mirrorScale:.9,mirrorPeriod:145,sea:2,probe:128,probeEvery:200,particles:250,flora:{density:.7,reach:.8},
   view:3000,land:Infinity,town:1200,dressing:900,small:650,ghost:300,townShadowDetail:120,floraFarShadow:false,cabinShadow:true,
   mirror:{...MIRROR,view:350,town:300,dressing:150,small:80,flora:80},probeCull:{...PROBE,view:1300,town:600,dressing:300,small:100,flora:160}},
- high:{pixelRatio:2,pixels:Infinity,shadowSize:2048,shadowRange:29,farShadowSize:1536,farShadowHalf:105,farShadowEvery:3,
+ high:{pixelRatio:2,pixels:Infinity,shadowSize:2048,shadowRange:29,farShadowSize:1536,farShadowHalf:105,farShadowEvery:3,farShadowPeriod:50,
   mirrorScale:1.25,mirrorPeriod:132,sea:2,probe:256,probeEvery:120,particles:400,flora:{density:1,reach:1},
   view:Infinity,town:Infinity,dressing:Infinity,small:1400,ghost:400,townShadowDetail:Infinity,floraFarShadow:true,cabinShadow:true,
   mirror:MIRROR,probeCull:PROBE}
@@ -384,7 +387,7 @@ export const TIERS={
 // Opt-in for laptops struggling on Low. Keep the road and barriers visible
 // well beyond stopping distance, trim decorative and secondary passes first.
 TIERS.potato={...TIERS.low,pixels:.52,dynamicShadows:false,shadowSize:512,shadowRange:14,
- farShadowSize:256,farShadowHalf:48,farShadowEvery:12,mirrorScale:.4,mirrorPeriod:240,
+ farShadowSize:256,farShadowHalf:48,farShadowEvery:12,farShadowPeriod:200,mirrorScale:.4,mirrorPeriod:240,
  sea:6,simpleSea:true,probe:32,probeEvery:0,particles:18,flora:{density:.04,reach:.24,limit:90},farCover:false,
  view:650,town:220,dressing:135,small:110,townShadowDetail:20,street:165,rockDetail:100,coarseTown:true,
  mirror:{...TIERS.low.mirror,view:140,town:90,dressing:50,small:25,flora:20},
@@ -564,8 +567,11 @@ export function qualityControl(renderer,software){
    const cap=tier==='potato'?Math.min(960/Math.max(width,height),540/Math.min(width,height)):control.auto720?Math.min(1280/Math.max(width,height),720/Math.min(width,height)):Infinity;
    return Math.min(cap,devicePixelRatio,s.pixelRatio,Math.sqrt(Math.min(s.pixels,AUTO_PIXELS)*1e6/(width*height)))*governor.scale;
   },
-  // The dynamic resolution governor (resolution 'auto' only; see below).
+  // Even rhythm on fast screens, then Auto's render size (Tools/pace.js).
+  // On unless #governor=off or a script drives the page.
   get governor(){return governor;},
+  // The graphics card's last measured frames, {p50} in ms (play.js, passTimer).
+  gpuTime:()=>null,
   // Once per animation frame, outside any render pass.
   frame(t){
    if(pendingDrop&&!['running','countdown'].includes(document.body.dataset.trial)){
@@ -574,7 +580,8 @@ export function qualityControl(renderer,software){
     return;
    }
    if(world)world.frame();
-   governor.frame(t);
+   const doc=globalThis.document;
+   governor.frame(t,doc?.body?.dataset.trial==='running'&&!doc.hidden);
    if(auto&&lastT&&warmCount<warm.length){
     if(warmSkip>0)warmSkip--;
     else{
@@ -597,9 +604,10 @@ export function qualityControl(renderer,software){
   attach(w){world=w;},
   get world(){return world;}
  };
- // While driving on an automatic tier: two windows of 240 frames (about
- // 5 s each at 50 fps) with a median frame over 20 ms (under 50 fps) drop
- // one tier. Never up, so it cannot oscillate; if a drop has not shortened
+ // While driving on an automatic tier, once a smaller render size has been
+ // tried (Tools/pace.js): two windows of 240 frames (about 5 s each at
+ // 50 fps) with a median frame over 20 ms (under 50 fps), or more than one
+ // frame in ten over 26 ms, drop one tier. Never up, so it cannot oscillate; if a drop has not shortened
  // the median frame by 10% within the next window, the frame is not bound
  // by what the tiers change and it stops dropping for this page.
  const held=new Float32Array(240);
@@ -607,117 +615,38 @@ export function qualityControl(renderer,software){
  function sustained(t){
   const doc=globalThis.document;
   const dt=lastT?t-lastT:0;
-  if(!auto||pendingDrop||settled||software||doc?.body?.dataset.trial!=='running'||doc.hidden||!(dt>0&&dt<250)){heldCount=0;return;}
+  if(!auto||pendingDrop||settled||software||!governor.spent&&!dropped||doc?.body?.dataset.trial!=='running'||doc.hidden||!(dt>0&&dt<250)){heldCount=0;return;}
   held[heldCount++]=dt;
   if(heldCount<held.length)return;
   heldCount=0;
-  const median=held.slice().sort()[held.length>>1];
+  const sorted=held.slice().sort(),median=sorted[held.length>>1],uneven=sorted[Math.floor(held.length*.9)]>26;
   if(dropped){
    if(t-droppedAt<1000)return;
    if(!(median<dropped*.9))settled=true;
    dropped=0;return;
   }
-  if(median<=20){slowWindows=0;return;}
+  if(median<=20&&!uneven){slowWindows=0;return;}
   if(++slowWindows<2)return;
   slowWindows=0;
   const i=AUTO.indexOf(tier);
   if(i<=0){settled=true;return;}
-  reason=`median ${median.toFixed(1)} ms while driving on ${tier}`;
+  reason=`median ${median.toFixed(1)} ms${uneven?', uneven,':''} while driving on ${tier}`;
   dropped=median;droppedAt=t;
   control.apply(AUTO[i-1],false,true);
   try{globalThis.report?.('quality',{tier:AUTO[i-1],from:AUTO[i],median:+median.toFixed(1),why:'sustained'});}catch{}
  }
- const governor=resolutionGovernor(()=>resolution==='auto'&&!software&&!control.auto720);
- control.onChange(()=>governor.reset());
+ const asked=new URLSearchParams(globalThis.location?.hash?.slice(1)??'').get('governor');
+ const governor=framePace({allowed:()=>resolution==='auto'&&!software&&!control.auto720,gpu:()=>control.gpuTime(),
+  off:software||asked==='off'||asked===null&&!!globalThis.navigator?.webdriver,
+  // play.js applies the size on its next frame, through its resize path.
+  resized:()=>globalThis.dispatchEvent?.(new Event('resize')),
+  report:r=>{try{globalThis.report?.('governor',{...r,tier});}catch{}}});
+ control.onChange((s,name,chosen)=>governor.reset(!!chosen));
  document.body.dataset.quality=tier;
  window.quality=control;
  if(renderer.domElement)control.guard=guardChanges({control,renderer});
  show(recovered);
  return control;
-}
-
-// Dynamic resolution, for Resolution 'auto' while driving: scale the render
-// buffer's linear size down a step when the frame rate sits below about
-// 55 fps, and back up when there is headroom, so a GPU-bound machine holds
-// 60 fps rather than dropping frames. Built not to pump:
-//  - decisions from the median frame interval of 1.5 s windows;
-//  - down after two slow windows in a row (median over 18 ms); at least
-//    4 s between changes; steps of about 6% of the linear size;
-//  - never below STEPS.at(-1) of Auto's own size (about 1440×800 for a
-//    1080p cap);
-//  - frame intervals are quantised by vsync, so one small step proves
-//    nothing; three steps down (about 30% fewer pixels) that have not
-//    shortened the median frame by 10% mean the frame is not bound by
-//    pixels (CPU, draw submission): back to full size and rest, two
-//    minutes the first time, twice as long each time after;
-//  - up after 5 s under 13.5 ms (high refresh displays), or, where vsync
-//    hides the headroom (a steady 60 on a 60 Hz display), one step up after
-//    20 s steady; if that step has to come back down within 10 s, the next
-//    try waits three times longer (up to 5 minutes).
-// Changes go through the window resize path (play.js applies them on its
-// next frame) and are logged with report('governor'). Enable with
-// #governor or quality.governor.enabled=true; any Resolution other than
-// Auto bypasses it.
-const STEPS=[1,.94,.88,.83,.78,.74];
-export function resolutionGovernor(allowed){
- // Off by default: on the RTX and in the owner's Mac log the frame is not
- // bound by pixels (docs/reviews/perf-gpu-1.md). #governor turns it on.
- let off=!/(^|[#&])governor\b(?!=off)/.test(globalThis.location?.hash??'');
- const frames=new Float32Array(90);
- let n=0,last=0,step=0,slow=0,fastSince=0,steadySince=0,changedAt=0,restUntil=0,baseline=0;
- let probeEvery=20000,probeAt=0,rest=120000;
- const g={
-  get scale(){return STEPS[step];},
-  get enabled(){return !off;},
-  set enabled(on){off=!on;},
-  get step(){return step;},
-  reset(){n=0;slow=0;fastSince=steadySince=0;},
-  frame(t){
-   const dt=last?t-last:0;last=t;
-   const doc=globalThis.document;
-   const running=doc?.body?.dataset.trial==='running'&&!doc.hidden;
-   if(off||!allowed()){
-    if(step){step=0;change(t,0,'off');}
-    n=0;return;
-   }
-   // Leaving the run keeps the current step: the next run starts there.
-   if(!running||!(dt>0&&dt<250)){n=0;steadySince=0;return;}
-   frames[n++]=dt;
-   if(n<frames.length)return;
-   n=0;
-   const sorted=frames.slice().sort(),median=sorted[sorted.length>>1];
-   if(baseline&&step>=3&&t-changedAt>=3000){
-    // Three steps down: did they help? Otherwise restore and rest.
-    const gain=median<baseline*.9;
-    baseline=0;
-    if(!gain){step=0;restUntil=t+rest;rest*=2;change(t,median,'no gain, restored');return;}
-   }
-   if(probeAt&&t-probeAt>10000){probeAt=0;probeEvery=20000;}
-   if(t<restUntil||t-changedAt<4000)return;
-   if(median>18){
-    fastSince=steadySince=0;
-    if(++slow>=2&&step<STEPS.length-1){
-     if(!step)baseline=median;
-     step++;slow=0;
-     if(probeAt){probeEvery=Math.min(probeEvery*3,300000);probeAt=0;baseline=0;}
-     change(t,median,'down');
-    }
-    return;
-   }
-   slow=0;
-   if(!step){fastSince=steadySince=0;return;}
-   if(median<13.5){if(!fastSince)fastSince=t;}else fastSince=0;
-   if(median<=17.2){if(!steadySince)steadySince=t;}else steadySince=0;
-   if(fastSince&&t-fastSince>=5000){step--;change(t,median,'up');}
-   else if(steadySince&&t-steadySince>=probeEvery){step--;probeAt=t;change(t,median,'up, trying');}
-  }
- };
- function change(t,median,why){
-  changedAt=t;n=0;fastSince=steadySince=0;
-  globalThis.dispatchEvent?.(new Event('resize'));
-  try{globalThis.report?.('governor',{scale:STEPS[step],step,median:+median.toFixed(1),why});}catch{}
- }
- return g;
 }
 
 // ---------------------------------------------------------------------------

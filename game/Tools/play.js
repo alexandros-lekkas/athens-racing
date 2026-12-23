@@ -441,6 +441,7 @@ async function play(){
  renderer.shadowMap.autoUpdate=false;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.055,8800);
  const stats=monitorFrames(renderer,scene,location.hash.includes('stats'));
+ quality.gpuTime=()=>stats.gpu.latest??null;
  if(location.hash.includes('stats'))window.perf=stats;
  // Keep the last frame stretched by CSS throughout a drag. Apply the
  // settled size in animate, so clearing the buffer and drawing its replacement
@@ -1187,6 +1188,8 @@ async function play(){
  // time here so a slow draw can be distinguished from a scheduling gap.
  let previousCallbackMs;
  function animate(t){
+  // A fast screen that can't be held: every second refresh is left out (Tools/pace.js).
+  if(quality.governor.skip(t,!!bench)){requestAnimationFrame(animate);return;}
   if(quality.changing){last=t;requestAnimationFrame(animate);return;}
   const start=performance.now();
   animateFrame(t);
