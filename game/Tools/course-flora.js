@@ -141,6 +141,14 @@ function paintAtlas(){
         g.quadraticCurveTo(x0+Math.cos(b+sag)*len*.5,y0+Math.sin(b+sag)*len*.5,x0+Math.cos(b)*len,y0+Math.sin(b)*len);g.stroke();
       }
     };
+    if(dense){
+      g.fillStyle=hsl(78,24,13);g.beginPath();g.arc(cx,cy,W*.31,0,7);g.fill();
+      for(let j=0;j<5200;j++){
+        const a=r()*Math.PI*2,d=Math.sqrt(r())*.3*W,x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d,t=tuft(x-X,y-Y,20);
+        const b=-Math.PI/2+rr(-1.3,1.3),len=rr(5,10);
+        line(x,y,x+Math.cos(b)*len,y+Math.sin(b)*len,rr(1,1.6),hsl(rr(68,86),rr(22,32),13+25*t+rr(-4,4)));
+      }
+    }
     const tips=[],arms=dense?9:7,rot=r()*6.28;
     for(let j=0;j<arms;j++){
       let a=rot+j/arms*Math.PI*2+rr(-.3,.3),x=cx,y=cy;
@@ -157,9 +165,9 @@ function paintAtlas(){
       }
       tips.push([x,y,a,1]);
     }
-    for(const [x,y,a] of tips)if(r()<(dense?1:.55))brush(x+rr(-7,7),y+rr(-7,7),a+rr(-.6,.6),rr(17,23),rr(13,18));
+    for(const [x,y,a] of tips)if(r()<(dense?1:.55))brush(x+rr(-7,7),y+rr(-7,7),a+rr(-.6,.6),rr(17,23),rr(17,22));
     tips.sort((p,q)=>p[3]-q[3]);
-    for(const [x,y,a,f] of tips)brush(x,y,a,rr(15,22),rr(22,27)+f*7);
+    for(const [x,y,a,f] of tips)brush(x,y,a,rr(15,22),rr(27,33)+f*8);
   }
   pine('pine',false);pine('pineDense',true);
   // Garrigue: folded, pointed sprays of dry leaves as in the hand-made
@@ -211,30 +219,29 @@ function paintAtlas(){
       }
     }
   }
-  // Eucalyptus (river red gum, the "weeping" tree of the survey): long
-  // strands hanging from an arching shoot, each with sickle leaves, with
-  // gaps between the strands and a ragged lower edge. One green throughout:
+  // Eucalyptus (river red gum): a loose, rounded branch end of sickle
+  // leaves that hang. Long hanging strands made shelves of weeping willow.
+  // One green throughout:
   // blue and yellow leaves side by side read as printed cloth from a car.
   {
     const [X,Y,W,H]=px('eucalyptus');
-    const strands=[];
-    for(let s=0;s<30;s++){
-      const f=(s+rr(.1,.9))/30,arch=Math.sin(Math.PI*f);
-      strands.push([X+W*(.1+.8*f),Y+H*(.34-.26*arch+rr(0,.16)),H*(.22+.42*arch)*rr(.55,1.1),(f-.5)*.9,s%3]);
+    // Twigs spread from the middle like any branch end; only the leaves hang.
+    const cx=X+W/2,cy=Y+H/2,tips=[];
+    for(let k=0;k<13;k++){
+      let x=cx,y=cy,a=k/13*Math.PI*2+rr(-.25,.25);const reach=W*rr(.24,.36);
+      for(let t=0;t<6;t++){
+        const nx=x+Math.cos(a)*reach/6,ny=y+Math.sin(a)*reach/6;
+        line(x,y,nx,ny,1.9-t*.2,hsl(28,18,32));x=nx;y=ny;a+=rr(-.25,.25);
+        tips.push([x,y,t]);
+      }
     }
-    strands.sort((p,q)=>q[4]-p[4]);
-    for(const [x0,y0,len,out,layer] of strands){
-      let x=x0,y=y0,a=Math.PI/2-out*1.2+rr(-.25,.25);
-      const l=[37,30,20][layer],hue=rr(76,90),n=Math.max(4,Math.round(len/10));
-      for(let t=0;t<n;t++){
-        const nx=x+Math.cos(a)*10,ny=y+Math.sin(a)*10;
-        if(ny>Y+H*.9||nx<X+W*.05||nx>X+W*.95)break;
-        line(x,y,nx,ny,1.1,hsl(28,18,l+2));
-        for(const side of [-1,1])if(r()<.85){
-          const la=a+side*rr(.2,.7),size=rr(20,32)*(1-.3*t/n);
-          leaf(nx,ny,size,rr(2.6,3.8),la,hsl(hue+rr(-5,5),rr(15,23),l+rr(-3,6)));
-        }
-        x=nx;y=ny;a+=(Math.PI/2-a)*.3+rr(-.14,.14);
+    tips.sort((p,q)=>p[2]-q[2]);
+    for(const pass of [0,1])for(const [x,y,t] of tips){
+      const hue=rr(74,90),l=pass?rr(30,40)+t:rr(17,24);
+      for(let j=0;j<(pass?6:7);j++){
+        const px_=x+rr(-9,9),py=y+rr(-9,9),size=rr(17,27);
+        if(py+size>Y+H*.97||px_<X+W*.04||px_>X+W*.96||py<Y+H*.03)continue;
+        leaf(px_,py,size,rr(2.4,3.5),Math.PI/2+rr(-1.15,1.15),hsl(hue+rr(-5,5),rr(15,23),l+rr(-3,6)));
       }
     }
   }
@@ -253,6 +260,17 @@ function paintAtlas(){
         if(y>Y+H*.95||x<X+3||x>X+W-3)break;
       }
     }
+  }
+  // Leaves grow in tufts, lit on top and dark beneath: a pattern several times
+  // larger than a leaf, so a bush keeps its texture once single leaves are
+  // smaller than a pixel. 0 dark gap, 1 lit crown of a tuft `size` px across.
+  function tuft(x,y,size){
+    let best=9,top=0;const i0=Math.floor(x/size),j0=Math.floor(y/size);
+    for(let j=j0-1;j<=j0+1;j++)for(let i=i0-1;i<=i0+1;i++){
+      const cx=(i+.5+.7*(hash(i*3.1,j*7.7)-.5))*size,cy=(j+.5+.7*(hash(j*5.3,i*2.9)-.5))*size;
+      const d=Math.hypot(x-cx,y-cy)/size;if(d<best){best=d;top=(cy-y)/size;}
+    }
+    return Math.max(0,Math.min(1,1.05-1.15*best+.55*top));
   }
   // Broad leaves: oleander, lentisk and bougainvillea foliage.
   {
@@ -275,7 +293,7 @@ function paintAtlas(){
     // Small leaves in the middle, where the domes of bushes are cut from: a
     // dome shows this patch about twice as large as a sprig does.
     for(let j=0;j<2300;j++){
-      const a=r()*Math.PI*2,d=Math.sqrt(r())*.285*W,l=rr(19,37);
+      const a=r()*Math.PI*2,d=Math.sqrt(r())*.285*W,l=14+24*tuft(Math.cos(a)*d+W/2,Math.sin(a)*d+H/2,31)+rr(-4,4);
       leaf(cx+Math.cos(a)*d,cy+Math.sin(a)*d,rr(8,14),rr(1.8,3),r()*6.28,hsl(rr(78,102),rr(16,27),l));
     }
   }
@@ -290,7 +308,7 @@ function paintAtlas(){
       const x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;
       const b=r()*Math.PI*2,len=rr(3,6);
       line(x,y,x+Math.cos(b)*len,y+Math.sin(b)*len,rr(1.6,2.6),
-        hsl(rr(60,95),rr(8,20),rr(36,58)*(1-.25*d/(edge*W))));
+        hsl(rr(62,96),rr(12,22),(24+22*tuft(x-X,y-Y,17)+rr(-5,5))));
     }
   }
   // Date-palm frond: rachis along the cell, stiff leaflets both sides.
@@ -362,11 +380,11 @@ function paintAtlas(){
       const centre=1-Math.abs(c-.5)*1.4,len=H*rr(.35,.92)*centre;
       const lean=(c-.5)*1.1+rr(-.25,.25),w=rr(1.3,2.6);
       const tx=x+lean*len,ty=Y+H-len,mx=x+lean*len*.3,my=Y+H-len*.6;
-      g.fillStyle=hsl(rr(36,52),rr(14,26),rr(32,52));
+      g.fillStyle=hsl(rr(38,56),rr(9,19),rr(26,44));
       g.beginPath();g.moveTo(x-w/2,Y+H);g.quadraticCurveTo(mx-w*.3,my,tx,ty);
       g.quadraticCurveTo(mx+w*.3,my,x+w/2,Y+H);g.closePath();g.fill();
-      if(r()<.1){
-        g.strokeStyle=hsl(42,34,72);g.lineWidth=1;
+      if(r()<.06){
+        g.strokeStyle=hsl(42,18,56);g.lineWidth=1;
         for(let q=0;q<4;q++){g.beginPath();g.moveTo(tx,ty);g.lineTo(tx+rr(-5,5),ty+rr(2,8));g.stroke();}
       }
     }
@@ -419,9 +437,9 @@ function paintAtlas(){
     const rows=13;
     for(let q=0;q<rows;q++)for(let c=0;c<4;c++){
       const w=W/3.4*rr(.8,1.25),x=X+((c+(q%2)*.5+rr(-.16,.16))/4)*W,y=Y+(q+rr(-.22,.22))*H/rows,d=rr(4,9);
-      const lip=hsl(rr(28,38),rr(12,18),rr(46,54),rr(.35,.7)),dark=hsl(rr(20,28),14,rr(25,31),rr(.35,.6)),lw=rr(1.5,3.2);
+      const lip=hsl(rr(28,38),rr(12,18),rr(50,58),rr(.5,.8)),dark=hsl(rr(20,28),14,rr(22,28),rr(.5,.75)),lw=rr(1.8,3.4);
       for(const dx of [-W,0,W])wrapped(Y,H,()=>{
-        for(const [oy,col,k] of [[2.6,dark,lw],[0,lip,lw*.8]]){
+        for(const [oy,col,k] of [[5.5,'rgba(52,41,31,.26)',9],[2.8,dark,lw*1.2],[0,lip,lw]]){
           g.strokeStyle=col;g.lineWidth=k;g.lineCap='round';
           g.beginPath();g.moveTo(x+dx-w/2,y+oy);g.quadraticCurveTo(x+dx,y+oy+d,x+dx+w/2,y+oy);g.stroke();
         }
@@ -496,7 +514,7 @@ function clump(s,r,centre,size,R,col,crown,bend,sway,cards=2,flat=0){
 // it, so a bush needs a few sprigs for its outline and not dozens of crossed
 // cards. The rim sits below the ground so a slope never shows under it.
 function dome(s,r,R,H,sides,rows,cell,col,crown,sink=.3){
-  const uc=(cell.u0+cell.u1)/2,vc=(cell.vb+cell.vt)/2,ku=(cell.u1-cell.u0)*.19,kv=(cell.vt-cell.vb)*.19;
+  const uc=(cell.u0+cell.u1)/2,vc=(cell.vb+cell.vt)/2,ku=cell.u1-cell.u0,kv=cell.vt-cell.vb;
   const ph=r()*6.28,lump=[r()*6.28,r()*6.28],rings=[];
   for(let k=0;k<rows;k++){
     const t=k/rows,e=t*Math.PI/2,ring=[];
@@ -506,15 +524,51 @@ function dome(s,r,R,H,sides,rows,cell,col,crown,sink=.3){
       const rad=R*w*(k?Math.cos(e):.94);
       const p=new V3(Math.cos(a)*rad,k?H*Math.sin(e):-sink,Math.sin(a)*rad);
       const n=p.clone().sub(crown).normalize();
-      ring.push(s.vert(p,n,uc+(q%2?ku:-ku),vc+kv*(2*t-1),shade(col,.5+.5*Math.pow(t,.7)),.02*t));
+      const o=.47*(1-t);
+      ring.push(s.vert(p,n,uc+Math.cos(a)*o*ku,vc+Math.sin(a)*o*kv,shade(col,.5+.5*Math.pow(t,.7)),.02*t));
     }
     rings.push(ring);
   }
-  const top=s.vert(new V3((r()-.5)*R*.3,H,(r()-.5)*R*.3),new V3(0,1,0),uc,vc+kv,col,.03);
+  const top=s.vert(new V3((r()-.5)*R*.3,H,(r()-.5)*R*.3),new V3(0,1,0),uc,vc,col,.03);
   for(let k=0;k+1<rows;k++)for(let q=0;q<sides;q++){
     s.tri(rings[k][q],rings[k+1][q],rings[k+1][q+1]);s.tri(rings[k][q],rings[k+1][q+1],rings[k][q+1]);
   }
   for(let q=0;q<sides;q++)s.tri(rings[rows-1][q],top,rings[rows-1][q+1]);
+}
+// One layer of a pine's roof: a flat closed cushion of needles, bright on top
+// and dark beneath. It gives the crown its body, so the cards around it only
+// have to break the outline, and no sky shows through the middle.
+function canopy(s,r,c,rx,ry,rz,sides,cell,top,sway){
+  const uc=(cell.u0+cell.u1)/2,vc=(cell.vb+cell.vt)/2,ku=cell.u1-cell.u0,kv=cell.vt-cell.vb;
+  const ph=r()*6.28,l=r()*6.28,rings=[],at=[[.62,-.42,.4],[1,.05,.62],[.66,.78,1]];
+  for(const [f,h,k] of at){
+    const ring=[];
+    for(let q=0;q<=sides;q++){
+      const a=ph+(q%sides)/sides*Math.PI*2,w=f*(1+.13*Math.sin(a*2+l)+.09*Math.sin(a*3+l*2));
+      const o=new V3(Math.cos(a)*rx*w,ry*(h+.1*Math.sin(a*3+l)),Math.sin(a)*rz*w);
+      const n=new V3(o.x/rx*.8,h*1.1+.15,o.z/rz*.8).normalize();
+      ring.push(s.vert(o.add(c),n,uc+Math.cos(a)*(h<0?.26:h<.5?.43:.22)*ku,vc+Math.sin(a)*(h<0?.26:h<.5?.43:.22)*kv,shade(top,k),sway));
+    }
+    rings.push(ring);
+  }
+  const cap=s.vert(new V3(0,ry,0).add(c),new V3(0,1,0),uc,vc,shade(top,1.06),sway);
+  const foot=s.vert(new V3(0,-ry*.3,0).add(c),new V3(0,-1,0),uc,vc,shade(top,.32),sway);
+  for(let k=0;k<2;k++)for(let q=0;q<sides;q++){
+    s.tri(rings[k][q],rings[k+1][q],rings[k+1][q+1]);s.tri(rings[k][q],rings[k+1][q+1],rings[k][q+1]);
+  }
+  for(let q=0;q<sides;q++){s.tri(rings[2][q],cap,rings[2][q+1]);s.tri(rings[0][q+1],foot,rings[0][q]);}
+}
+// The dome's far version: a skirt and a flat cap. Its normals make it round.
+function mound(s,r,R,H,sides,cell,col){
+  const uc=(cell.u0+cell.u1)/2,vc=(cell.vb+cell.vt)/2,ku=cell.u1-cell.u0,kv=cell.vt-cell.vb;
+  const ph=r()*6.28,rings=[[],[]];
+  for(let k=0;k<2;k++)for(let q=0;q<=sides;q++){
+    const a=ph+(q%sides)/sides*Math.PI*2+k*.3,w=1+.16*Math.sin((q%sides)*2.4+ph);
+    const p=new V3(Math.cos(a)*R*w*(k?.62:.96),k?H*(.86+.14*Math.sin((q%sides)*1.9+ph)):-.22,Math.sin(a)*R*w*(k?.62:.96));
+    rings[k].push(s.vert(p,new V3(p.x,p.y+R*.35,p.z).normalize(),uc+Math.cos(a)*(k?.2:.47)*ku,vc+Math.sin(a)*(k?.2:.47)*kv,shade(col,k?.98:.5),.02*k));
+  }
+  for(let q=0;q<sides;q++){s.tri(rings[0][q],rings[1][q],rings[1][q+1]);s.tri(rings[0][q],rings[1][q+1],rings[0][q+1]);}
+  for(let q=1;q+1<sides;q++)s.tri(rings[1][0],rings[1][q+1],rings[1][q]);
 }
 // Generalised cylinder along a polyline with per-point radius. Each segment
 // has its own vertices so bark repeats every `tile` metres.
@@ -636,7 +690,9 @@ const SPECIES={
       tube(near,path,[.15,.115,.08,.045],6,UV.bark,BARK,sway,2);
       tube(mid,[path[0],path[3]],[.15,.03],3,UV.bark,BARK,sway,4);
       const end=path[path.length-1];
-      const pad={c:end.clone().add(new V3(0,.4+r()*.4,0)),rx:2+r()*1.4,ry:.95+r()*.55,rz:1.9+r()*1.3};
+      const pad={c:end.clone().add(new V3(0,.4+r()*.4,0)),rx:2.2+r()*1.5,ry:.75+r()*.4,rz:2.1+r()*1.4};
+      // Layers of one roof, not balls at every height.
+      pad.c.y+=(top.y+1.5-pad.c.y)*.25;
       pads.push(pad);
       // Thin twigs from the limb end into the pad, seen through the gaps.
       for(let t=0;t<2;t++){
@@ -644,8 +700,8 @@ const SPECIES={
         tube(near,tw,[.045,.008],3,UV.bark,BARK,sway,2);
       }
     }
-    pads.push({c:top.clone().add(new V3(r()-.5,1.4+r(),r()-.5)),rx:2.4+r(),ry:1.2+r()*.4,rz:2.3+r()});
-    if(r()<.7)pads.push({c:top.clone().add(new V3(r()*2.4-1.2,2.8+r(),r()*2.4-1.2)),rx:1.8+r(),ry:.9,rz:1.7+r()});
+    pads.push({c:top.clone().add(new V3(r()-.5,1.4+r()*.6,r()-.5)),rx:2.6+r(),ry:1+r()*.3,rz:2.3+r()});
+    if(r()<.7)pads.push({c:top.clone().add(new V3(r()*2.4-1.2,2.3+r()*.6,r()*2.4-1.2)),rx:1.8+r(),ry:.8,rz:1.7+r()});
     const crown=pads.reduce((a,p)=>a.add(p.c),new V3()).multiplyScalar(1/pads.length);
     crown.y-=.8;
     // Lit sun-facing tops, a dark core and dark undersides: the vertex
@@ -653,25 +709,28 @@ const SPECIES={
     const tone=(p,up,inner,under)=>{
       const depth=Math.min(1,p.distanceTo(crown)/(4.2));
       const h=Math.min(1,Math.max(0,(p.y-crownBase)/(H-crownBase)));
-      const k=(.46+.5*depth*inner)*(.8+.28*h)*(under?.8:1)*(1+.12*Math.max(0,up));
+      const k=(.56+.42*depth*inner)*(.84+.26*h)*(under?.62:1)*(1+.2*Math.max(0,up));
       return [k*(.94+r()*.1),k,k*(.88+r()*.1)];
     };
     for(const pad of pads){
-      const area=pad.rx*pad.rz,count=Math.round(12+area*2.5);
+      const area=pad.rx*pad.rz,count=Math.round(9+area*1.9);
       const swayAt=y=>.08+.18*Math.min(1,Math.max(0,(y-crownBase)/(H-crownBase+1)));
+      const lit=tone(pad.c,1,1,false),g=.95+r()*.14;
+      canopy(near,r,pad.c,pad.rx*.74,pad.ry*.8,pad.rz*.74,8,UV.pineDense,shade(lit,g),swayAt(pad.c.y));
+      canopy(mid,r,pad.c,pad.rx*.84,pad.ry*.88,pad.rz*.84,5,UV.pineDense,shade(lit,g),swayAt(pad.c.y)*.8);
       for(let j=0;j<count;j++){
         // Points on the shell of the pad, most on top, some beneath, a few inside.
-        const under=r()<.2;
-        const a=r()*Math.PI*2,e=under?Math.PI/2+.25+r()*.9:Math.acos(1-r()*1.2);
-        const inner=r()<.18?.5:.86+r()*.16;
+        const under=r()<.16;
+        const a=r()*Math.PI*2,e=under?Math.PI/2+.2+r()*.5:Math.acos(1-(.35+.75*r()));
+        const inner=.88+r()*.16;
         const p=new V3(Math.cos(a)*Math.sin(e)*pad.rx*inner,Math.cos(e)*pad.ry*inner*(under?.7:1),
           Math.sin(a)*Math.sin(e)*pad.rz*inner).add(pad.c);
-        clump(near,r,p,1.2+r()*.45,inner<.6||under?UV.pineDense:UV.pine,tone(p,Math.cos(e),inner<.6?.55:1,under),
+        clump(near,r,p,1.2+r()*.45,under?UV.pineDense:UV.pine,tone(p,Math.cos(e),1,under),
           crown,.9,swayAt(p.y),2,under?-1.2:1.1);
       }
       // Middle band: fewer, larger clumps on the same shell.
-      for(let j=0;j<9;j++){
-        const under=j>=7,a=j/7*Math.PI*2+r()*.6,e=under?Math.PI/2+.5:Math.acos(1-r()*1.1);
+      for(let j=0;j<4;j++){
+        const under=false,a=j/4*Math.PI*2+r()*.6,e=under?Math.PI/2+.5:Math.acos(1-(.5+.5*r()));
         const p=new V3(Math.cos(a)*Math.sin(e)*pad.rx*.82,Math.cos(e)*pad.ry*.8,Math.sin(a)*Math.sin(e)*pad.rz*.82).add(pad.c);
         clump(mid,r,p,2.1+r()*.4,under?UV.pineDense:UV.pine,tone(p,Math.cos(e),1,under),crown,.9,swayAt(p.y)*.8,2,under?-1.2:1.1);
       }
@@ -982,13 +1041,12 @@ const SPECIES={
       const h=Math.min(1,Math.max(0,(s.p.y-fork)/(H-fork)));
       const out=Math.min(1,s.p.distanceTo(crown)/4.5);
       const tone=(.58+.42*out)*(.85+.25*h);
-      // Hanging cards: each card's top sits at the twig.
       for(let j=0;j<3;j++){
         const size=1.45+r()*.6;
-        const c=s.p.clone().add(new V3((r()-.5)*1.2,-size*.36+(r()-.5)*.5,(r()-.5)*1.2));
+        const c=s.p.clone().add(new V3((r()-.5)*1.3,(r()-.42)*1.5,(r()-.5)*1.3));
         clump(near,r,c,size,UV.eucalyptus,[tone,tone,tone*.97],crown,.82,.1+.08*h,j===2?1:2,.15);
       }
-      if(s.mid)clump(mid,r,s.p.clone().add(new V3(0,-.65,0)),2.2,UV.eucalyptus,[tone,tone,tone],crown,.8,.1+.06*h,2,.15);
+      if(s.mid)clump(mid,r,s.p.clone().add(new V3(0,(r()-.45)*1.2,0)),2.2,UV.eucalyptus,[tone,tone,tone],crown,.8,.1+.06*h,2,.15);
     }
     return {near,mid};
   }},
@@ -1079,7 +1137,7 @@ const SPECIES={
     dome(near,r,R*.86,R*.8,6,2,UV.cushion,shade(tint,.95),crown,.12);
     const N=5;
     for(let j=0;j<N;j++){
-      const a=j/N*Math.PI*2+r()*.5,e=.3+r()*.5;
+      const a=j/N*Math.PI*2+r()*.5,e=j<2?1.2:.35+r()*.5;
       const p=new V3(Math.cos(a)*R*.55*Math.cos(e),R*.6*Math.sin(e),Math.sin(a)*R*.55*Math.cos(e));
       const right=new V3(-Math.sin(a),0,Math.cos(a)).multiplyScalar(R*.55);
       const up=new V3(Math.cos(a)*.4,1,Math.sin(a)*.4).normalize().multiplyScalar(R*.5);
@@ -1103,10 +1161,12 @@ const SPECIES={
         const from=s.p.length;dome(s,r,R*k1,H*k1,sides,rows,cell,hue,new V3(0,-R*.3,0),.22);
         for(let i=from;i<s.p.length;i+=3){s.p[i]+=at.x;s.p[i+2]+=at.z;}
       };
-      put(near,5,2,.92);if(k<3)put(mid,6,1,1.12);
+      put(near,7,2,.92);
+      if(k<2){const from=mid.p.length;mound(mid,r,R*1.25,H*1.08,5,cell,hue);for(let i=from;i<mid.p.length;i+=3){mid.p[i]+=at.x;mid.p[i+2]+=at.z;}}
       // A sprig or two breaks each outline.
-      const q=at.clone().add(new V3(Math.cos(a)*R*.4,H*.62,Math.sin(a)*R*.4));
-      clump(near,r,q,R*1.35,leafy?UV.broad:k%2?UV.cushion:UV.spiky,shade(hue,.95),at.clone().add(new V3(0,-.3,0)),.8,.03,1);
+      const q=at.clone().add(new V3((r()-.5)*R*.4,H*.72,(r()-.5)*R*.4));
+      if(k<2)clump(mid,r,q,R*2.1,cell,shade(hue,.95),at.clone().add(new V3(0,-.3,0)),.8,.03,1);
+      clump(near,r,q,R*1.75,leafy?UV.broad:k%2?UV.cushion:UV.spiky,shade(hue,.95),at.clone().add(new V3(0,-.3,0)),.8,.03,2);
     }
     return {near,mid};
   }},
@@ -1149,13 +1209,17 @@ const SPECIES={
   }},
   grass:{cls:2,variants:3,build(r,v){
     const near=new Shape(2),mid=new Shape(2);
-    // A drift of grass, not one crossed tuft: four tufts apart from each other.
-    const H=.3+r()*.25;
-    const tint=[[1,1,1],[1.05,.98,.85],[.9,.92,.8]][v%3];
-    for(let k=0;k<4;k++){
-      const a=k*2.4+r()*.8,d=k?.35+r()*.35:0,W=.9+r()*.5,h=H*(.75+.5*r());
-      const right=new V3(Math.cos(a*1.7),0,Math.sin(a*1.7)).multiplyScalar(W/2);
-      card(near,new V3(Math.cos(a)*d,h/2-.03,Math.sin(a)*d),right,new V3(0,h/2,0),k%2?UV.grassDense:UV.grass,tint,new V3(Math.cos(a)*d,-4,Math.sin(a)*d),1,0,.07);
+    // Three low tufts apart from each other, each two crossed fans of blades
+    // that stand up from one foot; straw, bleached straw and grey-green.
+    const tint=[[1,1,.94],[1.04,1.02,.96],[.82,.94,.78]][v%3];
+    for(let k=0;k<3;k++){
+      const a=k*2.4+r()*.8,d=k?.35+r()*.45:0,W=.26+r()*.2,h=.24+r()*.26,at=new V3(Math.cos(a)*d,0,Math.sin(a)*d),yaw=r()*3.14;
+      const hue=shade(k%2?[.86*tint[0],.95*tint[1],.86*tint[2]]:tint,.85+.25*r());
+      for(let q=0;q<2;q++){
+        const right=new V3(Math.cos(yaw+q*1.57),0,Math.sin(yaw+q*1.57)).multiplyScalar(W);
+        const up=new V3(right.z*.25,h/2,-right.x*.25);
+        card(near,at.clone().add(up).add(new V3(0,-.03,0)),right,up,q?UV.grass:UV.grassDense,hue,at.clone().add(new V3(0,-1.2,0)),1,0,.07);
+      }
     }
     return {near,mid};
   }},
@@ -1617,6 +1681,17 @@ export function floraMaterial(map,band,billboardMode){
           // The ramp is about half a pixel and capped, so soft needle
           // tips never become faint see-through haloes (they show the sky);
           // the contour is that of the 0.5 cut, anti-aliased.
+          #ifdef USE_MAP
+          // The closed bodies of bushes and pine layers (cards carry a place
+          // of their own in the fade, bodies none) would end in a smooth
+          // edge like a stone. Toward the outline and the foot only the lit
+          // leaf tufts are left standing.
+          if(!floraWood&&${billboardMode?'false':'(vCard<.012||vCard>.97)'}){
+            float tufts=clamp((sqrt(dot(diffuseColor.rgb/max(vColor.rgb,vec3(.05)),vec3(.3,.59,.11)))-.15)*5.,0.,1.);
+            float rim=1.-abs(dot(finiteUnit(vNormal),finiteUnit(vViewPosition)))/.65;
+            if(rim>0.)a=min(a,.5+(tufts-rim*1.05)*1.2);
+          }
+          #endif
           a=clamp((a-mix(1.1,.5,keep))/clamp(fwidth(a)*.4,1e-3,.16)+.5,0.,1.);
           #ifdef USE_MAP
           {
@@ -1681,6 +1756,10 @@ export function floraMaterial(map,band,billboardMode){
           if(floraBark)normal=dot(bumped,bumped)>1e-12?finiteUnit(bumped):normal;
         }
         #endif`)
+      // Leaves are matte as a mass: the stock grazing Fresnel turned every
+      // card seen edge-on under the sun cream white.
+      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+        material.specularColor=vec3(.02);material.specularF90=.12;`)
       .replace('#include <lights_fragment_end>',`
         #include <lights_fragment_end>
         #if NUM_DIR_LIGHTS>0
@@ -1709,14 +1788,14 @@ export function floraMaterial(map,band,billboardMode){
         #if NUM_HEMI_LIGHTS>0
         if(!floraBark){
           vec3 floraSide=(hemisphereLights[0].skyColor+hemisphereLights[0].groundColor)*.5;
-          reflectedLight.indirectDiffuse=max(reflectedLight.indirectDiffuse,diffuseColor.rgb*floraSide*RECIPROCAL_PI*.8);
+          reflectedLight.indirectDiffuse=max(reflectedLight.indirectDiffuse,diffuseColor.rgb*floraSide*RECIPROCAL_PI*1.25);
         }
         #endif
         #endif`);
     // One instanced draw per plant model (Tools/batch-groups.js).
     groupedShader(s,renderer);
   };
-  m.customProgramCacheKey=()=>'flora5'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
+  m.customProgramCacheKey=()=>'flora12'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
   return m;
 }
 export function depthMaterial(map){
@@ -1794,6 +1873,14 @@ export function floraSite(course){
   return {edge,road,building,houses:town.buildings};
 }
 
+// Where plant j of a grid cell stands: the first anywhere in the cell, the
+// others beside it, so bushes grow in groups and not one per square.
+export function knotted(X,Z,cx,cz,j,salt){
+  const x=X+(hash(cx+salt*3.7,cz+salt)-.5)*6,z=Z+(hash(cz+salt*5.1,cx+salt)-.5)*6;
+  if(!j)return [x,z];
+  const a=6.283*hash(cx+j*7.1+salt,cz-j*3.3),d=1+1.5*hash(cz+j*2.7,cx+j+salt);
+  return [x+Math.cos(a)*d,z+Math.sin(a)*d];
+}
 // Multiplier that pulls dry grass toward the soil it grows from: ochre
 // earth, paler limestone dust, and greyer where the ground is stony. The
 // terrain shader's own palette is procedural on the GPU, so this follows the
@@ -1801,7 +1888,7 @@ export function floraSite(course){
 function soilTint(x,z,keep=.6){
   const code={};groundAt(x,z,code);
   const n=fbm(x/45+3,z/45-7),m=fbm(x/9,z/9);
-  let soil=[1.02+.06*n,.9+.05*n,.72+.04*m];        // ochre earth
+  let soil=[1+.05*n,.95+.04*n,.86+.04*m];        // ochre earth
   if(n<.42)soil=[.98,.95,.86];                     // limestone dust
   if(code.code===3)soil=[1.06,1.0,.86];            // sand
   if(code.code===7||code.code===8)soil=[.86,.92,.72];  // watered verge
@@ -2157,22 +2244,24 @@ function planFlora(course){
       const maquis=Math.min(.85,Math.max(.04,.06+.35*stand+.5*smooth(.35,.8,cover)-.2*expo))*(phry?.12:openSea?.5:1);
       // Low mats close the ground in drifts between the bushes and the rock.
       const mats=zn.town?0:(.16+.75*patch+.4*cover+.15*hollow)*(1-.55*stand)*(1-.35*ridge)*(1-.6*steep)*(1-.3*edge);
+      // They gather in knots with bare stony ground between.
+      const knot=smooth(.4,.58,fbm(X/10+31,Z/10-12));
       for(let j=0;j<2;j++){
         const h=hash(X*1.7+j*9.3,Z*.6+j*4.1);
-        if(h>mats)continue;
-        const sx=X+(hash(cx-j,cz+3)-.5)*5.5,sz=Z+(hash(cz-j,cx+5)-.5)*5.5;
-        add('thicket',Math.floor(hash(sx,sz)*4),sx,sz,(.75+.55*hash(sz,sx))*(openSea?.85:1),{mat:true});
+        if(h>mats*(.25+1.15*knot))continue;
+        const [sx,sz]=knotted(X,Z,cx,cz,j,3);
+        add('thicket',Math.floor(hash(sx,sz)*4),sx,sz,(.55+1.05*hash(sz,sx)**2)*(openSea?.85:1),{mat:true});
       }
       for(let j=0;j<3;j++){
         const h=hash(X+j*13.1,Z-j*7.7);
-        if(h>scrub*(1-.45*Math.min(1,mats)))continue;
-        const sx=X+(hash(cx+j,cz)-.5)*5.5,sz=Z+(hash(cz,cx+j)-.5)*5.5;
+        if(h>scrub*(1-.45*Math.min(1,mats))*(zn.town?1:.35+.95*knot))continue;
+        const [sx,sz]=zn.town?[X+(hash(cx+j,cz)-.5)*5.5,Z+(hash(cz,cx+j)-.5)*5.5]:knotted(X,Z,cx,cz,j,0);
         let kind;
         if(zn.town)kind=h<.05?'oleander':h<.07?'bougainvillea':'lentisk';
         else kind=h<scrub*maquis?'lentisk':h<scrub*(maquis+(1-maquis)*(.55-.3*expo))?'garrigue':'cushion';
         const big=kind==='lentisk'?1+.7*edge*cover+.2*wet:1;
         const cap=phry?(kind==='lentisk'?.75:1.05):openSea&&kind==='lentisk'?.95:1.9;
-        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,Math.min(cap,(.6+.7*hash(sz,sx))*big*(1-.15*expo)),{});
+        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,Math.min(cap,(zn.town?.6+.7*hash(sz,sx):.45+1.05*hash(sz,sx)**2)*big*(1-.15*expo)),{});
       }
       // Dry grass in open ground near the road, in drifts.
       if(gap<36&&!zn.town){
