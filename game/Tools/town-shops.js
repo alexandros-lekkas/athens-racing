@@ -133,6 +133,12 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
     const t=deck.get(e.j),u=(p[0]-e.p[0])*e.t[0]+(p[2]-e.p[1])*e.t[1];
     return t&&v<t.d-.1&&u>=t.a&&u<=t.z?top+.01:groundY(p[0],p[2]);
   };
+  // The ground under a table and its chairs differs by more than a hand's height.
+  const steep=(e,v,p)=>{
+    if(stand(e,v,p)===top+.01||lotted([p[0],p[2]]))return false;
+    const h=[[0,0],[.8,0],[-.8,0],[0,.8],[0,-.8]].map(([l,w])=>groundAt(p[0]+e.t[0]*l+e.n[0]*w,p[2]+e.t[1]*l+e.n[1]*w));
+    return Math.max(...h)-Math.min(...h)>.3;
+  };
   for(const e of edges){
     if(!(shopEdges.has(e.j)||family==='kiosk'&&e.road>-.2)||e.w<2.2)continue;
     // The slope covers this side of the shop: no sign or awning sticking out of it.
@@ -193,7 +199,10 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
         b.tables++;
         const u=.9+(e.w-1.8)*(n>1?k/(n-1):.5),v=1.1+r*1.75;
         const p=at(e,u,v,0);p[1]=stand(e,v+.5,p);
-        tableSet(G,p,x,rnd()<.5?2:rnd()<.5?3:4,shop.tables==='cloth',PART[rnd()<.5?'wood':'dark']);
+        const chairs=rnd()<.5?2:rnd()<.5?3:4,wood=PART[rnd()<.5?'wood':'dark'],shade=shop.canopy==='parasols'&&k%2===0&&rnd.pick([col,[.93,.9,.82],[.9,.86,.74]]);
+        // On a bank the chairs would hang in the air: nobody sets a table there.
+        if(steep(e,v+.5,p))continue;
+        tableSet(G,p,x,chairs,shop.tables==='cloth',wood);
         props.tables++;
         // Somebody at two tables in five, usually a couple.
         const who=hash(b.index,e.j,k,r,9)%10;
@@ -202,7 +211,7 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
           if(who<3||who===5)person(G,add(p,mul(x,.6)),mul(x,-1),who+b.index*5+k+11,'sit');
           props.people=(props.people??0)+(who<3||who===5?2:1);
         }
-        if(shop.canopy==='parasols'&&k%2===0)parasol(G,p,x,1.25,rnd.pick([col,[.93,.9,.82],[.9,.86,.74]]));
+        if(shade)parasol(G,p,x,1.25,shade);
       }
     }
     if(first){
