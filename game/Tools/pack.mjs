@@ -22,6 +22,7 @@ import {gzipSync} from 'node:zlib';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {soundScript} from './sound-pack.mjs';
+import {squeeze,unsqueeze} from './squeeze.js';
 const require=createRequire(import.meta.url);
 // A file URL, so the dynamic imports below also work on Windows.
 const depsDir=process.env.NODE_PATH || process.cwd()+'/node_modules';
@@ -93,12 +94,17 @@ const out=process.argv[4] || 'dist/index.html';
 // Keep the check here, before writing, even if a builder inherits PACK_BAKE.
 const publishable=path.resolve(out)===path.resolve('out.html')||
  path.resolve(out).startsWith(path.resolve('dist')+path.sep);
+// The audited street items ride along in the course as course.street (one entry per stretch file).
+const streetDir='Content/street';
+const street=fs.existsSync(streetDir)?fs.readdirSync(streetDir).filter(f=>f.endsWith('.json')).sort()
+ .map(f=>JSON.parse(fs.readFileSync(path.join(streetDir,f),'utf8'))):[];
 // Compute the plans once, with a fingerprint the page checks at load.
 async function bakeWorld(){
  // bake.js captures the recorder once at module evaluation, even in Node.
  globalThis.__bakeRecord=new Map();
- const {pack,fingerprint,decode}=await import('./bake.js');
+ const {pack,fingerprint,textPrint,decode}=await import('./bake.js');
  const course=JSON.parse(fs.readFileSync('Content/Course.json','utf8'));
+ course.street=street; // as in the page: the plants keep clear of rails, fences and walls
  const terrain=JSON.parse(fs.readFileSync('Content/Terrain.json','utf8'));
  // Map checks (Tools/map-*.js, e.g. map-9600) append traced footprints to the
  // shared Town.json module object when they are imported, and the page's
@@ -107,7 +113,7 @@ async function bakeWorld(){
  const {standPrint}=await import('./map-9600.js');
  await import('./town-map.js');
  const drift=JSON.parse(fs.readFileSync('Content/RoadDrift.json','utf8'));
- const print=fingerprint(...contentPrint(course,terrain,town,drift),standPrint());
+ const print=fingerprint(...contentPrint(course,terrain,town,drift),standPrint(),textPrint(JSON.stringify(street)));
  const started=performance.now();
  // The plans hash positions through Math.sin, so one ulp of difference
  // between JavaScript engines moves a few plants: bake in Chromium, the
@@ -183,7 +189,7 @@ window.runBake=(course,print)=>{course.slice=[840,1340];liftCliff(course);{const
 // Must match Tools/play.js (the page's check).
 // merge-perf: plus Content/RoadDrift.json and the town plan, which main's flora plan reads (Tools/road-real.js floraAllowed, floraSite).
 const contentPrint=(course,terrain,town,drift)=>[course.points,course.shore,terrain.vertices.filter((_,i)=>i%97===0),[terrain.vertices.length,town.buildings.length,town.stops.length],drift.drift,[drift.from,drift.step],town.buildings,town.stops];
-const bakes=await bakeWorld();
+let bakes=await bakeWorld();
 const esbuild=require(depsDir+'/esbuild');
 // Large JSON (the terrain) does not ride in the app script any more: the
 // script would decode and parse it on the main thread while it evaluates.
@@ -225,6 +231,9 @@ const tyre=fs.readFileSync('Generated/tyre.rgba.gz');
 blocks.push(`<script type="application/octet-stream" id="tyre">${tyre.toString('base64')}</script>`);
 console.log('Tyre atlas:',tyre.length,'bytes gzipped');
 const carWorker=(await esbuild.build({entryPoints:['Tools/car-detail-worker.js'],bundle:true,write:false,minify:true,nodePaths:[depsDir]})).outputFiles[0].text;
+const bakeWorker=(await esbuild.build({entryPoints:['Tools/bake-worker.js'],bundle:true,write:false,minify:true,nodePaths:[depsDir]})).outputFiles[0].text;
+if(/<\/script/i.test(bakeWorker))throw new Error('bake worker source contains </script');
+blocks.push(`<script type="text/plain" id="bake-worker">${bakeWorker}</script>`);
 if(/<\/script/i.test(carWorker))throw new Error('car worker source contains </script');
 blocks.push(`<script type="text/plain" id="car-detail-worker">${carWorker}</script>`);
 for(const [i,file] of inputs.entries()){
@@ -235,16 +244,6 @@ for(const [i,file] of inputs.entries()){
  blocks.push(`<script type="application/octet-stream" id="${id}">${zipped.toString('base64')}</script>`);
  models.push({id,bytes:bytes.length});
  console.log(`${path.basename(file)}: ${(raw/1e6).toFixed(1)} MB → meshopt ${(bytes.length/1e6).toFixed(1)} MB → gzip ${(zipped.length/1e6).toFixed(1)} MB`+`, ${(note.triangles/1e3).toFixed(0)}k triangles`);
-}
-// The audited street items ride along in the course as course.street (one entry per stretch file).
-const streetDir='Content/street';
-const street=fs.existsSync(streetDir)?fs.readdirSync(streetDir).filter(f=>f.endsWith('.json')).sort()
- .map(f=>JSON.parse(fs.readFileSync(path.join(streetDir,f),'utf8'))):[];
-// merge-perf: performance round 3's bakes block (Tools/bake.js) ships beside the models.
-{
- const zipped=gzipSync(bakes,{level:9});
- blocks.push(`<script type="application/octet-stream" id="bakes">${zipped.toString('base64')}</script>`);
- console.log(`bakes: gzip ${(zipped.length/1e6).toFixed(2)} MB`);
 }
 // Late JSON (the terrain): gzipped in its own block like the models.
 const late=[];
@@ -266,7 +265,47 @@ const face=(family,file,weight,style='normal')=>`@font-face{font-family:"${famil
 const fonts=[face('Inter','Inter.woff2','100 900'),face('Inter','Inter-Italic.woff2','100 900','italic'),
  face('Barlow Condensed','BarlowCondensed-Medium.woff2',500),face('Barlow Condensed','BarlowCondensed-SemiBold.woff2',600),
  face('Barlow Condensed','BarlowCondensed-SemiBoldItalic.woff2',600,'italic')].join('');
-const page=fs.readFileSync('Tools/player.html','utf8').replace('<style>',()=>'<style>'+fonts).replace('</body>',()=>blocks.join('')+soundScript()+'<script>window.course='+course+';window.models='+JSON.stringify(models)+';window.bakes='+JSON.stringify({id:'bakes',bytes:bakes.length})+';window.late='+JSON.stringify(late)+';</script><script id="race-app">'+app+'<\/script></body>');
+const template=fs.readFileSync('Tools/player.html','utf8').replace('<style>',()=>'<style>'+fonts);
+// merge-perf: performance round 3's bakes block (Tools/bake.js) ships beside the models.
+// The world bakes are used only by the page whose code, models, course and plans they came from.
+const worldKey=createHash('sha256').update(blocks.join('')).update(course).update(app).update(bakes).digest('hex').slice(0,24);
+function compose(bakes){
+ const squeezed=squeeze(bakes,b=>gzipSync(b,{level:6}).length,{images:{[1024*1024*4]:[4096,4],[2048*2048*4]:[8192,4]}});
+ if(!Buffer.from(unsqueeze(squeezed)).equals(Buffer.from(bakes)))throw new Error('squeezed bakes do not come back exactly');
+ const zipped=gzipSync(squeezed,{level:9});
+ const block=`<script type="application/octet-stream" id="bakes">${zipped.toString('base64')}</script>`;
+ console.log(`bakes: gzip ${(zipped.length/1e6).toFixed(2)} MB`);
+ return template.replace('</body>',()=>blocks.join('')+block+soundScript()+'<script>window.course='+course+';window.models='+JSON.stringify(models)+';window.bakes='+JSON.stringify({id:'bakes',bytes:bakes.length,world:worldKey})+';window.late='+JSON.stringify(late)+';</script><script id="race-app">'+app+'<\/script></body>');
+}
+// Results that need the finished world (which plants stand clear, the shore map, the start camera's
+// path): load the page once without them, let it work them out, and ship what it recorded.
+// Only release and CI builds do it (output in dist/, or CI set): it takes about 16 s. PACK_WORLD=1 or 0
+// forces it on or off. Without it, or if the browser fails, the page is whole and works them out at load.
+async function bakeInPage(html){
+ const {chromium}=await import(deps+'/playwright/index.mjs'),browser=await launchBrowser(chromium),started=performance.now();
+ const file=path.resolve(out)+'.baking.html';
+ try{
+  fs.writeFileSync(file,html);
+  const page=await browser.newPage({viewport:{width:320,height:180}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{window.__bakeRecord=new Map();});
+  await page.goto(pathToFileURL(file).href+'#norender&quality=low');
+  await page.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:900000,polling:500});
+  if(errors.length)throw new Error('baking the world: '+errors.join('; '));
+  const text=await page.evaluate(()=>{const b=window.__bakePack(window.bakes.world);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s);});
+  const bytes=new Uint8Array(Buffer.from(text,'base64')),{decode}=await import('./bake.js');
+  const {names}=decode(bytes).values['world-bakes'];
+  console.log(`world bakes: ${names.join(' | ')} in ${Math.round((performance.now()-started)/1000)} s, ${(bytes.length/1e6).toFixed(1)} MB`);
+  return bytes;
+ }finally{await browser.close();fs.rmSync(file,{force:true});}
+}
+const world=process.env.PACK_WORLD??(publishable||process.env.CI?'1':'0');
+if(world==='0')console.log('world bakes: skipped, this page works them out at load (PACK_WORLD=1 to include them)');
+else try{
+ const {join}=await import('./bake.js');
+ bakes=join(bakes,await bakeInPage(compose(bakes)));
+}catch(e){console.warn(`WARNING: world bakes not included, this page works them out at load: ${e.message.split('\n')[0]}`);}
+const page=compose(bakes);
 // Hash the complete UTF-8 artifact with the ID slot still set to its marker.
 const marker='__PACK_BUILD_ID__';
 const html=page+'<!-- '+fs.readFileSync(depsDir+'/three/LICENSE','utf8')+' -->';

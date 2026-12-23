@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {groundAt} from './course-terrain.js';
+import {baked} from './bake.js';
 import {floraLibrary} from './course-flora.js';
 
 // The start sequence (owner, 13 December: "a 3 2 1 countdown when the race
@@ -184,7 +185,15 @@ export function startCamera(scene,world){
     return 0;
   }
   let near=[];
+  // The grid's lift is worked out at pack time (Tools/bake.js); anywhere else it is sampled here.
   function prepare(car,yaw){
+    const o=car.position,at=[o.x,o.y,o.z,yaw].map(v=>v.toFixed(3)).join();
+    const {report,chase,eye}=baked('start-lift '+at,()=>({report:clearPath(car,yaw),chase:lift[0].slice(),eye:lift[1].slice()}));
+    lift[0].set(chase);lift[1].set(eye);
+    prepared={x:o.x,z:o.z};
+    return report;
+  }
+  function clearPath(car,yaw){
     if(!plants)gatherPlants();
     const o=car.position,slope=slopeOf(car);
     near=plants.filter(q=>Math.hypot(q.x-o.x,q.z-o.z)<140);
@@ -238,7 +247,6 @@ export function startCamera(scene,world){
       // Into the chase position and the car on the designed path alone.
       for(let i=0;i<=SAMPLES;i++){const u=i/SAMPLES;L[i]*=1-T.MathUtils.smootherstep(u,stop-.1,stop);}
     }
-    prepared={x:o.x,z:o.z};
     return {lifted:[...lift[0]].filter(x=>x>.01).length,maxLift:Math.max(...lift[0],...lift[1]),plants:near.length};
   }
   function liftAt(u,cockpit){

@@ -2,6 +2,7 @@ import {moorFleet} from './boats.js';
 import {terrainHeight,groundAt} from './course-terrain.js';
 import * as T from 'three';
 import {drain} from './steps.js';
+import {bakedSteps} from './bake.js';
 
 function windTexture() {
   // Independent, repeatable slope components. Mipmaps integrate distant ripples.
@@ -271,6 +272,11 @@ function simplify(points,tolerance,longest) {
 // (Tools/steps.js); play.js runs it and hands the map to aegean().
 export function shoreField(course,road){return drain(shoreFieldSteps(course,road));}
 export function* shoreFieldSteps(course,road) {
+  // The map itself is drawn at pack time (Tools/bake.js); without a baked one it is drawn here.
+  const shore=yield* bakedSteps('shore-map',()=>shoreBakeSteps(course,road));
+  return shoreTexture(shore);
+}
+function* shoreBakeSteps(course,road) {
   const started = performance.now(), stages = {};
   let last = started;
   const mark = name => {const now=performance.now(); stages[name]=Math.round(now-last); last=now;};
@@ -548,7 +554,6 @@ export function* shoreFieldSteps(course,road) {
   // The atlas ends at row 1987. Pack 10x10 patches in the spare rows,
   // one per page (8 m centres plus a one-texel border on all sides).
   // Keep the distance channels intact for boats, spray and wet ground.
-  const maskBase = p => (8+rows*stride+10*Math.floor(p/204))*size+10*(p%204);
   const best = [], blend = [], near = fine+1.5;
   const lattice = 18, spacing = 4;  // samples at 64 tx − 2 + 4k, k = 0..17
   function page(k) {
@@ -693,6 +698,11 @@ export function* shoreFieldSteps(course,road) {
   }
   mark('quantise');
   yield;
+  return {data,pageOf,spray,pages,edges:edges.length,rasters,landFlags};
+}
+// Where each page's 10x10 mask patch starts, in texels.
+const maskBase = p => (8+rows*stride+10*Math.floor(p/204))*size+10*(p%204);
+function shoreTexture({data,pageOf,spray,pages,edges,rasters,landFlags}) {
   const map=new T.DataTexture(data,size,size,T.RGBAFormat);
   map.magFilter=map.minFilter=T.LinearFilter;
   map.needsUpdate=true;
@@ -731,7 +741,7 @@ export function* shoreFieldSteps(course,road) {
     for (let j=0;j<6;j++) spray[kept++]=spray[i+j];
   }
   spray.length=kept;
-  Object.assign(map.userData,{pages,edges:edges.length,rasters,landFlags,distance,sample,spray:Float32Array.from(spray),stages,milliseconds:Math.round(performance.now()-started)});
+  Object.assign(map.userData,{pages,edges,rasters,landFlags,distance,sample,spray:Float32Array.from(spray)});
   return map;
 }
 

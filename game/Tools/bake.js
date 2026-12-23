@@ -21,8 +21,15 @@
 // hundred kilobytes before gzip.
 let shipped=null;
 const record=globalThis.__bakeRecord??null;
-export function useBakes(bytes,check){
-  const decoded=decode(bytes);
+// `world`: the key of the page these bytes came in (Tools/pack.mjs). Results
+// worked out from the finished world carry the key of the page that computed
+// them; under any other key they are dropped and the page computes its own.
+export function useBakes(bytes,check,world){
+  const decoded=decode(bytes),{key,names=[]}=decoded.values['world-bakes']??{};
+  if(names.length&&(!world||key!==world)){
+    console.warn('world bakes: made for another build, computing them here');
+    for(const name of names)delete decoded.values[name];
+  }
   shipped={...shipped,...decoded.values};
   if(check&&decoded.fingerprint!==check())throw new Error('stale bake: Content/ changed since Tools/pack.mjs baked the world plans; rebuild the page');
   return decoded;
@@ -59,6 +66,27 @@ export function baked(name,compute,{float32=false,quantize=null}={}){
   // The page draws the rounded plan: so does the build that baked it.
   return quantize?dec(encoded.tree,encoded.chunks):value;
 }
+// baked() for a build step written as a generator (Tools/steps.js): shipped if
+// the page has it, else `steps` runs in slices. `use` may refuse a shipped
+// value that does not fit what is on the page (then it is computed).
+export function* bakedSteps(name,steps,{float32=false,quantize=null,use=()=>true}={}){
+  if(shipped&&name in shipped&&use(shipped[name])&&!checking())return shipped[name];
+  const value=yield* steps();
+  return baked(name,()=>value,{float32,quantize});
+}
+// Pack time: what a whole page load recorded (Tools/pack.mjs bakeInPage), under that page's key.
+if(record)globalThis.__bakePack=key=>pack(new Map([...record,['world-bakes',encodeValue({key,names:[...record.keys()]})]]),'page');
+// Two blocks as one, the first one's fingerprint kept.
+export function join(...blocks){
+  const all=new Map();let print;
+  for(const bytes of blocks){
+    const {fingerprint,index,chunks}=parse(bytes);print??=fingerprint;
+    const starts=Object.values(index).map(v=>v.base);
+    for(const [name,{tree,base}] of Object.entries(index))
+      all.set(name,{tree,chunks:chunks.slice(base,Math.min(chunks.length,...starts.filter(b=>b>base)))});
+  }
+  return pack(all,print);
+}
 // A cheap fingerprint of the Content/ inputs (FNV-1a over the numbers).
 export function fingerprint(...arrays){
   let h=0x811c9dc5;
@@ -69,6 +97,13 @@ export function fingerprint(...arrays){
     walk(a);
   }
   return (h>>>0).toString(16);
+}
+
+// Text (or JSON) as one number for fingerprint(), which looks only at numbers.
+export function textPrint(text){
+  let h=0x811c9dc5;
+  for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);
+  return h>>>0;
 }
 
 // ---------------------------------------------------------------- codec
@@ -90,7 +125,7 @@ function narrowest(nums){
   }
   return f32||lossy?Float32Array:Float64Array;
 }
-function encodeValue(v,chunks=[],float32=false,quantize=null){
+export function encodeValue(v,chunks=[],float32=false,quantize=null){
   lossy=float32;steps=quantize;
   let tree;
   try{tree=enc(v,chunks);}finally{lossy=false;steps=null;}
@@ -174,16 +209,14 @@ function dec(t,chunks){
       else vals=col.list.map(x=>dec(x,chunks));
       values[k]=[has,vals];
     }
-    const reorder=new Map((t.order??[]).map(([i,ks])=>[i,ks]));
-    for(let i=0,at={};i<n;i++){
-      const ks=reorder.get(i)??t.keys;
-      for(const k of ks){
-        const [has,vals]=values[k];
-        if(has&&!has[i])continue;
-        at[k]=(at[k]??0);
-        rows[i][k]=vals[at[k]++];
-      }
+    // Column by column, so every row is built in the same key order and stays
+    // fast to read. Rows that had their own order are redone in it.
+    for(const k of t.keys){
+      const [has,vals]=values[k];
+      if(!has)for(let i=0;i<n;i++)rows[i][k]=vals[i];
+      else for(let i=0,at=0;i<n;i++)if(has[i])rows[i][k]=vals[at++];
     }
+    for(const [i,ks] of t.order??[]){const row={};for(const k of ks)row[k]=rows[i][k];rows[i]=row;}
     return rows;
   }
   throw new Error('bake: bad tree');
@@ -205,12 +238,15 @@ export function pack(map,fingerprint){
   for(const [o,c] of parts)out.set(new Uint8Array(c.buffer,c.byteOffset,c.byteLength),head+o);
   return out;
 }
-export function decode(bytes){
+function parse(bytes){
   const n=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
   const {fingerprint,index,meta}=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+n)));
   const head=Math.ceil((4+n)/8)*8,buffer=bytes.buffer.slice(bytes.byteOffset+head,bytes.byteOffset+bytes.byteLength);
   const chunks=meta.map(([type,offset,length])=>new TYPED[type](buffer,offset,length));
-  const values={};
+  return {fingerprint,index,chunks};
+}
+export function decode(bytes){
+  const {fingerprint,index,chunks}=parse(bytes),values={};
   for(const [name,{tree,base}] of Object.entries(index))values[name]=dec(tree,chunks.slice(base));
   return {fingerprint,values};
 }

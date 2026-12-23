@@ -31,7 +31,7 @@ import {standPrint} from './map-9600.js';
 import townData from '../Content/Town.json' with {type:'json'};
 import terrainData from '../Content/Terrain.json' with {type:'json'};
 import driftData from '../Content/RoadDrift.json' with {type:'json'};
-import {useBakes,fingerprint,provide} from './bake.js';
+import {useBakes,fingerprint,provide,textPrint} from './bake.js';
 import {fillLate} from './late-json.js';
 import {courseRoadSteps,setStartLights} from './course-road.js';
 import {trialMenu} from './trial.js';
@@ -112,7 +112,7 @@ async function runSliced(value,progress=()=>{},budget=8){
  }
 }
 const UNPACK=`self.onmessage=async({data:{id,text}})=>{try{
- const source=typeof text!=='string'?(await fetch(text.url)).body:typeof Uint8Array.fromBase64==='function'?new Blob([Uint8Array.fromBase64(text)]).stream():(await fetch('data:application/octet-stream;base64,'+text)).body;
+ const source=typeof text!=='string'?(text.bytes?new Response(text.bytes):await fetch(text.url)).body:typeof Uint8Array.fromBase64==='function'?new Blob([Uint8Array.fromBase64(text)]).stream():(await fetch('data:application/octet-stream;base64,'+text)).body;
  text=null;
  const reader=source.pipeThrough(new DecompressionStream('gzip')).getReader();
  const parts=[];let size=0,sent=0;
@@ -128,6 +128,12 @@ function take(id){
  const text=block.dataset.src?{url:new URL(block.dataset.src,location.href).href}:block.textContent;block.remove();
  return text;
 }
+// A block's text as a worker takes it. The hosted page starts fetching the first files before this
+// script has loaded (Tools/leaderboard/package.py window.early): hand over those bytes if they came.
+async function early(text){
+ const bytes=text?.url&&await globalThis.early?.[text.url];
+ return bytes?[{bytes},[bytes]]:[text,[]];
+}
 function unpacker(){
  const url=URL.createObjectURL(new Blob([UNPACK],{type:'text/javascript'}));
  const worker=new Worker(url),waiting=new Map();let next=0;
@@ -141,7 +147,7 @@ function unpacker(){
  return {get({id},progress=()=>{}){
   const text=take(id);
   if(text==null)return Promise.reject(new Error('missing block '+id));
-  return new Promise((resolve,reject)=>{const n=++next;waiting.set(n,{resolve,reject,progress,name:id});worker.postMessage({id:n,text});});
+  return new Promise((resolve,reject)=>{const n=++next;waiting.set(n,{resolve,reject,progress,name:id});early(text).then(([text,move])=>worker.postMessage({id:n,text},move));});
  }};
 }
 // Quantised meshes carry a scale and offset on their node. Bake it back
@@ -187,40 +193,64 @@ function unquantize(root){
  });
  return root;
 }
+// The pack-time bakes, inflated and reordered in their own worker (Tools/bake-worker.js).
+function bakedPlans({id}){
+ const url=URL.createObjectURL(new Blob([take('bake-worker')],{type:'text/javascript'})),worker=new Worker(url);
+ return new Promise((resolve,reject)=>{
+  worker.onmessage=({data})=>data.error?reject(new Error('unpacking bakes: '+data.error)):resolve(data.buffer);
+  worker.onerror=e=>reject(new Error('unpacking bakes: '+e.message));
+  worker.postMessage(take(id));
+ }).finally(()=>{worker.terminate();URL.revokeObjectURL(url);});
+}
+// The road and the ground come first, since the build starts from them. The bakes,
+// the car and everything else arrive while the world is built.
 async function load(models,show,profile,terrain){
  const total=models.reduce((a,m)=>a+m.bytes,0)+(window.bakes?.bytes??0);
  let done=0;
  const count=n=>{done+=n;show(.04+.24*done/total);};
- const unpack=unpacker();
- // The world plans baked at pack time (Tools/bake.js) inflate alongside.
- const plans=window.bakes?unpack.get(window.bakes,count):null;
- const tyre=unpack.get({id:'tyre'});
- const buffers=await Promise.all(models.map(m=>unpack.get(m,count)));
- profile.step('unpack models (worker)');
+ const first=unpacker().get(models[0],count);
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ // One model per task, made float again in its own task.
+ async function parse(bytes){
+  const scene=(await loader.parseAsync(bytes,'')).scene;
+  await yieldToPage();
+  unquantize(scene);
+  await yieldToPage();
+  return scene;
+ }
+ const buffer=await first;
+ profile.step('unpack the road (worker)');
  // The terrain (Content/Terrain.json) comes from the world worker, which
  // decodes and parses it; the placeholder the modules hold is filled here.
  fillLate('Terrain',await terrain);
  profile.step('terrain data (worker)');
- if(plans){
-  const course=window.course;
-  // merge-perf: the print also covers Content/RoadDrift.json and the town plan, which main's flora plan reads (must match Tools/pack.mjs contentPrint).
-  useBakes(new Uint8Array(await plans),()=>fingerprint(course.points,course.shore,terrainData.vertices.filter((_,i)=>i%97===0),[terrainData.vertices.length,townData.buildings.length,townData.stops.length],driftData.drift,[driftData.from,driftData.step],townData.buildings,townData.stops,standPrint()));
-  profile.step('bakes');
- }
- show(.28,'Reading the car and the coast road');
+ // Both started here, before the build: its slices go ahead of worker messages, so nothing
+ // that waits for one would start until much later. Awaited below: a failure must not count
+ // as unhandled until then.
+ const plans=window.bakes?bakedPlans(window.bakes).then(b=>{count(window.bakes.bytes);return b;}):null;
+ const unpack=unpacker(),others=Promise.all([Promise.all(models.slice(1).map(m=>unpack.get(m,count))),unpack.get({id:'tyre'})]);
+ plans?.catch(()=>{});others.catch(()=>{});
+ // Taken now: the build moves some ground vertices.
+ // merge-perf: the print also covers Content/RoadDrift.json and the town plan, which main's flora plan reads (must match Tools/pack.mjs contentPrint).
+ const course=window.course;
+ const print=plans&&fingerprint(course.points,course.shore,terrainData.vertices.filter((_,i)=>i%97===0),[terrainData.vertices.length,townData.buildings.length,townData.stops.length],driftData.drift,[driftData.from,driftData.step],townData.buildings,townData.stops,standPrint(),textPrint(JSON.stringify(course.street??[])));
+ show(.28,'Reading the coast road');
  await yieldToPage();
- const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- // One model per task, each made float again in its own task.
- const scenes=[];
- for(const b of buffers){
-  const scene=(await loader.parseAsync(b,'')).scene;
-  await yieldToPage();
-  scenes.push(unquantize(scene));
-  await yieldToPage();
- }
- buffers.length=0;
- profile.step('parse models');
- return {scenes,tyre:new Uint8Array(await tyre)};
+ const road=await parse(buffer);
+ profile.step('parse the road');
+ return {road,
+  // The world plans baked at pack time (Tools/bake.js), before the first step that reads one.
+  async bakes(){
+   if(!plans)return;
+   useBakes(new Uint8Array(await plans),()=>print,window.bakes.world);
+   profile.step('bakes');
+  },
+  async rest(){
+   const [buffers,tyre]=await others,scenes=[];
+   for(const b of buffers)scenes.push(await parse(b));
+   profile.step('parse the other models');
+   return {scenes,tyre:new Uint8Array(tyre)};
+  }};
 }
 // Loading work that runs in a worker meanwhile (Tools/world-worker.js): it
 // decodes and parses the terrain (sent back at once, transferred) and then
@@ -243,7 +273,7 @@ function worldWorker(course){
    d.timeline=`worker: script evaluated ${Math.round(d.evaluated-created)} ms after start, terrain ${Math.round(d.terrainMs)} ms, field ${Math.round(d.ms)} ms, back on the main thread ${Math.round(t-created)} ms after start`;
    done(d);};
   worker.onerror=e=>{console.warn('world worker: '+e.message);terrainFailed(new Error('world worker: '+e.message));capeDone(null);done(null);};
-  worker.postMessage({terrain:text,course:{points:course.points,shore:course.shore,start:course.start,finish:course.finish,length:course.length,slice:[840,1340]}});
+  early(text).then(([terrain,move])=>worker.postMessage({terrain,course:{points:course.points,shore:course.shore,start:course.start,finish:course.finish,length:course.length,slice:[840,1340]}},move));
  });
  return {terrain,cape,relief};
 }
@@ -449,12 +479,7 @@ async function play(){
  resize();
  // Keep the deadline current even while animation frames are suspended.
  setInterval(checkScale,500);
- const {scenes:[road,car,...extras],tyre}=await load(window.models,show,profile,offThread.terrain);
- // The wheel library follows the optional hands and the boats.
- const wheelLibrary=extras.pop();
- const hands=extras.find(m=>!m.getObjectByName('sloopNear'));
- window.course.boatModels=extras.find(m=>m.getObjectByName('sloopNear'));
- window.models=null;
+ const {road,...arriving}=await load(window.models,show,profile,offThread.terrain);
  // The world build, one step per task with the page painted in between.
  // Progress is weighted by each step's measured share of the build (this VM,
  // 13 December); steps that are generators (`function*`) are run in slices
@@ -482,12 +507,20 @@ async function play(){
  profile.step('wait for the worker (cape field '+(caped?Math.round(caped.capeMs)+' ms there':'not used')+')');
  await step('road',()=>courseRoadSteps(road,course));
  await step('terrain',()=>courseTerrain(road,course));
+ await arriving.bakes();
  await step('scenery, flora and town',()=>courseScenerySteps(road,course));
  // The relief field (dressing's hills) comes from the worker.
  const worked=await offThread.relief;
  if(worked?.relief)provide('relief-field',worked.relief);
  profile.step('wait for the worker (relief field '+(worked?Math.round(worked.ms)+' ms there':'not used')+')');
  if(worked?.timeline)console.info(worked.timeline);
+ // The car and the rest have arrived by now on most connections. The dressing moors the boats.
+ const {scenes:[car,...extras],tyre}=await arriving.rest();
+ // The wheel library follows the optional hands and the boats.
+ const wheelLibrary=extras.pop();
+ const hands=extras.find(m=>!m.getObjectByName('sloopNear'));
+ window.course.boatModels=extras.find(m=>m.getObjectByName('sloopNear'));
+ window.models=null;
  await step('dressing',()=>courseDressingSteps(road,course));
  // Audited street furniture (signals, crossings, medians, signs) from the Street View survey: Content/street/*.json.
  await step('street',()=>courseStreet(road,course,course.street??[]));
@@ -675,10 +708,13 @@ async function play(){
  const updateLamps=lamps(shell);
  const updateMirrors=sideMirrors(shell,renderer,scene,software);
  const person=createDriver(car,{mirrors:updateMirrors,model:hands});
+ // Yields between the larger pieces, so none of them holds the page for long.
+ await yieldToPage();
  // Garage lane: the saved paint, wheels, calipers, tint and plate, before the ghost and damage copy the car.
  const driverFile=driverProfile(safeStorage(),{rude});
  const carStyle=carLook(shell,{windscreen});
  carStyle.apply(driverFile.look);
+ await yieldToPage();
  // Local contact shadow follows the slope even between shadow-map samples.
  const canvas=document.createElement('canvas');
  const length=5.6,width=2.8;
@@ -715,6 +751,8 @@ async function play(){
  // `along(s)` turns its station into the forward one the world is indexed by.
  const reversed=new URLSearchParams(location.hash.slice(1)).has('reverse');
  switchLight.dress(car); // soft tree shade on the car and cabin (Tools/daylight.js)
+ // On the hosted page the engine loops arrive in their own time (Tools/leaderboard/package.py).
+ await globalThis.soundLoaded;
  const drive=reversed?reverseDrive(course,world):new Drive(course.points),motor=new Motor();
  const route=reversed?{...drive.route,mainland:course.mainland,finishName:'Vouliagmeni'}:course;
  const along=s=>reversed?drive.length-s:s;
@@ -770,6 +808,7 @@ async function play(){
  const rehold=(now=performance.now())=>{for(const code of physical)driver.edge(code,true,now);};
  let bench=null;
  let lastMirror=-Infinity,lastSide=-Infinity,lastLights=0;
+ await yieldToPage();
  const fx=effects(scene,{software}),follow=chaseCamera(camera,{world});
  // Weather lane: lightning in the deck, the sea state, falling rain.
  const weatherFx=weatherLook({weather:sky,atmosphere:updateSea.atmosphere,rain:rainOnDemand(scene,quality,renderer),drive,puddleZones});
@@ -790,7 +829,9 @@ async function play(){
  // Contact lane: what the car knocks down, and #colliders over the scene.
  const sparkle=puffs(scene),wreck=debris(scene,world,{road,puffs:sparkle}),colliders=location.hash.includes('colliders')?colliderView(scene,world):null;
  wreck.warm(renderer,camera);
+ await yieldToPage();
  warmEffects(renderer,scene,camera);
+ await yieldToPage();
  warmStreet(renderer,scene,camera);
  const patches=wheels.map(()=>new V());
  const spot=new V();
@@ -986,6 +1027,7 @@ async function play(){
  let race=null; // rivals lane: race (#race; Tools/race.js)
  // Replays, photo mode and the share card (Tools/theatre.js), made below.
  let stage=null;
+ await yieldToPage();
  const trial=trialMenu(route,why=>{
   stage?.reset();
   reset();
@@ -1332,7 +1374,7 @@ async function play(){
   // Called every frame so its filters stay primed across view changes.
   const head=follow.cockpitOffset(p,motionDt);
   if(mode!==0 || inspecting){
-   const fov=inspecting?2*Math.atan(Math.tan(horizontal*Math.PI/360)/camera.aspect)*180/Math.PI:mode===1?cockpitFov:56;
+   const fov=inspecting?2*Math.atan(Math.tan(horizontal*Math.PI/360)/camera.aspect)*180/Math.PI:mode===1?cockpitFov+(follow.cockpitWide??0):56;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
    camera.position.copy(mode===1?shell.localToWorld(spot.fromArray(offset).add(head)):place(...offset));
    camera.lookAt(mode===1?place(12,T.MathUtils.lerp(-1.00,-.38,framing),-.05):place(mode===0?3.5:0,.72,0));
@@ -1484,7 +1526,9 @@ async function play(){
   }
  }
  // Per-pass culling, and sea, mirror, probe, vegetation and smoke for the tier.
+ await yieldToPage();
  quality.attach(cullWorld({scene,road,stats,control:quality,probe,renderer,ghost:phantom,movers:[car],refreshProbe:()=>{scene.environment=null;}}));
+ await yieldToPage();
  // A new tier draws with other targets and programs: rehearse the start again.
  quality.onChange(()=>{rehearsal.done=false;rehearsal.step=0;});
  stats.load=profile;

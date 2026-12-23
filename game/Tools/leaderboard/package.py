@@ -53,11 +53,24 @@ def script(match):
     code = match.group(1)
     name = 'sound' if code.startswith('window.engineLoops=') else 'course' if code.startswith('window.course=') else 'app'
     url = resource(name, code.encode(), 'js')
+    # The engine loops are not needed to start building the world: they load beside the game,
+    # and Tools/play.js waits for them where it makes the motor.
+    if name == 'sound':
+        return ('<script>window.soundLoaded=new Promise(done=>{const s=document.createElement("script");s.onload=s.onerror=done;'
+                f's.src="{url}";document.head.append(s);}});</script>')
     return f'<script src="{url}"></script>'
 
 html = re.sub(r'<script type="application/octet-stream" id="([\w-]+)">([^<]+)</script>', binary, html)
 html = re.sub(r'<script>((?:window.engineLoops=|window.course=).*?)</script>', script, html, flags=re.S)
 html = re.sub(r'<script id="race-app">(.*?)</script>', script, html, flags=re.S)
+# The world build starts from the road and the ground: fetch those two while the game's script
+# still loads, at low priority so they never hold it up. Tools/play.js (early) takes the bytes, and
+# fetches as usual if this failed. With a service worker in charge the files are already on disk.
+first = [re.search(rf'id="{name}" data-src="([^"]+)"', html)[1] for name in ('model-0', 'late-Terrain')]
+start = ('<script>if(!navigator.serviceWorker?.controller){window.early={};for(const u of '+json.dumps(first)+')'
+         'early[new URL(u,location.href).href]=fetch(u,{priority:"low"}).then(r=>r.ok?r.arrayBuffer():null,()=>null).catch(()=>null);}</script>')
+assert html.count('<body>') == 1
+html = html.replace('<body>', '<body>'+start, 1)
 for old in static.iterdir():
     if old not in generated and re.fullmatch(r'[\w-]+-[a-f0-9]{24}\.(bin|js)', old.name):
         old.unlink()
