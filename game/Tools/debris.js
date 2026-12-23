@@ -23,18 +23,29 @@ export function debris(scene,world,{road,puffs=null}={}){
   scene.add(group);
   // ------------------------------------------------ pools of copies, per source material
   const pools=new Map();
-  function poolFor(mesh){
-    const key=mesh.material.uuid+':'+Object.keys(mesh.geometry.attributes).sort().join(',');
+  const keyOf=mesh=>mesh.material.uuid+':'+Object.keys(mesh.geometry.attributes).sort().join(',');
+  // Each pool is as large as the largest piece it may be asked for (20 MB in all when every one had the full size).
+  const largest=new Map();
+  for(const b of world.bodies)if(b.src?.type==='ranges')for(const [mesh,v0,v1,i0,i1] of b.src.parts){
+    const n=v1-v0,ni=i1-i0,key=keyOf(mesh);
+    if(n>POOL.verts||ni>POOL.indices)continue;
+    const most=largest.get(key)??largest.set(key,[0,0]).get(key);
+    most[0]=Math.max(most[0],n);most[1]=Math.max(most[1],ni);
+  }
+  function poolFor(mesh,n=0,ni=0){
+    const key=keyOf(mesh);
     let pool=pools.get(key);
-    if(pool)return pool;
-    pool={slots:[],next:0};
+    if(pool&&n<=pool.verts&&ni<=pool.indices)return pool;
+    // A body added since the load may be of another material, or larger: then the full size.
+    const [verts,indices]=n?[POOL.verts,POOL.indices]:largest.get(key)??[0,0];
+    pool={slots:[],next:0,verts,indices};
     for(let k=0;k<POOL.slots;k++){
       const g=new T.BufferGeometry();
       for(const [name,attr] of Object.entries(mesh.geometry.attributes)){
-        const a=new T.BufferAttribute(new Float32Array(POOL.verts*attr.itemSize),attr.itemSize,attr.normalized);
+        const a=new T.BufferAttribute(new attr.array.constructor(Math.max(1,verts)*attr.itemSize),attr.itemSize,attr.normalized);
         a.setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);
       }
-      const idx=new T.BufferAttribute(new Uint32Array(POOL.indices),1);idx.setUsage(T.DynamicDrawUsage);
+      const idx=new T.BufferAttribute(new Uint32Array(Math.max(1,indices)),1);idx.setUsage(T.DynamicDrawUsage);
       g.setIndex(idx);g.setDrawRange(0,0);
       g.boundingSphere=new T.Sphere(new T.Vector3(),12);
       const m=new T.Mesh(g,mesh.material);
@@ -190,8 +201,9 @@ export function debris(scene,world,{road,puffs=null}={}){
       for(const [mesh,v0,v1,i0,i1] of src.parts){
         const geo=mesh.geometry,pos=geo.attributes.position;
         // The copy first (it needs the original vertices), then collapse them.
-        const pool=poolFor(mesh),n=v1-v0,ni=i1-i0;
+        const n=v1-v0,ni=i1-i0;
         if(n<=POOL.verts&&ni<=POOL.indices){
+          const pool=poolFor(mesh,n,ni);
           const slot=pool.slots[pool.next++%pool.slots.length];
           if(slot.piece&&slot.piece!==piece){slot.piece.copies=slot.piece.copies.filter(m=>m!==slot.mesh);}
           slot.piece=piece;

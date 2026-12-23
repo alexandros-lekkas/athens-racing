@@ -2142,7 +2142,9 @@ function* cutFace(W,out,r,toe){
     for(let j=0;j<nt*3;j++)from[idx[j]+1]++;
     for(let v=1;v<from.length;v++)from[v]+=from[v-1];
     {const at=from.slice();for(let t=0;t<nt;t++)for(let k=0;k<3;k++)inc[at[idx[t*3+k]]++]=t;}
-    const P3=new Float32Array(nt*9),N3=new Float32Array(nt*9),C3=new Float32Array(nt*3),H3=new Float32Array(nt*3);
+    const P3=new Float32Array(nt*9),N3=new Float32Array(nt*9);
+    // Drawn: corners at the same point with the same normal are one vertex. `last` and `prev` chain a point's vertices.
+    const index=new Uint32Array(nt*3),last=new Int32Array(pos.length/3).fill(-1),prev=[],P=[],N=[],C3=[],H3=[];
     for(let t=0;t<nt;t++)for(let k=0;k<3;k++){
       const v=idx[t*3+k],o=(t*3+k)*3;
       let sx=0,sy=0,sz=0;
@@ -2154,9 +2156,15 @@ function* cutFace(W,out,r,toe){
       const l=Math.hypot(sx,sy,sz)||1;
       P3[o]=pos[v*3];P3[o+1]=pos[v*3+1];P3[o+2]=pos[v*3+2];
       N3[o]=sx/l;N3[o+1]=sy/l;N3[o+2]=sz/l;
-      C3[t*3+k]=ao[v];H3[t*3+k]=rh[v];
+      let id=last[v];
+      while(id>=0&&!(N[id*3]===N3[o]&&N[id*3+1]===N3[o+1]&&N[id*3+2]===N3[o+2]))id=prev[id];
+      if(id<0){
+        id=prev.length;prev.push(last[v]);last[v]=id;
+        P.push(P3[o],P3[o+1],P3[o+2]);N.push(N3[o],N3[o+1],N3[o+2]);C3.push(ao[v]);H3.push(rh[v]);
+      }
+      index[t*3+k]=id;
     }
-    return {position:P3,normal:N3,ao:C3,rockH:H3,triangles:nt};
+    return {position:P3,triangles:nt,mesh:{position:new Float32Array(P),normal:new Float32Array(N),ao:new Float32Array(C3),rockH:new Float32Array(H3),index}};
   };
   const capeChunks=new Set(chunks.keys());
   // Shorter coastal cuts. Share the cape's limestone, split normals and

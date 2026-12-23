@@ -899,15 +899,25 @@ function skirts(f,rocks,fills=[]){
 // ------------------------------------------------------------ far cover
 // Merged per 400 m tile: far outcrops (low-poly), maquis clumps, dry-stone
 // walls. Each tile is one geometry, instanced once in one BatchedMesh.
+// Normals in 16 bits each (8 bytes a vertex in place of 12): a hundredth of a degree.
+function shortNormals(n){
+  const out=new Int16Array(n.length/3*4);
+  for(let i=0,j=0;i<n.length;i+=3,j+=4){out[j]=Math.round(n[i]*32767);out[j+1]=Math.round(n[i+1]*32767);out[j+2]=Math.round(n[i+2]*32767);}
+  return new T.BufferAttribute(out,4,true);
+}
 class Soup{
-  constructor(){this.cap=0;this.count=0;this.grow(3*512);}
+  constructor(){this.cap=0;this.count=0;this.idx=new Uint32Array(3*512);this.corners=0;this.grow(512);}
   grow(n){
     const cap=Math.max(n,this.cap*2),old=this.cap?this:null;
     const p=new Float32Array(cap*3),nn=new Float32Array(cap*3),c=new Float32Array(cap*3),k=new Float32Array(cap);
     if(old){p.set(this.p);nn.set(this.n);c.set(this.c);k.set(this.k);}
     Object.assign(this,{p,n:nn,c,k,cap});
   }
-  get tris(){return this.count/3;}
+  get tris(){return this.corners/3;}
+  tri(a,b,c){
+    if(this.corners+3>this.idx.length){const old=this.idx;this.idx=new Uint32Array(old.length*2);this.idx.set(old);}
+    this.idx[this.corners++]=a;this.idx[this.corners++]=b;this.idx[this.corners++]=c;
+  }
   v(x,y,z,nx,ny,nz,r,g,b,k){
     if(this.count===this.cap)this.grow(this.cap+1);
     const i=this.count++,j=i*3;
@@ -936,12 +946,10 @@ class Soup{
       if(Math.abs(plane-gridY)>.12){const g=groundAt(px,pz);if(g<.3)return false;low=Math.min(low,g);}
       ring[j*5]=px;ring[j*5+1]=low-sink;ring[j*5+2]=pz;ring[j*5+3]=c;ring[j*5+4]=s;
     }
-    for(let j=0;j<n;j++){
-      const a=j*5,b=((j+1)%n)*5;
-      this.v(ring[a],ring[a+1],ring[a+2],ring[a+3]*.8,.6,ring[a+4]*.8,dr,dg,db,0);
-      this.v(top[0],top[1],top[2],0,1,0,col[0],col[1],col[2],0);
-      this.v(ring[b],ring[b+1],ring[b+2],ring[b+3]*.8,.6,ring[b+4]*.8,dr,dg,db,0);
-    }
+    const at=this.count;
+    for(let a=0;a<n*5;a+=5)this.v(ring[a],ring[a+1],ring[a+2],ring[a+3]*.8,.6,ring[a+4]*.8,dr,dg,db,0);
+    this.v(top[0],top[1],top[2],0,1,0,col[0],col[1],col[2],0);
+    for(let j=0;j<n;j++)this.tri(at+j,at+n,at+(j+1)%n);
     return true;
   }
   mesh(shape,matrix,tint){
@@ -955,6 +963,7 @@ class Soup{
       let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
       const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
       for(let q=0;q<3;q++){const s=c[t+q*3]*tint;this.v(w[q*3],w[q*3+1],w[q*3+2],nx,ny,nz,s,s,s,1);}
+      this.tri(this.count-3,this.count-2,this.count-1);
     }
   }
   // Dry-stone wall segment between two plan points (top and both faces).
@@ -971,7 +980,9 @@ class Soup{
     const quad=(p,q,s,t,nn,cc)=>{
       const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=s[0]-p[0],vy=s[1]-p[1],vz=s[2]-p[2];
       const d=(uy*vz-uz*vy)*nn[0]+(uz*vx-ux*vz)*nn[1]+(ux*vy-uy*vx)*nn[2];
-      for(const v of d>=0?[p,q,s,p,s,t]:[p,s,q,p,t,s])this.vert(v,nn,cc,1);
+      const at=this.count;
+      for(const v of [p,q,s,t])this.vert(v,nn,cc,1);
+      if(d>=0){this.tri(at,at+1,at+2);this.tri(at,at+2,at+3);}else{this.tri(at,at+2,at+1);this.tri(at,at+3,at+2);}
     };
     const c1=[.62,.62,.62],c2=[.86,.86,.86];
     quad(A0,B0,TB0,TA0,[nx/th*2,0,nz/th*2],c1);
@@ -982,11 +993,10 @@ class Soup{
   geometry(){
     const g=new T.BufferGeometry(),n=this.count;
     g.setAttribute('position',new T.BufferAttribute(this.p.slice(0,n*3),3));
-    g.setAttribute('normal',new T.BufferAttribute(this.n.slice(0,n*3),3));
+    g.setAttribute('normal',shortNormals(this.n.subarray(0,n*3)));
     g.setAttribute('color',new T.BufferAttribute(this.c.slice(0,n*3),3));
     g.setAttribute('cover',new T.BufferAttribute(this.k.slice(0,n),1));
-    const idx=new Uint32Array(n);for(let i=0;i<n;i++)idx[i]=i;
-    g.setIndex(new T.BufferAttribute(idx,1));
+    g.setIndex(new T.BufferAttribute(this.idx.slice(0,this.corners),1));
     g.computeBoundingBox();g.computeBoundingSphere();
     return g;
   }
@@ -1232,16 +1242,17 @@ function nettingMesh(data){
 const FACE_NEAR=80;
 function cutFaceMesh(data,tally){
   if(!data||!data.chunks?.length)return null;
-  const geo=d=>{
+  const geo=({mesh:d})=>{
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.BufferAttribute(d.position,3));
-    g.setAttribute('normal',new T.BufferAttribute(d.normal,3));
+    g.setAttribute('normal',shortNormals(d.normal));
     g.setAttribute('rockAO',new T.BufferAttribute(d.ao,1));
     g.setAttribute('rockH',new T.BufferAttribute(d.rockH,1));
+    g.setIndex(new T.BufferAttribute(d.index,1));
     return g;
   };
-  let v=0;for(const c of data.chunks)v+=c.fine.position.length/3+c.coarse.position.length/3;
-  const mesh=new T.BatchedMesh(data.chunks.length*2,v,0,limestoneMaterial());
+  let v=0,ix=0;for(const c of data.chunks)for(const {mesh:d} of [c.fine,c.coarse]){v+=d.position.length/3;ix+=d.index.length;}
+  const mesh=new T.BatchedMesh(data.chunks.length*2,v,ix,limestoneMaterial());
   mesh.name='Relief rock-cut face';
   const flag=new T.Color(0,0,-1000),I=new T.Matrix4(),lods=[];
   for(const c of data.chunks){
@@ -1571,7 +1582,7 @@ function* cutBankSkinJob(course,f,blocked,gap,plants,rockAvoid,lib){
       }
     }
     if(!idx.length)return null;
-    const n=local.size,pos=new Float32Array(n*3),nor=new Float32Array(n*3),site=new Float32Array(n*4),surf=new Float32Array(n*4),track=new Float32Array(n*2),skin=new Float32Array(n*2);
+    const n=local.size,pos=new Float32Array(n*3),nor=new Float32Array(n*3),site=new Float32Array(n*4),surf=new Int8Array(n*4),track=new Float32Array(n*2),skin=new Int16Array(n*2);
     for(const [id,k] of local){
       const y=Y0[id]+D[id];
       pos[k*3]=X[id];pos[k*3+1]=y;pos[k*3+2]=Z[id];
@@ -1584,15 +1595,15 @@ function* cutBankSkinJob(course,f,blocked,gap,plants,rockAvoid,lib){
       const c=CODE[id],g=CL[id]+.48;
       site[k*4]=g;site[k*4+1]=y-RY[id];site[k*4+2]=0;site[k*4+3]=c===7?.7:c===8?1:0;
       if(g<80){track[k*2]=S[id];track[k*2+1]=U[id];}
-      skin[k*2]=clamp(lap(id)*2.2,-1,1);skin[k*2+1]=clamp(w[id]*1.5,0,1);
+      skin[k*2]=Math.round(32767*clamp(lap(id)*2.2,-1,1));skin[k*2+1]=Math.round(32767*clamp(w[id]*1.5,0,1));
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.BufferAttribute(pos,3));
-    geo.setAttribute('normal',new T.BufferAttribute(nor,3));
+    geo.setAttribute('normal',shortNormals(nor));
     geo.setAttribute('site',new T.BufferAttribute(site,4));
-    geo.setAttribute('surf',new T.BufferAttribute(surf,4));
+    geo.setAttribute('surf',new T.BufferAttribute(surf,4)); // all zero here
     geo.setAttribute('track',new T.BufferAttribute(track,2));
-    geo.setAttribute('reliefSkin',new T.BufferAttribute(skin,2));
+    geo.setAttribute('reliefSkin',new T.BufferAttribute(skin,2,true));
     geo.setIndex(new T.BufferAttribute(n>65535?new Uint32Array(idx):new Uint16Array(idx),1));
     geo.computeBoundingBox();geo.computeBoundingSphere();
     verts+=n;
@@ -1973,7 +1984,8 @@ export function* courseReliefSteps(road,course,opts={}){
     yield;
     const {tiles,items}=yield* job;
     const tileGeos=[];
-    for(const tile of tiles.values()){
+    for(const [id,tile] of tiles){
+      tiles.delete(id);
       if(tile.tris)tileGeos.push(tile.geometry());
       if(tileGeos.length%8===0)yield;
     }
