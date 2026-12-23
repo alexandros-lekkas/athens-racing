@@ -82,16 +82,46 @@ export function car(B,o,x,kind,paint){
   B.face(at(o,x,rear-.014,.55,0),mul(x,-1),mul(side(x),-1),.26,.06,PART.plate,WHITE);
 }
 
-// A scooter on its stand, about 50 triangles.
+// A parked scooter, about 200 triangles: solid wheels, a body with a tail, flat
+// floor and leg shield drawn as side outlines, seat, bars and lamps.
+const SCOOTER=[   // [half width, colour (0 paint, 1 dark, 2 seat), outline from the rear, counter-clockwise]
+  [.15,0,[[-.86,.66],[-.62,.4],[-.2,.27],[.02,.3],[.02,.42],[-.06,.7],[-.8,.78]]],
+  [.13,1,[[-.02,.24],[.4,.24],[.4,.31],[-.02,.31]]],
+  [.19,0,[[.34,.24],[.44,.27],[.66,.94],[.6,1.0],[.54,.98],[.37,.45]]],
+  [.12,2,[[-.76,.77],[-.06,.7],[-.1,.8],[-.36,.82],[-.44,.87],[-.76,.86]]],
+  [.075,0,[[.42,.42],[.86,.38],[.8,.5],[.56,.54]]],
+];
 export function scooter(B,o,x,paint){
-  for(const l of [-.6,.62]){
-    const c=at(o,x,l,.22,0),z=side(x);
-    B.prism(c,z,.22,.09,6,PART.tyre,WHITE);
+  const z=side(x),body=PART.white,mid=[(body[0]+body[2])/2,(body[1]+body[3])/2],uv=[mid,mid,mid];
+  for(const [w,c,pts] of SCOOTER){
+    const col=c===0?paint:c===1?[.05,.05,.055]:[.09,.075,.065];
+    const tris=T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p[0],p[1])),[]);
+    for(const s of [-1,1])for(const [a,b,d] of tris){
+      const P=k=>at(o,x,pts[k][0],pts[k][1],s*w);
+      if(s>0)B.tri(P(a),P(b),P(d),uv,col);else B.tri(P(a),P(d),P(b),uv,col);
+    }
+    for(let k=0;k<pts.length;k++){
+      const p=pts[k],q=pts[(k+1)%pts.length];
+      B.quad(at(o,x,p[0],p[1],-w),at(o,x,q[0],q[1],-w),at(o,x,q[0],q[1],w),at(o,x,p[0],p[1],w),body,col);
+    }
   }
-  B.box(at(o,x,-.05,.48,0),x,.5,.16,.17,{side:PART.white},paint,{bottom:1});
-  B.box(at(o,x,-.28,.73,0),x,.34,.06,.15,{side:PART.dark},WHITE,{bottom:1});
-  B.box(at(o,x,.52,.72,0),x,.08,.42,.16,{side:PART.white},paint,{});
-  B.box(at(o,x,.56,1.16,0),x,.04,.03,.34,{side:PART.dark},WHITE,{});
+  for(const l of [-.58,.7]){
+    const c=at(o,x,l,.23,0),R=.23,ring=[];
+    for(let k=0;k<9;k++){const t=k/9*Math.PI*2;ring.push(add(mul(x,Math.cos(t)*R),[0,Math.sin(t)*R,0]));}
+    const t=PART.tyre,m=[(t[0]+t[2])/2,(t[1]+t[3])/2],U=k=>[m[0]+(t[2]-t[0])*.46*Math.cos(k/9*6.283),m[1]+(t[3]-t[1])*.46*Math.sin(k/9*6.283)];
+    for(let k=0;k<9;k++){
+      const j=(k+1)%9,p=add(c,ring[k]),q=add(c,ring[j]);
+      B.quad(add(p,mul(z,-.055)),add(q,mul(z,-.055)),add(q,mul(z,.055)),add(p,mul(z,.055)),[t[0],t[1],t[0]+.001,t[1]+.001],WHITE);
+      if(k&&k<8)for(const s of [-1,1]){
+        const P=[0,k,j].map(i=>add(add(c,ring[i]),mul(z,s*.055))),V=[U(0),U(k),U(j)];
+        if(s>0)B.tri(P[0],P[1],P[2],V,WHITE);else B.tri(P[0],P[2],P[1],[V[0],V[2],V[1]],WHITE);
+      }
+    }
+  }
+  B.box(at(o,x,.55,1.05,0),x,.05,.06,.12,{side:body},paint,{});
+  B.box(at(o,x,.5,1.07,0),x,.02,.02,.32,{side:PART.dark},WHITE,{});
+  B.face(at(o,x,.605,1.05,0),x,z,.07,.045,PART.head,WHITE);
+  B.face(at(o,x,-.84,.72,0),mul(x,-1),mul(z,-1),.09,.03,PART.tail,WHITE);
 }
 
 // A taverna table with a cloth and two to four chairs (about 60 triangles).

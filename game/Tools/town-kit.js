@@ -27,10 +27,10 @@ export const scale=(c,k)=>c.map(v=>Math.min(1,v*k));
 // Plaster: white, cream, pale grey, sand. Nothing saturated.
 // Half of them lean cool: under the game's warm sun a neutral white reads as
 // sand, and the whole town went one colour.
-export const PLASTER=[0xf3f8ff,0xf6faff,0xfbf8f0,0xeef4fb,0xf2ecdc,0xeaf0f4,0xdfe5e8,0xf3ead6,0xf6faff,0xebe5d6,0xffffff,0xf0f6fc].map(lin);
+export const PLASTER=[0xf3f8ff,0xf6faff,0xfbf8f0,0xeef4fb,0xf2ecdc,0xeaf0f4,0xeef2f4,0xf3ead6,0xf6faff,0xf4efe2,0xffffff,0xf0f6fc].map(lin);
 // About one block in four carries a coloured render: ochre, sand, salmon,
 // pale blue-grey or terracotta, all sun-bleached.
-export const RENDER=[0xe8d2a4,0xdfc090,0xe4bfa0,0xd9b49a,0xcfd8d8,0xd8d6c2,0xe9dcc0].map(lin);
+export const RENDER=[0xeeddb8,0xe8cfa6,0xeccfb6,0xe4c6b0,0xdde5e5,0xe4e2d2,0xf0e6d0].map(lin);
 // Solid balcony fronts and ground floors picked out in a second colour.
 export const ACCENT=[0xc99a62,0xb9785a,0x8fa3a8,0xd6c39c,0xa7a68c,0xffffff,0xc7b7a2].map(lin);
 export const VILLA=[0xf5faff,0xf8fbff,0xfaf7f0,0xf4eee2,0xeee4d0,0xf8f4ea].map(lin);
@@ -41,7 +41,7 @@ export const AWNING=[
 export const CANOPY=[0x3f5a48,0xe6ddc8,0x6a4a40,0x3d4a5c,0xc9b58c].map(lin);
 export const CARS=[0xe8e8e6,0xb8bcc0,0x55595e,0x2a2d31,0x8a2a26,0x34506e,0xd8d2c0].map(lin);
 export const WHITE=[1,1,1],STEEL=[.55,.57,.6];
-export const WARM=[1,.58,.26],COOL=[.55,.68,1],SHOP=[.85,.6,.34],SIGNLIGHT=[.7,.7,.66],NONE=[0,0,0];
+export const WARM=[1,.58,.26],COOL=[.55,.68,1],SHOP=[.85,.6,.34],SIGNLIGHT=[.27,.27,.25],NONE=[0,0,0];
 
 // ------------------------------------------------------------ vector bits
 

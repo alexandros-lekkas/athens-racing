@@ -114,7 +114,7 @@ export function shopFront(b,G,far,edges,shopEdges,plants,props){
         if(d>1.2){
           const m=at(e,e.w/2,d/2,0),c=[m[0],groundY(m[0],m[2]),m[2]];
           pergola(G,c,x,e.w/2-.1,d/2,Math.max(2.5,head-c[1]),'cane',[.8,.72,.62]);
-          front=[at(e,.2,d-.1,c[1]+2.3),at(e,e.w-.2,d-.1,c[1]+2.3)];
+          front=[at(e,.2,d-.1,c[1]+2.12),at(e,e.w-.2,d-.1,c[1]+2.12)];
         }
         break;}
       case 'parasols':break;

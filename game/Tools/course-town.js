@@ -190,7 +190,7 @@ function dressing(b,all){
     if(b.floors>=3&&rnd.chance(.65))style.penthouse=inset(b.o,rnd.range(1.6,2.4));
   }
   if(b.arcade){
-    style.plaster=lin([0xf6faff,0xf1dcb4,0xffffff,0xe3b98a,0xdfe6ea,0xfaf4e6,0xe6c3a8,0xd3d9d2][b.index%8]);
+    style.plaster=lin([0xf6faff,0xf4e6c8,0xffffff,0xecd0a6,0xf0f4f6,0xfaf4e6,0xf0d8c4,0xe9efee][b.index%8]);
     style.depth=rnd.range(1.7,2.25);
     style.lit=rnd.range(.36,.63);
     if(b.floors===3)style.penthouse=null;
@@ -234,6 +234,8 @@ function dressing(b,all){
   }
   if(b.real?.plaster)style.plaster=b.real.plaster;
   if(b.real?.roofTint)style.roofTint=b.real.roofTint;
+  // Coloured render carries white slabs and balcony fronts.
+  style.trim=Math.max(...style.plaster)-Math.min(...style.plaster)>.16&&tint()<.8?VILLA[0]:style.plaster;
   // Hip roofs only on near-rectangular villa outlines.
   if(family==='villa'&&b.o.length===4&&rnd.chance(.45)&&!b.modern){
     const e=b.edges,right=e.every((f,j)=>Math.abs(f.t[0]*e[(j+1)%4].t[0]+f.t[1]*e[(j+1)%4].t[1])<.12);
@@ -254,7 +256,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   // Keep the selection of occupied flats stable between lighting presets.
   // A separate hash varies their intensity without reshuffling the geometry.
   let room=0;
-  const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.48+(hash(b.index,++room,71)%53)/100):NONE;
+  const shopGlow=scale(SHOP,.5+(hash(b.index,b.s,19)%40)/100);
+  const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.3+(hash(b.index,++room,71)%45)/100):NONE;
   const rings=style.rings,top=floors-rings.length;   // storeys on the full outline
   const balcony=new Set();
   for(const e of edges){
@@ -362,8 +365,8 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
       if(Math.min(groundOn(e,u0),groundOn(e,u1))>y+FLOOR-.2&&!ring)continue;
       let tile,glow=NONE;
       if(ground&&b.landmark==='hotel'&&e.road>.3){tile=k===Math.floor(nb/2)?BAY.lobby:k%4===3?BAY.plain:b.shopBay??BAY.picture;glow=scale(WARM,.8);}
-      else if(b.pavilion||ground&&returns.has(e.j)&&k>=nb-3){tile=b.shopBay;glow=SHOP;}
-      else if(shop){tile=rnd()<(b.arcade?.98:.84)?(b.shopBay??BAY.shop):BAY.shutter;glow=tile!==BAY.shutter?SHOP:NONE;}
+      else if(b.pavilion||ground&&returns.has(e.j)&&k>=nb-3){tile=b.shopBay;glow=shopGlow;}
+      else if(shop){tile=rnd()<(b.arcade?.98:.84)?(b.shopBay??BAY.shop):BAY.shutter;glow=tile!==BAY.shutter?shopGlow:NONE;}
       else if(family==='kiosk')tile=BAY.shop;
       else if(ring==='core')tile=k===Math.floor(nb/2)&&e.road>.2?BAY.lobby:BAY.parking;
       else if(family==='villa'&&style.stone&&f===0)tile=rnd()<.5?BAY.stone:BAY.picture;
@@ -382,15 +385,35 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         G.box(at(e,(u0+u1)/2,.23,y+2.56),[e.t[0],0,e.t[1]],w,.065,.24,
           {side:PART.edge,bottom:PART.ceiling},plaster,{back:1});
       }
+      // Side elevations: a kitchen door with its own small balcony on every
+      // third window or so, a projecting sill under the others.
+      if(!ring&&!ground&&f>b.street&&e.gap<34&&e.road>-.35&&!balcony.has(e.j)&&e.w>3.4&&u1-u0>2.6&&family!=='kiosk'&&b.landmark!=='hotel'&&
+        typeof tile==='number'&&tile!==BAY.plain&&tile!==BAY.stair&&tile!==BAY.stone){
+        const m=(u0+u1)/2,x=[e.t[0],0,e.t[1]];
+        if((hash(b.index,e.j,k,83)%5)<2&&[-1.2,0,1.2].every(q=>{const p=at(e,m+q,1.25,0);return freeAt(p[0],p[2],road,others,b,1.2);})){
+          const rail=PART[style.rail],rc=style.rail==='parapet'?style.accent??plaster:WHITE,h=1.3,D=.95;
+          tile=doors[hash(b.index,e.j,k,f)%3];
+          B.box(at(e,m,D/2,y-SLAB/2),x,h,SLAB/2,D/2,{side:PART.edge,top:PART.floor,bottom:PART.ceiling},style.trim,{back:1});
+          B.quad(at(e,m-h,D,y),at(e,m+h,D,y),at(e,m+h,D,y+1),at(e,m-h,D,y+1),rail,rc);
+          B.quad(at(e,m-h,0,y),at(e,m-h,D,y),at(e,m-h,D,y+1),at(e,m-h,0,y+1),[rail[0],rail[1],rail[0]+(rail[2]-rail[0])*.35,rail[3]],rc);
+          B.quad(at(e,m+h,D,y),at(e,m+h,0,y),at(e,m+h,0,y+1),at(e,m+h,D,y+1),[rail[0],rail[1],rail[0]+(rail[2]-rail[0])*.35,rail[3]],rc);
+        }
+      }
       const col=tile===BAY.stone?WHITE:plaster;
       if(inner(k)){
         const i=v-RECESS,hi=y+FLOOR,W=PART.white,lintel=ground?.2:.42;
-        B.quad(at(e,u0,i,y),at(e,u1,i,y),at(e,u1,i,hi),at(e,u0,i,hi),typeof tile==='number'?bayUV(tile):tile,col,glow);
+        const a0=k?u0:u0+.05,a1=k<nb-1?u1:u1-.05;
+        B.quad(at(e,a0,i,y),at(e,a1,i,y),at(e,a1,i,hi),at(e,a0,i,hi),typeof tile==='number'?bayUV(tile):tile,col,glow);
         B.quad(at(e,u0,v,y+.012),at(e,u1,v,y+.012),at(e,u1,i,y+.012),at(e,u0,i,y+.012),PART.floor,WHITE);
         B.quad(at(e,u0,i,hi-.05),at(e,u1,i,hi-.05),at(e,u1,v,hi-.05),at(e,u0,v,hi-.05),PART.ceiling,col);
         B.quad(at(e,u0,v,hi-lintel),at(e,u1,v,hi-lintel),at(e,u1,v,hi),at(e,u0,v,hi),W,col);
-        if(!inner(k-1))B.quad(at(e,u0,v,y),at(e,u0,i,y),at(e,u0,i,hi),at(e,u0,v,hi),W,col);
-        if(!inner(k+1))B.quad(at(e,u1,i,y),at(e,u1,v,y),at(e,u1,v,hi),at(e,u1,i,hi),W,col);
+        // The cheeks stand a pier's width in from the corner: flush with it they
+        // lay in the plane of the side wall and flickered against it at night.
+        const c0=k?u0:u0+.16,c1=k<nb-1?u1:u1-.16;
+        if(!inner(k-1))B.quad(at(e,c0,v,y),at(e,c0,i,y),at(e,c0,i,hi),at(e,c0,v,hi),W,col);
+        if(!inner(k+1))B.quad(at(e,c1,i,y),at(e,c1,v,y),at(e,c1,v,hi),at(e,c1,i,hi),W,col);
+        if(!k)B.quad(at(e,u0,v,y),at(e,c0,v,y),at(e,c0,v,hi-lintel),at(e,u0,v,hi-lintel),W,col);
+        if(k===nb-1)B.quad(at(e,c1,v,y),at(e,u1,v,y),at(e,u1,v,hi-lintel),at(e,c1,v,hi-lintel),W,col);
         // Piers of the stoa, dividing walls between the flats of a loggia.
         if(ground?inner(k+1):inner(k+1)&&k%2)
           B.box(at(e,u1,ground?v-.17:v-RECESS/2,y+FLOOR/2),[e.t[0],0,e.t[1]],ground?.17:.06,FLOOR/2,ground?.17:RECESS/2,{side:W},col,{top:1,bottom:1,back:!ground});
@@ -454,11 +477,11 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
       const y=floor+f*FLOOR;
       const centre=at(e,e.w/2,clear/2,y-SLAB/2);
       for(const [B,isFar] of [[G,false],[far,true]]){
-        B.box(centre,x,e.w/2+.02,SLAB/2,clear/2,{side:PART.edge,top:PART.floor,bottom:PART.ceiling,back:null},plaster,
+        B.box(centre,x,e.w/2+.02,SLAB/2,clear/2,{side:PART.edge,top:PART.floor,bottom:PART.ceiling,back:null},style.trim,
           {back:1,...(isFar?{left:1,right:1}:{})});
         // Railing along the front and both returns.
         const rail=PART[style.rail],segs=isFar?1:Math.max(1,Math.round(e.w/(b.gap>60?6:2.6)));
-        const railCol=style.rail==='parapet'?style.accent??plaster:WHITE;
+        const railCol=style.rail==='parapet'?style.accent??style.trim:WHITE;
         for(let s=0;s<segs;s++){
           const u0=e.w*s/segs,u1=e.w*(s+1)/segs;
           B.quad(at(e,u0,clear,y),at(e,u1,clear,y),at(e,u1,clear,y+1),at(e,u0,clear,y+1),rail,railCol);
@@ -484,7 +507,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         // Rail-mounted clay troughs with trailing leaves and occasional flowers.
         for(let j=0;j<spans;j++){
           const seed=hash(b.index,e.j,f,j);
-          if(seed%5>1)continue;
+          if(seed%13>1)continue;
           const u=(j+.5)*e.w/spans;
           G.box(at(e,u,clear+.13,y+.85),x,.51,.13,.14,{side:PART.white},lin(seed%3?0xb37c58:0xe9e1d2));
           G.face(at(e,u,clear+.28,y+1.06),n,x,.64,.27,seed%4?PART.hedge:PART.flowers,WHITE);
@@ -969,6 +992,10 @@ function townMaterial(){
   `;
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms);
+    // Multisampled edges read the atlas inside the triangle, or the lit window
+    // of the next tile leaks into a dotted line up the corners of a house.
+    const centroid=(src,chunk)=>src.replace(`#include <${chunk}>`,T.ShaderChunk[chunk].replace('varying vec2 vMapUv;','centroid varying vec2 vMapUv;'));
+    s.vertexShader=centroid(s.vertexShader,'uv_pars_vertex');s.fragmentShader=centroid(s.fragmentShader,'uv_pars_fragment');
     s.vertexShader='attribute vec3 glow;\nvarying vec3 vGlow;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvGlow=glow;');
     s.fragmentShader='uniform sampler2D townB,townC,maskA,maskB,maskC;uniform float townDusk;varying vec3 vGlow;vec4 townMask;\n'+s.fragmentShader
       .replace('#include <map_fragment>',sample+`
@@ -1065,6 +1092,19 @@ function pedestrians(course,road,plan,cellAt,props){
     if(it.type!=='bus_shelter'||it.s>10540)continue;
     const side=Math.sign(it.u),n=1+(rnd()*2.4|0);
     for(let k=0;k<n;k++)put(it.s+(k%2?-1:1)*(3+k*.7),it.u+side*rnd.range(-.3,.5),rnd.range(-.5,.5)+(it.u<0?0:Math.PI),'stand');
+  }
+  // Shoppers on the pavement of the shopping street, between the kerb and
+  // the tables, where scooters and bins leave room.
+  for(let s=4550+rnd.range(0,12);s<5300;s+=rnd.range(7,20)){
+    for(let u=-9;u>-15;u-=.4){
+      const [x,z]=stationPoint(course,s,u);
+      if(road(x,z,30).gap<4)continue;
+      if(standing.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+.6))break;
+      const dir=rnd()<.5?0:Math.PI,still=rnd()<.2;
+      put(s,u,still?rnd.range(0,6.3):dir+rnd.range(-.15,.15),still?'stand':'walk');
+      if(rnd()<.35)put(s+rnd.range(-.2,.2),u-.7,dir,'walk');
+      break;
+    }
   }
   // Promenade stretches on the sea side: [from, to, offset, spacing].
   for(const [a,z,u,gap] of [[262,700,12.4,34],[4700,5290,17.5,46]])

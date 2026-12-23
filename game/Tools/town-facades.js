@@ -31,7 +31,7 @@ function uvRect([x0,y0,x1,y1],sheet){
 }
 export function bayUV(k){
   const x=(k&3)*256,y=(k>>2)*256;
-  return uvRect([x,y,x+256,y+256],0);
+  return uvRect([x+1,y+1,x+255,y+255],0);
 }
 // The stone bay at true scale: a piece w metres wide and h high, hung from
 // its top edge so the coping always meets a whole course.
@@ -556,12 +556,37 @@ function shopInterior(p,kind){
   const x=.1,w=BAY_W-.2,h=2.6;
   p.rect(x,0,w,h,'rgb(56,56,54)',[0,0,0]);
   const r=rng(90+kind.length);
+  // The room behind the glass, drawn with depth: floor, side walls, a lit
+  // back wall further off, and what stands between.
+  const quad=(pts,col)=>{p.c.fillStyle=col;p.c.beginPath();pts.forEach(([a,b],k)=>k?p.c.lineTo(a,b):p.c.moveTo(a,b));p.c.closePath();p.c.fill();};
+  const room=(floor,sides,back,ceiling)=>{
+    const l=x+.05,q=x+w-.05,t=h-.05,L=x+.62,Q=x+w-.62,lo=.82,hi=2.12;
+    p.mask(l,.05,q-l,t-.05,[1,0,.6]);
+    quad([[l,.05],[q,.05],[Q,lo],[L,lo]],floor);quad([[l,t],[q,t],[Q,hi],[L,hi]],ceiling);
+    quad([[l,.05],[L,lo],[L,hi],[l,t]],sides);quad([[q,.05],[Q,lo],[Q,hi],[q,t]],sides);
+    p.c.fillStyle=back;p.c.fillRect(L,lo,Q-L,hi-lo);
+    return {L,Q,lo,hi};
+  };
+  const glassy=()=>{   // the street's reflection, two slanting bands
+    quad([[x+.2,.05],[x+.62,.05],[x+1.5,h-.05],[x+1.08,h-.05]],'rgba(190,210,225,.10)');
+    quad([[x+1.9,.05],[x+2.06,.05],[x+2.94,h-.05],[x+2.78,h-.05]],'rgba(190,210,225,.08)');
+  };
+  const figure=(a,y,k,col)=>{p.rect(a-.1*k,y,.2*k,.5*k,col,null);dot(p,a,y+.62*k,.085*k,'rgb(84,58,44)');};
   if(kind==='cafe'){
-    p.grad(x+.05,.05,w-.1,h-.1,[[0,'rgb(70,52,40)'],[.6,'rgb(120,92,66)'],[1,'rgb(170,140,104)']],true,[1,0,.6]);
-    for(let k=0;k<3;k++){const tx=x+.4+k*1;p.rect(tx,.72,.6,.05,'rgb(60,44,32)',null);p.rect(tx+.27,.05,.06,.68,'rgb(50,40,30)',null);
-      p.rect(tx-.15,.05,.05,.5,'rgb(70,50,36)',null);p.rect(tx+.7,.05,.05,.5,'rgb(70,50,36)',null);}
-    for(let k=0;k<4;k++)dot(p,x+.5+k*.7,2.3,.09,'rgba(255,220,150,.9)');
-    alumFrame(p,x,0,w,h,'rgb(40,34,30)',1);
+    const {L,Q,lo}=room('rgb(74,54,40)','rgb(84,60,42)','rgb(150,112,74)','rgb(48,38,32)');
+    // Bottles on two shelves over the bar, somebody behind it.
+    for(const y of [1.42,1.74]){p.rect(L+.1,y,Q-L-.2,.03,'rgb(70,46,30)',null);
+      for(let k=0;k<17;k++)p.rect(L+.13+k*.09,y+.03,.045,.13+r()*.08,['rgb(60,92,58)','rgb(176,120,50)','rgb(214,206,186)','rgb(110,46,34)'][r()*4|0],null);}
+    figure(L+.55,1.02,.8,'rgb(226,222,212)');
+    p.rect(L+.02,lo,Q-L-.04,.36,'rgb(70,48,34)',null);p.rect(L,lo+.36,Q-L,.05,'rgb(206,190,164)',null);
+    // Guests and tables nearer the window.
+    for(const [a,k,c] of [[x+.72,1,'rgb(58,74,96)'],[x+1.28,1,'rgb(150,64,52)'],[x+2.42,1.05,'rgb(222,214,198)']])figure(a,.48,k,c);
+    for(const a of [x+1,x+2.15]){p.rect(a-.3,.66,.6,.05,'rgb(40,28,22)',null);p.rect(a-.025,.05,.05,.62,'rgb(34,25,20)',null);}
+    for(const a of [x+.55,x+1.45,x+2.6]){p.rect(a-.17,.42,.34,.05,'rgb(34,25,20)',null);p.rect(a-.17,.05,.04,.4,'rgb(34,25,20)',null);p.rect(a+.13,.05,.04,.4,'rgb(34,25,20)',null);}
+    for(const [a,y,k] of [[x+.75,2.18,1],[x+1.5,2.05,.7],[x+2.25,2.18,1]]){p.rect(a-.008,y,.016,h-.05-y,'rgb(24,20,18)',null);
+      dot(p,a,y,.2*k,'rgba(255,206,130,.22)');dot(p,a,y,.085*k,'rgb(255,226,168)');}
+    glassy();
+    alumFrame(p,x,0,w,h,'rgb(40,34,30)',2);
   }else if(kind==='bakery'){
     p.grad(x+.05,.05,w-.1,h-.1,[[0,'rgb(120,96,70)'],[1,'rgb(200,180,150)']],true,[1,0,.6]);
     p.rect(x+.1,.05,w-.2,.95,'rgb(210,200,184)',null);
@@ -571,10 +596,23 @@ function shopInterior(p,kind){
       for(let k=0;k<12;k++)dot(p,x+.3+k*.23,y+.12,.09,'rgb(184,128,62)');}
     alumFrame(p,x,0,w,h,'rgb(120,90,60)',2);
   }else if(kind==='market'){
-    p.grad(x+.05,.05,w-.1,h-.1,[[0,'rgb(150,150,146)'],[1,'rgb(226,226,220)']],true,[1,0,.6]);
-    for(let y=.3;y<2.3;y+=.4){p.rect(x+.1,y,w-.2,.04,'rgb(120,120,120)',null);
-      for(let k=0;k<20;k++)p.rect(x+.15+k*.145,y+.05,.1,.22+r()*.08,['rgb(200,60,50)','rgb(60,110,170)','rgb(230,200,80)','rgb(80,150,80)','rgb(240,240,236)'][Math.floor(r()*5)],null);}
-    p.rect(x+w*.62,0,w*.36,h-.05,'rgba(40,44,48,.35)',null);
+    const {L,Q,lo,hi}=room('rgb(150,148,142)','rgb(120,122,122)','rgb(176,180,178)','rgb(126,128,128)');
+    const tins=['rgb(168,64,54)','rgb(66,104,146)','rgb(206,178,92)','rgb(92,136,88)','rgb(222,220,212)','rgb(196,122,60)'];
+    // Shelves down both sides, their rows closing toward the back wall.
+    for(const side of [0,1])for(let row=0;row<4;row++)for(let k=0;k<7;k++){
+      const f0=k/7,f1=(k+.86)/7,X=f=>side?x+w-.08-(x+w-.08-Q)*f:x+.08+(L-x-.08)*f;
+      const Y=(f,v)=>.12+(lo+.04-.12)*f+(2.1+(hi-.2-2.1)*f-(.12+(lo+.04-.12)*f))*v;
+      quad([[X(f0),Y(f0,row/4)],[X(f1),Y(f1,row/4)],[X(f1),Y(f1,(row+.7)/4)],[X(f0),Y(f0,(row+.7)/4)]],tins[(row*3+k*2+side+(r()*2|0))%6]);
+    }
+    // The fridge wall at the back, an island of fruit crates, the till.
+    for(let k=0;k<4;k++){p.rect(L+.06+k*.42,lo+.06,.36,1.05,'rgb(206,224,230)',null);for(let j=0;j<4;j++)p.rect(L+.09+k*.42,lo+.12+j*.25,.3,.13,tins[(k+j*2)%6],null);}
+    p.rect(x+1.02,.2,.78,.4,'rgb(120,88,56)',null);
+    for(let k=0;k<18;k++)dot(p,x+1.08+(k%9)*.083,.62+(k>8?.07:0),.045,['rgb(214,120,40)','rgb(186,52,40)','rgb(120,150,60)'][(k/3|0)%3]);
+    figure(x+2.2,.45,1.05,'rgb(58,96,74)');
+    for(const [y,k] of [[2.42,1],[2.24,.6]])p.rect(x+w/2-.6*k,y,1.2*k,.05*k,'rgb(250,250,244)',null);
+    // Offers pasted on the glass.
+    p.rect(x+.2,.25,.5,.66,'rgb(232,226,206)',null);p.rect(x+.25,.62,.4,.2,'rgb(190,48,40)',null);
+    glassy();
     alumFrame(p,x,0,w,h,'rgb(200,200,200)',3);
   }else{
     p.grad(x+.05,.05,w-.1,h-.1,[[0,'rgb(60,62,64)'],[1,'rgb(140,146,150)']],true,[1,0,.8]);
