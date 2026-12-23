@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {clusterFont, tabular, clusterPainter, centrePainter, CLUSTER_SIZE, CENTRE_SIZE, TRACKS, PAGES} from './screens.js';
+import {cabinGlow} from './cabin-glow.js';
 
 // The car's two screens: canvases painted by Tools/screens.js on planes that
 // sit just above the moulded glass in Art/roadster.py. The cluster keeps the
@@ -18,7 +19,7 @@ import {clusterFont, tabular, clusterPainter, centrePainter, CLUSTER_SIZE, CENTR
 export const RATES = {cluster: 30, clusterMap: 10, centre: 8};
 // Screen brightness per light state (the cabin is dark at dusk, so the
 // screens dim as the real ones do with the headlights on).
-const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .7, night: .56};
+const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .8, night: .72};
 // Clock time shown at the start of a run for each light state; it then runs
 // with real time.
 const CLOCK = {sunrise: 6 * 60 + 25, day: 14 * 60 + 10, golden: 19 * 60 + 25, dusk: 20 * 60 + 40, night: 23 * 60 + 15};
@@ -194,6 +195,7 @@ export function instruments(body, knots, finish, opts = {}) {
   // blue violet. The film curve bends both toward yellow and pink, so these
   // finishes skip it.
   const ambient = new Set();
+  cabinGlow(body);
   body.traverse(o => {
     const m = o.material, key = /^Z4_(Wheel)?Key$/.test(m?.name);
     if (!key && m?.name !== 'Z4_Ambient') return;

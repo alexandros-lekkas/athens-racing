@@ -155,7 +155,7 @@ export function tabular(c, str, x, y, font, color, align = 'left', outline = fal
 // Mode colours: [lit band outer, lit band core, lit band inner, dim band, needle, glow]
 const MODES = {
   comfort: {name: 'COMFORT', edge: '#ff7a1c', core: '#e04a00', deep: '#5a1600', dim: '#2a1509', needle: '#ff7f22', glow: '255,96,16', plate: '#282c40'},
-  sport: {name: 'SPORT', edge: '#ff2a3a', core: '#d0001c', deep: '#4a0008', dim: '#6e0c17', needle: '#ffffff', glow: '255,24,40', plate: '#262b40'},
+  sport: {name: 'SPORT', edge: '#ff2a3a', core: '#d0001c', deep: '#4a0008', dim: '#6e0c17', needle: '#ffffff', glow: '255,24,40', plate: '#363c55'},
 };
 
 // Flat [west, north] pairs use the same station indices as Course.json.
@@ -226,7 +226,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     const endD = (a, b) => path(fuel, a, b, -FUELW + .005 * H);
     const g6 = .016 * H;
     const defs = `
-      <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="${.04 * W}" y1="0" x2="${.36 * W}" y2="0"><stop offset="0" stop-color="${m.plate}"/><stop offset="1" stop-color="#0f1322"/></linearGradient>
+      <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="${.04 * W}" y1="0" x2="${.36 * W}" y2="0"><stop offset="0" stop-color="${m.plate}"/><stop offset="1" stop-color="#1d2338"/></linearGradient>
       <linearGradient id="plateTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
       <pattern id="grid" patternUnits="userSpaceOnUse" width="${g6}" height="${g6}"><path d="M0 .5H${g6}M.5 0V${g6}" stroke="#fff" stroke-opacity=".045" stroke-width="1"/></pattern>
       <linearGradient id="well" gradientUnits="userSpaceOnUse" x1="0" y1="${.6 * H}" x2="0" y2="${.93 * H}"><stop offset="0" stop-color="#1c1c1e"/><stop offset="1" stop-color="#2c2c30"/></linearGradient>
@@ -314,7 +314,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   function drawMap(p) {
     const c = mg, cw = map.width, ch = map.height;
     c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#0c111d'; c.fillRect(0, 0, cw, ch);
+    c.fillStyle = '#171d2c'; c.fillRect(0, 0, cw, ch);
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw), k = H / 272, k1 = k;
     let flagX, flagY;
     function project(ways, color, width, endpoint = -1) {
@@ -352,7 +352,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
         }
       }
     }
-    c.strokeStyle = '#26334a'; c.lineWidth = 1.2; c.stroke();
+    c.strokeStyle = '#33415a'; c.lineWidth = 1.2; c.stroke();
     project(local.shore, '#2c4a66', 2.5);
     project(local.street, '#3d4a5f', 3);
     project(local.avenue, '#52617a', 4.5);
