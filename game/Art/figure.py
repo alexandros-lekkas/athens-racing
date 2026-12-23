@@ -711,7 +711,7 @@ for pi, p in enumerate(parts):
         S = np.stack([s[:, 1] - s[:, 0], s[:, 2] - s[:, 0]], 2); D = np.stack([d[:, 1] - d[:, 0], d[:, 2] - d[:, 0]], 2)
         det = np.linalg.det(S); ok = np.abs(det) > 1e-12; S[~ok] = np.eye(2); Jm = D @ np.linalg.inv(S); Jm /= np.sqrt(np.abs(np.linalg.det(Jm)) + 1e-12)[:, None, None]
         folds[y, x, :2] = np.clip(np.einsum('nij,nj->ni', Jm, n), -1, 1) * .5 + .5
-# Folds in the linen: the belt gathers it into short pleats along its edges, and the cloth hangs in a few broad soft ones.
+# Folds in the linen: the belt gathers it into short pleats along its edges, and the cloth hangs in a few broad soft ones. Faint: stronger ones read as blotches in the sun.
 where = np.zeros((H, W, 3)); lift = np.zeros((H, W)); linen = np.isin(tag, [i for i, p in enumerate(parts) if p.kind == CLOTH and p.folds]); y, x = np.nonzero(linen)
 for pi in np.unique(tag[linen]): m = tag == pi; q = parts[pi]; tri = who[m]; where[m] = (q.v[q.t[tri]] * bary[m][..., None]).sum(1)
 mid = strap.v[:300].reshape(60, 5, 3)[12:52, 2]; run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(mid, axis=0), axis=1))]); q = where[y, x]
@@ -722,8 +722,8 @@ way = mid[-1] - mid[0]; way /= np.linalg.norm(way); fine_run = q @ way
 near_belt = smooth(.016, .030, far_) * np.exp(-np.clip(far_ - .024, 0, 1) / .038)
 pleat = (.5 + .5 * np.cos(2 * math.pi * (fine_run / .034 + 1.1 * noise(q, 26, 3) + far_ * 7))) ** 1.6
 soft = noise(q * np.array([1., .45, 1.]) + q[:, [1, 2, 0]] * .35, 34, 11)
-lift[y, x] = .0046 * near_belt * pleat + .0070 * soft
-albedo[y, x, :3] *= (1 - .24 * near_belt * (1 - pleat) - .14 * smooth(.45, .15, soft))[:, None]
+lift[y, x] = .0016 * near_belt * pleat + .0025 * soft
+albedo[y, x, :3] *= (1 - .084 * near_belt * (1 - pleat) - .049 * smooth(.45, .15, soft))[:, None]
 inside = linen & np.roll(linen, 1, 0) & np.roll(linen, -1, 0) & np.roll(linen, 1, 1) & np.roll(linen, -1, 1)
 for ax, ch, way_ in ((1, 0, 1), (0, 1, -1)):
     step = np.linalg.norm(np.roll(where, -1, ax) - np.roll(where, 1, ax), axis=2); rise = (np.roll(lift, -1, ax) - np.roll(lift, 1, ax)) * way_
