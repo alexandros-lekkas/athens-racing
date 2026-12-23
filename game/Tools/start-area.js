@@ -753,13 +753,13 @@ export function startArea(road,course,frames,{start,finish,mouths=[]}){
     // A solid start line over our carriageway, 0.4 m.
     const u0=div+.12,u1=w-.12;
     for(let u=u0;u<u1-.01;u+=1){const ua=u,ub=Math.min(u+1,u1);quadPaint(mU(F,ua,-.2),mU(F,ub,-.2),mU(F,ub,.2),mU(F,ua,.2),C.white);}
-    // Grid box: 0.12 m lines, open at the front, slot number 1 painted in.
-    const f=frameAt(frames,S-4),c=(div+w)/2;
+    // Grid box as on a race grid: a front line and two sides, open behind.
+    // Its old rear line lay across the bars of the pedestrian crossing.
+    const c=(div+w)/2;
     const outline=(s0,s1,u0,u1)=>{const a=frameAt(frames,s0),b=frameAt(frames,s1);quadPaint(mU(a,u0),mU(a,u1),mU(b,u1),mU(b,u0),C.white);};
-    outline(S-7.2,S-7.06,c-1.38,c+1.38);
-    outline(S-7.2,S-1.1,c-1.38,c-1.26);
-    outline(S-7.2,S-1.1,c+1.26,c+1.38);
-    outline(S-1.24,S-1.1,c-1.38,c-.9);outline(S-1.24,S-1.1,c+.9,c+1.38);
+    outline(S-5.6,S-1.1,c-1.38,c-1.26);
+    outline(S-5.6,S-1.1,c+1.26,c+1.38);
+    outline(S-1.22,S-1.1,c-1.26,c+1.26);
     // Launch rubber: two dark streaks per rear wheel from the box, fading.
     for(let r=0;r<14;r++){
      const sA=S-5.2+r*1.4,sB=sA+1.4,a=frameAt(frames,sA),b=frameAt(frames,sB);

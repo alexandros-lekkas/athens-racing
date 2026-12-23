@@ -17,7 +17,7 @@ import {wetHeader,wetRoad,wetRoughness,wetStreaks,wetUniforms,wetSurface} from '
 //                  g = dome height inside the cell (pebbles, cushions),
 //                  b = cell value (per-stone tone), a = fine fBm (grit, tufts).
 //
-// Texture fetches per fragment: terrain 8, procedural asphalt 4 on top of
+// Texture fetches per fragment: terrain 8 (9 on gravel), procedural asphalt 4 on top of
 // the 3 in play.js, paint 3, kerb 2, retaining wall 1.
 
 let seed=0x5eed;
@@ -265,8 +265,8 @@ function register(material,tag,install){
 
 // ---------------------------------------------------------------------------
 // Terrain: limestone, soil, scree, dry grass, scrub, sand, shore, verge.
-// 8 texture fetches: 3 noise (1.5 km, 230 m, 34 m), 2 detail planar (top,
-// fine), 2 detail side projections for steep faces, 1 offset detail
+// 8 texture fetches, 9 on gravel: 3 noise (1.5 km, 230 m, 34 m), 2 detail planar (top,
+// fine), 1 grit, 2 detail side projections for steep faces, 1 offset detail
 // sample toward the sun for the cushion contact shadow. No loops.
 
 const terrainVertex=`
@@ -430,7 +430,15 @@ const terrainFragment=`
   float pebbleT=1.-gravelMean;
   float pebbles=clamp((pebbleV-pebbleT)/max(fwidth(pebbleV),.02)+.5,0.,1.);
   float shoulder=mix(gravelMean,pebbles*smoothstep(.0,.08,gravelMean),sFade(pix,.25))*roadside;
-  vec3 gravelC=mix(vec3(.43,.38,.31),vec3(.30,.27,.22),fine.b)*(.72+.4*fine.g);
+  // Crushed stone of 2 to 3 cm, half sunk in dust: at the 6 cm of the fine
+  // sample it read as cobbles laid beside the kerb.
+  // Fetched only where gravel can show, so the open ground pays nothing.
+  const mat2 gm=mat2(.6,.8,-.8,.6)*2.7;
+  vec2 gx=gm*dFdx(q),gy=gm*dFdy(q);
+  vec4 grit=fine;
+  if(gap<3.5||lot>0.)grit=textureGrad(surfaceDetail,gm*q,gx,gy);
+  vec3 gravelC=mix(vec3(.43,.38,.31),vec3(.30,.27,.22),grit.b)*(.76+.34*grit.g);
+  gravelC=mix(gravelC,vec3(.44,.375,.285)*(.88+.2*fine.a),.25+.5*smoothstep(.35,.65,mid.b+.25*(top.a-.5)));
   float dust=(1.-smoothstep(.8,3.+2.5*mid.g,gap+1.5*ragged))*roadside;
   // Dry straw-coloured weed clumps at the kerb foot, in patches.
   float weedPatch=smoothstep(.5,.7,mid.a+.5*(top.a-.5))*(1.-smoothstep(.55,.75+.35*mid.b,gap));
@@ -466,6 +474,11 @@ const terrainFragment=`
   ground=mix(ground,shingleC,shingle);
   ground=mix(ground,sandC,sandW);
   ground=mix(ground,ground*.55+vec3(.21,.18,.135),dust*.55*(1.-.5*rockW));
+  // Between the gravel and the open slope: dry grass and low weeds in
+  // patches, straw to olive, with trodden earth showing through.
+  float fringe=smoothstep(.7,1.7,gap+ragged)*(1.-smoothstep(5.,14.,gap+7.*(mid.g-.5)))*roadside*(1.-rockW)*(1.-meadow)*(1.-shoreW);
+  float sward=smoothstep(.40,.60,.55*mid.a+.25*top.a+.2*fine.a);
+  ground=mix(ground,mix(vec3(.37,.30,.17),vec3(.165,.17,.085),smoothstep(.4,.65,mid.r+.3*(fine.b-.5)))*(.6+.65*fine.a),fringe*sward*.8);
   ground=mix(ground,gravelC,shoulder);
   ground=mix(ground,weedC,weed*(1.-rockW));
   ground=mix(ground,streetC,street);
@@ -868,10 +881,22 @@ const roadFragment=`
   float rPix=max(max(rfp.x,rfp.y),rfp.z);
   float fSmall=sFade(rPix,.06),fLarge=sFade(rPix,.5);
 
+  // Weathering. The base tone is fresh binder; Attica's roads bleach to a
+  // mid grey within a few years. Each stretch of 200 to 700 m was laid at its
+  // own time, the two carriageways separately, with a butt joint between.
+  // Never cooler than neutral: pale asphalt in shade already takes the sky's blue.
+  float secN=floor(rS/460.),secAt=secN*460.+90.+280.*sHash(vec2(secN,41.));
+  float secId=secN+step(secAt,rS);
+  float secH=sHash(vec2(secId,rSide*3.+57.)),laneH=sHash(vec2(secId+.5*laneId,rSide*5.+23.));
+  float bleach=mix(1.25,1.7,secH)*mix(1.,.84,step(.8,laneH))*(.94+.06*laneH*2.);
+  rc*=bleach*(.88+.24*midR.x)*mix(vec3(1.01,1.,.985),vec3(1.035,1.,.95),secH);
+  float butt=sLine(rS-secAt+(midR.y-.5)*.12,.035);
+  rc*=1.-.45*butt*step(.12,abs(secH-sHash(vec2(secId-1.+2.*step(rS,secAt),rSide*3.+57.))));
+
   // Pale limestone chippings, polished in the wheel tracks.
   float track=(1.-smoothstep(.15,.5,abs(abs(inLane-1.625)-.82)))*carriage;
   float chipStone=smoothstep(.6,.9,agg.g)*step(.7,agg.b);
-  rc*=1.+chipStone*(.22+.3*track)-.08*(1.-agg.g);
+  rc*=1.+chipStone*(.22+.3*track)-.08*(1.-agg.g)+.2*track;
   vec2 chipGrad=sGrad(agg.g);
 
   // Resurfaced patches with tar-sealed seams, a lane or a wheel track wide.
@@ -881,7 +906,7 @@ const roadFragment=`
   // Sparse (survey 2: too many, too dark, hard-edged; survey 7: the seams
   // read as drawn scribbles): one 21 m cell in fifteen to twenty-five,
   // mostly only a shade off the road around them.
-  float hasPatch=step(h1,mix(.04,.065,urban))*step(laneId*3.25+1.,rLaneW-rDiv);
+  float hasPatch=step(h1,mix(.055,.10,urban))*step(laneId*3.25+1.,rLaneW-rDiv);
   float pLen=mix(3.5,14.,h2);
   float pC=cid*21.+1.+pLen*.5+(19.-pLen)*h3;
   float full=step(.45,h4);
@@ -900,7 +925,7 @@ const roadFragment=`
   // asphalt tone rather than black.
   float seamOn=smoothstep(.35,.55,agg.a+.6*(midR.z-.5));
   float tarSeam=hasPatch*sLine(dP,.012+.008*h4)*seamOn;
-  float patchTone=h2>.4?.92:1.06;
+  float patchTone=h2>.4?.74:1.08;
   rc=mix(rc,rc*patchTone*(.94+.12*agg.a),inPatch);
   rc=mix(rc,rc*.65,tarSeam);
   rRough-=.15*tarSeam;
@@ -965,7 +990,20 @@ const roadFragment=`
   float centre=(1.-smoothstep(.25,.6,abs(inLane-1.625)))*carriage;
   float oil=centre*(.12+.88*junction)*smoothstep(.3,.7,midR.x+.3*junction);
   rc*=1.-.3*oil*(.4+.6*junction);
-  rRough-=.2*oil*junction;
+  rRough-=.05*oil*junction;   // more gloss mirrored the blue sky in streaks at low sun
+  // The strip between the wheels stays dark with drips, all along the lane.
+  rc*=1.-.13*centre*(.45+.55*along.x);
+  // Skid marks: a pair of streaks that build up over 10 to 25 m and stop
+  // short. Common before junctions, rare elsewhere.
+  float kId=floor(rS/58.);
+  vec2 kk=vec2(kId,laneId+rSide*7.+3.);
+  float kh=sHash(kk+4.),kT=(rS-kId*58.-4.-20.*sHash(kk+2.))/(9.+18.*kh);
+  kT=rSide>0.?kT:1.-kT;
+  float kEnv=smoothstep(0.,.45,kT)*(1.-smoothstep(.96,1.,kT))*step(sHash(kk+1.),.16+.5*junction)*carriage;
+  float kU=abs(abs(inLane-1.625-.5*(kh-.5)-.4*(fract(kh*7.)-.5)*kT*kT)-.78);
+  float skid=kEnv*(1.-smoothstep(.07,.1+fwidth(kU),kU))*(.55+.45*agg.a);
+  rc*=1.-.42*skid;
+  rRough-=.05*skid;
 
   // Cast-iron manhole covers in the built-up stretches.
   float mId=floor(rS/37.);
@@ -1015,16 +1053,16 @@ const roadFragment=`
   // chippings show.
   float edgeIn=rW-rA;
   float gutter=1.-smoothstep(.05,.5+.25*midR.y,edgeIn);
-  rc=mix(rc,vec3(.20,.17,.13)*(.8+.4*agg.a),gutter*.55*(1.-inG));
+  rc=mix(rc,vec3(.27,.235,.18)*(.8+.4*agg.a),gutter*.55*(1.-inG));
   float ravel=(1.-urban)*(1.-smoothstep(.1,.35+.25*along.y,edgeIn))*smoothstep(.45,.6,agg.a+.3*(midR.z-.5));
-  rc=mix(rc,vec3(.17,.155,.13)*(.6+.8*agg.g),ravel);
+  rc=mix(rc,vec3(.24,.22,.185)*(.6+.8*agg.g),ravel);
   roadH-=.008*sGrad(ravel)*fSmall;
   rRough+=.05*gutter;
   // The shoulder: untrafficked, so the binder stays a shade paler and
   // greyer, with grit and the odd chipping loose on it.
   float sh=1.-carriage;
   rc=mix(rc,rc*1.1+vec3(.006,.006,.005)*agg.g,sh*.8);
-  rc=mix(rc,vec3(.19,.17,.14)*(.7+.6*agg.a),sh*.18*smoothstep(.5,.75,midR.y+.4*(agg.b-.5)));
+  rc=mix(rc,vec3(.27,.24,.195)*(.7+.6*agg.a),sh*.18*smoothstep(.5,.75,midR.y+.4*(agg.b-.5)));
   rRough+=.04*sh;
   diffuseColor.rgb=rc;
 `;
@@ -1068,7 +1106,7 @@ function installPaint(m){
       float rim=1.-smoothstep(loss,loss+.08,keep);
       // Worn paint thins over the dark binder rather than vanishing.
       float thin=max(smoothstep(.2,.9,worn)*.45+.35*rim,edge);
-      diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.2*pn.g)*mix(vec3(1.),vec3(.93,.9,.84),pn.b),vec3(.09,.088,.085),thin*mix(.6+.4*pd.a,1.,edge));
+      diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.2*pn.g)*mix(vec3(1.),vec3(.93,.9,.84),pn.b),vec3(.135,.132,.126),thin*mix(.6+.4*pd.a,1.,edge));
       ${wetPaint().colour}
     `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+.18*(1.-pn.g),0.,1.);\n'+wetPaint().rough);
   });
@@ -1087,11 +1125,22 @@ function installKerb(m){
       vec4 kd=texture2D(surfaceDetail,vec2(ks,kt*.6)*1.3);
       float joint=sLine(fract(ks+.5)-.5,.012);
       float foot=(1.-smoothstep(0.,.12,kt))+(smoothstep(.9,1.,kt));
-      float scuff=step(.78,kn.r)*(1.-smoothstep(.12,.3,kt));
+      float scuff=smoothstep(.66,.9,kn.r+.12*(kd.a-.5))*(1.-smoothstep(.1,.45,kt+.2*(kd.g-.5)));
       vec3 kc=diffuseColor.rgb*(.82+.36*kb)*(.82+.36*kd.a);
-      kc*=1.-.45*joint-.35*foot*kn.g-.45*scuff;
+      kc*=1.-.45*joint-.35*foot*kn.g-.3*scuff;
       kc=mix(kc,kc*vec3(.86,.74,.58),smoothstep(.6,.82,kn.b)*.6);
       kc*=1.-.25*(1.-smoothstep(.0,.03,kd.r))*smoothstep(.5,.7,kn.a);
+      // Outside the built-up stretches the low margin is lost under the verge:
+      // gravel, dust and dry weeds creep over it along a ragged edge, some of
+      // the way to the asphalt (the coast road at 1000 and 2250 m, March 2026).
+      float kst=abs(ks),rural=step(1208.,kst)*(1.-step(3964.,kst)*step(kst,5545.));
+      vec4 kw=texture2D(surfaceNoise,vec2(ks*.043,sign(ks)*.21+.4));
+      float kout=(kt-.15)/.7*.44+.04;
+      float kedge=.42*smoothstep(.3,.7,.65*kw.r+.35*kn.a)+.16*(kd.a-.5);
+      float kover=rural*smoothstep(-.05,.05,kout-kedge);
+      vec3 kg=mix(vec3(.43,.38,.31),vec3(.30,.27,.22),kd.b)*(.72+.4*kd.g);
+      kg=mix(kg,mix(vec3(.37,.31,.205),vec3(.215,.21,.13),kn.b)*(.55+.8*kd.a),.7*smoothstep(.5,.66,kw.b+.5*(kn.g-.5)+.3*(kd.a-.5)));
+      kc=mix(kc,kg,kover);
       diffuseColor.rgb=kc;
       ${wetKerb().colour}
       vec3 kfp=fwidth(vKerbP);
@@ -1320,6 +1369,8 @@ export function finishSurfaces(road){
       const mask='(abs(vDress.z-6.5)<1. ? smoothstep(.20,.30,vColor.r) : 0.)';
       s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',shoulderLighting(mask));
     });
+    // Crossings, arrows and stop lines wear like the lines of the course.
+    else if(m.name==='Street paint')installPaint(m);
     else if(m.name==='Attica_Retaining wall')installWall(m,true);
     else if(m.name==='Attica_Course scenery'&&o.isInstancedMesh&&o.geometry.type==='BoxGeometry')installWall(m,false);
   });

@@ -95,7 +95,7 @@ export function buildMouths(road,course,frames,mouths,{parts,lines,signs,surface
   // Mirror the parameterisation: left runs k0 → side road, right runs k1 → side road.
   const L=boundary(s0,1),R=boundary(s1,-1);
   const A=apron.at(s0);
-  const tone=t=>[.10*t,.097*t,.092*t];
+  const tone=t=>[.13*t,.127*t,.121*t];
   for(let j=0;j+1<L.length;j++){
    const a=P(...L[j],.004),b=P(...R[j],.004),c=P(...R[j+1],.004),d=P(...L[j+1],.004);
    const t=.97+.05*Math.sin(j*1.7+s0);
@@ -131,9 +131,9 @@ export function buildMouths(road,course,frames,mouths,{parts,lines,signs,surface
   };
   const exitWidth=exit[1]-exit[0];
   if(tight){
-   paintQuad(exit[0]+skew*lineGap,lineGap,exitWidth,.4);
+   paintQuad(exit[0]+skew*lineGap,lineGap,exitWidth,.5);
   }else{
-   for(let x=exit[0];x+.3<exit[1];x+=.9)paintQuad(x+skew*lineGap,lineGap,.6,.3);
+   for(let x=exit[0];x+.3<exit[1];x+=.75)paintQuad(x+skew*lineGap,lineGap,.5,.5);
   }
   if(!tight&&exitWidth>1.6){
    // Elongated triangle pointing at the main road, outline only.

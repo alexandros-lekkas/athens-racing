@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {smooth,lerp,frameAt,location,batch,chunked,box,CHUNK} from './road-kit.js';
-import {blendJoins,trimSlice,sinkSeaSheets,DASH,HATCH,SLICE_RAIL} from './road-joins.js';
+import {blendJoins,trimSlice,sinkSeaSheets,JOIN,DASH,HATCH,SLICE_RAIL} from './road-joins.js';
 import {findMouths,buildMouths} from './road-junctions.js';
 import {timingGates,roadEnd,setStartLights} from './road-gates.js';
 import {roadFurniture,findBays} from './road-furniture.js';
@@ -161,7 +161,7 @@ export function* courseRoadSteps(road,course){
     if(inCape(s)){if(side<0)continue;}
     else paintRun(s,s+2,g=>side*g.centre,f.bold,centrePaint(f));
     for(const [p,q] of spans(s,s+2,breaks(side)))
-     paintRun(p,q,g=>side*g.edgeLine,lerp(.115,.11,f.join));
+     paintRun(p,q,g=>side*g.edgeLine,lerp(.20,.11,f.join));
    }
    // Kerb: dropped and narrowed into the slice's rolled margin at each join,
    // cut at junction mouths (radius kerbs are built with the mouth).
@@ -190,11 +190,16 @@ export function* courseRoadSteps(road,course){
   yield;
  }
 
- // Lane dashes: 3 m every 9 m, on the slice's phase, so the pattern runs
- // through both joins unchanged.
- const dashes=[];
- for(let a=DASH.first-Math.ceil(DASH.first/DASH.period)*DASH.period;a<end;a+=DASH.period){
-  const b=a+DASH.length;
+ // Lane dashes, ΟΜΟΕ Οριζόντια Σήμανση Οδών table 2 (1:2 guide line): 3 m
+ // and 6 m gaps in built-up areas, 4 m and 8 m outside them. Built-up runs
+ // keep the slice's phase, so the pattern crosses both joins unchanged.
+ const dashes=[],marks=[];
+ for(let a=DASH.first-Math.ceil(DASH.first/DASH.period)*DASH.period;a<end;){
+  const town=urban(a)||slice&&a<slice[1]+JOIN,k=town?1:4/3;
+  marks.push([a,a+DASH.length*k]);
+  a+=DASH.period*k;
+ }
+ for(const [a,b] of marks){
   if(a<0||b>end)continue;
   for(const [p,q] of spans(a,b,sliceHole)){
    const fa=frameAt(frames,p),fb=frameAt(frames,q);
@@ -295,7 +300,7 @@ export function* courseRoadSteps(road,course){
  const ending=roadEnd(road,course,frames);
  lines.emit(road,'Course markings');
  parts.emit(road,'Course edges',{shadow:true});
- kerbs.emit(road,'Course kerbs',{shadow:true});
+ kerbs.emit(road,'Course kerbs');   // ten centimetres high: no part of the sun shadow maps
  signs.emit(road,'Course signs',{shadow:true});
  surfaces.emit(road,'Course mouths and lay-bys');
  yield;

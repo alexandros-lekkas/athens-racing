@@ -56,7 +56,7 @@ import {groundAt} from './course-terrain.js';
 import {propLibrary,plantProps,carPaint,parkOnGround,VEHICLE_SIZES} from './props.js';
 import {plantFlora,floraLibrary} from './course-flora.js';
 import {capeRockAt,medianWidening} from './road-real.js';
-import {mouthAt} from './course-surface.js';
+import {mouthAt,surfaceMaps} from './course-surface.js';
 
 export const STREET={chunk:1200,reach:{solid:700,paint:250},cycle:64,labelReach:320};
 export const STREET_TYPES=['traffic_light','pedestrian_light','crossing','stop_line','lane_arrow','hatching','speed_bump',
@@ -200,7 +200,7 @@ const C={white:lin(0xe9e8e2),paint:[.8,.8,.76],black:lin(0x18191b),grey:lin(0x8f
  pole:lin(0x9aa0a2),signal:lin(0x1d1f21),yellow:lin(0xe0ac16),amber:[1,.55,.05],red:[1,.012,.004],green:[.02,.8,.42],
  lamp:[1,.78,.5],stone:lin(0xbcb3a3),kerb:lin(0xbab4a6),concrete:lin(0xa8a49a),soil:lin(0x6b5640),grass:lin(0x5b6a3a),
  leaf:lin(0x3e5a2e),leafDark:lin(0x2c4424),trunk:lin(0x6a5444),palm:lin(0x8a7a62),frond:lin(0x5a7438),glass:lin(0x4f6870),
- wire:[.04,.042,.045],asphalt:[.085,.083,.08],tactile:lin(0xc9b24a),blue:lin(0x1f4f9a),brown:lin(0x6b3b20),plaster:lin(0xf0ece2)};
+ wire:[.04,.042,.045],asphalt:[.125,.122,.116],tactile:lin(0xc9b24a),blue:lin(0x1f4f9a),brown:lin(0x6b3b20),plaster:lin(0xf0ece2)};
 const UV0=[16/2048,1-16/2048];   // inside the atlas's white patch (top left)
 const NOGLOW=[0,0];
 // Glow kinds read by the shader.
@@ -266,6 +266,7 @@ function textWidth(text,px,weight=600){
 }
 
 // Sign artwork, drawn into atlas regions. All take (ctx, w, h).
+const css2=(c,k)=>`rgb(${c.map(v=>Math.min(255,v*k)|0).join(',')})`;
 const css=c=>`rgb(${c.map(v=>Math.round(255*Math.pow(v,1/2.2))).join(',')})`;
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
 const ART={
@@ -288,26 +289,44 @@ const ART={
   };
  },
  // Wall faces, 2 m by 1 m (drawn once, mapped on every 2 m of a run).
- // Rubble stone: irregular grey-cream limestone blocks in pale mortar.
+ // Field-stone facing as built along this coast: irregular honey and grey
+ // limestone, fitted corner to corner in recessed pale mortar. Cells of a
+ // jittered grid, wrapped left to right so the 2 m panels join.
  rubble(){
   return (ctx,w,h)=>{
    let a=11;const rnd=()=>{a=a+0x6d2b79f5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
-   ctx.fillStyle='#b5ab98';ctx.fillRect(0,0,w,h);
-   const tones=['#c9c0ad','#b9ae98','#a89f8c','#d3cab6','#9f9482','#c2b49a'];
-   const rows=5,rh=h/rows;
-   for(let r=0;r<rows;r++){
-    let x=-rnd()*w*.08;
-    while(x<w){
-     const bw=w*(.07+.09*rnd()),y=r*rh+rh*.08*(rnd()-.5),bh=rh*(.8+.25*rnd());
-     ctx.fillStyle=tones[Math.floor(rnd()*tones.length)];
-     ctx.beginPath();const j=()=>(rnd()-.5)*rh*.15;
-     ctx.moveTo(x+4+j(),y+3+j());ctx.lineTo(x+bw-4+j(),y+3+j());ctx.lineTo(x+bw-3+j(),y+bh-3+j());ctx.lineTo(x+3+j(),y+bh-3+j());ctx.closePath();ctx.fill();
-     ctx.fillStyle='rgba(60,52,42,.22)';ctx.fillRect(x+3,y+bh-7,bw-6,4);
-     ctx.fillStyle='rgba(255,250,235,.18)';ctx.fillRect(x+4,y+3,bw-8,3);
-     x+=bw;
-    }
+   ctx.fillStyle='#a39a87';ctx.fillRect(0,0,w,h);
+   const nx=10,ny=5,cw=w/nx,ch=h/ny,sites=[];
+   for(let y=-1;y<=ny;y++){
+    const row=Array.from({length:nx},(_,x)=>[(x+.5+(y&1?.5:0)+.62*(rnd()-.5))*cw,(y+.5+.7*(rnd()-.5))*ch,rnd(),rnd()]);
+    for(const o of [-w,0,w])for(const p of row)sites.push([p[0]+o,p[1],p[2],p[3]]);
    }
-   const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(70,58,40,.28)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+   for(const [x,y,tone,warm] of sites){
+    if(x<-cw*1.2||x>w+cw*1.2)continue;
+    let poly=[[x-2*cw,y-2*ch],[x+2*cw,y-2*ch],[x+2*cw,y+2*ch],[x-2*cw,y+2*ch]];
+    for(const [u,v] of sites){
+     const dx=u-x,dy=v-y,d=Math.hypot(dx,dy);
+     if(!d||d>3*cw)continue;
+     // Half plane towards this neighbour, held back by half a joint.
+     const c=d/2-h*.0095,side=p=>((p[0]-x)*dx+(p[1]-y)*dy)/d-c,out=[];
+     for(let k=0;k<poly.length;k++){
+      const p=poly[k],q=poly[(k+1)%poly.length],sp=side(p),sq=side(q);
+      if(sp<=0)out.push(p);
+      if(sp<0!==sq<0){const t=sp/(sp-sq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}
+     }
+     poly=out;if(poly.length<3)break;
+    }
+    if(poly.length<3)continue;
+    const l=.80+.24*tone,rgb=[196,184,162].map((c,k)=>Math.min(255,c*l*(1+(warm-.35)*[.09,0,-.17][k]))|0);
+    const path=(dy=0)=>{ctx.beginPath();poly.forEach((p,k)=>{const q=poly[(k+1)%poly.length],m=[(p[0]+q[0])/2,(p[1]+q[1])/2+dy];
+     if(!k)ctx.moveTo(m[0],m[1]);const r=poly[(k+2)%poly.length];ctx.quadraticCurveTo(q[0],q[1]+dy,(q[0]+r[0])/2,(q[1]+r[1])/2+dy);});ctx.closePath();};
+    ctx.fillStyle='rgba(52,44,34,.5)';path(1.5);ctx.fill();
+    const g=ctx.createLinearGradient(0,y-ch*.6,0,y+ch*.6);
+    g.addColorStop(0,css2(rgb,1.1));g.addColorStop(.6,css2(rgb,1));g.addColorStop(1,css2(rgb,.82));
+    ctx.fillStyle=g;path();ctx.fill();
+   }
+   for(let k=0;k<1400;k++){ctx.fillStyle=rnd()<.6?'rgba(70,58,42,.13)':'rgba(255,248,230,.15)';ctx.fillRect(rnd()*w,rnd()*h,1+2*rnd(),1+rnd());}
+   const g=ctx.createLinearGradient(0,h*.5,0,h);g.addColorStop(0,'rgba(70,58,40,0)');g.addColorStop(1,'rgba(70,58,40,.3)');ctx.fillStyle=g;ctx.fillRect(0,h*.5,w,h*.5);
   };
  },
  // Rendered and whitewashed masonry: a soft mottle, rising damp and grime
@@ -674,7 +693,7 @@ export const streetEmissive={signal:{value:1.15},lamp:{value:1.6}};
 const uniforms={streetTime:{value:0},streetNight:{value:1},streetGlow:streetEmissive.signal,streetLampGain:streetEmissive.lamp};
 // Non-emissive surfaces use the unused phase channel for material tags.
 // The night lighting pass reads glow.x as a light ID even before rendering.
-const ZINC=[0,-1],GLASS=[0,-2],MESH=[0,-3];
+const ZINC=[0,-1],GLASS=[0,-2],MESH=[0,-3],TURF=[0,-4],KERBSTONE=[0,-5];
 function streetMaterial(name,map,paint){
  const m=new T.MeshStandardMaterial({name,vertexColors:true,roughness:paint?.72:.6,metalness:paint?0:.08,map:map??null,
   polygonOffset:!!paint,polygonOffsetFactor:paint?-2:0,polygonOffsetUnits:paint?-4:0});
@@ -683,8 +702,9 @@ function streetMaterial(name,map,paint){
  if(!paint)m.defines={NIGHT_RETRO:'( vGlow.x > 7.5 ? 60. : 0. )'};
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,uniforms);
-  s.vertexShader='attribute vec2 glow;\nvarying vec2 vGlow;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow.x==0.0 ? vec2(glow.y,0.0) : glow;');
-  s.fragmentShader=`uniform float streetTime,streetNight,streetGlow,streetLampGain;
+  if(!paint){const {noise,detail}=surfaceMaps();s.uniforms.streetNoise={value:noise};s.uniforms.streetDetail={value:detail};}
+  s.vertexShader='attribute vec2 glow;\nvarying vec2 vGlow;\n'+(paint?'':'varying vec3 vStreetP;\n')+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow.x==0.0 ? vec2(glow.y,0.0) : glow;'+(paint?'':'\nvStreetP=(modelMatrix*vec4(transformed,1.)).xyz;'));
+  s.fragmentShader=(paint?'':'uniform sampler2D streetNoise,streetDetail;varying vec3 vStreetP;\n')+`uniform float streetTime,streetNight,streetGlow,streetLampGain;
 varying vec2 vGlow;
 // Lamp states from SIGNAL (Tools/course-street.js lampOn). Beacons blink;
 // lamps light at dusk.
@@ -700,7 +720,7 @@ float streetLamp(float kind,float phase){
 }
 `+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  // Sparse coverage for shelter glazing in the opaque batch.
- if(vGlow.x< -2.5 && diffuseColor.a<.42) discard;
+ if(vGlow.x< -2.5 && vGlow.x> -3.5 && diffuseColor.a<.42) discard;
  if(vGlow.x> -2.5 && vGlow.x< -1.5 && mod(gl_FragCoord.x+2.*gl_FragCoord.y,4.)>1.) discard;
  if(vGlow.x>.5&&vGlow.x<7.5){
   vec3 lens=diffuseColor.rgb;
@@ -714,13 +734,28 @@ float streetLamp(float kind,float phase){
   totalEmissiveRadiance+=lens*on*(vGlow.x>6.5?streetLampGain:vGlow.x>3.5&&vGlow.x<5.5?gain*2.2:gain);
  }`);
   if(!paint)s.fragmentShader=s.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
-   if(vGlow.x<-.5){
+   if(vGlow.x<-.5&&vGlow.x>-3.5){
     bool glass=vGlow.x< -1.5;
     roughnessFactor=glass?.16:.39;
     metalnessFactor=glass?.18:.48;
    }`);
+  // Median lawns and planted beds: mottled turf with dry patches and bare
+  // soil. Kerb stones: chipped, sun-faded paint over concrete, grime below.
+  if(!paint)s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 q=vStreetP.xz,qx=dFdx(q),qy=dFdy(q);
+   if(vGlow.x<-3.5){
+    vec4 broad=textureGrad(streetNoise,q*.11,qx*.11,qy*.11);
+    vec4 fine=textureGrad(streetDetail,q*1.9,qx*1.9,qy*1.9);
+    if(vGlow.x>-4.5){
+     diffuseColor.rgb*=(.5+.95*fine.a)*mix(vec3(.95,.95,.8),vec3(2.05,1.42,1.1),smoothstep(.32,.68,broad.r+.3*(fine.g-.5)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.205,.135)*(.7+.6*fine.a),smoothstep(.54,.72,broad.g+.35*(fine.a-.5)));
+    }else{
+     float chip=1.-smoothstep(.3,.36,.55*fine.a+.3*broad.b+.15*fine.g);
+     diffuseColor.rgb=mix(diffuseColor.rgb*(.7+.26*broad.r+.14*fine.a),vec3(.36,.345,.31)*(.7+.6*fine.a),max(chip,.22));
+    }
+   }`);
  };
- m.customProgramCacheKey=()=>'street-v4'+(paint?'p':'s');
+ m.customProgramCacheKey=()=>'street-v6'+(paint?'p':'s');
  return m;
 }
 
@@ -1185,7 +1220,16 @@ export function courseStreet(road,course,data){
  const dirTo=(a,b,sign)=>{const d=[b[0]-a[0],0,b[2]-a[2]],l=Math.hypot(d[0],d[2])||1;return [sign*d[0]/l,0,sign*d[2]/l];};
  // Kerbed island from s to s+len, centre u, width w, rounded noses.
  function island(B,P,it,{w,h=.15,fill=C.concrete,kerb=C.kerb,alt=null,u=it.u,len=it.length||12,painted=false}){
-  const n=Math.max(2,Math.round(len/1.5)),nose=Math.min(w/2,len/3,2.5);
+  const nose=Math.min(w/2,len/3,2.5);
+  // Striped and short islands keep 1.5 m stones. Long plain ones need the
+  // points only round their noses: 3 m chords along the straight sides.
+  const ts=[];
+  if(alt||painted||len<20)for(let k=0,m=Math.max(2,Math.round(len/1.5));k<=m;k++)ts.push(len*k/m);
+  else{
+   const ends=[0,.12,.45,1].map(v=>v*nose),m=Math.round((len-2*nose)/3);
+   ts.push(...ends);for(let k=1;k<m;k++)ts.push(nose+(len-2*nose)*k/m);ts.push(...ends.reverse().map(v=>len-v));
+  }
+  const n=ts.length-1;
   // In the median the island never spills over the game's divider into
   // its lanes (the real medians are wider than the game's in places).
   const room=t=>{if(it.side!=='median')return w/2;const f=frameAt(frames,clampS(it.s+t));return Math.max(.15,Math.min(w/2,f.div-.04-Math.abs(eu(it.s+t,u))));};
@@ -1193,7 +1237,7 @@ export function courseStreet(road,course,data){
   if(painted)alt??=C.black,kerb=painted&&kerb===C.kerb?C.white:kerb;
   const L=[],R=[];
   for(let k=0;k<=n;k++){
-   const t=len*k/n,s=it.s+t,hw=Math.max(.02,half(t));
+   const t=ts[k],s=it.s+t,hw=Math.max(.02,half(t));
    const l=onRoadAt(s,u-hw),r=onRoadAt(s,u+hw);
    L.push(l);R.push(r);
   }
@@ -1207,16 +1251,25 @@ export function courseStreet(road,course,data){
    };
    for(const [a,b] of [[L,R],[R,L]]){
     const out=dirTo(b[k],a[k],1),p=a[k],q=a[k+1];
-    B.quad(up(p,-.05),up(q,-.05),up(q,h-.024),up(p,h-.024),kc,{world:true,out});
+    B.quad(up(p,-.05),up(q,-.05),up(q,h-.024),up(p,h-.024),kc,{world:true,out,glow:KERBSTONE});
     const c=edge(a,b,k,.023),d=edge(a,b,k+1,.023);
-    B.quad(up(p,h-.024),up(q,h-.024),d,c,kc,{world:true,out:[0,1,0]});
-    B.quad(c,d,edge(a,b,k+1,.135),edge(a,b,k,.135),kc.map(v=>v*(.85+.05*(k%4))),{world:true,out:[0,1,0]});
+    B.quad(up(p,h-.024),up(q,h-.024),d,c,kc,{world:true,out:[0,1,0],glow:KERBSTONE});
+    B.quad(c,d,edge(a,b,k+1,.135),edge(a,b,k,.135),kc.map(v=>v*(.85+.05*(k%4))),{world:true,out:[0,1,0],glow:KERBSTONE});
    }
-   B.quad(edge(L,R,k,.135),edge(L,R,k+1,.135),edge(R,L,k+1,.135),edge(R,L,k,.135),fill,{world:true,out:[0,1,0]});
+   const lawn=fill===C.grass&&w>1.2,bed=lawn||fill===C.soil?{glow:TURF}:{},in0=lawn?.3+.05*(k*7%4):.135,in1=lawn?.3+.05*((k+1)*7%4):.135;
+   // The lawn stops short of the kerb: a worn strip of bare soil along it.
+   if(lawn)for(const [a,b] of [[L,R],[R,L]])
+    B.quad(edge(a,b,k,.135),edge(a,b,k+1,.135),edge(a,b,k+1,in1),edge(a,b,k,in0),C.soil,{world:true,out:[0,1,0],...bed});
+   B.quad(edge(L,R,k,in0),edge(L,R,k+1,in1),edge(R,L,k+1,in1),edge(R,L,k,in0),fill,{world:true,out:[0,1,0],...bed});
+   // Black drip pipe lying on the grass, as on the Athens seafront medians.
+   if(lawn&&k&&k<n-1)B.detail(()=>{
+    const pipe=j=>up(edge(L,R,j,.62+.09*Math.sin(j*1.7)),.018+.012*(j%3));
+    B.cyl(pipe(k),pipe(k+1),.011,.011,3,C.dark,{world:true,cap:false});
+   });
   }
   for(const [k,sign] of [[0,-1],[n,1]]){
    const f=frameAt(frames,it.s+len*k/n),up=(p,y)=>[p[0],p[1]+y,p[2]];
-   B.poly([up(L[k],-.05),up(R[k],-.05),up(R[k],h),up(L[k],h)],kerb,{world:true,out:[f.ry*sign,0,-f.rx*sign]});
+   B.poly([up(L[k],-.05),up(R[k],-.05),up(R[k],h),up(L[k],h)],kerb,{world:true,out:[f.ry*sign,0,-f.rx*sign],glow:KERBSTONE});
   }
  }
  // Lanes on one side: [{u0,u1}] centres for side sign (1 south, -1 north).
@@ -1579,8 +1632,8 @@ export function courseStreet(road,course,data){
     // Stop lines 2 m before the crossing on each approach, unless the
     // audit records its own within 12 m.
     const own=side=>stopLines.some(l=>Math.abs(l.s-it.s)<12&&(l.side==='both'||Math.sign(l.u||1)===side));
-    if(span[1]>0&&!own(1))paintStrip(P,s0-2.3,s0-2,Math.max(span[0],f.div),f.w,C.paint);
-    if(span[0]<0&&!own(-1))paintStrip(P,s1+2,s1+2.3,-f.w,Math.min(span[1],-f.div),C.paint);
+    if(span[1]>0&&!own(1))paintStrip(P,s0-2.5,s0-2,Math.max(span[0],f.div),f.w,C.paint);
+    if(span[0]<0&&!own(-1))paintStrip(P,s1+2,s1+2.5,-f.w,Math.min(span[1],-f.div),C.paint);
    }
    if(!has(it,/no tactile/i)){
     const r=atlas.region('tactile',128,96,ART.tactile());
@@ -1597,7 +1650,7 @@ export function courseStreet(road,course,data){
    const sides=both?[1,-1]:[it.u<0?-1:1];
    for(const side of sides){
     const span=side>0?[f.div,f.w]:[-f.w,-f.div];
-    paintStrip(b.paint,it.s-.15,it.s+.15,span[0],span[1],C.paint);
+    paintStrip(b.paint,it.s-.25,it.s+.25,span[0],span[1],C.paint);
    }
   },
   lane_arrow(it,b){
@@ -1778,7 +1831,9 @@ export function courseStreet(road,course,data){
     signPlate(B,[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]],y,regionOf('chev'+dir,w,h,ART.chevron(dir)));
     return;
    }
-   const yellow=/yellow (?:field|background)|yellow-background/i.test(dt);
+   // Greek danger signs (K series of the road code) have a yellow field; some
+   // on this road are plain white, and the audit says so.
+   const yellow=!/white field|\(white,/i.test(dt);
    const v=num(dt,/\b(\d{2,3})\s*(?:km\/?h|speed|roundel|limit)/i,0);
    const ownSpeed=v&&items.some(o=>o.type==='sign_speed'&&Math.abs(o.s-it.s)<4&&Math.sign(o.u)===Math.sign(it.u));
    const second=/second triangle|two (?:red-bordered )?(?:warning )?triangles|stacked|warning pair|above a yellow triangle/i.test(dt);
@@ -2121,11 +2176,11 @@ export function courseStreet(road,course,data){
    // each with a coping and its shadow line; a wall at the back of a
    // pavement stands on the pavement, not down the bank behind it.
    const f=frameAt(frames,clampS(it.s)),kerbLevel=Math.abs(it.u)-f.w<4.5;
-   const stone=has(it,/rubble|stone|masonry|limestone/i)&&!has(it,/concrete/i),white=has(it,/white|render|plaster|whitewash/i);
+   const masonry=it.detail.replace(/concrete (?:coping|cap)\w*/gi,''),stone=/rubble|stone|masonry|limestone/i.test(masonry)&&!/concrete/i.test(masonry),white=has(it,/white|render|plaster|whitewash/i);
    const art=stone?regionOf('wall-rubble',2,1,ART.rubble()):white?regionOf('wall-render',2,1,ART.render()):null;
    const face=art?[1,1,1].map((v,k)=>stone?[.98,.96,.93][k]:[1,1,1][k]):col;
    runWall(b.solid,it,{h,t:widthOf(it,stone?.4:.25),col:face,art,kerbLevel,top:face.map(v=>v*.92),
-    coping:stone?lin(0xb7ad9c):white||has(it,/coping|cap/i)?lin(0xd9d4c8):null});
+    coping:stone?lin(has(it,/concrete (?:coping|cap)/i)?0xc4bdae:0xb7ad9c):white||has(it,/coping|cap/i)?lin(0xd9d4c8):null});
    // "... wall and hedge": a clipped hedge behind it.
    if(has(it,/\bhedge\b/i)){const sg=Math.sign(it.u)||1;TYPES.hedge({...it,u:it.u+sg*.8,detail:'clipped hedge 1.3 m high, 0.8 m wide'},b);}
   },
@@ -2201,7 +2256,8 @@ export function courseStreet(road,course,data){
   palm_row(it,b){
    const spacing=it.spacing??num(it.detail,/every\s*(\d+(?:\.\d+)?)\s*m/i,8);
    const kind=speciesOf(it.detail,'date')==='fan'?'fan':'date',n=it.count??Math.max(1,Math.floor((it.length||0)/spacing)+1);
-   for(let k=0;k<n;k++)plant(kind,it.s+k*spacing,it.u,heightOf(it,kind==='fan'?14:9),Math.round((it.s+k*spacing)*5));
+   // Not in the ten metres before a gantry: that trunk stood across the START lettering and its lamps.
+   for(let k=0;k<n;k++)if(!gates.some(g=>it.s+k*spacing>g-10&&it.s+k*spacing<g+1))plant(kind,it.s+k*spacing,it.u,heightOf(it,kind==='fan'?14:9),Math.round((it.s+k*spacing)*5));
   },
   parking_bays(it,b){
    parkings.push(it);
@@ -2689,6 +2745,13 @@ export function courseStreet(road,course,data){
   for(const m of [solid,paint]){
    if(!m)continue;
    m.userData.ownShading=true;m.receiveShadow=true;m.castShadow=m===solid;
+   // Bolts, slats, plates and other small parts stay out of the shadow maps.
+   const lod=m===solid&&m.geometry.streetLOD;
+   if(lod){
+    let shown=null;
+    m.onBeforeShadow=()=>{shown=m.geometry.index;m.geometry.setIndex(lod.far);};
+    m.onAfterShadow=()=>{m.geometry.setIndex(shown);};
+   }
    m.onBeforeRender=tick;
    group.add(m);triangles+=m.geometry.index.count/3;
   }
@@ -2776,7 +2839,7 @@ class StreetLOD extends T.Object3D{
     // The car, probe and mirrors stay together. The complete contact
     // ranges are always active in the occupied chunk and its approaches.
     const g=k.solid.geometry,lod=g.streetLOD;
-    if(lod&&camera.isPerspectiveCamera&&camera.far>8500)g.setIndex(d<115?lod.near:lod.far);
+    if(lod&&camera.isPerspectiveCamera&&camera.far>8500)g.setIndex(d<80?lod.near:lod.far);
    }
    if(k.paint)k.paint.visible=d<STREET.reach.paint*q;
   }

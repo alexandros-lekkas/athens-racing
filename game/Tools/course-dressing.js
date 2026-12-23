@@ -384,9 +384,12 @@ vec3 dressColor(vec3 base){
     float s=.9+.16*dh(c)+.06*dn(u*2.3);
     m=mix(s,.66,max(seam(g.x,.04,px/size),seam(g.y,.04,px/size)));avg=.88;
   }else if(k==2){ // dressed stone blocks with mortar
-    size=.42;vec2 g=vec2(u.x/.9,u.y/.42);g.x+=.5*floor(g.y);vec2 c=floor(g);
-    float s=.8+.28*dh(c)+.08*dn(u*4.);
-    m=mix(s,.58,max(seam(g.x,.03,px/.9),seam(g.y,.05,px/.42)));avg=.84;
+    // Coursed limestone: 26 cm courses, stones 0.4 to 0.7 m long, every other
+    // joint moved off the grid, faces worn at the arrises.
+    size=.26;float row=floor(u.y/.26),len=.42+.26*dh(vec2(row,3.));vec2 g=vec2(u.x/len+dh(vec2(row,7.)),u.y/.26);
+    vec2 c=floor(g),f=fract(g)-.5;
+    float s=(.78+.30*dh(c)+.10*(dn(u*5.)-.5)+.10*(dn(u*.7)-.5))*(1.-1.1*dot(f*f,f*f));
+    m=mix(s,.60,max(seam(g.x,.022,px/len),seam(g.y,.045,px/.26)));avg=.86+.10*(dn(u*.7)-.5);
   }else if(k==3){ // gabion: 1 m cages of packed stones
     size=.16;vec2 g=u/vec2(.22,.16);g.x+=.5*floor(g.y);vec2 c=floor(g),f=fract(g)-.5;
     float stone=(.66+.42*dh(c))*(1.-.9*dot(f,f));
@@ -1748,6 +1751,42 @@ function scrubland(W,out){
   }
 }
 
+// ---------------------------------------------------------------- verges
+// Weeds, straw-dry grass and low cushions along the edge of the road outside
+// the built-up stretches: thick at the foot of the margin and the rail, thin
+// a few metres out, in drifts with bare gravel between. Close things passing
+// low beside the car are what shows its speed, and the real verge is never a
+// clean line (Leof. Poseidonos at 1000 and 2250 m, March 2025 and 2026).
+const VERGE=[[1346,3960],[5550,10890]];
+function verges(W,out){
+  const r=rng(23);
+  // The wide median lawns: rough tufts, so the grass is not a painted strip.
+  for(let i=0;i<W.N;i++){
+    const div=W.P[i][4];
+    if(div<1.4||W.inSlice(i))continue;
+    for(let k=0;k<5;k++){
+      const [x,z]=W.atUV(i,2*r()-1,(2*r()-1)*(div-.5)),g=r();
+      out.flora.push({kind:'grass',v:Math.floor(r()*3),x,y:W.P[i][2]+.13,z,s:r.range(.26,.46),yaw:r()*6.283,i,tint:[.78+.2*g,1.04,.62]});
+    }
+  }
+  const drift=(s,side)=>.5+.5*Math.sin(s*.047+side*1.7)*Math.cos(s*.0113-side)+.25*Math.sin(s*.19+side*3.1);
+  for(const [s0,s1] of VERGE)for(let i=s0/2;i<s1/2;i++)for(const side of [-1,1]){
+    const f=drift(i*2,side);
+    for(let k=0;k<3;k++){
+      if(r()>.12+.62*f)continue;
+      const near=r()<.6,d=W.edge[i]+(near?.62+.45*r():1.2+2.2*r()),[x,z]=W.atUV(i,2*r()-1,side*d);
+      if(!W.roadClear(x,z,.08))continue;
+      const [h,code]=W.groundCode(x,z);
+      if(h<1||code===10||code===2||code===1||code===3||!W.free(x,z,.25)||!W.landFree(x,z))continue;
+      const t=r(),green=.35+.65*r();
+      const kind=!near&&t<.16?'cushion':!near&&t<.24?'garrigue':'grass';
+      out.flora.push({kind,v:Math.floor(r()*4)%(kind==='grass'?3:4),x,y:h-.03,z,s:kind==='grass'?r.range(.42,near?.75:.95):r.range(.45,.8),yaw:r()*6.283,i,
+        tint:[1.06-.22*green,.96+.02*green,.72-.06*green]});
+      out.layout.verges=(out.layout.verges??0)+1;
+    }
+  }
+}
+
 // ----------------------------------------------------------- power lines
 // Wooden poles on the inland side, about 45 m apart, three conductors and a
 // lower telephone wire. Branches run in to farmsteads.
@@ -3083,7 +3122,7 @@ export function* courseDressingSteps(road,course){
   for(const [x,z,r] of W.event?.claims??[]){W.claim(x,z,r);out.item('event',x,z,r,W.ground(x,z),W.nearest(x,z,80)[0]);}
   const tally={},L0=out.layout;
   const count=()=>[...out.props.values(),...out.ground.values()].reduce((a,b)=>a+b.triangles,0);
-  for(const [name,f] of Object.entries({sideRoads,carParks,mapPads,seafront,beaches,harbour,rockCut,retaining,boulders,powerLines,plains,scrubland,startArea})){
+  for(const [name,f] of Object.entries({sideRoads,carParks,mapPads,seafront,beaches,harbour,rockCut,retaining,boulders,powerLines,plains,scrubland,verges,startArea})){
     const before=count(),t1=typeof performance!=='undefined'?performance.now():0;
     // sideRoads and rockCut are generators: slices for the load, timed without the gaps.
     const run=f(W,out);let spent=0;
