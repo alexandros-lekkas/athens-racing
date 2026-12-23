@@ -1,14 +1,12 @@
 // The garage: the driver's own Z4 on the start grid, turned like a car on a
-// showroom turntable, with the parts in a slim dock along the foot, the
-// focused part's choices in a carousel just above it and the driver's name and
-// best time in the top corner. Every choice is open from the first visit.
-// Builder C (hill climb 1).
+// showroom turntable, with the parts as a row of tabs along the foot and the
+// open part's choices, with the chosen one named, just above. Every choice is
+// open from the first visit.
 //
 // Cost: DOM only. Choices go to the car through look.apply (material values
 // and uniforms, no new programs). With the garage closed, frame() compares
 // two strings and returns.
 import {PAINTS,WHEEL_OPTIONS,CALIPERS,LIVERIES,plateText,plateGreek,PLATE_MAX} from './car-look.js';
-import {formatTime} from './trial.js';
 import {titlePose} from './title.js';
 import {padLabels} from './gamepad.js';
 import {rude} from './leaderboard/worker.js';
@@ -73,122 +71,82 @@ function art(key,item,look){
  return '';
 }
 
+// The interface's tokens (docs/interface.md): one left edge, one row of choices with the
+// chosen one named above it, the parts as tabs under it, the car left alone above both.
+const S='#trial#trial#trial #trial-garage',D='html:not([data-touch]) '+S,T='html[data-touch] '+S;
+const fade='transition:background var(--t-d) var(--t-ease),box-shadow var(--t-d) var(--t-ease),color var(--t-d) var(--t-ease)';
 const css=`
-#trial #trial-garage{background:radial-gradient(ellipse 62% 54% at 50% 50%,transparent 55%,#050a1240),linear-gradient(180deg,#050a128c 0,transparent 19%,transparent 60%,#050a12d9 100%);touch-action:none;cursor:grab;overflow:hidden}
-#trial #trial-garage.drag{cursor:grabbing}
-#trial-garage .item{outline:none}
-#trial #trial-garage .headbar{pointer-events:none}
-/* Driver's card: off the right edge, cut on the shared 10 degree line. */
-#trial #trial-garage .gx-card{position:absolute;right:0;top:3.6rem;width:37rem;padding:1.7rem 5.2rem 1.9rem 4.6rem;display:grid;gap:1.15rem;justify-items:stretch;white-space:nowrap;
- background:linear-gradient(115deg,#1b3047e8,#08111ced 62%);clip-path:polygon(2.9rem 0,100% 0,100% 100%,0 100%);box-shadow:inset 0 .13rem #d3ecff59;color:#fff}
-#trial-garage .gx-who{font:italic 900 3.7rem/1 var(--display);letter-spacing:.005em;overflow:hidden;text-overflow:ellipsis}
-#trial-garage .gx-best{display:flex;align-items:center;gap:1.4rem;font:italic 800 3rem/1 var(--display)}
-#trial-garage .gx-best .none{color:var(--mute)}
-/* The carousel: the focused choice sits centred above the dock. */
-#trial #trial-garage .gx-strip{position:absolute;left:0;right:0;bottom:11.2rem;height:12.6rem;display:block;background:none;cursor:default;clip-path:none}
-#trial-garage .gx-rail{position:absolute;left:0;right:0;top:0;height:9.6rem;overflow:hidden;
- mask-image:linear-gradient(90deg,transparent 3%,#000 14%,#000 86%,transparent 97%)}
-#trial-garage .gx-track{position:absolute;left:50%;top:0;height:100%;display:flex;align-items:center;gap:1.5rem;transition:transform .24s var(--out)}
-#trial-garage .gx-chip{position:relative;flex:none;width:6.6rem;height:6.6rem;display:grid;place-items:center;cursor:pointer;opacity:.8;transition:transform .16s var(--out),opacity .16s}
-#trial-garage .gx-chip.cur{opacity:1;transform:scale(1.2)}
-#trial-garage .gx-chip::after{content:"";position:absolute;left:30%;right:30%;bottom:-.5rem;height:.3rem;background:transparent;transform:skewX(-10deg)}
-#trial-garage .gx-chip.on::after{background:#ffffffb0}
-#trial-garage .gx-chip.cur::after{left:12%;right:12%;bottom:-.85rem;height:.45rem;background:#fff}
-#trial-garage .gx-strip:focus-within .gx-chip.cur::after{background:var(--accent);box-shadow:0 0 .9rem #ff3b2f90}
-#trial-garage .sw{display:block;flex:none}
-#trial-garage .sw.paint{width:5.6rem;height:4.6rem;transform:skewX(-10deg);
- background:linear-gradient(162deg,color-mix(in srgb,var(--c) 52%,#fff) 0,var(--c) 36%,color-mix(in srgb,var(--c) 64%,#000) 100%);box-shadow:inset 0 .14rem #ffffff60,inset 0 -.2rem #0006,0 .35rem .9rem #000a}
-#trial-garage .sw.paint.metallic{background:linear-gradient(118deg,color-mix(in srgb,var(--c) 70%,#000) 0,color-mix(in srgb,var(--c) 40%,#fff) 38%,color-mix(in srgb,var(--c) 85%,#000) 55%,color-mix(in srgb,var(--c) 55%,#fff) 72%,color-mix(in srgb,var(--c) 60%,#000) 100%)}
-#trial-garage .sw.paint.matte{background:color-mix(in srgb,var(--c) 88%,#6a6f76);box-shadow:inset 0 0 0 .1rem #ffffff1a,0 .35rem .9rem #000a}
-#trial-garage .sw.tint{width:6rem;height:4.2rem;clip-path:polygon(16% 0,84% 0,100% 100%,0 100%);
- background:linear-gradient(rgba(4,8,12,var(--o)),rgba(4,8,12,var(--o))),linear-gradient(165deg,#d8ecff,#7ea7c9 45%,#3e6488)}
-#trial-garage .sw.wheel,#trial-garage .sw.caliper{width:6rem;height:6rem;border-radius:50%;filter:drop-shadow(0 .3rem .5rem #000a)}
-#trial-garage .sw.livery{width:6.4rem;height:5.3rem;filter:drop-shadow(0 .3rem .5rem #000a)}
-#trial-garage .gx-label{position:absolute;left:50%;bottom:0;height:2.6rem;transform:translateX(-50%);display:flex;align-items:center;gap:1.3rem;white-space:nowrap;
- font:italic 800 2.9rem/1 var(--display);text-shadow:0 .15rem .45rem #000d;pointer-events:none}
-#trial-garage .gx-label .why{display:flex;align-items:center;gap:.7rem;font:600 2.15rem/1 var(--display);letter-spacing:.03em;color:#d3dde8}
+${S}{background:linear-gradient(180deg,rgba(4,5,8,.5),transparent 9rem),linear-gradient(0deg,rgba(4,5,8,.8),transparent 27rem);touch-action:none;cursor:grab;overflow:hidden}
+${S}.drag{cursor:grabbing}
+${S} .item{outline:none}
+${S} .headbar{pointer-events:none}
+${S} .headbar .blk{display:none}
+${D} .headbar{left:var(--t-s6);top:var(--t-s6)}
+${S} h2{text-shadow:0 .12rem .65rem #000a}
+${S} .gx-strip{position:absolute;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:var(--t-s3);width:auto;height:auto;min-height:0;padding:0;margin:0;background:none;box-shadow:none;clip-path:none;cursor:default}
+${D} .gx-strip{left:var(--t-s6);bottom:calc(var(--t-s5) + var(--t-s6) + var(--t-s4) + 4.8rem + var(--t-s3))}
+${S} .gx-track{display:flex;gap:var(--t-s2)}
+${S} .gx-chip{flex:none;width:6rem;height:6rem;display:grid;place-items:center;cursor:pointer;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);${fade}}
+${S} .gx-chip:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+${S} .gx-chip.cur{box-shadow:inset 0 0 0 .2rem #fff}
+${S} .gx-strip:is(:focus,:focus-within) .gx-chip.cur{box-shadow:inset 0 0 0 .2rem var(--t-red-hi),var(--t-onsh)}
+${S} .sw{display:block;flex:none}
+/* Paint as a flat sample under one light: the colour is the information. */
+${S} .sw.paint{width:4.4rem;height:4.4rem;border-radius:calc(var(--t-r)*.6);background:linear-gradient(155deg,color-mix(in srgb,var(--c) 72%,#fff) 0,var(--c) 42%,color-mix(in srgb,var(--c) 82%,#000) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+${S} .sw:is(.wheel,.caliper){width:5rem;height:5rem;border-radius:50%}
+${S} .sw.livery{width:5rem;height:4.2rem}
+${S} .gx-label{min-height:1em;color:#fff;font:var(--t-tf);font-size:2.2rem;line-height:1;letter-spacing:var(--t-uls);text-transform:none;white-space:nowrap;text-shadow:0 .1rem .5rem #000c}
+${S} .gx-strip.bad .gx-label{color:var(--t-red-hi)}
 /* The plate: printed as the car wears it, typed straight onto. */
-#trial-garage .gx-plate{position:absolute;left:50%;top:.9rem;transform:translateX(-50%);width:33rem;height:6.8rem;display:flex;align-items:stretch;
- background:#f4f4ef;box-shadow:inset 0 0 0 .3rem #202226,0 .4rem 1.2rem #000b;cursor:text}
-#trial-garage .gx-eu{flex:none;width:3.6rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:.6rem;margin:.3rem 0 .3rem .3rem;background:#1d4fb0;color:#fff;font:600 1.7rem/1 var(--display);font-style:normal}
-#trial-garage .gx-eu::before{content:"";width:1.7rem;height:1.7rem;margin-bottom:auto;margin-top:.8rem;border-radius:50%;border:.22rem dotted #f5cf2a}
-#trial-garage .gx-plate input{all:unset;flex:1;min-width:0;text-align:center;font:600 5rem/1 "Barlow Condensed","Inter",sans-serif;font-style:normal;letter-spacing:.06em;color:#16181b;text-transform:uppercase;caret-color:var(--accent)}
-#trial-garage .gx-plate input::placeholder{color:#8a9099;font-size:3.6rem;letter-spacing:.04em}
-#trial-garage .gx-strip:focus .gx-plate,#trial-garage .gx-plate:focus-within{box-shadow:inset 0 0 0 .3rem #202226,0 0 0 .32rem var(--accent),0 .4rem 1.2rem #000b}
-#trial-garage .gx-strip.bad .gx-plate{box-shadow:inset 0 0 0 .3rem #202226,0 0 0 .32rem var(--behind),0 .4rem 1.2rem #000b}
-#trial-garage .gx-strip.bad .gx-plate input{color:#a3560b}
-#trial-garage .gx-strip.bad .gx-label,#trial-garage .gx-strip.bad .gx-label .why{color:var(--behind)}
-#trial-garage .gx-strip:not(.plate) .gx-plate,#trial-garage .gx-strip.plate .gx-rail{display:none}
-/* The dock: the parts, one slim bar; the pad's bumpers at its ends. */
-#trial #trial-garage .gx-dock{position:absolute;left:50%;bottom:5.4rem;transform:translateX(-50%);height:5rem;padding:0 1.6rem;display:flex;align-items:stretch;gap:0;cursor:default;
- background:linear-gradient(100deg,#0b1521e0,#142438e8);clip-path:polygon(.9rem 0,100% 0,calc(100% - .9rem) 100%,0 100%);box-shadow:inset 0 .13rem #d3ecff47}
-#trial #trial-garage .gx-dock:focus{background:linear-gradient(170deg,#3a5878f0,#15263cf2)}
-#trial-garage .gx-tab{position:relative;display:flex;align-items:center;gap:.7rem;padding:0 1.75rem;font:italic 800 2.55rem/1 var(--display);letter-spacing:.015em;color:#b7c4d4;cursor:pointer}
-#trial-garage .gx-tab:hover{color:#fff}
-#trial-garage .gx-tab.sub{padding:0 1.25rem;font-size:2.15rem;color:#9fb0c3}
-#trial-garage .gx-tab.sub::before{content:"";width:1.15rem;height:1.15rem;background:var(--c);transform:skewX(-10deg);box-shadow:0 0 0 .12rem #ffffff40}
-#trial-garage .gx-tab.on{color:#fff}
-#trial-garage .gx-tab.off{opacity:.35;cursor:default}
-#trial-garage .gx-tab.off:hover{color:#9fb0c3}
-#trial-garage .gx-tab.on::after{content:"";position:absolute;left:1.2rem;right:1.2rem;bottom:0;height:.42rem;background:#fff}
-#trial-garage .gx-dock:focus .gx-tab.on::after{background:var(--accent);box-shadow:0 0 1rem #ff3b2f80}
-#trial-garage .gx-bump{display:flex;align-items:center;padding:0 .6rem}
-#trial-garage .gx-btn{display:grid;place-items:center;min-width:3.6rem;height:2.7rem;padding:0 .6rem;border-radius:.7rem;background:#d8e3ef;color:var(--ink);font:800 1.85rem/1 var(--face);font-style:normal}
-#trial-garage .gx-btn::before{content:attr(data-k)}
-#trial:not([data-input=pad]) #trial-garage .gx-bump{display:none}
-/* Back sits in the prompt bar's row, like the bar's own items. */
-#trial-garage .gx-back{position:absolute;left:0;bottom:0;height:4.45rem;padding:0 3rem 0 6rem;display:flex;align-items:center;border:0;background:none;color:#eef2f6;font:700 2.33rem/1 var(--face);letter-spacing:-.015em;text-transform:uppercase;cursor:pointer}
-#trial-garage .gx-back:hover{color:#fff;text-decoration:underline .2rem var(--accent);text-underline-offset:.5rem}
-#trial .gx-back .gx-chev{display:none}
-@media (prefers-reduced-motion:reduce){#trial-garage .gx-track{transition:none}}
-/* ---- Phones: same composition in pixels; the car keeps the middle. ---- */
-html[data-touch] #trial #trial-garage{display:block;padding:0;overflow:hidden;touch-action:none;
- background:linear-gradient(180deg,#050a12b8 0,transparent 24%,transparent 62%,#050a12e6 86%)}
-html[data-touch] #trial-garage .headbar{display:none}
-html[data-touch] #trial #trial-garage .gx-back{position:absolute;left:calc(6px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));bottom:auto;height:44px;padding:0 14px 0 6px;
- display:flex;align-items:center;gap:4px;width:auto;background:#141e2bd9;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);font:italic 800 19px/1 var(--display);color:#fff}
-html[data-touch] #trial-garage .gx-back .pb{display:flex;align-items:center;gap:2px}
-html[data-touch] #trial .gx-back .gx-chev{display:block;width:22px;height:22px;fill:#fff}
-html[data-touch] #trial #trial-garage .gx-card{right:0;top:calc(8px + env(safe-area-inset-top));width:min(236px,64vw);min-height:0;padding:9px 12px 10px 22px;gap:7px;display:grid;justify-content:stretch;
- clip-path:polygon(14px 0,100% 0,100% 100%,0 100%);background:linear-gradient(115deg,#1b3047e8,#08111ced 62%)}
-html[data-touch] #trial-garage .gx-who{display:block;font:italic 900 20px/1 var(--display)}
-html[data-touch] #trial-garage .gx-best{display:flex;gap:8px;font:italic 800 17px/1 var(--display)}
-html[data-touch] #trial #trial-garage .gx-strip{display:block;left:0;right:0;width:auto;bottom:calc(64px + env(safe-area-inset-bottom));height:96px;min-height:0;padding:0;background:none;clip-path:none}
-html[data-touch] #trial-garage .gx-rail{display:block;height:68px;mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
-html[data-touch] #trial-garage .gx-track{display:flex;gap:12px}
-html[data-touch] #trial-garage .gx-chip{display:grid;width:50px;height:50px}
-html[data-touch] #trial-garage .gx-chip::after{content:"";display:block}
-html[data-touch] #trial-garage .sw{display:block}
-html[data-touch] #trial-garage .sw.paint{width:42px;height:34px}
-html[data-touch] #trial-garage .sw.tint{width:46px;height:32px}
-html[data-touch] #trial-garage .sw.wheel,html[data-touch] #trial-garage .sw.caliper{width:46px;height:46px}
-html[data-touch] #trial-garage .sw.livery{width:50px;height:42px}
-html[data-touch] #trial-garage .gx-label{display:flex;height:24px;gap:9px;font:italic 800 20px/1 var(--display)}
-html[data-touch] #trial-garage .gx-label .why{display:flex;gap:5px;font:600 14px/1 var(--display)}
-html[data-touch] #trial-garage .gx-plate{display:flex;top:6px;width:min(250px,70vw);height:54px}
-html[data-touch] #trial-garage .gx-eu{display:flex;width:26px;font-size:12px;padding-bottom:5px}
-html[data-touch] #trial-garage .gx-eu::before{content:"";display:block;width:12px;height:12px;margin-top:6px}
-html[data-touch] #trial-garage .gx-plate input{font-size:36px;user-select:text;-webkit-user-select:text}
-html[data-touch] #trial-garage .gx-plate input::placeholder{font-size:26px}
-html[data-touch] #trial #trial-garage .gx-dock{display:flex;left:0;right:0;width:auto;transform:none;bottom:calc(8px + env(safe-area-inset-bottom));height:48px;min-height:0;padding:0 6px;justify-content:safe center;overflow-x:auto;scrollbar-width:none;clip-path:none;touch-action:pan-x;
- mask-image:linear-gradient(90deg,transparent,#000 5%,#000 92%,transparent)}
-html[data-touch] #trial-garage .gx-tab{display:flex;flex:none;padding:0 6.5px;font:italic 800 15px/1 var(--display)}
-html[data-touch] #trial-garage .gx-tab.sub{padding:0 5px;font-size:13px;gap:3px}
-/* A phone's dock has no room to rest the stripe colours: they appear with a layout. */
-html[data-touch] #trial-garage .gx-tab.off{display:none}
-html[data-touch] #trial-garage .gx-tab.sub::before{content:"";display:block;width:8px;height:8px}
-html[data-touch] #trial-garage .gx-tab.on::after{content:"";display:block;left:6px;right:6px;height:3px}
-/* Portrait phones: every choice at once, a centred grid of up to six a row, no sliding. */
+${S} .gx-plate{width:27rem;height:6rem;display:flex;align-items:stretch;border-radius:.4rem;background:#f4f4ef;box-shadow:inset 0 0 0 .24rem #202226;cursor:text}
+${S} .gx-eu{flex:none;width:3.2rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:.6rem;margin:.24rem 0 .24rem .24rem;border-radius:.2rem 0 0 .2rem;background:#1d4fb0;color:#fff;font:600 1.4rem/1 var(--t-ui)}
+${S} .gx-eu::before{content:"";width:1.5rem;height:1.5rem;margin:.7rem 0 auto;border-radius:50%;border:.2rem dotted #f5cf2a}
+${S} .gx-plate input{all:unset;flex:1;min-width:0;text-align:center;font:600 4.2rem/1 var(--t-num);letter-spacing:.06em;color:#16181b;text-transform:uppercase;caret-color:var(--t-red-fill)}
+${S} .gx-plate input::placeholder{color:#5d636b;font:600 2.4rem/1 var(--t-ui);letter-spacing:.06em}
+${S} .gx-strip:focus .gx-plate,${S} .gx-plate:focus-within{box-shadow:inset 0 0 0 .24rem #202226,0 0 0 .24rem var(--t-red-hi),var(--t-onsh)}
+${S} .gx-strip:not(.plate) .gx-plate,${S} .gx-strip.plate .gx-rail{display:none}
+/* The parts. The open one is lit; it fills red while the row has focus. */
+${S} .gx-dock{display:flex;align-items:stretch;gap:var(--t-s1);width:auto;min-height:0;margin:0;padding:var(--t-s1);border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);cursor:default}
+${D} .gx-dock{position:absolute;left:var(--t-s6);bottom:calc(var(--t-s5) + var(--t-s6) + var(--t-s4));height:4.8rem}
+${S} .gx-tab{display:flex;align-items:center;gap:var(--t-s2);padding:0 var(--t-s4);border-radius:var(--t-sr);color:var(--t-segfg);font:var(--t-tf);font-size:1.6rem;letter-spacing:var(--t-uls);text-transform:uppercase;cursor:pointer;${fade}}
+${S} .gx-tab.off{display:none}
+${S} .gx-tab.sub::before{content:"";width:1.2rem;height:1.2rem;border-radius:.2rem;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+${S} .gx-tab:hover{color:#fff}
+${S} .gx-tab.on{color:#fff;background:rgba(255,255,255,.14)}
+${S} .gx-dock:focus .gx-tab.on{background:var(--t-on);box-shadow:var(--t-onb)}
+/* Back is the footer's prompt on the desktop, a tile on touch. */
+${D} .gx-back{display:none}
+${T} .gx-back{position:absolute;left:auto;top:calc(10px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));width:max-content;height:44px;padding:0 14px 0 8px;display:flex;align-items:center;gap:8px;border:0;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);font:var(--t-tf);font-size:15px;letter-spacing:var(--t-uls);text-transform:uppercase}
+${T} .gx-back:active{background:var(--t-on);color:#fff}
+${T} .gx-back .pb{display:flex;align-items:center;gap:4px}
+${T} .gx-back .pb :is(.kb,.gp){display:none}
+${T} .gx-back .gx-chev{width:20px;height:20px;fill:var(--t-icon)}
+${T} .gx-back:active .gx-chev{fill:#fff}
+
+/* ---- Phones: the same composition in pixels. ---- */
+${T}{--t-r:6px;--t-sr:4px;display:block;padding:0;background:linear-gradient(0deg,rgba(4,5,8,.82),transparent 190px)}
+${T} .headbar{display:none}
+${T} .gx-strip{left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));align-items:center;gap:10px}
+${T} .gx-rail{max-width:100%;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left))}
+${T} .gx-track{gap:8px}
+${T} .gx-chip{width:52px;height:52px}
+${T} .gx-chip.cur{box-shadow:inset 0 0 0 2px #fff}
+${T} .gx-strip:is(:focus,:focus-within) .gx-chip.cur{box-shadow:inset 0 0 0 2px var(--t-red-hi)}
+${T} .sw.paint{width:38px;height:38px}
+${T} .sw:is(.wheel,.caliper){width:42px;height:42px}
+${T} .sw.livery{width:42px;height:35px}
+${T} .gx-label{font-size:16px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+${T} .gx-plate{width:min(230px,70vw);height:52px;border-radius:4px}
+${T} .gx-eu{width:26px;font-size:12px;padding-bottom:5px}
+${T} .gx-eu::before{width:12px;height:12px;margin-top:6px;border-width:2px}
+${T} .gx-plate input{font-size:34px;user-select:text;-webkit-user-select:text}
+${T} .gx-plate input::placeholder{font-size:20px}
+${T} .gx-dock{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));height:48px;padding:2px;gap:2px;width:max-content;max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));margin:0 auto;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+${T} .gx-tab{flex:none;min-height:44px;padding:0 10px;gap:6px;font-size:13px;letter-spacing:.04em}
+${T} .gx-tab.sub::before{width:10px;height:10px}
+/* Upright: every choice at once, up to six a row. */
 @media (orientation:portrait){
- html[data-touch] #trial #trial-garage .gx-strip{height:154px}
- html[data-touch] #trial-garage .gx-rail{height:120px;overflow:visible;mask-image:none}
- html[data-touch] #trial-garage .gx-track{position:static;width:min(100%,360px);height:auto;margin:0 auto;flex-wrap:wrap;justify-content:center;align-content:center;row-gap:14px;transform:none!important;transition:none}
-}
-@media (orientation:landscape){
- html[data-touch] #trial #trial-garage .gx-strip{bottom:calc(52px + env(safe-area-inset-bottom));height:80px}
- html[data-touch] #trial-garage .gx-rail{height:56px}
- html[data-touch] #trial #trial-garage .gx-dock{height:40px;left:50%;right:auto;transform:translateX(-50%);max-width:100%}
- html[data-touch] #trial #trial-garage .gx-card{width:220px}
+ ${T} .gx-track{flex-wrap:wrap;justify-content:center;width:352px;max-width:100%}
 }
 `;
 
@@ -202,7 +160,6 @@ export function garageScreen({trial,look,profile,touch}){
  const el=document.createElement('div');
  el.className='screen';el.id='trial-garage';el.hidden=true;
  el.innerHTML=`<div class="headbar"><span class="blk">${glyph('garage')}</span><h2>Garage</h2></div>
-<div class="gx-card" id="trial-garage-card"></div>
 <div class="item gx-strip" id="trial-garage-strip" tabindex="-1" role="listbox" aria-label="Choices">
  <div class="gx-rail"><div class="gx-track"></div></div>
  <label class="gx-plate"><i class="gx-eu">GR</i><input id="trial-garage-plate" aria-label="Number plate" maxlength="${PLATE_MAX+2}" placeholder="Standard" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>
@@ -211,13 +168,13 @@ export function garageScreen({trial,look,profile,touch}){
 <div class="item gx-dock" id="trial-garage-dock" tabindex="-1" role="tablist" aria-label="Parts"></div>
 <button class="gx-back" type="button">${backMarkup}</button>`;
  const $=s=>el.querySelector(s);
- const card=$('.gx-card'),strip=$('.gx-strip'),track=$('.gx-track'),label=$('.gx-label'),dock=$('.gx-dock'),input=$('input');
+ const strip=$('.gx-strip'),track=$('.gx-track'),label=$('.gx-label'),dock=$('.gx-dock'),input=$('input');
 
  // ---- State -------------------------------------------------------------------
  let cat=0;                     // index into CATS
  const cursor={};               // key -> index of the choice under the cursor
  const saved=()=>profile.look;
- // Stripe and Pinstripe keep their places in the dock; without a layout they rest dimmed and are skipped.
+ // Stripe and Pinstripe need a layout; without one they are hidden and skipped.
  const cats=()=>CATS;
  const inert=c=>!!c.sub&&saved().livery==='none';
  const current=()=>cats()[Math.min(cat,cats().length-1)];
@@ -229,16 +186,18 @@ export function garageScreen({trial,look,profile,touch}){
  // orbit: the turntable keeps to the open arc from the front three-quarter
  // round the left flank to the tail (radians from ahead towards the car's left).
  const ARC=[.05,3.45],hold=a=>Math.max(ARC[0],Math.min(ARC[1],a));
- const base=aspect=>7.25+Math.max(0,Math.min(2.4,(1.5-aspect)*2.2));
+ const base=aspect=>6.4+Math.max(0,Math.min(2.4,(1.5-aspect)*2.2));
  const ease=x=>x>=1?1:x*x*(3-2*x);
+ // Aim below the car's middle, so it stands clear above the parts along the foot.
+ const AIM=.14;
  function pose(){
   return (t,aspect)=>{
-   const want={angle:yaw,radius:base(aspect)*zoom,height:Math.max(.7,Math.min(3,1.38+lift)),offset:0};
+   const want={angle:yaw,radius:base(aspect)*zoom,height:Math.max(.7,Math.min(3,1.38+lift)),offset:0,aimY:AIM};
    // Move in smoothly when browsing Wheels. Keep drag, lift and zoom.
    // The cropped view stays on the open side of the front-left hub.
    if(wheelFocus>0){
     const f=ease(wheelFocus),angle=1.16+(yaw-.62)*.48;
-    want.forward=1.265*f;want.left=.916*f;want.aimY=.55-.36*f;
+    want.forward=1.265*f;want.left=.916*f;want.aimY=AIM-.03*f;
     want.angle+=(angle-want.angle)*f;
     want.radius+=(1.89*zoom-want.radius)*f;
     want.height+=(.59+.38*lift-want.height)*f;
@@ -248,7 +207,7 @@ export function garageScreen({trial,look,profile,touch}){
    // Ease out of the title's framing as the garage opens.
    const from=titlePose(t,aspect,false);
    return {angle:from.angle+(want.angle-from.angle)*k,radius:from.radius+(want.radius-from.radius)*k,
-    forward:(want.forward??0)*k,left:(want.left??0)*k,aimY:.55+((want.aimY??.55)-.55)*k,
+    forward:(want.forward??0)*k,left:(want.left??0)*k,aimY:.55+(want.aimY-.55)*k,
     height:from.height+(want.height-from.height)*k,offset:from.offset+(want.offset-from.offset)*k};
   };
  }
@@ -277,19 +236,11 @@ export function garageScreen({trial,look,profile,touch}){
  el.addEventListener('pointerup',drop);el.addEventListener('pointercancel',drop);
  el.addEventListener('wheel',e=>{if(e.target.closest('.gx-dock'))return;e.preventDefault();zoom=Math.max(.78,Math.min(1.32,zoom*Math.exp(e.deltaY*.001)));idle=0;},{passive:false});
 
- // ---- Driver's name and best time ------------------------------------------------
- function renderCard(){
-  card.innerHTML=`<span class="gx-who">${esc(profile.name||'Driver')}</span>
-<span class="gx-best">${profile.best?`<span>${formatTime(profile.best)}</span>`:'<span class="none">—:——.———</span>'}</span>`;
- }
-
- // ---- The dock and the carousel ----------------------------------------------------
+ // ---- The parts and their choices ----------------------------------------------------
  function renderDock(){
   const list=cats(),here=current();
-  dock.innerHTML=`<span class="gx-bump">${B('LB','gx-btn')}</span>`+list.map((c,i)=>
-   `<span class="gx-tab${c.sub?' sub':''}${c===here?' on':''}${inert(c)?' off':''}" role="tab" aria-selected="${c===here}"${inert(c)?' aria-disabled="true"':''} data-i="${i}"${c.sub?` style="--c:${paintHex(saved()[c.key])}"`:''}>${c.label}</span>`).join('')+
-   `<span class="gx-bump">${B('RB','gx-btn')}</span>`;
-  relabel(dock);
+  dock.innerHTML=list.map((c,i)=>
+   `<span class="gx-tab${c.sub?' sub':''}${c===here?' on':''}${inert(c)?' off':''}" role="tab" aria-selected="${c===here}"${inert(c)?' aria-disabled="true"':''} data-i="${i}"${c.sub?` style="--c:${paintHex(saved()[c.key])}"`:''}>${c.label}</span>`).join('');
   if(touch)dock.querySelector('.gx-tab.on')?.scrollIntoView({inline:'center',block:'nearest'});
  }
  function renderStrip(){
@@ -305,10 +256,9 @@ export function garageScreen({trial,look,profile,touch}){
   cursor[c.key]??=indexOf(c);
   track.innerHTML=c.list.map((item,i)=>
    `<span class="gx-chip" data-i="${i}" role="option" aria-label="${item.name}">${art(c.key,item,look)}</span>`).join('');
-  // Land on the saved choice without sliding there.
-  track.style.transition='none';mark();void track.offsetWidth;track.style.transition='';
+  mark();
  }
- // Cursor, equipped mark, the name under the focused choice and the track's position.
+ // The chosen one and its name. On a phone the row scrolls to it.
  function mark(){
   const c=current();if(!c.list)return;
   const i=cursor[c.key],on=indexOf(c),chips=track.children;
@@ -316,8 +266,7 @@ export function garageScreen({trial,look,profile,touch}){
    chips[j].classList.toggle('cur',j===i);chips[j].classList.toggle('on',j===on);
    chips[j].setAttribute('aria-selected',j===i);
   }
-  const chip=chips[i];
-  if(chip)track.style.transform=`translateX(${-(chip.offsetLeft+chip.offsetWidth/2)}px)`;
+  if(touch)chips[i]?.scrollIntoView({inline:'center',block:'nearest'});
   const item=c.list[i];
   const name=c.key==='wheels'&&innerWidth<480?item.name.replace(/ (Double-spoke|V-spoke)/,''):item.name;
   label.innerHTML=`<span>${name}</span>`;
@@ -326,7 +275,7 @@ export function garageScreen({trial,look,profile,touch}){
   strip.classList.toggle('bad',!!error);
   label.innerHTML=error?`<span class="why">${error}</span>`:`<span>${saved().plate?plateGreek(saved().plate):'Standard plate'}</span>`;
  }
- function renderAll(){renderCard();renderDock();renderStrip();}
+ function renderAll(){renderDock();renderStrip();}
 
  // Put a choice on the car and keep it.
  function choose(i){
@@ -398,7 +347,7 @@ export function garageScreen({trial,look,profile,touch}){
  dock.addEventListener('click',e=>{
   const tab=e.target.closest('.gx-tab');
   if(tab)setCat(+tab.dataset.i);
-  else if(!e.target.closest('.gx-bump'))handle.focus(strip);    // Enter or A on the dock: up to its choices
+  else handle.focus(strip);    // Enter or A on the dock: up to its choices
  });
  el.querySelector('.gx-back').addEventListener('click',()=>handle.back());
 
@@ -419,6 +368,12 @@ export function garageScreen({trial,look,profile,touch}){
   horizontal(item,x){
    if(item===strip)step(x);
    else if(item===dock)setCat(cats().indexOf(current())+x,x);
+  },
+  // Q and E change part, as the bumpers do.
+  keys(e){
+   if((e.code!=='KeyQ'&&e.code!=='KeyE')||e.repeat||e.target===input)return false;
+   e.preventDefault();const x=e.code==='KeyQ'?-1:1;
+   setCat(cats().indexOf(current())+x,x);return true;
   },
   prompts:item=>item===strip&&!current().list?'actions':'settings',
   render(){

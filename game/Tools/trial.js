@@ -1302,12 +1302,12 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen dark" id="trial-runs">
  ${head('runs','<h2>Runs</h2>')}
  <div id="trial-history" class="sheet"></div>
- <div class="acts sheet foot"><button class="item act" id="trial-runs-back">${back}</button>${plate('reset','reset','Reset best time')}</div>
+ <div class="acts sheet foot"><button class="item act" id="trial-runs-back">${icon('back')}${back}</button>${plate('reset','reset','Reset best time')}</div>
 </div>
 <div class="screen dark" id="trial-board-screen">
  ${head('leaderboard','<h2>Leaderboard</h2>')}
  <ol class="board sheet" id="trial-board-list" aria-live="polite"></ol>
- <button class="item act back" id="trial-board-back">${back}</button>
+ <button class="item act back" id="trial-board-back">${icon('back')}${back}</button>
 </div>
 <div class="screen dark" id="trial-credits">
  ${head('credits','<h2>Credits</h2>')}
@@ -1320,7 +1320,7 @@ export function trialMenu(course,onReset,hooks={}){
   <dt>Car and coast</dt><dd>Modelled for this game. The car is an approximation of a BMW Z4 M40i; no manufacturer assets are used.</dd>
   <dt>Privacy</dt><dd>Anonymous performance data (device and frame rate) is collected. No names, no IP addresses.</dd>
  </dl>
- <button class="item act back" id="trial-credits-back">${back}</button>
+ <button class="item act back" id="trial-credits-back">${icon('back')}${back}</button>
 </div>
 <div id="trial-prompts" hidden></div>
 <div id="trial-help" hidden></div>`;
@@ -2875,7 +2875,7 @@ export function trialMenu(course,onReset,hooks={}){
     // Wide tables retain their separate rear view.
     const table=state==='menu'&&(overlay==='credits'||overlay==='board'||(overlay==='runs'&&history.length>0));
     const {angle,radius,height,offset,fov:finishFov,forward=0,left=0,aimY=.55}=ending?
-      finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs');
+      finishPose(t,camera.aspect):added[overlay]?.pose?.(t,camera.aspect)??titlePose(t,camera.aspect,table,overlay==='runs',!touch&&(overlay==='modes'||overlay==='rooms'));
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     const dx=Math.cos(angle),dl=Math.sin(angle);
     // Forward is (c, s) and left is (s, -c) in Three's x/z.

@@ -255,27 +255,27 @@ if(!perfUrl)try{const g=document.createElement('canvas').getContext('webgl2'),x=
 body:has(#applying-graphics:not([hidden])) #trial{visibility:hidden}
 /* Settings offsets the chase camera to leave room for the panel. */
 body:has(#applying-graphics:not([hidden]))>canvas{transition:none!important;transform:none!important}
-#boot{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:1.6rem;background:#0d0e11;pointer-events:none}
+/* The front page's own picture, already in the cache from there, so Play does not cut to an empty
+   screen. Opened as a file there is no picture and the ink stays. The bar sits centred under the car. */
+#boot{position:fixed;inset:0;z-index:6;display:grid;place-items:end center;padding:0 1.6rem max(9vh,env(safe-area-inset-bottom));pointer-events:none;background:#0d0e11}
+#boot.pic{background:linear-gradient(#0d0e1140,#0d0e1140 45%,#0d0e11f2 86%),url(/play/cover.jpg) 30% 60%/cover #0d0e11}
 body[data-ready] #boot{opacity:0}
 body[data-ready][data-gate] #boot{opacity:1}
-#boot .load{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1em .8em;width:min(24em,82vw)}
-#boot .mark{width:3.1em;height:3.1em}
-#load-title{font:700 clamp(16px,2.2rem,36px)/1 "Tile Chakra",Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#boot .load{display:grid;gap:.9em;width:min(30em,82vw)}
 /* What is loading right now, under the bar. */
-#load-stage{grid-column:1/-1;min-height:1.3em;color:#ffffffa6;font:500 clamp(12px,1.3rem,15px)/1.3 Inter,sans-serif}
-#load-row{grid-column:1/-1;display:flex;align-items:center;gap:1em;width:100%}
+#load-stage{min-height:1.3em;color:#ffffffc4;font:500 clamp(13px,1.3rem,18px)/1.3 Inter,sans-serif}
+#load-row{display:flex;align-items:center;gap:1em;width:100%}
 #load-bar{position:relative;flex:1;height:4px;overflow:hidden;background:#ffffff24;border-radius:2px}
 #load-bar i{position:absolute;inset:0;background:var(--accent);transform-origin:0 50%;transform:scaleX(var(--load,0));transition:transform .18s ease-out}
 #load-pct{min-width:2.8em;color:#fff;font:600 1.16em/1 "Cluster Semi Condensed","Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.03em;text-align:right}
 @media (prefers-reduced-motion:reduce){#load-bar i{transition:none}}
-@media (orientation:landscape) and (max-height:500px){#boot{padding:16px}#boot .load{width:min(47vw,340px)}}
+@media (orientation:landscape) and (max-height:500px){#boot{padding:0 16px 24px}#boot .load{width:min(47vw,340px)}}
 </style>
 <div id="applying-graphics" hidden role="status"><div><span></span>Applying graphics<b><i></i></b></div></div>
 <div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="load">
-<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M27.5 9H40.5L53 55H41.2L34.4 22.4L20.2 55H8Z" fill="#fff"/><path d="M17 37.6L46.2 32.4L47.9 40.4L14 46.4Z" fill="#ff3b2f"/></svg>
-<div id="load-title">Loading</div>
 <div id="load-row"><div id="load-bar"><i></i></div><div id="load-pct">0%</div></div>
 <div id="load-stage">Opening the page</div>
 </div></div>
+<script>if(location.protocol.startsWith('http'))document.getElementById('boot').classList.add('pic')</script>
 
 <main></main><aside><svg viewBox="0 0 340 146" aria-hidden="true"><defs><linearGradient id="glass-speed" x2="0" y2="1"><stop stop-color="#435b74"/><stop offset=".18" stop-color="#203146"/><stop offset=".55" stop-color="#121e2c"/><stop offset="1" stop-color="#070b11"/></linearGradient></defs><path d="M25.74 0H340V146H0Z" fill="url(#glass-speed)" fill-opacity=".94"/><path d="M25.74 6L1.5 145M339 145V6" fill="none" stroke="#c1dfff" stroke-opacity=".42" stroke-width="2"/><path d="M25.74 0H340V5H24.86Z" fill="var(--accent)"/><path d="M26 1H340" stroke="#fff" stroke-opacity=".65" stroke-width="2"/><path d="M1 144H340" stroke="#030810" stroke-width="4"/><path d="M47.46 48H126L111.54 124H33Z" fill="#fff"/><path class="rev" d="M50.12 16H62.12L60.00 28H48.00Z"/><path class="rev" d="M64.32 16H76.32L74.20 28H62.20Z"/><path class="rev" d="M78.52 16H90.52L88.40 28H76.40Z"/><path class="rev" d="M92.72 16H104.72L102.60 28H90.60Z"/><path class="rev" d="M106.92 16H118.92L116.80 28H104.80Z"/><path class="rev" d="M121.12 16H133.12L131.00 28H119.00Z"/><path class="rev" d="M135.32 16H147.32L145.20 28H133.20Z"/><path class="rev" d="M149.52 16H161.52L159.40 28H147.40Z"/><path class="rev" d="M163.72 16H175.72L173.60 28H161.60Z"/><path class="rev" d="M177.92 16H189.92L187.80 28H175.80Z"/><path class="rev" d="M192.12 16H204.12L202.00 28H190.00Z"/><path class="rev" d="M206.32 16H218.32L216.20 28H204.20Z"/><path class="rev" d="M220.52 16H232.52L230.40 28H218.40Z"/><path class="rev" d="M234.72 16H246.72L244.60 28H232.60Z"/><path class="rev" d="M248.92 16H260.92L258.80 28H246.80Z"/><path class="rev" d="M263.12 16H275.12L273.00 28H261.00Z"/><path class="rev" d="M277.32 16H289.32L287.20 28H275.20Z"/><path class="rev" d="M291.52 16H303.52L301.40 28H289.40Z"/></svg><span id="gear"></span><b>0</b><i id="unit">km/h</i></aside><script>new MutationObserver((m,o)=>{if(document.body.dataset.ready){o.disconnect();setTimeout(()=>document.getElementById('boot')?.remove(),700);}}).observe(document.body,{attributes:true,attributeFilter:['data-ready']});</script></body></html>

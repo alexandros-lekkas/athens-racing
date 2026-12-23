@@ -1,11 +1,12 @@
 import {Vector3} from 'three';
 
 // Shared by the live orbit and the exported-car clearance check.
-export function titlePose(t,aspect,table,runs=false){
+// `aside`: a column of tiles on the left (Modes, Multiplayer), the car clear of it on the right.
+export function titlePose(t,aspect,table,runs=false,aside=false){
  const phase=Math.sin(t*.085);
  if(table)return {angle:3.05+.04*phase,radius:(runs?11.65:10.3)+.15*Math.sin(t*.053),height:2.4+.15*Math.sin(t*.07+1),offset:.279};
  return {angle:.58+.012*phase,radius:7.65+.12*Math.sin(t*.053)+Math.max(0,Math.min(.6,(16/9-aspect)*2.1)),
-  height:1.65+.045*Math.sin(t*.07),offset:-.18};
+  height:1.65+.045*Math.sin(t*.07),offset:aside?.25:-.18};
 }
 
 // Once the roadside replay ends, rotate at a fixed distance. Preserve

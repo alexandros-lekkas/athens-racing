@@ -7,32 +7,32 @@
 <!--head-->
 <link rel="prefetch" href="/play">
 <style>
-@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:900;font-display:swap;src:url("../fonts/BarlowCondensed-BlackItalic.woff2") format("woff2")}
-@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/BarlowCondensed-Medium.woff2") format("woff2")}
-:root{--bg:#070b11;--red:#ff3b2f;--x:clamp(20px,4.6vw,88px);--y:clamp(20px,6.4vh,72px)}
+@font-face{font-family:"Tile Chakra";font-style:normal;font-weight:700;font-display:swap;src:url("../fonts/TileChakra-700.woff2") format("woff2")}
+@font-face{font-family:"Tile Chakra";font-style:normal;font-weight:500;font-display:swap;src:url("../fonts/TileChakra-500.woff2") format("woff2")}
+:root{--bg:#070b11;--red:#e5261c;--x:clamp(20px,4.6vw,88px);--y:clamp(20px,6.4vh,72px)}
 *{box-sizing:border-box}
 html{background:var(--bg);color:#fff;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+body{margin:0;font-family:"Tile Chakra",system-ui,sans-serif}
 main{position:relative;height:100vh;height:100dvh;overflow:hidden;isolation:isolate;background:var(--bg)}
 /* The frame is a little larger than the screen: the left edge (a tree) and some sky fall outside, so the car sits higher, clear of the text. */
 .band{position:absolute;inset:0;z-index:-2;overflow:hidden}
 .shot{position:absolute;top:-8%;left:-4%;display:block;width:104%;height:108%;max-width:none;object-fit:cover;object-position:30% 88%;background:#141b24}
 /* Dark field weighted to the bottom-left, under the text; the car's wheel and the right side keep their detail. */
 main::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(68% 60% at 0 100%,rgba(7,11,17,.92),rgba(7,11,17,.88) 50%,rgba(7,11,17,.6) 78%,rgba(7,11,17,0)),linear-gradient(to top,rgba(7,11,17,.95),rgba(7,11,17,.88) 18%,rgba(7,11,17,.55) 30%,rgba(7,11,17,0) 46%)}
-.copy{--hs:min(9.4vw,14vh);--fx:clamp(56px,11vw,200px);--fy:clamp(32px,7vh,90px);position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(24px,3.6vh,44px);padding:0 max(var(--x),env(safe-area-inset-right)) max(var(--y),env(safe-area-inset-bottom)) max(var(--x),env(safe-area-inset-left))}
+.copy{--hs:min(6.6vw,13vh);--fx:clamp(56px,11vw,200px);--fy:clamp(32px,7vh,90px);position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(24px,3.6vh,44px);padding:0 max(var(--x),env(safe-area-inset-right)) max(var(--y),env(safe-area-inset-bottom)) max(var(--x),env(safe-area-inset-left))}
 .text{position:relative}
 /* Upright phones: a dark field behind the text, fading in above the heading. */
 .text::before{display:none;content:"";position:absolute;z-index:-1;pointer-events:none;top:calc(-1*var(--fy));left:-100vw;right:calc(-1*var(--fx));bottom:-100vh;background:linear-gradient(rgba(7,11,17,0),rgba(7,11,17,.9) var(--fy));-webkit-mask-image:linear-gradient(to left,transparent,#000 var(--fx));mask-image:linear-gradient(to left,transparent,#000 var(--fx))}
-h1{margin:0;font-style:italic;font-weight:900;font-size:var(--hs);line-height:.84;letter-spacing:.004em;text-transform:uppercase;white-space:nowrap;padding-right:.06em}
-p{margin:calc(var(--hs)*.2) 0 0;font-weight:500;font-size:max(15px,min(calc(.632vw + 9.87px),2.9vh));line-height:1.2;letter-spacing:.012em;color:rgba(255,255,255,.85)}
-/* Play is slanted; the margins put its outermost corners on the same lines as the heading's edge. */
-.play{--ph:clamp(52px,9.4vh,92px);--k:.0972;display:inline-flex;align-items:center;justify-content:center;gap:.5em;flex:none;height:var(--ph);min-width:clamp(150px,15vw,300px);margin-right:calc(var(--ph)*var(--k));padding:0 1.25em 0 1.35em;border-radius:0;background:var(--red);color:#fff;font-style:italic;font-weight:900;font-size:clamp(23px,4vh,38px);letter-spacing:.045em;text-transform:uppercase;text-decoration:none;transform:skewX(-11deg);transition:background-color .18s;box-shadow:0 4px 12px -6px rgba(0,0,0,.6)}
-.play>span{display:block;transform:skewX(11deg);padding-top:.06em}
-.play svg{display:block;width:.56em;height:.56em;transition:translate .18s}
+h1{margin:0;font-weight:700;font-size:var(--hs);line-height:.9;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+p{margin:calc(var(--hs)*.24) 0 0;font-weight:500;font-size:max(15px,min(calc(.55vw + 9.4px),2.7vh));line-height:1.25;letter-spacing:.03em;color:rgba(255,255,255,.86)}
+/* The game's own primary tile: solid red, a small corner, colour alone answers a pointer. */
+.play{--ph:clamp(52px,9.4vh,92px);display:inline-flex;align-items:center;justify-content:center;gap:.6em;flex:none;height:var(--ph);min-width:clamp(150px,15vw,300px);padding:0 1.3em;border-radius:clamp(6px,.5vw,10px);background:linear-gradient(#e5261c,#c81e16);box-shadow:inset 0 0 0 1px #ff5a4e;color:#fff;font-weight:700;font-size:clamp(20px,3.4vh,32px);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;transition:filter .14s}
+.play>span{display:block}
+.play svg{order:-1;display:block;width:.78em;height:.86em}
 .play:focus{outline:none}
-.play:focus-visible{outline:3px solid #fff;outline-offset:5px}
-.play:active{background:#e5291e}
-@media (hover:hover){.play:hover{background:#ff5246}.play:hover svg{translate:.14em 0}}
+.play:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.play:active{filter:brightness(.86)}
+@media (hover:hover){.play:hover:not(:active){filter:brightness(1.12)}}
 @media (orientation:landscape) and (max-height:540px){:root{--y:clamp(16px,6vh,28px)}}
 /* Laptops and desktops: one left column, heading, fact line, then Play. */
 @media (orientation:landscape) and (min-width:1024px) and (min-height:541px){
@@ -40,8 +40,8 @@ p{margin:calc(var(--hs)*.2) 0 0;font-weight:500;font-size:max(15px,min(calc(.632
   /* The frame sits 5.2% higher (its foot fades out), so the heading clears the bumper. */
   .shot{top:-13.2%;-webkit-mask-image:linear-gradient(#000 82%,transparent 98%);mask-image:linear-gradient(#000 82%,transparent 98%)}
   main::after{background:radial-gradient(68% 59% at 0 100%,rgba(7,11,17,.94),rgba(7,11,17,.92) 55%,rgba(7,11,17,.85) 70%,rgba(7,11,17,.55) 86%,rgba(7,11,17,0)),linear-gradient(to top,rgba(7,11,17,.75),rgba(7,11,17,.4) 14%,rgba(7,11,17,0) 32%)}
-  .copy{--hs:min(8vw,11.2vh);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:clamp(36px,5.4vh,66px)}
-  .play{--ph:clamp(68px,calc(2.888vw + 40.55px),104px);width:clamp(240px,calc(10.83vw + 132px),380px);min-width:0;margin:0 0 0 calc(var(--ph)*var(--k));padding:0;font-size:clamp(24px,calc(1.083vw + 13.2px),40px)}
+  .copy{--hs:min(5.6vw,10vh);flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:clamp(36px,5.4vh,66px)}
+  .play{--ph:clamp(68px,calc(2.888vw + 40.55px),104px);width:clamp(240px,calc(10.83vw + 132px),380px);min-width:0;margin:0;padding:0;font-size:clamp(22px,calc(.9vw + 12px),34px)}
 }
 /* Phones upright: the frame on top, cropped to the headlight and front wheel, its road fading out behind the heading. */
 @media (orientation:portrait){
@@ -50,13 +50,12 @@ p{margin:calc(var(--hs)*.2) 0 0;font-weight:500;font-size:max(15px,min(calc(.632
   .band{position:relative;inset:auto;flex:1 1 0;min-height:0;overflow:visible}
   /* Sized from the band so the wheel (at 75.4% of the frame's height) ends 40px above the heading. */
   .shot{top:0;left:0;width:100%;height:calc(132.6% - 53px);object-position:48% 50%;-webkit-mask-image:linear-gradient(#000 72%,transparent 90%);mask-image:linear-gradient(#000 72%,transparent 90%)}
-  .copy{--hs:min(23vw,10.4vh);--fx:0px;--fy:clamp(24px,4vh,40px);position:relative;inset:auto;flex-direction:column;align-items:stretch;gap:clamp(24px,4.4vh,44px);--y:clamp(20px,3.6vh,36px)}
+  .copy{--hs:min(19.4vw,9.6vh);--fx:0px;--fy:clamp(24px,4vh,40px);position:relative;inset:auto;flex-direction:column;align-items:stretch;gap:clamp(24px,4.4vh,44px);--y:clamp(20px,3.6vh,36px)}
   .text::before{display:block;right:-100vw;-webkit-mask-image:none;mask-image:none}
-  h1{line-height:.82}
+  h1{line-height:.92}
   h1 span{display:block}
   p{font-size:clamp(16px,4.6vw,22px);margin-top:calc(var(--hs)*.197)}
-  .play{--ph:clamp(56px,7.6vh,68px);--k:.0703;width:auto;margin:0 calc(var(--ph)*var(--k));font-size:clamp(24px,7vw,30px);transform:skewX(-8deg)}
-  .play>span{transform:skewX(8deg)}
+  .play{--ph:clamp(56px,7.6vh,68px);width:auto;margin:0;font-size:clamp(20px,5.8vw,26px)}
 }
 /* Phones upright: a close crop of the nose, the grille about a third of the way across, the sky cut to about a fifth. */
 @media (orientation:portrait) and (max-aspect-ratio:2/3){
@@ -65,13 +64,10 @@ p{margin:calc(var(--hs)*.2) 0 0;font-weight:500;font-size:max(15px,min(calc(.632
   .shot{top:calc(16vh - 57.9vw);left:-53.85vw;width:323.1vw;height:182vw;-webkit-mask-image:none;mask-image:none}
 }
 @media (prefers-reduced-motion:no-preference){
-  .shot{animation:settle 1.6s cubic-bezier(.2,.65,.15,1) both}
-  .copy>*{animation:rise .8s .2s cubic-bezier(.2,.65,.15,1) both}
-  .copy>.play{animation-delay:.38s}
-  @keyframes settle{from{opacity:0;scale:1.05}}
-  @keyframes rise{from{opacity:0;translate:0 12px}}
+  .shot{animation:fade .5s ease-out both}
+  @keyframes fade{from{opacity:0}}
 }
-@media (prefers-reduced-motion:reduce){.play,.play svg{transition:none}}
+@media (prefers-reduced-motion:reduce){.play{transition:none}}
 </style>
 </head>
 <body>

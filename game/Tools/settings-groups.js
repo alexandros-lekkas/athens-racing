@@ -143,13 +143,12 @@ ${S} .sheet,${S} .headbar{animation:none}
 body[data-view=settings] #trial#trial::before,${S}::before,${S}::after{display:none}
 body[data-view=settings][data-trial=paused][data-camera=chase]>canvas{transform:none;transition:none}
 ${S}{--row:3.95rem;--hit:3.05rem;--gap:1.2rem;--pad:.65rem;--label:1.31rem;--option:1.17rem;--head:1.79rem;
- position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:2rem 3.6rem 7.5rem;overflow:hidden;
+ position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:2rem var(--t-s6) 8.4rem;overflow:hidden;
  background:var(--t-scrim2);color:white;font:600 var(--label)/1.1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
-${S} .glass{display:flex;flex-direction:column;gap:var(--gap);width:min(100%,113rem);max-height:100%;min-width:0}
+${S} .glass{display:flex;flex-direction:column;gap:var(--gap);width:min(100%,110.4rem);max-height:100%;min-width:0}
 ${S} .top{display:flex;align-items:center;justify-content:space-between}
-${S} .headbar{position:static;display:flex;align-items:center;gap:.32em;font-size:3.35rem;filter:drop-shadow(0 2px 4px #000a)}
+${S} .headbar{position:static;display:flex;align-items:center;gap:.32em;font-size:3.42rem;filter:drop-shadow(0 2px 4px #000a)}
 ${S} .headbar h2{font-size:inherit;text-shadow:0 1px 3px #000b}
-${S} .headbar .blk{display:grid;place-items:center;font-size:.8em}
 ${S} .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);align-items:start;overflow:auto;overscroll-behavior:contain}
 html:not([data-touch]) ${S} .cols:has([data-panel=race][hidden]){align-items:center}
 ${S} .col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
@@ -187,7 +186,7 @@ ${S} .seg i.on{color:var(--t-red-hi);box-shadow:inset 0 0 0 1px var(--t-red);bor
 ${S} .step b{color:white}
 ${S} .step em{color:#ddd}
 ${S} .item:focus-within .seg i.on{color:white;box-shadow:inset 0 0 0 1px white}
-${S} .panel .ar{font-size:var(--option);display:grid;place-items:center;width:var(--hit);height:var(--hit);margin:0;flex:none;opacity:1;visibility:visible;color:#dedfe5}
+${S} .panel .ar{font-size:var(--option);display:grid;place-items:center;width:var(--hit);height:var(--hit);margin:0;flex:none;opacity:1;visibility:inherit;color:#dedfe5}
 ${S} .ar svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 ${S} .panel>.act{grid-template-columns:1fr auto}
 ${S} .panel>[data-id=quality]{grid-template-columns:1fr;grid-template-rows:1fr 1fr;height:calc(2 * var(--row));padding-block:.3rem}
@@ -209,7 +208,7 @@ ${S} .hits i:first-child,${S} .hits i:last-child{flex:.5}
 ${S} .val{font:var(--t-numw) calc(var(--label)*1.15)/1 var(--t-num);text-align:right;letter-spacing:0}
 ${S} .val{min-width:3.3em}
 ${S} .silent .val{font:600 var(--option)/1 var(--t-ui);color:#eee}
-html:not([data-touch]) body[data-view=settings] #trial#trial#trial #trial-prompts{bottom:1.9rem;left:max(3.6rem,50% - 56.5rem);min-height:4.4rem;margin-left:0;padding:.7rem 1.1rem;gap:1.9rem;font-size:1.45rem}
+html:not([data-touch]) body[data-view=settings] #trial#trial#trial #trial-prompts{left:max(var(--t-s6),50% - 55.2rem)}
 body[data-view=settings] #trial-prompts .shoulders{display:flex;gap:.28em}
 body[data-view=settings] #trial#trial#trial #trial-prompts .shoulders .cap{border-radius:.75rem .75rem var(--t-kr) var(--t-kr);padding:0 .52rem}
 ${S} .acts{display:flex;position:static;background:none;box-shadow:none}
@@ -230,7 +229,7 @@ ${T} .group-head{height:46px;gap:14px}
 ${T} .desc{font-size:15px}
 ${T} #trial-back .pb :is(.kb,.gp){display:none}
 ${T} #trial-back{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;font-size:16px}
-${T} #trial-back .ic{font-size:20px;color:var(--t-red)}
+${T} #trial-back .ic{font-size:20px;color:var(--t-icon)}
 ${T} #trial-back:focus .ic{color:white}
 @media(min-width:531px){
  ${T} .panel>[data-id=quality]{grid-template-columns:41% minmax(0,1fr);grid-template-rows:1fr;height:var(--row);padding-block:0}

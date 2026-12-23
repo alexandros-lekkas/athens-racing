@@ -2,7 +2,8 @@
 
 The menus are solid tiles (the owner chose "tiles with cockpit", 16 December 2026, in red): near-black
 tiles with a thin light border and a small radius, Chakra Petch in uppercase with wide tracking, the
-Cluster instrument face for numerals, an icon on every tile, and the game's red as the one accent. One
+Cluster instrument face for numerals, an icon on every tile, and the game's red as the one accent. Red
+means one thing: focus, the primary action, or the live value. Icons and key caps are neutral. One
 focused item per screen fills red. Nothing moves on hover, focus or press: state changes are fades of
 about 140 ms, instant under reduced motion.
 
@@ -10,7 +11,8 @@ Code:
 - `Tools/interface.js`: tokens, components, and the restyle of the classes in `Tools/trial.js`
   (title, pause, practice, confirm and the low-FPS offer, prompts, key caps).
 - `Tools/settings-groups.js`: the Settings structure (groups as tab tiles, one row anatomy, controls).
-- `Tools/tiles-screens.js`: results, leaderboard, runs, credits, controls, multiplayer room.
+- `Tools/tiles-screens.js`: results, leaderboard, runs, credits, multiplayer room.
+- `Tools/garage.js`, `Tools/controls-b.js`: the garage and the Controls screen, each with its own styles.
 - `Tools/tiles-hud.js`: the in-race HUD chips.
 - `Tools/ui-icons.js`: the icon set (`UI_ICONS`, `uiIcon()`); trial.js's `icon()` uses it first.
 - `Tools/ui-sound.js`: synthesised interface sounds on the game's UI bus (move, select, back, toggle, tab).
@@ -47,8 +49,9 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
 - **Plate**: `.act` (Back, actions): a tile in a row.
 - **Settings**: tab tiles (`.tabs button`) beside one panel (`.glass`) of rows: label left, control right;
   segmented control, stepper, slider, switch in the accent; the focused row's label in red.
-- **Key cap** `.cap` and **pad button** `.key`: bordered dark keys with red text.
-- **Prompt bar** `#trial-prompts`: small tracked uppercase at the bottom left.
+- **Key cap** `.cap` and **pad button** `.key`: bordered dark keys with light text.
+- **Prompt bar** `#trial-prompts`: small tracked uppercase at the bottom left, one place and one
+  size on every screen, 4.8 rem from the side and 2.4 rem from the foot.
 
 ## Rules
 

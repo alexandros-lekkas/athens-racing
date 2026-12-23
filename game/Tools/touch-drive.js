@@ -35,9 +35,9 @@ html[data-touch] aside{bottom:calc(10px + env(safe-area-inset-bottom));right:50%
 @media(orientation:portrait),(max-width:560px){html[data-touch] aside{bottom:calc(var(--touch-pedals,170px) + 22px + env(safe-area-inset-bottom));scale:.9}}
 #touch-probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #touch-drive{display:none;position:fixed;inset:0;z-index:4;pointer-events:none;--glass:#0a0f1670;--edge:#ffffffbf;
- font:italic 800 15px/1 "Barlow Condensed",sans-serif;color:#fff;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+ font:700 14px/1 "Tile Chakra",Inter,sans-serif;color:#fff;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-drive,#touch-drive:is(.edit,.preview){display:block}
-#touch-drive .group{position:absolute;opacity:.8;transition:opacity .25s}
+#touch-drive .group{position:absolute;opacity:.9;transition:opacity .25s}
 #touch-drive .group.on{opacity:1;transition:none}
 #touch-drive button{appearance:none;position:absolute;display:grid;place-items:center;padding:0;margin:0;color:#fff;pointer-events:auto;touch-action:none;
  border:1.5px solid var(--edge);background:linear-gradient(#ffffff1c,#ffffff00 45%,#00000038),var(--glass);
@@ -69,14 +69,14 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive .arrows button+button{left:calc(var(--u)*1.18)}
 
 /* Pedals: ribbed rubber pads that fill from the bottom with the level. */
-#touch-drive .pedal{border-radius:12px 12px 17px 17px;overflow:hidden;--glass:#070b11b8}
+#touch-drive .pedal{border-radius:12px 12px 17px 17px;overflow:hidden;--glass:#0d0e11e0}
 /* The brake keeps a red foot after the first countdown has named it. */
 #touch-drive .brake{box-shadow:0 2px 8px #0005,inset 0 1px 0 #ffffff2e,inset 0 -4px 0 #ff3b2f}
 #touch-drive .pedal::before{content:"";position:absolute;inset:13% 17% 15%;border-radius:5px;background:repeating-linear-gradient(0deg,#ffffff3d 0 3px,transparent 3px 10px)}
 #touch-drive .pedal .lvl{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(100%);border-top:2px solid #fff;
  background:linear-gradient(#fffffff0,#ffffffc8);will-change:transform}
 #touch-drive .brake .lvl{border-top-color:#ffd2ce;background:linear-gradient(#ff3b2ff5,#ff3b2fd0)}
-#touch-drive .hand{border-radius:12px}
+#touch-drive .hand{border-radius:12px;--glass:#0d0e11e0}
 #touch-drive .hand svg{width:auto;height:72%;aspect-ratio:1}
 #touch-drive .utility button{width:44px;height:44px;border-radius:50%;top:0;left:0}
 #touch-drive .utility button:nth-child(2){left:56px}
@@ -93,6 +93,7 @@ body[data-intro] #touch-drive .zone[data-tip]::after{top:calc(50% - var(--knob)*
 body[data-intro] #touch-drive[data-mode=wheel] .zone[data-tip]::after{top:calc(50% - var(--rim)*.5 - 14px)}
 body[data-intro] #touch-drive .utility [data-tip]::after{top:calc(100% + 14px)}
 body[data-intro] #touch-drive .pedal::after{top:auto;bottom:14px;translate:-50% 0}
+body[data-intro] #touch-drive .pedal::before{bottom:36px}
 body[data-intro] #touch-drive .hand svg{opacity:0}
 
 /* Setup: a live preview under the panel; then every group can be dragged to a new place. */

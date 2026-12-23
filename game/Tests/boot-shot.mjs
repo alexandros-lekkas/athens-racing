@@ -11,5 +11,5 @@ await p.screenshot({path:out});
 const r=await p.evaluate(()=>{const l=document.querySelector('#boot .load').getBoundingClientRect();return {cx:Math.round(l.x+l.width/2),cy:Math.round(l.y+l.height/2),stage:document.querySelector('#load-stage').textContent,h:document.querySelector('#load-stage').getBoundingClientRect().height}});
 console.log(JSON.stringify(r));
 await b.close();
-if(Math.abs(r.cx-683)>2||Math.abs(r.cy-384)>2||!r.stage||r.h<8){console.error('FAIL');process.exit(1)}
-console.log('PASS loading screen centred with its stage shown');
+if(Math.abs(r.cx-683)>2||r.cy<560||r.cy>730||!r.stage||r.h<8){console.error('FAIL');process.exit(1)}
+console.log('PASS loading screen bar centred near the foot with its stage shown');

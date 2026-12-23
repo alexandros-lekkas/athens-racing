@@ -28,13 +28,10 @@ ${D} #trial-menu .tower .item{
 ${D} #trial-menu .tower .item .lab{text-box:trim-both cap alphabetic}
 ${D} #trial-menu .tower #trial-start .lab{font-size:2.7rem}
 ${D} #trial-menu .tower .item .ico{top:var(--t-s3);left:var(--title-inset);font-size:3.4rem}
-${S} #trial-menu .tower .item .ico{color:#c2c4c9;transition:none}
+${S} #trial-menu .tower .item .ico{transition:none}
 ${S} #trial-menu .tower .item:focus .ico{color:var(--t-onicon)}
 ${S} #trial-menu .tower .item:is(:active,[data-held]){filter:brightness(.78)}
 /* The same slot fits keyboard, Xbox and the larger generic pad glyph. */
-${D} #trial-prompts[data-set=menu]:not(:empty){left:var(--t-s6);margin-left:0;bottom:var(--t-s5);height:var(--t-s6);
- padding:0 var(--t-s3);gap:var(--t-s5)}
-${D} #trial-prompts[data-set=menu] .pb{gap:var(--t-s2)}
 ${D} #trial-prompts[data-set=menu] .cap{padding:0 var(--t-s2)}
 ${D} #trial-prompts[data-set=menu] .dpad{width:3rem;height:3rem}
 

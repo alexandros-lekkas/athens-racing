@@ -9,7 +9,7 @@ import {Z4_PAINTS} from '../Tools/z4-paints.js';
 const HEX=Object.fromEntries(Z4_PAINTS.map(p=>[p.id,p.hex]));
 const idOf=hex=>Z4_PAINTS.find(p=>p.hex===hex)?.id;
 const base=process.argv[2]||process.env.WORKER;
-const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-background-timer-throttling']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--disable-background-timer-throttling']});
 const errors=[];
 const profile=look=>JSON.stringify({v:1,seeded:true,totals:{distance:60000,runs:5,clean:3},best:330,medals:{bronze:1,silver:1,gold:1},look});
 async function load(url,look){

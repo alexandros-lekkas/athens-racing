@@ -35,9 +35,9 @@ export function panelHtml({ico,name,note,rows}){
 
 // Desktop (rem, `D` the screen's prefix).
 export const setupCss=D=>`
-${D} #trial-setup{position:absolute;left:51.2rem;top:12rem;width:58rem;display:flex;flex-direction:column;gap:1.2rem;padding:2.2rem 2.2rem 2.2rem;
+${D} #trial-setup{position:absolute;left:var(--t-s6);top:var(--t-s6);width:51.6rem;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--t-s3);padding:var(--t-s4);
  border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);font-family:var(--t-ui);color:var(--t-tfg)}
-${D} #trial-setup h3{margin:0 0 .4rem .6rem;font:var(--t-disp);font-size:calc(var(--t-dsz)*.48);letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
+${D} #trial-setup h3{margin:var(--t-s1) var(--t-s3) var(--t-s2);font:var(--t-disp);font-size:calc(var(--t-dsz)*.62);letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
 ${D} #trial-setup h3 .note{margin-left:1.4rem;font:600 1.7rem/1 var(--t-ui);letter-spacing:var(--t-uls);color:rgba(255,255,255,.72)}
 ${D} #trial-setup .rows{display:flex;flex-direction:column}
 ${D} #trial-setup .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:1.7rem;min-height:5.5rem;padding:.6rem 1rem .6rem 1.2rem;margin:0;
@@ -45,11 +45,12 @@ ${D} #trial-setup .row{display:grid;grid-template-columns:auto minmax(0,1fr);ali
  transition:background var(--t-d) var(--t-ease),box-shadow var(--t-d) var(--t-ease)}
 ${D} #trial-setup .row:not(:focus){transition:none}
 ${D} #trial-setup .row+.row{box-shadow:inset 0 1px 0 var(--t-line)}
-${D} #trial-setup .row:focus{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,59,47,.6),0 0 1.8rem rgba(255,59,47,.16)}
-${D} #trial-setup .row:focus .n{color:var(--t-red)}
+${D} #trial-setup .row:focus,${D} #trial-setup .row:focus+.row{box-shadow:none}
+${D} #trial-setup .row:focus{background:var(--t-on);box-shadow:var(--t-onb);color:var(--t-onfg)}
+${D} #trial-setup .row:focus :is(.n,.ri){color:var(--t-onfg)}
 ${D} #trial-setup .row::before,${D} #trial-setup .row::after{display:none}
 ${D} #trial-setup .n{display:flex;align-items:center;gap:1.1rem;white-space:nowrap}
-${D} #trial-setup .n .ri{flex:none;width:2rem;height:2rem;color:var(--t-red)}
+${D} #trial-setup .n .ri{flex:none;width:2rem;height:2rem;color:var(--t-icon)}
 ${D} #trial-setup .ctl.seg i .oi{width:1.5rem;height:1.5rem;margin:-.2rem .55rem -.2rem 0;vertical-align:middle;color:inherit}
 ${D} #trial-setup .opts{display:flex;align-items:center;justify-content:flex-end}
 ${D} #trial-setup .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -57,11 +58,11 @@ ${D} #trial-setup .ctl.seg{display:grid;grid-template-columns:repeat(var(--n),au
 ${D} #trial-setup .ctl.seg i{font:500 1.42rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-transform:uppercase;padding:.85rem 1.05rem;border-radius:var(--t-sr);white-space:nowrap;
  background:#141519;color:var(--t-segfg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 ${D} #trial-setup .ctl.seg i.on{color:var(--t-red);box-shadow:inset 0 0 0 1px var(--t-red)}
-${D} #trial-setup .row:focus .ctl.seg i.on{background:var(--t-red-fill);color:#fff;box-shadow:inset 0 0 0 1px var(--t-red-hi)}
+${D} #trial-setup .row:focus .ctl.seg i.on{color:#fff;box-shadow:inset 0 0 0 1px #fff}
 ${D} #trial-setup .ctl.step{display:grid;grid-template-columns:3.4rem minmax(10rem,auto) 3.4rem;align-items:center;margin-right:-1rem}
 ${D} #trial-setup .ctl.step b{font:600 1.6rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;text-align:center;white-space:nowrap}
 ${D} #trial-setup .ctl .ar{display:grid;place-items:center;width:3.4rem;height:3.4rem;color:rgba(255,255,255,.5)}
-${D} #trial-setup .row:focus .ctl .ar{color:var(--t-red)}
+${D} #trial-setup .row:focus .ctl .ar{color:var(--t-onfg)}
 ${D} #trial-setup .ctl .ar svg{width:1.9rem;height:1.9rem;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 ${D} #trial-setup .go-row{display:flex;margin-top:.6rem}
 ${D} #trial-setup #trial-setup-back{display:none}
@@ -87,7 +88,7 @@ ${T} #trial-setup .row{display:grid;grid-template-columns:auto minmax(0,1fr);ali
  font:600 13px/1.2 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg)}
 ${T} #trial-setup .row+.row{box-shadow:inset 0 1px 0 var(--t-line)}
 ${T} #trial-setup .n{display:flex;align-items:center;gap:8px;white-space:nowrap}
-${T} #trial-setup .n .ri{flex:none;width:16px;height:16px;color:var(--t-red)}
+${T} #trial-setup .n .ri{flex:none;width:16px;height:16px;color:var(--t-icon)}
 ${T} #trial-setup .ctl.seg i{grid-auto-flow:column;gap:5px}
 ${T} #trial-setup .ctl.seg i .oi{width:14px;height:14px}
 ${T} #trial-setup .opts{display:flex;justify-content:flex-end}
@@ -98,13 +99,13 @@ ${T} #trial-setup .ctl.seg i{display:grid;place-items:center;min-height:44px;pad
 ${T} #trial-setup .ctl.seg i.on{color:var(--t-red);box-shadow:inset 0 0 0 1px var(--t-red)}
 ${T} #trial-setup .ctl.step{display:grid;grid-template-columns:44px minmax(110px,auto) 44px;align-items:center}
 ${T} #trial-setup .ctl.step b{display:block;text-align:center;font:600 13px/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
-${T} #trial-setup .ctl .ar{display:grid;place-items:center;width:44px;height:44px;color:var(--t-red)}
+${T} #trial-setup .ctl .ar{display:grid;place-items:center;width:44px;height:44px;color:var(--t-icon)}
 ${T} #trial-setup .ctl .ar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 ${T} #trial-setup .go-row{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 ${T} #trial-setup .go-row .item{grid-column:auto;width:auto;margin:0}
 ${T} #trial-setup .go-row .item{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;clip-path:none;border-radius:var(--t-r);
  background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);font:var(--t-tf);font-size:15px;letter-spacing:var(--t-tls);text-transform:uppercase}
-${T} #trial-setup .go-row .ico{display:block;font-size:20px;color:var(--t-red)}
+${T} #trial-setup .go-row .ico{display:block;font-size:20px;color:var(--t-icon)}
 ${T} #trial-setup #trial-setup-start{background:var(--t-on);color:#fff;box-shadow:var(--t-onb);font-size:18px}
 ${T} #trial-setup #trial-setup-start .ico{color:#fff}
 ${T} #trial-setup .go-row .item:active{filter:brightness(.9)}

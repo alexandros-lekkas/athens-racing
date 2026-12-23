@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 const page=process.argv[2]||'dist/index.html';
-const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(0)+'s',...a);
 try{
  const p=await b.newPage({viewport:{width:960,height:540}});p.setDefaultTimeout(120000);

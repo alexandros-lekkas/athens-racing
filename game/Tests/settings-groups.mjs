@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 
 const file=process.argv[2]||'dist/index.html';
 const win=process.platform==='win32';
-const browser=await chromium.launch({args:win?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:win?['--ignore-gpu-blocklist','--use-angle=gl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const KEY='vouliagmeni.settings.v1';
 const errors=[];
 try{

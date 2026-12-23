@@ -1,7 +1,7 @@
-// Tiles with cockpit on the screens other lanes hand-wrote (garage and wheels,
-// feel, replay, mobile, perf; rooms, rivals and modes now style themselves). Keyed on their own
-// selectors, written from the tokens in Tools/interface.js, so their screens
-// match once those lanes merge. Every rule is inert while its element is absent.
+// Tiles with cockpit on the screens other lanes hand-wrote (feel, replay,
+// mobile, perf; rooms, rivals, modes, garage and controls style themselves).
+// Keyed on their own selectors, written from the tokens in Tools/interface.js,
+// so their screens match once those lanes merge. Every rule is inert while its element is absent.
 //
 // Their CSS uses `font:` shorthands with their own sizes; these rules set
 // font-family, -style, -weight and tracking as longhands so desktop rem sizes
@@ -36,110 +36,8 @@ const motion=`
 @keyframes tl-no{50%{box-shadow:0 0 1.4rem var(--t-red-glow)}}
 `;
 
-// ---- Garage and wheels (Tools/garage.js on lane/garage and lane/wheels: same selectors). ----
-const garage=`
-${S} #trial-garage{background:var(--t-scrim)}
-${S} #trial-garage .gx-card{${tile};color:#fff}
-${D} #trial-garage .gx-card{right:4.8rem;top:4.32rem;padding:2rem 2.4rem}
-${S} #trial-garage .gx-card::after{display:none}
-${S} #trial-garage .gx-who{${label};letter-spacing:var(--t-dls)}
-${S} #trial-garage .gx-best{${num}}
-${S} #trial-garage .gx-best .none{color:rgba(255,255,255,.45)}
-/* The strip of choices: tiles; the chosen one rimmed white, red when the strip has focus. Nothing scales or slides. */
-${S} #trial-garage .gx-track{transition:none}
-${S} #trial-garage .gx-chip{transform:none;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);opacity:.85;${fade}}
-${S} #trial-garage .gx-chip.cur{transform:none;opacity:1;box-shadow:inset 0 0 0 .2rem #fff}
-${S} #trial-garage .gx-strip:focus-within .gx-chip.cur{box-shadow:var(--t-onb),inset 0 0 0 .2rem var(--t-red),var(--t-onsh)}
-${S} #trial-garage .gx-chip::after{display:none}
-${S} #trial-garage .sw.paint{transform:none;border-radius:.4rem}
-${S} #trial-garage .sw.tint{clip-path:none;border-radius:.4rem}
-${S} #trial-garage .gx-label{${label};text-shadow:0 .1rem .5rem rgba(0,0,0,.6)}
-${S} #trial-garage .gx-label .why{${quiet};color:rgba(255,255,255,.78)}
-${S} #trial-garage .gx-strip.bad :is(.gx-label,.gx-label .why){color:var(--t-red-hi)}
-${S} #trial-garage .gx-strip:focus .gx-plate,${S} #trial-garage .gx-plate:focus-within{box-shadow:inset 0 0 0 .3rem #202226,0 0 0 .3rem var(--t-red),var(--t-onsh)}
-${S} #trial-garage .gx-plate input{caret-color:var(--t-red)}
-/* The parts dock: a panel of tab tiles; the open tab fills red while the dock has focus. */
-${S} #trial-garage .gx-dock,${S} #trial-garage .gx-dock:focus{${tile};padding:.5rem;gap:.3rem}
-${T} #trial-garage .gx-dock{padding:4px;gap:2px}
-${S} #trial-garage .gx-tab{${label};color:var(--t-segfg);border-radius:var(--t-sr);${fade}}
-${S} #trial-garage .gx-tab:hover,${S} #trial-garage .gx-tab.on{color:#fff}
-${S} #trial-garage .gx-tab.on{background:var(--t-segbg)}
-${S} #trial-garage .gx-dock:focus .gx-tab.on{${on}}
-${S} #trial-garage .gx-tab.on::after{display:none}
-${S} #trial-garage .gx-tab.sub::before{transform:none;border-radius:.2rem}
-${S} #trial-garage .gx-btn{${cap}}
-${S} #trial-garage .gx-btn::before{font-family:var(--t-ui)}
-/* Back: a prompt on the desktop (bottom left, as #trial-prompts), a tile on the phone. */
-${D} #trial-garage .gx-back{left:4.8rem;bottom:3.12rem;height:auto;padding:0;font:600 1.62rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);
- color:rgba(255,255,255,.86);text-shadow:0 .1rem .5rem rgba(0,0,0,.5)}
-${D} #trial-garage .gx-back:hover{color:#fff;text-decoration:none}
-${T} #trial-garage .gx-back{${tile};${label};padding:0 14px 0 8px}
-${T} #trial-garage .gx-back:active{${on}}
-${T} .gx-back .gx-chev{fill:var(--t-red)}
-${T} .gx-back:active .gx-chev{fill:#fff}
-`;
-
-// ---- Feel: the controller screen (Tools/controls-b.js, #trial-cb) and the lesson plates (Tools/lesson-a.js). ----
+// ---- Feel: the lesson plates (Tools/lesson-a.js). ----
 const feel=`
-${S} #trial-cb::before{background:rgba(8,8,10,.88);mask-image:none;-webkit-mask-image:none;clip-path:none;border:0;box-shadow:inset -1px 0 0 rgba(255,255,255,.08)}
-${S} #trial-cb .cb-rows.in-r,${S} #trial-cb .cb-rows.in-l{animation:tl-in var(--t-d) var(--t-ease) both}
-/* Device tabs: one tab tile; the shown device in white over a red bar, the whole tile red when focused. */
-${S} #trial-cb .cb-tabs{${tile};color:var(--t-segfg)}
-${S} #trial-cb .cb-tabs:focus{${on}}
-${S} #trial-cb .cb-tabs .t{${label}}
-${S} #trial-cb .cb-tabs .t.on{color:#fff}
-${S} #trial-cb .cb-tabs .t.on::after{transform:none;border-radius:.15rem;height:.3rem;background:var(--t-red)}
-${S} #trial-cb .cb-tabs:focus .t.on::after{background:#fff}
-${S} #trial-cb .cb-tabs:focus .t:not(.on){color:rgba(255,255,255,.72)}
-${S} #trial-cb .cb-tabs .hint{color:var(--t-red)}
-${S} #trial-cb .cb-tabs:focus .hint{color:#fff}
-/* Rows: the settings anatomy. */
-${S} #trial-cb .cb-row{border-radius:var(--t-sr);background:none;box-shadow:inset 0 -1px var(--t-line);${fade}}
-${S} #trial-cb .cb-row:focus{${rowOn}}
-${S} #trial-cb .cb-row .n{${label}}
-${S} #trial-cb .cb-row:focus .n{color:var(--t-red-hi)}
-${S} #trial-cb .cb-row .n em{${num};color:var(--t-red-hi)}
-${S} #trial-cb .cb-row .s small{${quiet};color:rgba(255,255,255,.6)}
-${S} #trial-cb .cb-row:focus .s.sel :is(.cb-cap,.cb-pb,.key,.cb-dpad){outline-color:var(--t-red)}
-${S} #trial-cb .cb-row .v b{${label}}
-${S} #trial-cb .cb-row .v b.need{color:var(--t-red-hi)}
-${S} #trial-cb .cb-row .ar{color:var(--t-red)}
-${S} #trial-cb .cb-none{${num};color:rgba(255,255,255,.45)}
-${S} #trial-cb .cb-listen{border-color:var(--t-red);border-radius:var(--t-kr);background:var(--t-kbg);${label}}
-${S} #trial-cb .cb-listen.no{animation:tl-no .3s ease-out}
-${S} #trial-cb .cb-row.flash{animation:tl-in .6s ease-out both}
-/* Key caps and pad buttons: dark, bordered, red text. */
-${S} .cb-cap,${S} .cb-cap.sm{${cap}}
-${S} .cb-cap.none{background:none;box-shadow:var(--t-kb)}
-${S} .cb-pb{${padBtn}}
-${S} #trial-cb .cb-side{border-left-color:var(--t-line)}
-${S} #trial-cb .cb-fx{${quiet};color:rgba(255,255,255,.72)}
-${S} #trial-cb .cb-fx .g .ic{color:var(--t-icon)}
-${S} #trial-cb .cb-fx em{${num};color:var(--t-red-hi)}
-${S} #trial-cb .cb-foot .act .ic{color:var(--t-icon)}
-${S} #trial-cb .cb-foot .act:focus .ic{color:var(--t-onicon)}
-${S} #trial-cb .cb-note{${label};letter-spacing:var(--t-uls)}
-${S} #trial-cb .cb-note::before{transform:none;border-radius:.15rem;background:rgba(255,255,255,.7)}
-${S} #trial-cb .cb-note.warn{color:#fff}
-${S} #trial-cb .cb-note.warn::before{background:var(--t-red)}
-${S} #trial-cb .cb-empty b{${label}}
-${S} #trial-cb .cb-empty span,${S} #trial-cb .cb-name{${quiet};color:rgba(255,255,255,.72)}
-${S} #trial-cb .cb-deg{${num}}
-${S} #trial-cb .cb-meter{${label};letter-spacing:var(--t-uls);color:rgba(255,255,255,.6)}
-${S} #trial-cb .cb-bar{transform:none;border-radius:.2rem;background:var(--t-segbg);box-shadow:var(--t-tb)}
-${S} #trial-cb .cb-bar i,${S} #trial-cb .cb-axes i{background:var(--t-red)}
-/* Wheel calibration steps. */
-${S} #trial-cb .cb-step{${label};color:rgba(255,255,255,.5)}
-${S} #trial-cb .cb-step .k{transform:none;border-radius:var(--t-kr);${num}}
-${S} #trial-cb .cb-step .k .ic{transform:none}
-${S} #trial-cb .cb-step.done{color:rgba(255,255,255,.8)}
-${S} #trial-cb .cb-step.done .k{color:#fff}
-${S} #trial-cb .cb-step.now{color:#fff;background:var(--t-segbg);box-shadow:inset 0 0 0 1px var(--t-red);border-radius:var(--t-sr)}
-${S} #trial-cb .cb-step.now .k{background:var(--t-red)}
-${S} #trial-cb .cb-step .d{${quiet}}
-${S} #trial-cb .cb-step .p i{background:var(--t-red)}
-${S} #trial-cb .cb-step .p i.full{background:#fff}
-
 /* The lesson's in-race plates (#la, #la-skip in #trial): HUD chips, no slant; the live step fills red. */
 ${B} #la#la .p{${hud};padding:0 2.2em;transition:opacity var(--t-d) var(--t-ease)}
 ${B} #la#la .w{${label}}
@@ -216,7 +114,7 @@ ${B} #touch-rotate#touch-rotate .full{${on}}
 ${B} #touch-rotate#touch-rotate .stay{background:none;box-shadow:none;color:rgba(255,255,255,.72)}
 ${B} #touch-rotate#touch-rotate button:active{${on}}
 ${B} #touch-rotate#touch-rotate .phone .arc{stroke:var(--t-red)}
-${B} #gl-lost#gl-lost{background:var(--t-scrim2);${label};letter-spacing:var(--t-uls)}
+${B} #gl-lost#gl-lost{background:#0d0e11;${label};letter-spacing:var(--t-uls)}
 ${B} #gl-lost#gl-lost button{${on};border-radius:var(--t-r);${label}}
 ${T} .screen .acts{background:#08080a;box-shadow:0 -8px 0 #08080a}
 `;
@@ -227,4 +125,4 @@ ${B} #change-note#change-note{background:var(--t-hud)!important;border-radius:va
  font:600 14px/1.2 var(--t-ui)!important;letter-spacing:var(--t-uls)!important;text-transform:uppercase!important;transition:opacity var(--t-d) var(--t-ease)!important}
 `;
 
-export const tilesLanesCss=motion+garage+feel+replay+mobile+perf;
+export const tilesLanesCss=motion+feel+replay+mobile+perf;

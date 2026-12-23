@@ -102,7 +102,7 @@ ${D} #trial-lights,${D} #trial-lights[data-n=go]{width:30rem;height:22rem;margin
 ${P} #trial-lights[data-n=go]{scale:none;top:max(14vh,calc(env(safe-area-inset-top) + 46px))}
 ${S} #trial-lights svg{filter:drop-shadow(0 .3rem .9rem #0009)}
 ${S} #trial-lights text{font:var(--t-numw) 196px var(--t-num);fill:#fff;stroke:#0009;stroke-width:4;paint-order:stroke}
-${S} #trial-lights[data-n=go] text{fill:var(--t-red-hi)}
+${S} #trial-lights[data-n=go] text{fill:#fff}
 `;
 
 // The transparent border leaves the route and both markers on one axis.

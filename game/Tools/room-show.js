@@ -136,13 +136,13 @@ ${T} #peer-strap{left:calc(10px + env(safe-area-inset-left));bottom:calc(12px + 
 ${T} #peer-strap .p{min-width:52px;font-size:24px;padding:0 10px}
 ${T} #peer-strap .nm{font-size:20px;max-width:30vw}
 ${T} #peer-strap .ahead{font-size:17px;padding-left:10px;margin-left:2px}
-${T} #peer-strap .sw{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--t-kr);background:var(--t-kbg);box-shadow:var(--t-kb);color:var(--t-red)}
+${T} #peer-strap .sw{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--t-kr);background:var(--t-kbg);box-shadow:var(--t-kb);color:var(--t-icon)}
 ${T} #peer-strap .sw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 ${T} #peer-keys{display:none}
 ${T} #peer-touch{display:flex;position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));gap:10px;align-items:flex-end}
 ${T} #peer-touch button{display:grid;place-items:center;min-width:52px;height:52px;padding:0 16px;${TILE};${LABEL};font-size:15px;transition:background var(--t-d) var(--t-ease)}
 ${T} #peer-touch button:active{background:var(--t-on);box-shadow:var(--t-onb);color:#fff}
-${T} #peer-touch svg{width:24px;height:24px;color:var(--t-red)}
+${T} #peer-touch svg{width:24px;height:24px;color:var(--t-icon)}
 ${T} #peer-touch button:active svg{color:#fff}
 ${T} #peer-touch .fan{display:flex;flex-direction:column;gap:8px}
 ${T} #peer-touch .fan[hidden]{display:none}
@@ -150,7 +150,7 @@ html[data-touch] body #peer-own{right:16px;bottom:76px}
 #peer-horn{display:none}
 html[data-touch] body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #peer-horn.on{display:grid}
 html body #peer-horn{position:fixed;z-index:4;top:calc(60px + env(safe-area-inset-top));right:calc(clamp(10px,3vw,24px) + env(safe-area-inset-right));place-items:center;width:48px;height:48px;padding:0;
- ${HUD};border-radius:50%;color:var(--t-red);touch-action:none;pointer-events:auto}
+ ${HUD};border-radius:50%;color:var(--t-icon);touch-action:none;pointer-events:auto}
 #peer-horn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html body #peer-horn.held{background:var(--t-on);box-shadow:var(--t-onb);color:#fff}
 `;

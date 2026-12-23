@@ -21,7 +21,7 @@ const ART={
 };
 
 const CSS=`
-#touch-setup{position:fixed;inset:0;z-index:8;display:grid;place-items:center;
+#touch-setup{position:fixed;inset:0;z-index:8;display:grid;place-items:start center;
  padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
  background:#070b11b8;color:#fff;font:italic 800 18px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em;
  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}

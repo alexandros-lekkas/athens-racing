@@ -119,15 +119,16 @@ ${D} #trial-board-list li{min-height:0}
 `;
 
 const results=`
-/* ---- Results: the time top left on a panel, the verdict under it, the actions a row of tiles ---- */
+/* ---- Results: one column on the left, a single width, clear of the car on the right: the time on
+   its panel, Retry across the column, the other actions in one row, then the name or the board ---- */
 ${S} #trial-results{background:var(--t-scrim2);font-family:var(--t-ui);text-transform:none}
-${D} #trial-results{--action-top:23.2rem}
+${D} #trial-results{--action-top:calc(var(--t-s6) + 14.4rem + var(--t-s3));--col:51.6rem;--post-top:calc(var(--action-top) + 14.4rem + var(--t-s3))}
 ${S} #trial-results .bar{${panel};clip-path:none;-webkit-mask-image:none;mask-image:none;animation:none}
 ${S} #trial-results .bar::before,${S} #trial-results .bar::after{content:none;display:none}
-${D} #trial-results .bar{inset:auto;left:${X};top:var(--t-s6);width:max-content;max-width:70rem;height:auto;padding:var(--t-s4) var(--t-s5);gap:var(--t-s2)}
+${D} #trial-results .bar{inset:auto;left:${X};top:var(--t-s6);width:max-content;min-width:var(--col);box-sizing:border-box;height:14.4rem;padding:var(--t-s4) var(--t-s5);gap:var(--t-s2);justify-content:center}
 ${S} #trial-results.expanded .bar,${S} #trial-verdict:empty{display:none}
 ${S} #trial-verdict .tag{animation:none}
-${S} #trial-time{font:var(--t-numw) 9.6rem/1 var(--t-num);font-style:normal;letter-spacing:-.02em}
+${S} #trial-time{font:var(--t-numw) 8rem/1 var(--t-num);font-style:normal;letter-spacing:-.02em}
 ${S} #trial-time.record::before{text-shadow:none;color:var(--t-tfg)}
 ${S} #trial-verdict{width:auto;gap:var(--t-s2) var(--t-s5)}
 ${S} #trial-verdict :is(.tag,.vs){height:auto;padding:0;background:none;clip-path:none;font:700 2.4rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);font-style:normal;color:var(--t-tfg)}
@@ -146,23 +147,20 @@ ${S} #trial-verdict .chips>.muted{color:rgba(255,255,255,.55)}
 
 /* Actions: Retry is the primary tile; every tile has its icon. */
 ${S} #trial-results .actions{background:none;clip-path:none;box-shadow:none;gap:var(--t-s3);width:auto}
-${D} #trial-results .actions{left:${X};top:var(--action-top);height:8.4rem;align-items:flex-end!important}
-${D} #trial-results .actions .item{align-self:flex-end;margin:0!important}
+${D} #trial-results .actions{left:${X};top:var(--action-top);width:var(--col);height:auto;flex-wrap:wrap;align-items:stretch!important}
+${D} #trial-results .actions .item{align-self:stretch;margin:0!important}
 ${S} #trial-results .actions .item{flex:none;position:relative;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;margin:0;
  border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);text-shadow:none;
  font:var(--t-tf);font-size:calc(var(--t-tsz)*.8);letter-spacing:var(--t-tls);text-transform:var(--t-case);font-style:normal;
  transition:background var(--t-d) var(--t-ease),color var(--t-d) var(--t-ease),box-shadow var(--t-d) var(--t-ease)}
 ${S} #trial-results .actions .item::before,${S} #trial-results .actions .item::after{content:none;display:none}
 ${S} #trial-results .actions .item .ico{display:block;position:absolute;width:auto;margin:0;color:var(--t-icon);transition:color var(--t-d) var(--t-ease)}
-${S} #trial-results .actions .item:nth-child(2) .ico{color:var(--t-i2)}
-${S} #trial-results .actions .item:nth-child(3) .ico{color:var(--t-i3)}
-${S} #trial-results .actions .item:nth-child(4) .ico{color:var(--t-i4)}
 ${S} #trial-results .actions .item:is(:focus,:focus-within){background:var(--t-on);color:var(--t-onfg);box-shadow:var(--t-onb),var(--t-onsh)}
 ${S} #trial-results .actions .item:is(:focus,:focus-within) .ico{color:var(--t-onicon)}
-${D} #trial-results .actions .item{width:14.4rem;height:8.4rem;padding:var(--t-s3) var(--t-s4)}
-${D} #trial-results .actions .item.big{width:20.4rem;font-size:2.4rem}
-${D} #trial-results .actions .item .ico{top:var(--t-s3);left:var(--t-s4);font-size:2.64rem}
-${D} #trial-results .actions .item.big .ico{font-size:3.24rem}
+${D} #trial-results .actions .item{flex:1 1 0;width:auto;min-width:0;height:7.2rem;padding:var(--t-s3)}
+${D} #trial-results .actions .item.big{flex:0 0 100%;height:6rem;flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--t-s3);padding:0 var(--t-s4);font-size:2.4rem}
+${D} #trial-results .actions .item .ico{top:var(--t-s3);left:var(--t-s3);font-size:2.4rem}
+${D} #trial-results .actions .item.big .ico{position:static;font-size:2.64rem}
 /* The split sheet replaces the summary. Back stays in the desktop prompt bar. */
 ${S} #trial-results.expanded :is(#trial-board,#trial-post),${D} #trial-results.expanded .actions{display:none}
 ${S} #trial-results .actions .item:active{background:var(--t-red-lo);box-shadow:var(--t-onb)}
@@ -173,9 +171,10 @@ ${D} #trial-results.expanded :is(#trial-table,.facts){position:static}
 ${S} #trial-table:not(:empty){${panel};padding:var(--t-s2) var(--t-s5);gap:0}
 ${S} #trial-table>div{padding:var(--t-s3) 0;clip-path:none}
 ${S} #trial-table>div+div{box-shadow:inset 0 1px var(--t-line)}
-${D} #trial-results #trial-table>div{grid-template-columns:4rem 15rem 13rem auto;column-gap:var(--t-s3)}
+${D} #trial-results #trial-table>div{width:auto;grid-template-columns:4rem minmax(0,1fr) auto auto;column-gap:var(--t-s3)}
 ${S} #trial-results #trial-table span{font:600 1.8rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-case);color:var(--t-tfg)}
-${D} #trial-table:has(em:not(:empty)) em{min-width:9rem}
+${D} #trial-table:has(em:not(:empty)) em{min-width:9rem;text-align:right}
+${D} #trial-results.expanded #trial-table{width:var(--col);box-sizing:border-box}
 ${S} #trial-table .chip,${S} #trial-table em{height:auto;padding:0;background:none;font:700 1.7rem/1 var(--t-ui);letter-spacing:var(--t-uls);font-style:normal}
 ${S} #trial-results #trial-table .chip{color:rgba(255,255,255,.62)}
 ${S} #trial-results #trial-table em{${NUM};font-size:2rem;color:rgba(255,255,255,.62)}
@@ -204,12 +203,12 @@ ${S} #trial-send .ic{color:var(--t-icon)}
 ${S} #trial-send:focus{background:var(--t-on);color:var(--t-onfg);box-shadow:var(--t-onb),var(--t-onsh)}
 ${S} #trial-send:focus .ic{color:var(--t-onicon)}
 ${S} #trial-send[aria-disabled=true]{opacity:.5}
-${D} #trial-post{left:${X};top:calc(var(--action-top) + 8.4rem + var(--t-s3));gap:var(--t-s3)}
+${D} #trial-post{left:${X};top:var(--post-top);width:var(--col);gap:var(--t-s3)}
 ${D} #trial-post .item{height:4.8rem}
-${D} #trial-name-box{width:20.4rem;padding:0 var(--t-s4)}
+${D} #trial-name-box{flex:1;width:auto;padding:0 var(--t-s4)}
 ${D} #trial-send{width:14.4rem;padding:0 var(--t-s3)}
-${D} #trial-board{left:${X};top:calc(var(--action-top) + 8.4rem + var(--t-s3));width:51.6rem;font-size:1.8rem;max-height:calc(100% - var(--action-top) - 18.4rem);overflow-y:auto}
-${D} #trial-board li:not(.gap){height:2.6rem}
+${D} #trial-board{left:${X};top:var(--post-top);width:var(--col);box-sizing:border-box;font-size:1.8rem;max-height:calc(100% - var(--post-top) - 8.4rem);overflow-y:auto}
+${D} #trial-board li:not(.gap){height:2.3rem}
 `;
 
 
@@ -219,14 +218,13 @@ const phone=`
 ${T} :is(#trial-results,#trial-board-screen,#trial-runs,#trial-credits){
  --t-s1:4px;--t-s2:8px;--t-s3:12px;--t-s4:16px;--t-s5:24px;--t-r:6px;--t-kr:4px;
  gap:var(--t-s2);font-family:var(--t-ui);font-style:normal}
-${T} :is(#trial-board-screen,#trial-runs,#trial-credits) :is(.back,.act){position:static;font-size:15px;min-height:44px}
+${T} #trial-runs .act{position:static;font-size:15px;min-height:44px}
 ${T} :is(#trial-board-list,#trial-history,#trial-credit-list){
  flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
  width:min(100%,420px);padding:var(--t-s1) var(--t-s3)}
-${T} #trial-board-screen h2{font-size:clamp(18px,5vw,25px);white-space:nowrap}
-${T} #trial-runs .acts{position:static;grid-template-columns:1fr 2fr;gap:var(--t-s2)}
-${T} #trial-runs .act{height:44px;padding:0 var(--t-s2)}
-${T} #trial-runs .act:only-child,${T} #trial-runs .act:has(+[hidden]){grid-column:1/-1}
+${T} #trial-runs .acts{position:static;display:flex;gap:var(--t-s2);background:none;box-shadow:none}
+${T} #trial-runs .act{height:44px;padding:0 var(--t-s3)}
+${T} #trial-runs .acts:has(#trial-reset[hidden]){height:0}
 ${T} #trial-history{grid-template-columns:minmax(0,1fr) auto 52px 32px;--run-pitch:44px}
 ${T} #trial-history>span{padding:0;min-height:0;font-size:16px}
 ${T} #trial-history>span:nth-child(8n+1){font-size:14px}

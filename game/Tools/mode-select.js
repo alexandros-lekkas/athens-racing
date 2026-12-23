@@ -48,12 +48,12 @@ export function modeSelect(kit){
   };
   const css=`
 ${D}{left:0;right:0;background:var(--t-scrim2);overflow:visible}
-${D} .headbar{position:absolute;left:4.8rem;top:4.32rem}
+${D} .headbar{position:absolute;left:var(--t-s6);top:var(--t-s6)}
 ${D} .headbar .blk{display:none}
-${D} .tower{position:absolute;left:4.8rem;top:12rem!important;width:44rem;display:flex;flex-direction:column;gap:.5rem;padding:0;margin:0;background:none}
+${D} .tower{position:absolute;left:var(--t-s6);top:12rem!important;width:44rem;display:flex;flex-direction:column;gap:var(--t-s2);padding:0;margin:0;background:none}
 ${D} .tower .item{display:grid;grid-template-columns:3.6rem minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:1.2rem;row-gap:.42rem;
  width:100%;height:5rem;min-height:0;margin:0;padding:0 1.8rem 0 1.5rem;clip-path:none;animation:none}
-${D} .tower .item.lead{margin-top:.9rem}
+${D} .tower .item.lead{margin-top:var(--t-s2)}
 ${D} .tower .item.big{height:6.8rem}
 ${D} .tower .item .ico{position:static;grid-row:1/3;grid-column:1;justify-self:center;font-size:2.3rem;width:auto;margin:0}
 ${D} .tower .item.big .ico{font-size:2.9rem}
@@ -67,10 +67,8 @@ ${D} .tower .item .rec{grid-column:3;grid-row:1/3;display:flex;align-items:cente
 ${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{grid-column:2/4}
 ${D} .tower .item.big .rec{grid-row:2;align-self:start;font-size:2rem}
 ${D} #trial-modes-back{display:none}
-/* Setup open: the chosen run keeps a red outline and red text; the others step back (their tiles stay solid, only the ink dims). */
-${D}[data-stage=setup] .tower .item:not(:focus):not(.chosen){color:rgba(255,255,255,.38)}
-${D}[data-stage=setup] .tower .item:not(:focus):not(.chosen) .ico{opacity:.4}
-${D}[data-stage=setup] .tower .item.chosen:not(:focus){box-shadow:inset 0 0 0 .14rem var(--t-red);color:var(--t-tfg)}
+/* Setup open: its panel takes the column, so one thing is on the screen and the car stays clear. */
+${D}[data-stage=setup] :is(.headbar,.tower){display:none}
 /* The title's Modes tile (moved from Tools/tiles-lanes.js). */
 html:not([data-touch]) #trial#trial#trial #trial-menu .tower #trial-modes-open{flex-grow:.62}
 ${setupCss(D)}`;
@@ -82,13 +80,15 @@ ${T} .tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;w
 ${T} .tower .item{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:52px;padding:0 12px;clip-path:none;
  border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);font:var(--t-tf);text-transform:uppercase;letter-spacing:var(--t-tls)}
 ${T} .tower .item.big{grid-column:1/-1;min-height:56px;background:var(--t-tile);color:var(--t-tfg)}
-${T} .tower .item .ico{display:block;position:static;font-size:20px;color:var(--t-red)}
+${T} .tower .item .ico{display:block;position:static;font-size:20px;color:var(--t-icon)}
 ${T} .tower .item .lab{font-size:14px;overflow:hidden;text-overflow:ellipsis}
 ${T} .tower .item.big .lab{font-size:17px}
-${T} .tower .item .sub{display:none}
+${T} .tower .item .sub{display:block;grid-column:3;margin:0;font:500 14px/1 var(--t-num);letter-spacing:.02em;text-transform:none;color:var(--t-segfg)}
+${T} .tower .item:has(.rec) .sub{display:none}
+${T} .tower .item[data-kind=daily]{grid-column:1/-1}
+${T} .tower .item[data-kind=daily] .sub{font-family:var(--t-ui)}
 ${T} .tower .item .rec{display:flex;align-items:center;gap:6px;font:600 15px/1 var(--t-num);letter-spacing:.02em}
 ${T} .tower .item:active{background:#24262c;box-shadow:inset 0 0 0 2px var(--t-red);color:#fff}
-${T} #trial-modes-back{grid-column:1/-1;justify-content:center;grid-template-columns:auto auto}
 ${T}[data-stage=setup] :is(.headbar,.tower){display:none}
 ${setupTouchCss(T)}`;
   return {html,css,touchCss,render(entries,current,root){

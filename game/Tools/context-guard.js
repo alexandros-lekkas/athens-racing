@@ -7,7 +7,7 @@ export function contextGuard({canvas,trial,refresh=()=>{},patience=8000}){
  const box=document.createElement('div');
  box.id='gl-lost';box.hidden=true;box.setAttribute('role','status');
  box.innerHTML=`<style>
- #gl-lost{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#070b11d9;color:#fff;
+ #gl-lost{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#0d0e11;color:#fff;
   font:600 clamp(15px,2.4vh,20px)/1.2 "Inter",system-ui,sans-serif;letter-spacing:.02em;text-align:center}
  #gl-lost[hidden]{display:none}
  #gl-lost div{display:grid;justify-items:center;gap:1.1em}

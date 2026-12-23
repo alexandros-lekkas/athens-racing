@@ -141,7 +141,7 @@ const server = createServer((req, res) => {
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const sizes = [[390, 844, true], [844, 390, true], [667, 375, true], [1366, 768, false], [1920, 1080, false]];
-const browser = await chromium.launch();
+const browser = await chromium.launch({executablePath: process.env.CHROMIUM || undefined});
 let failed = false;
 try {
   for (const [width, height, mobile] of sizes) {
