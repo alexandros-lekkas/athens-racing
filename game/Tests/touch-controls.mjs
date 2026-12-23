@@ -2,7 +2,7 @@
 // pedal feathering, tilt in both landscape orientations, layout clamping, saved settings and the
 // rotate prompt's decision. Tests/mobile.mjs drives the real controls in Chromium.
 import assert from 'node:assert/strict';
-import {sliderSteer,sliderFull,wheelSteer,angleAt,wrap180,pedalLevel,pedalAt,pedalBoxes,tiltAngle,tiltSteer,screenAngle,smooth,
+import {dragOrigin,sliderSteer,sliderFull,wheelSteer,angleAt,wrap180,pedalLevel,pedalAt,pedalBoxes,tiltAngle,tiltSteer,screenAngle,smooth,
   unitFor,groupSizes,place,fractionFor,loadTouch,saveTouch,sanitize,TOUCH_KEY,SENS,SIZES} from '../Tools/touch-math.js';
 import {orientState} from '../Tools/touch-orient.js';
 
@@ -16,6 +16,12 @@ check('slider: dead zone, gentle centre, full lock at 70 px x size',()=>{
   assert.equal(sliderSteer(0,full),0);
   assert.equal(sliderSteer(2,full),0,'2 px is inside the dead zone');
   assert.equal(sliderSteer(-2.7,full),0);
+  // Far past full lock the centre follows, so easing back 30% of the travel starts to unwind.
+  for(const way of [-1,1]){
+    assert.equal(dragOrigin(100,100+way*1.3*full,full),100);
+    const x=100+way*3*full,x0=dragOrigin(100,x,full);
+    assert.ok(Math.abs(sliderSteer(x-x0,full))===1&&Math.abs(sliderSteer(x-way*.5*full-x0,full))<1);
+  }
   const small=sliderSteer(7,full);
   assert.ok(small>0&&small<.06,'10% travel gives under 6% steer: '+small);
   near(sliderSteer(70,full),1);near(sliderSteer(140,full),1);near(sliderSteer(-70,full),-1);

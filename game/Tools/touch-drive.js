@@ -4,7 +4,7 @@
 // analog values are read once per frame by Tools/play.js. The maths is in touch-math.js.
 import {safeStorage} from './settings.js';
 import {loadTouch,saveTouch,defaults,sliderFull,sliderSteer,wheelSteer,angleAt,wrap180,pedalLevel,pedalAt,
-  tiltSteer,smooth,unitFor,pedalBoxes,groupSizes,place,fractionFor,clamp} from './touch-math.js';
+  dragOrigin,tiltSteer,smooth,unitFor,pedalBoxes,groupSizes,place,fractionFor,clamp} from './touch-math.js';
 import {tiltSensor} from './tilt.js';
 import {touchSetup} from './touch-setup.js';
 import {orientGuard} from './touch-orient.js';
@@ -297,7 +297,12 @@ export function touchDrive(driver,trial){
     if(editing){dragMove(e);return;}
     const f=fingers.get(e.pointerId);if(!f)return;
     const x=e.clientX,y=e.clientY;
-    if(f.kind==='slider')f.x=x;
+    if(f.kind==='slider'){
+      // A thumb far past full lock drags the slider along, as the wheel does, so easing back steers at once.
+      const x0=dragOrigin(f.x0,x,full);
+      if(x0!==f.x0){f.x0=x0;f.moved=true;}
+      f.x=x;
+    }
     else if(f.kind==='wheel'){
       f.x=x;f.y=y;
       // Near the hub the angle is meaningless; hold it there.

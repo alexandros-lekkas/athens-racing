@@ -44,6 +44,8 @@ export function sliderSteer(dx,full,dead=.04){
   if(!(a>dead))return 0;
   return Math.sign(u)*shape(Math.min(1,(a-dead)/(1-dead)));
 }
+// The slider's centre once the thumb is more than 30% past full lock.
+export const dragOrigin=(x0,x,full)=>x0+clamp(x-x0-1.3*full,0,Infinity)+clamp(x-x0+1.3*full,-Infinity,0);
 // Wheel: a rim turned around its hub; about 100 degrees is full lock.
 export const wrap180=a=>{a=((a+180)%360+360)%360-180;return a===-180?180:a;};
 export const angleAt=(x,y,cx,cy)=>Math.atan2(x-cx,cy-y)/D; // 0 at 12 o'clock, clockwise positive
