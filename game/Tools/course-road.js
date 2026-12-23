@@ -207,6 +207,8 @@ export function* courseRoadSteps(road,course){
    for(const lane of [3.25,6.5]){
     if(Math.min(fa.w-fa.div-fa.shoulder,fb.w-fb.div-fb.shoulder)<=lane+.75)continue;
     for(const side of [-1,1]){
+     // Not beside the left line of the start box (Tools/start-area.js).
+     if(side===1&&lane===3.25&&q>start-6.6&&p<start-.5)continue;
      paintRun(p,q,g=>side*(g.div+lane),.124);
      if(side===1&&lane===3.25)dashes.push([p,q]);
     }

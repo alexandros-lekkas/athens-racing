@@ -1220,6 +1220,7 @@
    "type": "guard_rail",
    "detail": "W-beam on the inland side bordering a gravel lay-by where cars park; green skips and a graffiti-painted concrete block at its start",
    "length": 70,
+   "bank_end": 1.8,
    "pano": "2025-03",
    "confidence": "seen"
   },

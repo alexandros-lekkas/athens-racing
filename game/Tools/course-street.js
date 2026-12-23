@@ -2626,10 +2626,13 @@ export function* courseStreetSteps(road,course,data){
   // eases away from traffic, unless another rail or wall carries on from it.
   const RAMP=8,joined=e=>slice&&(Math.abs(e-SLICE_RAIL.to)<4||Math.abs(e-SLICE_RAIL.from)<4)||items.some(r=>r!==it&&r.type==='guard_rail'&&r.side===it.side&&
    (Math.abs(r.s-e)<3||Math.abs(r.s+r.length-e)<3||r.s<e&&r.s+r.length>e)&&!(r.s===it.s&&r.length===it.length));
-  const down=it.length>=24?[!joined(it.s),!joined(endS)]:[false,false];
+  // "bank_end": the far end stays at full height and runs this many metres
+  // out into the rock behind over 12 m, so there is no tip or pocket to hit.
+  const bank=it.bank_end??0;
+  const down=it.length>=24?[!joined(it.s),!bank&&!joined(endS)]:[false,false];
   const ramp=s=>Math.max(down[0]?1-(s-it.s)/RAMP:0,down[1]?1-(endS-s)/RAMP:0,0);
   const drop=s=>.93*ramp(s);
-  const axis=s=>(next?u+(next.u-u)*smooth(1-(endS-s)/16):u)+(median?0:face*.4*ramp(s)**2);
+  const axis=s=>(next?u+(next.u-u)*smooth(1-(endS-s)/16):u)+(median?0:face*(.4*ramp(s)**2+bank*smooth(1-(endS-s)/12)));
   // The beam follows the road's own grade. Its height over the carriageway
   // comes from the ground beside it, held near kerb level and averaged over
   // 24 m each way, so humps in the bank no longer kink the steel.

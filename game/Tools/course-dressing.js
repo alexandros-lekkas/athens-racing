@@ -2302,7 +2302,11 @@ function* cutFace(W,out,r,toe){
       const d=t.d+r.range(.3,1.8),[x,z]=W.at(i+r.range(-1,1)|0,-d);
       const h=groundAt(x,z),size=r.range(.35,1.1);
       if(h<.5||!W.roadClear(x,z,1.2+size))continue;
-      const footprint=fallenBlock(out.prop(i),x,h,z,size,r);
+      // Only at the foot. Where the ground already climbs into the cut a block
+      // stands inside the rock and one side shows through as a dark square.
+      const foot=h<t.top+.7&&out.layout.cutHeight(x,z)<h+size;
+      const footprint=fallenBlock(foot?out.prop(i):{quad(){}},x,h,z,size,r);
+      if(!foot)continue;
       out.item('rockfall',x,z,size*.75,h-size*.25,i);
       out.layout.items.at(-1).push(footprint);
     }
