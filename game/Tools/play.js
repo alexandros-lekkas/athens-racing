@@ -1318,7 +1318,7 @@ async function play(){
   sinceReplay=replay.active?0:sinceReplay+dt;
   // The pose's own `finished` is the end of the road, past the finish line, so the run's state says it.
   const ended=p.finished;p.finished=state==='finished'&&sinceReplay>.3;
-  person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode});
+  person.update(p,dt,{view:inspecting?-1:mode,steer:keySteer||steer,mode:drive.mode,road:drive.at(p.s+6+1.2*Math.abs(p.speed)).yaw});
   p.finished=ended;
   wheels.forEach((w,i)=>{const r=stage.replay.active?stage.wheel(i):null;
    w.rotation.set(0,r?-r.steer:replay.active?0:-drive.wheels[i].steer,r?-r.roll:replay.active?-p.roll:-drive.wheels[i].roll-p.ahead*(i<2?drive.speed:drive.wheelSpeed)/.335,'YXZ');});

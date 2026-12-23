@@ -5,7 +5,7 @@
 // mirrors, breathing). Nothing is allocated per frame.
 //
 //   const person=createDriver(car,{mirrors});          // after the shell is built (Tools/play.js)
-//   person.update(pose,dt,{view,steer,mode,events});    // every frame, after the Steering rotation is set
+//   person.update(pose,dt,{view,steer,mode,events,road}); // every frame, after the Steering rotation is set; road: its heading a second or so on
 //
 // Axes are the car shell's (GLB): +X forward, +Y up, +Z to the passenger's
 // side. The driver sits on the left at z = -.362 (the wheel and eye line).
@@ -796,7 +796,8 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    // Reach: the thumb rests by the curled fingers, between grip and rest.
    rv2.lerpVectors(g0,r,.35);rv.lerp(rv2,h.point*.6);
    rv.lerp(tc.open[j],h.open);
-   if(h.hail)rv.lerp(tc.rest[j],h.hail);
+   // Raised, open hand: the thumb lies beside the palm.
+   if(h.hail){rv2.copy(tc.rest[j]);rv2.x=lerp(tc.cmc.x,rv2.x,.3);rv.lerp(rv2,h.hail);}
    rd.subVectors(rv,TJ[j]).normalize();
    aimBone(tc.th[j],tc.dirs[j],rd,TJ[j],h);
    TJ[j+1].copy(TJ[j]).addScaledVector(rd,tc.tl[j]);
@@ -1192,7 +1193,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   const land=clamp(ST[0]+clamp(ST[2]*h.dur*.5,-.45,.45),-TAU,TAU);
   h.target=land+(h.side>0?psiTarget:Math.PI-psiTarget);
  }
- function update(pose={},dt=0,{view=lastView,steer=0,mode,events,light}={}){
+ function update(pose={},dt=0,{view=lastView,steer=0,mode,events,light,road}={}){
   dt=clamp(dt||0,0,.1);ST[3]+=dt;
   if(view!==lastView)setView(view);
   // Wheel angle as play.js turns it.
@@ -1407,6 +1408,9 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    }
   }
   ST[5]+=(leanTarget-ST[5])*(1-Math.exp(-dt/.12));
+  // The road's heading a second or so on, against the car's (0 when unknown or facing the wrong way).
+  const bend=Number.isFinite(road)?wrapAngle(road-(pose.yaw||0)):0;
+  BD[22]=Math.abs(bend)<1.3?bend:0;
   live(pose,dt,breath,steering_);
   poseAll(ST[0],breath,ST[5]);
   // The rolled sleeve rides up on the inside of a bent elbow. Tilt
@@ -1433,7 +1437,8 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
  // Read from the pose alone (speed, heading), so replays move the driver as the drive did.
  // BD: 0 speed, 1 heading, 2 primed, 3 forward and 4 sideways acceleration, 5/6 roll and its
  // rate, 7/8 pitch, 9/10 head pitch, 11/12 head tilt, 13 yaw, 14 glance clock, 15 which mirror,
- // 16 flinch, 17 cheer, 18 idle clock, 19 nod, 20 calm time.
+ // 16 flinch, 17 cheer, 18 idle clock, 19 nod, 20 calm time,
+// 21 brace, 22 the road's turn ahead.
  const motion=()=>{const m=globalThis.document?.documentElement?.dataset?.motion;return m==='minimal'?.15:m==='reduced'?.5:1;};
  // A damped spring in slot i (rate in i+1), stepped finely enough for a slow frame.
  function sway(i,target,w,z,dt){
@@ -1455,6 +1460,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    BD[0]=speed;BD[1]=yaw;BD[2]=1;
    // Hitting something: the head ducks and the shoulders come up.
    if(BD[3]<-22)BD[16]=1;else BD[16]*=Math.exp(-dt/.45);
+   BD[21]+=(clamp(pose.brake||0,0,1)*smooth(speed/8)-BD[21])*(1-Math.exp(-dt/.09)); // braced on the pedal and the wheel
    BD[17]=Math.max(0,BD[17]-dt);BD[18]+=dt;
    // Glance at a mirror now and then on a calm straight, and at the start line.
    const calm=!busy&&Math.abs(ST[0])<.25&&speed>-.3;
@@ -1463,17 +1469,17 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
    if(BD[14]>=next[0]+.9){BD[14]=0;BD[15]++;}
    else if(BD[14]>next[0]&&BD[14]-dt<=next[0]&&BD[20]<1)BD[14]=next[0]-.5; // not now
   }
-  const ax=BD[3],ay=BD[4],flinch=BD[16];
+  const ax=BD[3],ay=BD[4],flinch=BD[16],brace=BD[21]*(1-flinch);
   // Thrown outward in a bend and forward under braking; the belt and the seat back stop the chest.
   sit.roll=clamp(sway(5,-.0034*ay*k,9,.62,dt),-.07,.07);
-  sit.pitch=clamp(sway(7,(ax<0?.0052:.0012)*ax*k,10,.6,dt),-.17,.012)-ST[5]*1.3;
+  sit.pitch=clamp(sway(7,((ax<0?.0052*(1-.4*brace):.0012)*ax+.012*brace)*k,10,.6,dt),-.17,.012)-ST[5]*1.3;
   // The head tips into the bend to stay level with the horizon and nods with the brakes and the gears.
   sit.tilt=clamp(sway(11,.0075*ay*k,7,.7,dt),-.13,.13);
-  sit.nod=clamp(sway(9,((ax<0?.009:.006)*ax-.16*flinch)*k,11,.5,dt),-.42,.14);
-  // Eyes on the exit: the wheel and the car's own turn; over the shoulder in reverse.
+  sit.nod=clamp(sway(9,((ax<0?.009*(1-.25*brace):.006)*ax-.16*flinch)*k,11,.5,dt),-.42,.14);
+  // Eyes on the bend before the car turns in, then on its exit; over the shoulder in reverse.
   const reversing=speed<-.3?1:0;
   const mirror=GLANCE[BD[15]%GLANCE.length],g=BD[14]-mirror[0],glance=g>0&&g<.9?1:0;
-  let yawT=-clamp(ST[0]*.13+(speed>2?ay/Math.max(speed,8)*.55:0),-.52,.52),fast=.22;
+  let yawT=-clamp(ST[0]*.09+(speed>2?ay/Math.max(speed,8)*.3+BD[22]*.5*k:0),-.6,.6),fast=.22;
   if(reversing)yawT=-.95;
   else if(glance){yawT=mirror[1]===1?.5:-.46;fast=.09;}
   // Standing still the head is never quite still.
@@ -1485,7 +1491,7 @@ export function createDriver(car,{mirrors=null,model:handsModel=null}={}){
   BD[19]+=((reversing?.05:glance&&mirror[1]===2?.07:0)+(.006*k+.014*idle)*Math.sin(c*.61)+.1*cheer-BD[19])*(1-Math.exp(-dt/.2));
   sit.nod+=BD[19];
   sit.breath=breath*(1+.7*idle);
-  sit.shrug=(.018*flinch+.006*cheer)*k;
+  sit.shrug=(.018*flinch+.006*cheer+.008*brace)*k;
   // Hair in the airflow over the windscreen; a breath of sea air when parked.
   if(figure){figure.wind.x=BD[18]%600;figure.wind.y=k*(.16+.84*smooth(Math.abs(speed)/34));}
  }
