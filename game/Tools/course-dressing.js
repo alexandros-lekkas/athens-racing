@@ -2552,6 +2552,8 @@ function retaining(W,out){
     }
     u=v;
     if(i%6===0&&(solid[k-1]||solid[k]))out.item('wall',b.x,b.z,.4,b.g-.3,i);
+    // The wall's line, for Tools/colliders.js to make it solid between those posts.
+    if(solid[k-1]||solid[k]){const rows=out.layout.wallRows??=[],row=rows.at(-1);if(row&&row.at(-1)[2]===a.i*2)row.push([b.x,b.z,i*2]);else rows.push([[a.x,a.z,a.i*2],[b.x,b.z,i*2]]);}
   }
 }
 
