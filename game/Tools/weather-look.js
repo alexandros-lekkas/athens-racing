@@ -116,14 +116,19 @@ if ( night[ ${W1} ].z > 0. ) {
 // ------------------------------------------------------------ wet ground
 // Prepended to lights_fragment_begin (Tools/daylight.js) on every lit
 // material: in the rain, faces that look up (ground, sand, leaves, roofs,
-// the open cabin) darken as water soaks in. The road, paint, kerbs and worn
+// the open cabin) darken as water soaks in, lose a little hue under the grey
+// sky and take a soft sheen from it. The road, paint, kerbs and worn
 // asphalt define WET_OWN and darken in their own shaders.
 export const wetGround = () => { slots(); return `
 #if defined( RE_Direct ) && !defined( WET_OWN )
 if ( night[ ${W} ].y > 0. ) {
   // Runs before lights_fragment_begin declares its normal: use the view normal.
   float wetUp = ( vec4( normal, 0. )*viewMatrix ).y;
-  material.diffuseColor *= 1. - .34*night[ ${W} ].y*smoothstep( .2, .85, wetUp );
+  float soaked = night[ ${W} ].y*smoothstep( .2, .85, wetUp );
+  material.diffuseColor = mix( material.diffuseColor, .5*mix( material.diffuseColor, vec3( dot( material.diffuseColor, ${lum} ) ), .2 ), soaked );
+  #ifdef STANDARD
+    material.roughness = mix( material.roughness, min( material.roughness, .5 ), soaked );
+  #endif
 }
 #endif
 `; };
@@ -235,6 +240,7 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
   vec3 sP = vRoadP;
   vec3 sum = vec3( 0. );
   if ( night[ 2 ].w > 0. ) {
+    vec3 toEye = normalize( cameraPosition - sP ), facing = ( vec4( geometryNormal, 0. )*viewMatrix ).xyz;
     float count = floor( night[ ${W1} ].x*${POINTS}. + .5 );
     for ( int i = 0; i < ${POINTS}; i ++ ) {
       if ( float( i ) >= count ) break;
@@ -245,6 +251,8 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
       if ( toLamp.y < .2 ) continue;
       float d2 = dot( toLamp, toLamp );
       vec3 l = toLamp*inversesqrt( d2 );
+      // Most lamps' mirror images are nowhere near this pixel: leave early.
+      if ( dot( normalize( l + toEye ), facing ) < .86 ) continue;
       // Hanging lamps throw most light down, but the head shows from afar.
       float emit = tint.w > 0. ? .3 + .7*smoothstep( .25, .8, l.y ) : .6;
       if ( tint.w > 0. && d2 < tint.w*tint.w ) {
@@ -261,14 +269,47 @@ if ( wetRoad > 0. && night[ ${W1} ].x > 0. && night[ 0 ].w + night[ 1 ].w + nigh
     }
   }
   vec3 forward = night[ 1 ].xyz, side = normalize( cross( forward, night[ 2 ].xyz ) );
-  // The car's own lamps are close to the road: seen through a broader lobe,
-  // their reflection is a smear under the lamp, not a sharp dot.
-  PhysicalMaterial smear = material;
-  smear.roughness = max( material.roughness, .42 );
-  // No tail-lamp term: at the chase camera's height its lobe sat as two red
-  // blobs well behind the bumper, cut off from the lamps (look round 2).
-  if ( night[ 0 ].w > 0. ) {
+  // The car's own mirror image, only on the few metres of road behind and
+  // beside it. The eye's ray, reflected by the road, is followed in car space
+  // (x ahead of the tail lamps, y above the road): where it meets the body
+  // the sky's reflection dims, softly, and where it passes a tail lamp it
+  // shows a red smear drawn out toward the viewer. The chippings break the
+  // smear up; only standing water carries it whole. A plain GGX lobe left
+  // two blobs well behind the bumper (look round 2).
+  vec3 behind = sP - night[ 3 ].xyz;
+  vec2 carAt = vec2( dot( behind, forward ), dot( behind, side ) );
+  if ( night[ 0 ].w > 0. && abs( carAt.x + .5 ) < 5. && abs( carAt.y ) < 2.2 ) {
+    vec3 above = night[ 2 ].xyz, eyeRay = normalize( sP - cameraPosition );
+    // The stones tilt the film: the lean differs from chipping to chipping.
+    float gritty = 1. - .85*wetPool;
+    vec2 lean = ( vec2( agg.a, midR.x ) - .5 )*gritty;
+    vec3 r = vec3( dot( eyeRay, forward ), -dot( eyeRay, above ), dot( eyeRay, side ) + .1*lean.x ) + 1e-4;
+    vec3 o = vec3( carAt.x, dot( behind, above ) + .78, carAt.y );
+    vec2 a = ( vec2( -.1, -.9 ) - o.xz )/r.xz, b = ( vec2( 4.1, .9 ) - o.xz )/r.xz;
+    vec2 enter = min( a, b ), leave = max( a, b );
+    float t = max( max( enter.x, enter.y ), 0. );
+    float body = smoothstep( 0., 1.6, min( leave.x, leave.y ) - t )*( 1. - smoothstep( .35, 1.25, o.y + r.y*t + .5*lean.y ) );
+    #if defined( RE_IndirectSpecular )
+      radiance *= 1. - .55*body*wetRoad;
+    #endif
+    if ( o.x < 0. && r.x > .05 ) {
+      float run = -o.x/r.x;
+      vec2 miss = vec2( o.y + r.y*run - .78, abs( abs( o.z + r.z*run ) - .68 ) );
+      miss /= vec2( ( miss.x < 0. ? .7 : .2 ) + .35*run, .09 + .05*run );
+      // Wet stones catch the lamp one by one; the film between them does not.
+      float glints = mix( smoothstep( .35, .8, .6*agg.a + .4*midR.y )*( .35 + 1.3*agg.b ), .75, wetPool );
+      glints *= smoothstep( -.1, .5, run )*exp( -.55*run );
+      float glance = 1. - r.y;
+      sum += vec3( 1., .04, .02 )*mix( 2.8, 6., night[ ${SKY} ].x )*night[ 1 ].w/( night[ 1 ].w + .35 )
+        *glints*( .02 + .98*glance*glance*glance*glance*glance )*exp( -dot( miss, miss ) );
+    }
+  }
+  if ( night[ 0 ].w > 0. && dot( cameraPosition - night[ 0 ].xyz, forward ) > 0. ) {
     // The headlamps, seen only from in front of the car (other views).
+    // They are close to the road: seen through a broader lobe, their
+    // reflection is a smear under the lamp, not a sharp dot.
+    PhysicalMaterial smear = material;
+    smear.roughness = max( material.roughness, .42 );
     for ( int k = 0; k < 2; k ++ ) {
       vec3 toLamp = night[ 0 ].xyz + side*( float( k )*1.3 - .65 ) - sP;
       float d2 = max( dot( toLamp, toLamp ), .04 );
