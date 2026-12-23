@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {night,SKY} from './night-light.js';
 import {outputOnly} from './high-output.js';
+import {bare} from './bare-sky.js';
 
 // A material can span both flanks of the car or a kilometre of street.
 // Keep one draw in the original triangle order, including transparent faces.
@@ -401,7 +402,7 @@ function guardGlass(shell,scene,sides,main,renderer){
   // Full captures after a relight precede the usual main-camera lamp
   // update. Select the pools at the car before the first face, otherwise
   // cold glass sees unlit asphalt (or the preceding preset's lamps).
-  if(target?.isWebGLCubeRenderTarget&&!scene.environment&&r.getActiveCubeFace()===0)
+  if(target?.isWebGLCubeRenderTarget&&bare(scene)&&r.getActiveCubeFace()===0)
    scene.userData.lightCycle?.lamps.update(car,car,false);
   // Exclude the warmer's one-pixel uploads and all offscreen passes.
   if(target||camera!==main||r.getScissorTest?.())return;
@@ -463,7 +464,7 @@ function guardGlass(shell,scene,sides,main,renderer){
   after.call(this,r,s,camera);
   const target=r.getRenderTarget();
   if(targets.has(target?.texture))ridges?.end();
-  if(target?.isWebGLCubeRenderTarget&&!scene.environment&&r.getActiveCubeFace()===5){
+  if(target?.isWebGLCubeRenderTarget&&bare(scene)&&r.getActiveCubeFace()===5){
    captured=target.texture;
    light=scene.userData.daylight;
    fogGreen=scene.fog?.color.g;

@@ -1,5 +1,6 @@
 import {shareVec4} from './shared-vec4.js';
 import * as T from 'three';
+import {bareSky} from './bare-sky.js';
 import {contactShade} from './contact-shade.js';
 import {night, nightLights, SKY, WEATHER, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
 import {weatherLight} from './weather.js';
@@ -579,6 +580,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
       car.visible = false;
       cube.position.copy(position).y += 3;
       cube.renderTarget = fresh;
+      scene.environment = bareSky(renderer, target.width);
       cube.update(renderer, scene);
       cube.renderTarget = target;
       car.visible = true;
@@ -611,7 +613,10 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     const current = renderer.getRenderTarget();
     car.visible = false;
     renderer.setRenderTarget(fresh, probe.face);
+    const unlit = !scene.environment;
+    if (unlit) scene.environment = bareSky(renderer, target.width);
     renderer.render(scene, cube.children[probe.face]);
+    if (unlit) scene.environment = null;
     renderer.setRenderTarget(current);
     car.visible = true;
     if (probe.face++ === 5) {

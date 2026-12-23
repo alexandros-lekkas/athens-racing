@@ -2,6 +2,7 @@ import {framePace} from './pace.js';
 import {capStartTier} from './device-class.js';
 import * as T from 'three';
 import {PROP_BANDS} from './props.js';
+import {bareSky} from './bare-sky.js';
 import {recoverChange,guardChanges,failedTiers,show} from './change-guard.js';
 
 // Per-pass renderer accounting and the #stats overlay.
@@ -1073,6 +1074,8 @@ export function cullWorld({scene,road,stats,control,probe,refreshProbe,ghost=nul
   // 562k-triangle cut-bank skin drew into both cascades every refresh).
   // Returns how many were added.
   adopt(){
+   // Their depth materials too, before the warm-up builds the shadow programs.
+   steadyShadows(scene);
    const known=new Set(casters.map(c=>c.object));
    const box=new T.Box3();let added=0;
    scene.traverse(o=>{
@@ -1610,7 +1613,7 @@ export function loadProfile(){
 //            distance along the route at which each object first comes
 //            within main, mirror or probe reach in the current light state
 //            and camera; then the rest of the route; then the probe's
-//            no-environment variant (a full capture after a jump or a light
+//            variant under a black sky (a full capture after a jump or a light
 //            change).
 //  ready(m)  true once everything within m metres ahead of the car is done
 //            in the current light state. play.js holds the countdown lights
@@ -1782,20 +1785,38 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   };
   poll();
  });
+ // Parts that arrive after the title (the hills' cut banks on Low) are held out of every picture until their
+ // programs, shadow ones included, have linked and their buffers are in. Drawn at once they stopped the page for seconds.
+ const held=[];
+ function hold(unit){
+  const h={unit,masks:unit.meshes.map(m=>[m,m.layers.mask||1]),depth:false};
+  for(const m of unit.meshes)m.layers.mask=0;
+  held.push(h);
+  const done=()=>{h.depth=true;};
+  shadowJobs(target,unit.object).done.then(done,done);
+ }
+ function release(){
+  for(let i=held.length;i--;){
+   const h=held[i];
+   if(!h.depth||pending.some(j=>j.unit===h.unit&&j.variant<2&&j.state<2)||queue.some(q=>q.unit===h.unit&&q.state<2))continue;
+   for(const [m,mask] of h.masks)m.layers.mask=mask;
+   held.splice(i,1);
+  }
+ }
  // Compile a batch of jobs that share a target variant.
  function compile(batch){
   const {variant}=batch[0];
   const before=count(),env=scene.environment,previous=renderer.getRenderTarget();
   renderer.setRenderTarget(variant?target:null);
-  scene.environment=variant===2?null:environment();
+  scene.environment=variant===2?bareSky(renderer,control.settings.probe):environment();
   const root={traverse(f){for(const j of batch)for(const m of j.unit.compileMeshes??j.unit.meshes)f(m);},traverseVisible(){}};
   let promise;
   try{
    if(parallel)promise=renderer.compileAsync(root,camera,scene);
    else renderer.compile(root,camera,scene);
    // High and Medium, whose start waits long enough for it. On Low and Potato the mirrors would stay empty for
-   // some 12 s more after a start that ran out of time.
-   if(promise&&/^(high|medium)$/.test(control.tier))promise=Promise.all([promise,linked(batch.flatMap(j=>j.unit.compileMeshes??j.unit.meshes))]);
+   // some 12 s more after a start that ran out of time: there only for the probe's six sides and for held parts.
+   if(promise&&(variant===2||/^(high|medium)$/.test(control.tier)||batch.some(j=>held.some(h=>h.unit===j.unit))))promise=Promise.all([promise,linked(batch.flatMap(j=>j.unit.compileMeshes??j.unit.meshes))]);
   }
   finally{
    renderer.setRenderTarget(previous);
@@ -1866,6 +1887,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    if(q.flora)keep(q.flora.userData,'warm',true);
    for(const m of q.meshes){
     keep(m,'visible',true);keep(m,'frustumCulled',false);
+    if(!m.layers.mask)keep(m.layers,'mask',1);
     // Scissoring saves fragments, not vertices. Three uploads whole
     // buffers independently of drawRange. Exercise the binding with
     // one primitive and one instance, preserving multi-material groups.
@@ -1894,7 +1916,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   }
   const shadow=renderer.shadowMap,auto=shadow.autoUpdate,needs=shadow.needsUpdate;
   const scissor=renderer.getScissorTest(),area=renderer.getScissor(new T.Vector4()),previous=renderer.getRenderTarget();
-  if(to===2)keep(scene,'environment',null);
+  if(to===2)keep(scene,'environment',bareSky(renderer,control.settings.probe));
   world?.suspend(true);stats&&(stats.paused=true);
   try{
    shadow.autoUpdate=false;shadow.needsUpdate=false;
@@ -1973,11 +1995,13 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
    jobs.push(...more);pending.push(...more);queue.push(...q);
    total+=more.length+q.length;
    if(more.length||q.length){done=false;at=-1;report.all=0;}
+   if(report.title)added.forEach(hold);
+   else for(const u of added)for(const m of u.meshes)m.layers.mask||=1;
    return added.length;
   },
   expect(promise){
    expecting++;
-   const settle=()=>{expecting--;warm.rescan();};
+   const settle=()=>{expecting--;world?.adopt?.();warm.rescan();};
    Promise.resolve(promise).then(settle,settle);
   },
   get jobs(){return jobs;},
@@ -2024,7 +2048,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
       // The cube is already allocated and linear, just like the mirror
       // target. Leave mirrors unallocated until cockpit actually uses them.
       renderer.setRenderTarget(variant?probe:null);
-      scene.environment=variant===2?null:environment();
+      scene.environment=variant===2?bareSky(renderer,probe.width):environment();
       try{waits.push(renderer.compileAsync(root,camera,scene));}
       finally{renderer.setRenderTarget(null);scene.environment=env;}
       if(waits.length>=8)await waits.shift();
@@ -2090,13 +2114,15 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   // mirror refreshes until then, so a mirror never compiles on demand.
   offReady(metres=300){
    if(done)return true;
-   for(const j of pending)if(j.variant===1&&j.need<=metres&&j.state<2)return false;
+   // A part still held back is in no mirror either.
+   for(const j of pending)if(j.variant===1&&j.need<=metres&&j.state<2&&!held.some(h=>h.unit===j.unit))return false;
    return true;
   },
+  get held(){return held.length;},
   // How much of what ready() waits for is still to do: the loading bar's last stretch.
   left(metres=1000){
-   if(done)return 0;
-   let n=0;
+   if(done&&!expecting)return 0;
+   let n=expecting*20;
    for(const j of pending)if(j.stage===0&&j.need<=metres&&j.state<2)n++;
    for(const q of queue)if(q.need<=metres&&q.state<2)n++;
    return n;
@@ -2105,7 +2131,8 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   probeReady(s){
    if(done)return true;
    const c=station(s);
-   if(at<0||Math.abs(c-at)>20)plan(c);
+   // A restart from less than 200 m away keeps the old plan, where the start area is behind the car: ask again.
+   if(at<0||Math.abs(c-at)>20||pending.some(j=>j.stage===1&&j.state<2&&j.need>0&&ahead(j.unit.probe,c)===0))plan(c);
    return !pending.some(j=>j.stage===1&&j.need===0&&j.state<2);
   },
   // Before the first frame: what the title view at the grid draws.
@@ -2203,6 +2230,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
   // so the warm-up takes most of the frame), 'drive' otherwise, the count
   // itself included.
   frame(s,phase='title'){
+   if(held.length)release();
    if(done)return;
    // Performance round 4: strictly budgeted. Nothing while the tab is
    // hidden; nothing on a frame after one that took over 20 ms (back off
@@ -2306,9 +2334,9 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
  // Three draws depth with an empty scene (no fog, no environment) but the
  // real scene's lights.
  const bare={isScene:true,fog:null,environment:null,traverseVisible:f=>scene.traverseVisible(f)};
- function shadowJobs(offscreen=target){
+ function shadowJobs(offscreen=target,root=scene){
   const stand=[],seen=new Set();
-  scene.traverse(o=>{
+  root.traverse(o=>{
    if(!o.isMesh||!o.castShadow||!o.customDepthMaterial)return;
    const m=Array.isArray(o.material)?o.material[0]:o.material,D=o.customDepthMaterial;
    const side=m.shadowSide??FLIP[m.side],clear=o.userData.steadyDepth&&!(m.alphaTest>0);
@@ -2329,6 +2357,7 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
     D.side=x.side;D.alphaMap=x.clear?null:m.alphaMap;D.alphaTest=m.alphaTest;D.map=x.clear?null:m.map;
     const f=Object.create(o);f.material=D;
     waits.push(renderer.compileAsync({traverse(cb){cb(f);},traverseVisible(){}},camera,bare));
+    if(root!==scene&&parallel)waits.push(linked([{material:D}]));
    }
   }finally{renderer.setRenderTarget(previous);scene.environment=env;}
   const made=tally(before);

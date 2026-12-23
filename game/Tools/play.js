@@ -23,6 +23,7 @@ import {createDriver} from './driver.js';
 import {lamps} from './lamps.js';
 import {night} from './night-light.js';
 import * as T from 'three';
+import {bareSky} from './bare-sky.js';
 import {aegean,shoreFieldSteps} from './aegean.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Drive} from './browser-drive.js';
@@ -846,9 +847,9 @@ async function play(){
  // then the trial's clock starts and the 3 appears. The rest of the route's warm-up is given
  // 2.5 s more to finish first, and is paused through the count and the first three seconds. On /play the loading screen stays up until then
  // (body[data-gate], Tools/player.html); from the title the red strip shows the wait.
- // It waits 12 s at most, on High and Medium 30: their shaders take longer, and those still being built after GO
- // stop the picture for up to seconds at a time. A computer that is ready sooner starts sooner.
- const gateLimit=()=>Number(params.get('gate'))||(software?8000:/^(high|medium)$/.test(quality.tier)?30000:12000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
+ // It waits 30 s at most: shaders still being built after GO stop the picture for up to seconds at a time, on a phone
+ // as on a computer. One that is ready sooner starts sooner, and a second visit has them already. Potato waits 12 s.
+ const gateLimit=()=>Number(params.get('gate'))||(software?8000:quality.tier==='potato'?12000:30000),publicEntry=location.pathname==='/play'||location.pathname==='/play/embed';
  const grid={open:true,phase:'',from:0,good:0,drawn:false,waited:0,covering:false,readyAt:0,settled:0,most:0,share:0,recent:[],
   // The usual frame on this machine: the median of the last frames that were not hitches.
   note(elapsed){if(elapsed>0&&elapsed<250){grid.recent.push(elapsed);if(grid.recent.length>24)grid.recent.shift();}},
@@ -869,6 +870,7 @@ async function play(){
    if(grid.phase==='warm'){
     if(grid.waited<gateLimit()){
      if(grid.covering)grid.progress();
+     hills();
      if(!ready)return;
      // The start is ready: let the rest of the route finish warming if that is close.
      if(!grid.readyAt)grid.readyAt=t;
@@ -888,6 +890,17 @@ async function play(){
     if(grid.covering){grid.covering=false;show(1,'Ready');delete document.body.dataset.gate;}
    }
   }};
+ // The hills' last parts (Tools/course-relief.js) are built in the time between two frames while a start
+ // waits, and no longer between the pictures of the drive.
+ let hilling=false;
+ async function hills(){
+  const relief=road.userData.relief;
+  if(hilling||software||!relief?.step)return;
+  hilling=true;
+  const rest=()=>globalThis.scheduler?.yield?.()??new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r();};c.port2.postMessage(0);});
+  while(grid.phase==='warm'&&!relief.step(8))await rest();
+  hilling=false;
+ }
  // The two cameras a run can start in, at the grid: for the rehearsal, and the driver's eye for every cockpit frame.
  function cockpitFovAt(aspect){
   const framing=T.MathUtils.smoothstep(aspect,.75,16/9);
@@ -1639,7 +1652,7 @@ async function play(){
    gate:warm.report.gate??null,rehearsal:warm.report.rehearsal??null};};
  const capture=()=>{
   const shadow=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;
-  car.visible=false;cube.position.copy(car.position).y+=3;cube.update(renderer,scene);car.visible=true;
+  car.visible=false;cube.position.copy(car.position).y+=3;scene.environment=bareSky(renderer,probe.width);cube.update(renderer,scene);car.visible=true;
   renderer.shadowMap.needsUpdate=shadow;
   scene.environment=probe.texture;
   // The rolling refresh in daylight.js starts from here, not at once.
@@ -1683,7 +1696,7 @@ async function play(){
  // merge-perf: the hills build their rock-cut face, cut-bank skin, bank flora
  // and far cover after the load (Tools/course-relief.js defer); the warmer
  // adopts them when they are in and holds the countdown until then.
- if(road.userData.relief?.ready)warm.expect?.(road.userData.relief.ready);
+ if(road.userData.relief?.ready){road.userData.relief.hidden=!norender&&!software;warm.expect?.(road.userData.relief.ready);}
  // Casters built after cullWorld (the hills' deferred meshes, street furniture) join the per-cascade culling.
  quality.world?.adopt?.();
  if(road.userData.relief?.ready)Promise.resolve(road.userData.relief.ready).then(()=>quality.world?.adopt?.(),()=>{});

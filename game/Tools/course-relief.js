@@ -1908,7 +1908,8 @@ export function* courseReliefSteps(road,course,opts={}){
   // High builds after settleFlora, before the title. Keep new objects out
   // of culling and program selection until the warmer calls finish().
   const early=defer&&globalThis.quality?.tier==='high';
-  const target=early?new T.Group():road;
+  // The other levels collect them too: all of it joins the road at once, in publish().
+  const target=defer?new T.Group():road;
   function* skinSteps(){
     const plants=[];
     road.traverse(o=>{if(Array.isArray(o.plants))for(const p of o.plants)plants.push(p);});
@@ -2034,11 +2035,15 @@ export function* courseReliefSteps(road,course,opts={}){
   };
   function publish(){
     if(!cover||layout.meshes[1])return;
-    if(early)road.add(...target.children);
+    // `hidden` (play.js): not drawn until the warm-up has their programs and buffers ready (Tools/quality.js hold).
+    if(layout.hidden)for(const m of target.children)m.layers.mask=0;
+    if(defer)road.add(...target.children);
     layout.meshes[1]=cover;
     resolve(layout);
   }
   layout.finish=()=>{work(Infinity);publish();return layout;};
+  // A slice of `ms` from outside a picture (behind the loading screen). True when this one finished the job.
+  layout.step=ms=>{if(!layout.meshes[1]){work(ms);publish();}return !!layout.meshes[1];};
   if(early){
     // play.js attaches the road only once all slice plants are in place
     // and their instance references have been settled. Let the browser
