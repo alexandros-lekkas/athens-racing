@@ -132,4 +132,12 @@ await check('pages revalidate past the HTTP cache; a retried static file skips i
  assert.equal(retries[0].cache,'default','a first try may use a cached copy of an immutable file');
  assert.ok(retries.slice(1,4).every(l=>l.cache==='no-store'),'retries: '+retries.slice(0,4).map(l=>l.cache));
 });
+await check('/ goes straight to the game with its query, offline too, and the old front page is dropped',async()=>{
+ (await caches.open('athens-pages-v1')).put('/',new Basic('old front page'));
+ const waits=[];handlers.activate({waitUntil:p=>waits.push(p)});await Promise.all(waits);
+ assert.equal(cached('athens-pages-v1','/'),undefined);
+ assert.ok(cached('athens-pages-v1','/play'),'the saved game stays');
+ offline=true;const res=await navigate('/?room=ABCD');offline=false;
+ assert.equal(res.status,302);assert.equal(res.headers.get('location'),ORIGIN+'/play?room=ABCD');
+});
 console.log(`service worker: ${checks} checks ok`);

@@ -1,6 +1,7 @@
 // Service worker for athensracing.com (served at /sw.js, scope /; Tools/leaderboard/package.py).
 // A second visit starts from disk and solo play works offline, and a release is never hidden:
-//  - pages (/, /play, /play/embed): network first; the saved copy only when the network fails;
+//  - / opens the game: straight on to /play, online or not (the Worker does the same);
+//  - pages (/play, /play/embed): network first; the saved copy only when the network fails;
 //  - /play/static/*: content-hashed and immutable, so cache first. Only a whole 200 whose bytes
 //    match the hash in its name is cached. A 404 or 5xx is retried a few times (new files can take
 //    a moment to reach every Cloudflare location after a release) and never cached;
@@ -9,7 +10,7 @@
 //    its files stay as they were, so the last good build always works offline;
 //  - /play/api/* (leaderboard, rooms, telemetry) and other origins are not touched.
 const PAGES='athens-pages-v1',STATIC='athens-static-v1';
-const PAGE_PATHS=['/','/play','/play/embed'];
+const PAGE_PATHS=['/play','/play/embed'];
 const STATIC_RE=/\/play\/static\/[\w-]+-[a-f0-9]{24}\.(?:bin|js)/g;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -26,6 +27,8 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
  event.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith('athens-')&&name!==PAGES&&name!==STATIC)await caches.delete(name);
+  // The front page of earlier releases, whose Play button only led to /play.
+  await (await caches.open(PAGES)).delete('/');
   await self.clients.claim();
  })());
 });
@@ -33,7 +36,8 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
  if(req.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/play/api/'))return;
- if(req.mode==='navigate'&&PAGE_PATHS.includes(url.pathname))event.respondWith(page(event,url.pathname));
+ if(req.mode==='navigate'&&url.pathname==='/')event.respondWith(Response.redirect(url.origin+'/play'+url.search,302));
+ else if(req.mode==='navigate'&&PAGE_PATHS.includes(url.pathname))event.respondWith(page(event,url.pathname));
  else if(url.pathname.startsWith('/play/static/'))event.respondWith(staticFile(req));
  else if(['/manifest.webmanifest','/favicon.svg','/play/cover.jpg'].includes(url.pathname)||url.pathname.startsWith('/icons/'))event.respondWith(fresh(req,event));
 });
@@ -77,7 +81,6 @@ async function adopt(path,res){
 async function prune(){
  const pages=await caches.open(PAGES),store=await caches.open(STATIC),wanted=new Set();
  for(const key of await pages.keys()){
-  if(new URL(key.url).pathname==='/')continue;
   const html=await (await pages.match(key)).text();
   for(const f of html.match(STATIC_RE)??[])wanted.add(f);
  }

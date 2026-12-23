@@ -1,4 +1,6 @@
-"""The athensracing.com landing page, web app manifest, icons and shared head tags.
+"""The athensracing.com web app manifest, icons, robots.txt and shared head tags.
+
+There is no page at /: the Worker sends it to the game at /play.
 
   python3 Tools/leaderboard/site.py <assets dir>     write the site files there
   python3 Tools/leaderboard/site.py --head <kind>    print head_tags(kind)
@@ -9,25 +11,21 @@ Standard library only; every path is relative to this file.
 """
 from pathlib import Path
 from html import escape
-import base64, json, re, sys
+import json, sys
 
 TOOLS = Path(__file__).resolve().parent.parent
 SITE = TOOLS/'site'
-FONTS = TOOLS/'fonts'
 ORIGIN = 'https://athensracing.com'
 DESCRIPTION = 'Race 10.3 km of real Athens coast road, Vouliagmeni to Lomvarda, against ghosts. Plays in the browser with touch, keyboard or a gamepad.'
 IMAGE = dict(url=ORIGIN+'/play/cover.jpg', width='1200', height='676',
              alt='A black BMW Z4 M40i at the start of the coast road at Vouliagmeni')
 PAGES = {
-    'landing': dict(title='Athens Racing', url=ORIGIN+'/'),
     'play': dict(title='Athens Racing · Vouliagmeni', url=ORIGIN+'/play'),
     'embed': dict(title='Athens Racing · Vouliagmeni', url=ORIGIN+'/play'),
 }
 ICONS = ('icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png')
 ROBOTS = 'User-agent: *\nDisallow: /play/api/\n'
-HEADERS = """/
-  Cache-Control: public, max-age=300, must-revalidate
-/manifest.webmanifest
+HEADERS = """/manifest.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: public, max-age=3600
 /favicon.svg
@@ -79,32 +77,17 @@ def head_tags(kind):
     return '\n'.join(out)+'\n'
 
 
-def _font(match):
-    path = FONTS/match.group(1)
-    data = base64.b64encode(path.read_bytes()).decode()
-    return f'url(data:font/woff2;base64,{data})'
-
-
-def landing_html():
-    """landing.html with its fonts inlined and the landing head tags in place of <!--head-->."""
-    html = (SITE/'landing.html').read_text(encoding='utf-8')
-    assert html.count('<!--head-->') == 1
-    html = html.replace('<!--head-->', head_tags('landing').rstrip('\n'))
-    html, fonts = re.subn(r'url\("\.\./fonts/([\w-]+\.woff2)"\)', _font, html)
-    assert fonts and '../fonts/' not in html
-    return html
-
-
 def write_site(assets_dir: Path) -> list[Path]:
-    """Write index.html, manifest.webmanifest, favicon.svg, icons/* and robots.txt into assets_dir.
+    """Write manifest.webmanifest, favicon.svg, icons/* and robots.txt into assets_dir.
 
     Idempotent (unchanged files are not rewritten). Never touches play.html, play/ or _headers.
     Returns every path it manages."""
     assets_dir = Path(assets_dir)
     manifest = (SITE/'manifest.webmanifest').read_text(encoding='utf-8')
     json.loads(manifest)
-    files = {'index.html': landing_html().encode(),
-             'manifest.webmanifest': manifest.encode(),
+    # The front page of earlier builds would be served at / in place of the game.
+    (assets_dir/'index.html').unlink(missing_ok=True)
+    files = {'manifest.webmanifest': manifest.encode(),
              'favicon.svg': (SITE/'icons/favicon.svg').read_bytes(),
              'robots.txt': ROBOTS.encode()}
     files.update({f'icons/{name}': (SITE/'icons'/name).read_bytes() for name in ICONS})

@@ -77,7 +77,7 @@ for old in static.iterdir():
 
 notices = '\n'.join(f.read_text() for f in [Path('node_modules/meshoptimizer/LICENSE.md'), *Path('Tools/fonts').glob('*OFL.txt')])
 assert '-->' not in notices
-# Mobile lane: the landing page at /, the web app manifest, icons, robots.txt and each page's
+# Mobile lane: the web app manifest, icons, robots.txt and each page's
 # title and metadata come from Tools/leaderboard/site.py (loaded by path: `import site` is
 # Python's own module). Without it the pages keep the tags below.
 site_py = Path('Tools/leaderboard/site.py')
@@ -100,7 +100,7 @@ tags = ''.join('<meta '+('property' if k.startswith('og:') else 'name')+f'="{k}"
 if site is not None:
     tags = site.head_tags('play')
 (base/'assets/play.html').write_text(html.replace('<style>', tags+'<style>', 1)+'\n<!--\n'+notices+'\n-->')
-# Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /, /play and
+# Mobile lane: the service worker (Tools/site/sw.js) at the root, so it can serve /play and
 # /play/embed. It and the game pages are revalidated on every load so a new release reaches them at once.
 (base/'assets/sw.js').write_text(Path('Tools/site/sw.js').read_text())
 (base/'assets/_headers').write_text("""/sw.js

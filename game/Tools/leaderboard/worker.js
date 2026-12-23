@@ -3,7 +3,8 @@ import {relayServers} from './relay.js';
 // The leaderboard API of athensracing.com/play, run in front of the static
 // game by the `vouliagmeni-play` Worker (Tools/leaderboard/package.py writes
 // its wrangler.json: `run_worker_first` covers /play/api/* only, so every other
-// path is a static asset and never runs this script).
+// static asset is served without this script). An address that is no file, / among
+// them, comes here and is sent to the game at /play.
 //
 //   GET  /play/api/scores[?ms=N]  the top 20, and the rank a time of N ms would take
 //   POST /play/api/scores         {name, ms, sectors, device, build, ghost, assists}
@@ -152,9 +153,11 @@ const rankFrom=row=>row&&row.n<LIMITS.rankScan?row.n+1:null;
 export default {
   async fetch(request,env,ctx){
     const url=new URL(request.url);
-    // The whole domain is the game: every other address goes to /play.
-    if(url.hostname!=='athensracing.com'&&url.hostname.endsWith('athensracing.com')||!(url.pathname==='/play'||url.pathname.startsWith('/play/')))
-      return Response.redirect('https://athensracing.com/play',302);
+    // The whole domain is the game: every other address goes to /play, with its query (?room=).
+    // The browser carries a #fragment over by itself. A local Worker stays on its own address.
+    const own=url.hostname.endsWith('athensracing.com');
+    if(own&&url.hostname!=='athensracing.com'||!(url.pathname==='/play'||url.pathname.startsWith('/play/')))
+      return new Response(null,{status:302,headers:{Location:(own?'https://athensracing.com':url.origin)+'/play'+url.search,'Cache-Control':'no-cache'}});
     if(!url.pathname.startsWith('/play/api/'))return env.ASSETS?env.ASSETS.fetch(request):new Response('Not found',{status:404});
     // Room connections ask for ICE servers only when hosting or joining (Tools/leaderboard/relay.js).
     if(url.pathname==='/play/api/rooms/ice'){

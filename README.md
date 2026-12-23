@@ -1,6 +1,6 @@
 # Athens Racing
 
-[Play the Vouliagmeni coast](https://athensracing.com/play) in a BMW Z4 M40i. Race the 10.3 km time trial solo or invite friends to a browser-hosted race.
+[Play the Vouliagmeni coast](https://athensracing.com) in a BMW Z4 M40i. Race the 10.3 km time trial solo or invite friends to a browser-hosted race.
 
 ## Slower laptops
 

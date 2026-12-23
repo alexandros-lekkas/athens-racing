@@ -1,7 +1,7 @@
 // Stills and short videos of the mobile lane's features for the owner, drawn on the real GPU.
 //   node Tests/showcase.mjs [outDir]   (npm run build first; Windows uses ANGLE OpenGL)
 // touch-*: driving a phone by touch (slider steering, feathered gas, the setup screen, the wheel);
-// rotate-*: an upright phone and the X embed card; landing-*: athensracing.com; context-*: a lost
+// rotate-*: an upright phone and the X embed card; landing-*: athensracing.com, which opens the game; context-*: a lost
 // WebGL context mid-run and the same run carrying on; lowfps-1: the lower-graphics offer by touch.
 import {chromium} from 'playwright';
 import {mkdirSync,renameSync,existsSync} from 'node:fs';
@@ -68,15 +68,13 @@ await step('rotate',async()=>{
  await context.close();
 });
 
-// 4. The public pages behind the local Worker: the landing page, and the embed at X's card size.
+// 4. The public pages behind the local Worker: the bare address, and the embed at X's card size.
 await step('landing',async()=>{
  const {base,stop}=await startWorker(9658);
  try{
   const context=await browser.newContext({viewport:{width:1280,height:720},recordVideo:{dir:out,size:{width:1280,height:720}}}),p=await context.newPage();
   await p.goto(base+'/');await p.waitForTimeout(2500);await jpg(p,'landing-1');
-  await p.keyboard.press('Tab');await p.waitForTimeout(1200);
-  await p.locator('a[href="/play"]').first().hover();await p.waitForTimeout(1500);
-  await p.locator('a[href="/play"]').first().click();await p.waitForTimeout(8000);
+  await p.waitForTimeout(8000);
   await keep(context,p,'landing');
   const m=await browser.newContext(phone(390,844,false)),q=await m.newPage();
   await q.goto(base+'/');await q.waitForTimeout(2500);await jpg(q,'landing-2');await m.close();
