@@ -11,7 +11,10 @@ const BEST='vouliagmeni.lomvarda.v1.10307',GHOST='vouliagmeni.lomvarda.ghost.v1'
 try{
  const p=await b.newPage({viewport:{width:960,height:540}});p.setDefaultTimeout(90000);
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
- await p.addInitScript(()=>{let fn,n=0;window.requestAnimationFrame=f=>{fn=f;return 1};window.ok=()=>Boolean(fn&&fn.name!=='tick'&&document.querySelector('#boot[aria-valuenow="100"]')&&document.querySelector('#trial-clock'));
+ // The stepped clock starts at a fixed time, later than any real one here. Started
+ // at performance.now() its rounding put one physics step more or less into a
+ // drive from run to run, and the chaotic W drive below then ended elsewhere.
+ await p.addInitScript(()=>{const START=1e6;let fn,n=0;window.requestAnimationFrame=f=>{fn=f;return 1};window.ok=()=>Boolean(fn&&fn.name!=='tick'&&document.querySelector('#boot[aria-valuenow="100"]')&&document.querySelector('#trial-clock'));
   // DriverInput queues DOM edges until their timestamps reach the simulated
   // frame. On software GL wall time can outrun this manually stepped clock.
   // Date each real key event at the same instant as its enclosing test step.
@@ -20,7 +23,7 @@ try{
   },true);
   const q=s=>document.querySelector(s);
   const snap=()=>({kmh:+q('aside b').textContent,clock:q('#trial-clock').textContent,state:document.body.dataset.trial,progress:q('progress').value,lights:q('#trial-lights').dataset.n});
-  window.advance=(seconds,hz=30)=>{for(let i=0;i<seconds*hz;i++){if(!n)n=performance.now();fn(n+=1000/hz);}return snap();};
+  window.advance=(seconds,hz=30)=>{for(let i=0;i<seconds*hz;i++){if(!n)n=START;fn(n+=1000/hz);}return snap();};
   // A standard pad the autopilot drives: stick and right trigger.
   const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
   window.pad={connected:true,mapping:'standard',index:0,axes:[0,0,0,0],buttons};window.padOn=false;
@@ -51,12 +54,12 @@ try{
   // and the start boulevard's median is solid.
   window.steer=seconds=>{
    window.padOn=true;let r;
-   for(let i=0;i<seconds*30;i++){if(document.body.dataset.trial==='running')pilot(0,false);if(!n)n=performance.now();fn(n+=1000/30);r=snap();}
+   for(let i=0;i<seconds*30;i++){if(document.body.dataset.trial==='running')pilot(0,false);if(!n)n=START;fn(n+=1000/30);r=snap();}
    window.pad.axes[0]=0;
    return r;};
   window.autopilot=(seconds,cruise=18)=>{
    window.padOn=true;let r;
-   for(let i=0;i<seconds*30;i++){if(document.body.dataset.trial==='running')pilot(cruise);if(!n)n=performance.now();fn(n+=1000/30);
+   for(let i=0;i<seconds*30;i++){if(document.body.dataset.trial==='running')pilot(cruise);if(!n)n=START;fn(n+=1000/30);
     r=snap();if(r.state==='finished')break;}
    window.pad.axes[0]=0;buttons[7].value=0;buttons[7].pressed=false;
    return r;};
