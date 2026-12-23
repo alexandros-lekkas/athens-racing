@@ -1423,9 +1423,10 @@ async function play(){
   windscreen.opacity=T.MathUtils.lerp(carStyle.exteriorOpacity??exteriorOpacity,.10,mode===1?(intro.active?intro.enter:1):0);
   mirror.visible=mode===1;
   // From outside the dials still show over the seats: the needles only, a few times a second.
-  if(!norender)updateScreens(t,p,motor,mode!==1);
+  // Debug: #freezescreens stops the dash, centre screen and head-up display once the run is on, #nomirrors leaves the mirrors undrawn.
+  if(!norender&&!(params.has('freezescreens')&&state==='running'))updateScreens(t,p,motor,mode!==1);
   // Mirrors wait for their offscreen programs (warm.offReady), so a mirror never compiles on demand.
-  const mirrorsWarm=!norender&&(warm.offReady?.(300)??true);
+  const mirrorsWarm=!norender&&!params.has('nomirrors')&&(warm.offReady?.(300)??true);
   // On the start camera's way down they wait until it is close enough to see them: rear view first, a door the frame after.
   const cabin=mode===1&&(!intro.active||intro.close);
   if(cabin&&viewReady&&mirrorsWarm){
