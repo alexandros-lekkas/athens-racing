@@ -37,7 +37,7 @@ export function modeSelect(kit){
   const html=`${head('race','<h2>Modes</h2>')}
  <nav class="tower" id="trial-mode-list"></nav>
  ${setupHtml(kit)}`;
-  // One entry: its mark, its name, one quiet line under it, and its record on the right.
+  // One entry: its mark, its name, then its distance and its record on the right.
   const entry=(e,lead)=>{
     const mark=e.kind==='stage'?sectorMark(e.stage):ico(ART[e.kind]??'race');
     const sub=e.kind==='daily'?e.note:e.kind==='drift'?e.note:`${e.km.toFixed(1)} km`;
@@ -51,18 +51,19 @@ ${D}{left:0;right:0;background:var(--t-scrim2);overflow:visible}
 ${D} .headbar{position:absolute;left:var(--t-s6);top:var(--t-s6)}
 ${D} .headbar .blk{display:none}
 ${D} .tower{position:absolute;left:var(--t-s6);top:12rem!important;width:44rem;display:flex;flex-direction:column;gap:var(--t-s2);padding:0;margin:0;background:none}
-${D} .tower .item{display:grid;grid-template-columns:3.6rem minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:1.2rem;row-gap:.42rem;
+${D} .tower .item{display:grid;grid-template-columns:3.6rem minmax(0,1fr) auto auto;align-items:center;column-gap:1.4rem;
  width:100%;height:5rem;min-height:0;margin:0;padding:0 1.8rem 0 1.5rem;clip-path:none;animation:none}
 ${D} .tower .item.lead{margin-top:var(--t-s2)}
 ${D} .tower .item.big{height:6.8rem}
-${D} .tower .item .ico{position:static;grid-row:1/3;grid-column:1;justify-self:center;font-size:2.3rem;width:auto;margin:0}
+${D} .tower .item .ico{position:static;grid-column:1;justify-self:center;font-size:2.3rem;width:auto;margin:0}
 ${D} .tower .item.big .ico{font-size:2.9rem}
-${D} .tower .item .lab,${D} .tower .item:is(:focus,:focus-within) .lab{grid-column:2;grid-row:1;align-self:end;font-size:calc(var(--t-tsz)*.78)}
+${D} .tower .item .lab,${D} .tower .item:is(:focus,:focus-within) .lab{grid-column:2;grid-row:1;font-size:calc(var(--t-tsz)*.78)}
 ${D} .tower .item.big .lab,${D} .tower .item.big:is(:focus,:focus-within) .lab{font-size:calc(var(--t-tsz)*.9)}
 ${D} .tower .item .lab{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-${D} .tower .item .sub{grid-column:2;grid-row:2;align-self:start;margin:0;font:500 1.5rem/1 var(--t-num);letter-spacing:.04em;text-transform:none;opacity:.78}
-${D} .tower .item:is([data-kind=daily],[data-kind=drift]) .sub{font-family:var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase}
-${D} .tower .item .rec{grid-column:3;grid-row:1/3;display:flex;align-items:center;gap:.9rem;font:var(--t-numw) 2rem/1 var(--t-num);letter-spacing:.02em;color:inherit}
+${D} .tower .item .sub{grid-column:3;grid-row:1;margin:0;font:500 1.7rem/1 var(--t-num);letter-spacing:.02em;text-transform:none;opacity:.78}
+${D} .tower .item:is([data-kind=daily],[data-kind=drift]) .sub{font-family:var(--t-ui)}
+${D} .tower .item .rec{grid-column:4;grid-row:1;display:flex;align-items:center;gap:.9rem;font:var(--t-numw) 2rem/1 var(--t-num);letter-spacing:.02em;color:inherit}
+${D} .tower .item.big:has(.rec) .sub{display:none}
 ${D} #trial-modes-back{display:none}
 /* Setup open: its panel takes the column, so one thing is on the screen and the car stays clear. */
 ${D}[data-stage=setup] :is(.headbar,.tower){display:none}

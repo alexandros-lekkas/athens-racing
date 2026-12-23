@@ -194,7 +194,7 @@ ${S} [data-id=quality] .seg{display:grid;grid-template-columns:repeat(5,1fr)}
 /* Keep the scratch visible at 22px or larger. Smaller controls show just the names. */
 ${S} [data-id=damage] .seg{container:damage / inline-size;display:grid;grid-template-columns:1fr 1.5fr 1fr}
 ${S} [data-id=damage] .seg .ic{display:none}
-@container damage (min-width:300px){
+@container damage (min-width:420px){
  ${S} [data-id=damage] .seg .ic{display:block;font-size:max(22px,1.25em)}
 }
 ${S} .slider{position:relative;flex:1;background:none;box-shadow:none}

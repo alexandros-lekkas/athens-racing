@@ -92,8 +92,10 @@ html[data-touch] #trial #peer-gap:not(:empty){top:calc(54px + env(safe-area-inse
    scrolling on its own; the primary tile spans the row. Narrow windows: one scrolling column. */
 ${T} #trial-rooms .room-body{position:relative;inset:auto;width:100%}
 ${T} #trial-rooms :is(.list,.tower,.item){max-width:100%}
-${T} #trial-rooms .list .item{height:48px}
-${T} #trial-rooms input{width:55%;height:36px;font-size:16px}
+${T} #trial-rooms .list{padding:0}
+${T} #trial-rooms .list .item{height:48px;padding:0 12px}
+${T} #trial-rooms .list .n{font-size:15px}
+${T} #trial-rooms input,${T} #trial-rooms #peer-code{width:55%;height:36px;padding:0 10px;font-size:16px}
 ${T} #trial-rooms section>.tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 ${T} #trial-rooms section>.tower .item{height:48px;padding:0 12px}
 ${T} #trial-rooms section>.tower .item.big{grid-column:1/-1}

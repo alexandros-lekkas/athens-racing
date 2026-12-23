@@ -29,6 +29,23 @@ async function call(url,options={},ms=5000){
 // Category rows carry `value` (ms or points) where the full course's carry `ms`.
 const valueOf=r=>r.value??r.ms;
 const ranked=top=>{let rank=0;return top.map((r,i)=>({...r,rank:i&&valueOf(r)===valueOf(top[i-1])?rank:(rank=i+1)}));};
+// The list after a post: the first `limit` rows with the player's own marked. A row outside them follows
+// after a gap with the server's place, unless its value belongs among them: then it stands in order,
+// so the list can never show a better time under a worse one.
+export function placed(top,own,limit,kind='time'){
+  const key=own.name.toLocaleLowerCase('en'),mine=r=>r.name.toLocaleLowerCase('en')===key&&r.device===own.device;
+  const beats=(a,b)=>kind==='points'?valueOf(a)>valueOf(b):valueOf(a)<valueOf(b);
+  let all=top;
+  const last=top[Math.min(limit,top.length)-1];
+  if(!top.slice(0,limit).some(mine)&&last&&beats(own,last)){
+    all=top.filter(r=>!mine(r));
+    const at=all.findIndex(r=>beats(own,r));
+    all.splice(at<0?all.length:at,0,own);
+  }
+  const rows=ranked(all).slice(0,limit).map(r=>({...r,me:mine(r)}));
+  if(!rows.some(r=>r.me))rows.push({gap:true},{...own,me:true});
+  return rows;
+}
 const validTop=d=>d&&Array.isArray(d.top)&&d.top.every(r=>r&&typeof r.name==='string'&&Number.isFinite(valueOf(r)));
 // Points with thin-space thousands (12 480), no decimals.
 export const formatPoints=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'\u2009');
@@ -193,10 +210,8 @@ export function scoreboard({root,store,touch,icon,formatTime,sound,refresh,menus
       try{store?.setItem(NAME_KEY,name);}catch{}
       const had=root.contains(document.activeElement)&&post.contains(document.activeElement);
       box.hidden=send.hidden=true;post.hidden=true;
-      const key=name.toLocaleLowerCase('en');
-      const rows=ranked(data.top).slice(0,touch?6:ROWS).map(r=>({...r,me:r.name.toLocaleLowerCase('en')===key&&r.device===run.device}));
-      if(!rows.some(r=>r.me))rows.push({gap:true},{name,...category?{value:data.value}:{ms:data.ms},device:run.device,assists:run.assists,rank:data.rank,me:true});
-      fill(list,rows,kindOf(category));
+      const own={name,...category?{value:data.value}:{ms:data.ms},device:run.device,assists:run.assists,rank:data.rank};
+      fill(list,placed(data.top,own,touch?6:ROWS,kindOf(category)),kindOf(category));
       list.hidden=false;
       sound?.('select');
       refresh(had);

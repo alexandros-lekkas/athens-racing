@@ -105,11 +105,11 @@ ${S} .board li .race:is(:focus,:active){background:var(--t-on);color:var(--t-onf
 ${S} .board li b{background:none;color:rgba(255,255,255,.55);${NUM};place-items:center start}
 ${S} .board li em{${NUM};color:var(--t-tfg)}
 ${S} .board li i{color:rgba(255,255,255,.45);font-size:1.6rem}
-${S} .board li.me{background:none}
+${S} .board li.me{background:rgba(255,255,255,.12);border-radius:var(--t-kr)}
 ${S} .board li.me :is(b,span,em){color:white}
 ${S} .board li.me b{position:relative}
 ${S} .board li.me b::before{content:"";position:absolute;inset:18% auto 18% -1.3rem;width:max(3px,.32rem);background:var(--t-accent);border-radius:var(--t-kr)}
-${S} .board li.me i{color:var(--t-accent)}
+${S} .board li.me i{color:#fff}
 ${S} .board li.gap{height:var(--t-s2)}
 ${S} .board li.status{display:flex;align-items:center;font:600 1.8rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-case)}
 ${S} #trial-board-list:empty{display:none}
@@ -120,15 +120,15 @@ ${D} #trial-board-list li{min-height:0}
 
 const results=`
 /* ---- Results: one column on the left, a single width, clear of the car on the right: the time on
-   its panel, Retry across the column, the other actions in one row, then the name or the board ---- */
+   its panel, Retry and the other actions in one row, then the name or the board ---- */
 ${S} #trial-results{background:var(--t-scrim2);font-family:var(--t-ui);text-transform:none}
-${D} #trial-results{--action-top:calc(var(--t-s6) + 14.4rem + var(--t-s3));--col:51.6rem;--post-top:calc(var(--action-top) + 14.4rem + var(--t-s3))}
+${D} #trial-results{--action-top:calc(var(--t-s6) + 17.6rem + var(--t-s3));--col:56rem;--post-top:calc(var(--action-top) + 7.2rem + var(--t-s3))}
 ${S} #trial-results .bar{${panel};clip-path:none;-webkit-mask-image:none;mask-image:none;animation:none}
 ${S} #trial-results .bar::before,${S} #trial-results .bar::after{content:none;display:none}
-${D} #trial-results .bar{inset:auto;left:${X};top:var(--t-s6);width:max-content;min-width:var(--col);box-sizing:border-box;height:14.4rem;padding:var(--t-s4) var(--t-s5);gap:var(--t-s2);justify-content:center}
-${S} #trial-results.expanded .bar,${S} #trial-verdict:empty{display:none}
+${D} #trial-results .bar{inset:auto;left:${X};top:var(--t-s6);width:max-content;min-width:var(--col);box-sizing:border-box;height:17.6rem;padding:var(--t-s4) var(--t-s5);gap:var(--t-s2);justify-content:center}
+${T} #trial-results.expanded .bar,${S} #trial-verdict:empty{display:none}
 ${S} #trial-verdict .tag{animation:none}
-${S} #trial-time{font:var(--t-numw) 8rem/1 var(--t-num);font-style:normal;letter-spacing:-.02em}
+${S} #trial-time{font:var(--t-numw) 10.4rem/1 var(--t-num);font-style:normal;letter-spacing:-.02em}
 ${S} #trial-time.record::before{text-shadow:none;color:var(--t-tfg)}
 ${S} #trial-verdict{width:auto;gap:var(--t-s2) var(--t-s5)}
 ${S} #trial-verdict :is(.tag,.vs){height:auto;padding:0;background:none;clip-path:none;font:700 2.4rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:var(--t-kcase);font-style:normal;color:var(--t-tfg)}
@@ -147,7 +147,7 @@ ${S} #trial-verdict .chips>.muted{color:rgba(255,255,255,.55)}
 
 /* Actions: Retry is the primary tile; every tile has its icon. */
 ${S} #trial-results .actions{background:none;clip-path:none;box-shadow:none;gap:var(--t-s3);width:auto}
-${D} #trial-results .actions{left:${X};top:var(--action-top);width:var(--col);height:auto;flex-wrap:wrap;align-items:stretch!important}
+${D} #trial-results .actions{left:${X};top:var(--action-top);width:var(--col);height:auto;flex-wrap:nowrap;align-items:stretch!important}
 ${D} #trial-results .actions .item{align-self:stretch;margin:0!important}
 ${S} #trial-results .actions .item{flex:none;position:relative;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;margin:0;
  border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);text-shadow:none;
@@ -157,17 +157,21 @@ ${S} #trial-results .actions .item::before,${S} #trial-results .actions .item::a
 ${S} #trial-results .actions .item .ico{display:block;position:absolute;width:auto;margin:0;color:var(--t-icon);transition:color var(--t-d) var(--t-ease)}
 ${S} #trial-results .actions .item:is(:focus,:focus-within){background:var(--t-on);color:var(--t-onfg);box-shadow:var(--t-onb),var(--t-onsh)}
 ${S} #trial-results .actions .item:is(:focus,:focus-within) .ico{color:var(--t-onicon)}
-${D} #trial-results .actions .item{flex:1 1 0;width:auto;min-width:0;height:7.2rem;padding:var(--t-s3)}
-${D} #trial-results .actions .item.big{flex:0 0 100%;height:6rem;flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--t-s3);padding:0 var(--t-s4);font-size:2.4rem}
-${D} #trial-results .actions .item .ico{top:var(--t-s3);left:var(--t-s3);font-size:2.4rem}
-${D} #trial-results .actions .item.big .ico{position:static;font-size:2.64rem}
+${D} #trial-results .actions .item{flex:1 1 0;width:auto;min-width:0;height:7.2rem;padding:var(--t-s3) .9rem}
+${D} #trial-results .actions .item.big{flex:0 0 13rem}
+/* The time has the first moment to itself: what comes next fades in once it has counted up. It answers from the start. */
+${S} #trial-results :is(.actions,#trial-post){transition:opacity .35s var(--t-ease) .9s}
+${S} #trial-results.rolling :is(.actions,#trial-post){opacity:0;transition:none}
+${D} #trial-results .actions .item .ico{top:var(--t-s3);left:.9rem;font-size:2.4rem}
 /* The split sheet replaces the summary. Back stays in the desktop prompt bar. */
 ${S} #trial-results.expanded :is(#trial-board,#trial-post),${D} #trial-results.expanded .actions{display:none}
 ${S} #trial-results .actions .item:active{background:var(--t-red-lo);box-shadow:var(--t-onb)}
 
 /* One timing sheet for the sectors, including S4. Penalties follow in normal flow. */
 ${D} #trial-results.expanded{display:flex;flex-direction:column;align-items:flex-start;gap:var(--t-s3);padding:var(--t-s6)}
-${D} #trial-results.expanded :is(#trial-table,.facts){position:static}
+${D} #trial-results.expanded :is(.bar,#trial-table,.facts){position:static}
+${D} #trial-results.expanded .bar{flex:none}
+${D} #trial-results.expanded :is(#trial-time,#trial-verdict:not(:empty)){display:flex}
 ${S} #trial-table:not(:empty){${panel};padding:var(--t-s2) var(--t-s5);gap:0}
 ${S} #trial-table>div{padding:var(--t-s3) 0;clip-path:none}
 ${S} #trial-table>div+div{box-shadow:inset 0 1px var(--t-line)}
@@ -208,7 +212,7 @@ ${D} #trial-post .item{height:4.8rem}
 ${D} #trial-name-box{flex:1;width:auto;padding:0 var(--t-s4)}
 ${D} #trial-send{width:14.4rem;padding:0 var(--t-s3)}
 ${D} #trial-board{left:${X};top:var(--post-top);width:var(--col);box-sizing:border-box;font-size:1.8rem;max-height:calc(100% - var(--post-top) - 8.4rem);overflow-y:auto}
-${D} #trial-board li:not(.gap){height:2.3rem}
+${D} #trial-board li:not(.gap){height:2.9rem}
 `;
 
 
@@ -236,7 +240,7 @@ ${T} #trial-history .mb{font-size:16px}
 ${T} #trial-credit-list :is(dt,dd,.link){margin:0;padding:var(--t-s1) 0;font-size:15px;box-shadow:none}
 ${T} #trial-credit-list{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 ${T} #trial-credit-list dt:not(:first-child){padding-top:var(--t-s3)}
-${T} #trial-results :is(.bar,.actions,#trial-post){width:min(100%,340px)}
+${T} #trial-results :is(.bar,.actions,#trial-post,#trial-board){width:min(100%,340px);box-sizing:border-box}
 ${T} #trial-results .bar{padding:var(--t-s3) var(--t-s4)}
 ${T} #trial-time{font-size:clamp(44px,14vh,60px)}
 ${T} #trial-verdict :is(.vs,.vs>span,.tag,.tag.ahead>span){margin:0;font-size:16px}
@@ -260,6 +264,7 @@ ${T} #trial-board{padding:var(--t-s1) var(--t-s3)}
 ${T} .board li{height:44px;grid-template-columns:22px minmax(0,1fr) auto 16px;gap:var(--t-s2);font:600 16px/1 var(--t-ui)}
 ${T} .board:has(.ghosted) li{grid-template-columns:22px minmax(0,1fr) auto 16px 44px}
 ${T} .board li .race{padding:0;min-height:44px;clip-path:none}
+${T} .board li.gap{height:var(--t-s2)}
 ${T} .board li.me b::before{left:-8px}
 ${T} .board li.status{font-size:16px}
 @media(orientation:landscape) and (min-width:720px){

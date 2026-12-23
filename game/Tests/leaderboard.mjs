@@ -17,10 +17,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:net';
 import {DatabaseSync} from 'node:sqlite';
 import worker,{LIMITS,BOARD,cleanName,checkRun,checkEntry,rude} from '../Tools/leaderboard/worker.js';
 import {STAGES,boardRules,daily,dayOf} from '../Tools/modes.js';
-import {scoreboard,formatPoints} from '../Tools/scoreboard.js';
+import {scoreboard,formatPoints,placed} from '../Tools/scoreboard.js';
 
 // ---- A D1 stand-in: prepare/bind/first/all/run and batch in one transaction ----
 export function fakeD1(sql=fs.readFileSync('Tools/leaderboard/schema.sql','utf8')){
@@ -181,6 +182,22 @@ async function unit(){
     assert.throws(()=>old.sql.exec(fs.readFileSync('Tools/leaderboard/assists.sql','utf8')),/duplicate column/,'a second migration run changes nothing');
   }
   await categories();
+  // The list after a post: the shown place always agrees with the shown times.
+  {
+   const top=Array.from({length:20},(_,i)=>({name:'D'+i,device:'pad',ms:321084+i*800}));
+   const me=(ms,rank,device='keyboard')=>({name:'Alex',device,ms,rank});
+   const at=rows=>{const i=rows.findIndex(r=>r.me);return [i,rows[i].rank];};
+   const agree=rows=>{const r=rows.filter(x=>!x.gap);for(let i=1;i<r.length;i++)assert.ok(r[i-1].ms<=r[i].ms&&r[i-1].rank<=r[i].rank);};
+   for(const [own,want] of [[me(320519,14),[0,1]],[me(322000,14),[2,3]],[me(330000,13),[9,13]],[me(400000,null),[9,null]]]){
+    const rows=placed(top,own,8);assert.deepEqual(at(rows),want);if(own.rank)agree(rows);assert.equal(rows.filter(r=>r.me).length,1);
+   }
+   // Already in the list (as the server returns it), and a tie shares its place.
+   const listed=[me(320000),...top];assert.deepEqual(at(placed(listed,me(320000,1),8)),[0,1]);
+   assert.deepEqual(at(placed([top[0],me(321084),...top.slice(1)],me(321084,1),8)),[1,1]);
+   // Points: more is better.
+   assert.deepEqual(at(placed([{name:'a',device:'pad',value:900},{name:'b',device:'pad',value:500}],{name:'Alex',device:'pad',value:700,rank:9},8,'points')),[1,2]);
+   assert.deepEqual(at(placed([],me(320519,1),8)),[1,1]);
+  }
   console.log('unit: PASS');
 }
 
@@ -417,17 +434,23 @@ async function categories(){
 }
 
 // ---- The page against wrangler dev ----
+// A port nobody has: another copy of this test may be running.
+const freePort=()=>new Promise((done,fail)=>{const s=createServer().once('error',fail).listen(0,'127.0.0.1',()=>{const {port}=s.address();s.close(()=>done(port));});});
 async function page(file){
   const {chromium}=await import('playwright');
-  const dir='.scratch/leaderboard/test',port=8791,base=`http://127.0.0.1:${port}`;
+  const dir='.scratch/leaderboard/test',port=await freePort(),base=`http://127.0.0.1:${port}`;
   fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir+'/shots',{recursive:true});
   execFileSync('python3',['Tools/leaderboard/package.py',file,dir+'/release'],{stdio:'inherit'});
   const cfg=dir+'/release/wrangler.json',wrangler=['wrangler','-c',cfg];
   const quiet={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
   execFileSync('npx',[...wrangler.slice(0,1),'d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','--file','Tools/leaderboard/schema.sql',...wrangler.slice(1)],{stdio:'ignore',env:quiet});
+  // Before the server: a missing browser must not leave a server running.
+  const b=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const dev=spawn('npx',[...wrangler,'dev','--port',String(port),'--ip','127.0.0.1','--persist-to',dir+'/state','--show-interactive-dev-session=false'],{env:quiet,stdio:['ignore','pipe','pipe'],detached:true});
+  // The server is this test's own process group (detached). It stops first, whatever failed, and on a time limit too.
+  const stop=()=>{if(dev.pid&&dev.exitCode===null)try{process.kill(-dev.pid,'SIGTERM');}catch{}};
+  for(const [sig,code] of [['SIGTERM',143],['SIGINT',130]])process.once(sig,()=>{stop();process.exit(code);});
   let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
-  const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     for(let i=0;;i++){try{if((await fetch(base+'/play/api/scores')).ok)break;}catch{}if(i>120)throw Error('wrangler dev did not start\n'+log);await new Promise(r=>setTimeout(r,500));}
     // Desktop, keyboard: the public entry, straight into the countdown.
@@ -528,6 +551,8 @@ async function page(file){
         userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'});
       const q=await phone.newPage(),phoneErrors=[];q.on('pageerror',e=>phoneErrors.push(e.message));
       await q.goto(base+'/play/embed#debug&norender');
+      // Upright, the count waits behind the turn prompt until the player turns the phone or plays on.
+      if(height>width){await q.waitForFunction(()=>document.body.dataset.trial==='paused',null,{timeout:90000});await q.locator('#touch-rotate .stay').tap();}
       await q.waitForFunction(()=>document.body.dataset.trial==='countdown',null,{timeout:90000});
       assert.ok(await q.evaluate(()=>document.body.hasAttribute('data-intro')),'the on-screen controls are highlighted');
       assert.ok(await q.locator('#trial-help').isHidden());
@@ -584,8 +609,8 @@ async function page(file){
     }
     console.log('page: PASS');
   }finally{
+    stop();
     await b.close();
-    try{process.kill(-dev.pid,'SIGTERM');}catch{}
   }
 }
 

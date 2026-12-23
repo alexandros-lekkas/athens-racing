@@ -87,7 +87,7 @@ const type='font-family:var(--t-ui);font-style:normal;letter-spacing:var(--t-uls
 const num='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;letter-spacing:0';
 const capBox='display:inline-grid;place-items:center;flex:none;box-sizing:border-box;font:700 1.5rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-shadow:none;background:var(--t-kbg);color:var(--t-kfg);box-shadow:var(--t-kb)';
 const CSS=`
-${C}{--pitch:4.2rem;background:var(--t-scrim2);${type};text-transform:none}
+${C}{--pitch:4.05rem;background:var(--t-scrim2);${type};text-transform:none}
 ${C}::before,${C}::after{content:none}
 ${C} .headbar{position:absolute;left:var(--t-s6);top:var(--t-s6);display:flex;align-items:center;gap:var(--t-s5);clip-path:none;min-width:0;padding:0}
 ${C} .headbar .blk{display:none}
@@ -133,10 +133,14 @@ ${C} .cb-side{transition:opacity var(--t-d) var(--t-ease)}
 ${C}[data-device=wheel] .cb-panel{grid-template-columns:50rem 21rem}
 ${C}[data-device=wheel] .cb-side:not(:empty){padding:0 var(--t-s3) 0 var(--t-s5);border-left:1px solid var(--t-line)}
 ${C}:not([data-device=wheel]) .cb-side{display:none}
-${C}:not([data-device=wheel])[data-more] .cb-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;min-height:calc(var(--pitch)*10);padding:0 var(--t-s3);box-sizing:border-box}
+${C}:not([data-device=wheel])[data-more] .cb-side{display:block;padding:0}
 ${C}:not([data-device=wheel])[data-more] .cb-rows{display:none}
-${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/6);font:500 1.8rem/1 var(--t-ui);color:rgba(255,255,255,.78);white-space:nowrap}
-${C} .cb-fx .g{flex:0 0 6.4rem;display:flex;align-items:center}
+${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/12);padding:0 var(--t-s4);font:600 1.6rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg);white-space:nowrap}
+${C} .cb-fx+.cb-fx{box-shadow:inset 0 1px var(--t-line)}
+${C} .cb-fx .n{flex:1 1 auto}
+${C} .cb-fx .g{flex:0 0 24rem;display:flex;align-items:center}
+${C}[data-device=wheel] .cb-fx{padding:0;font-size:1.5rem}
+${C}[data-device=wheel] .cb-fx .g{flex:0 0 auto}
 ${C} .cb-fx .g .ic{width:2.3rem;height:2.3rem;color:var(--t-icon)}
 ${C} .cb-foot{grid-column:1/-1;position:static;display:flex;gap:var(--t-s2);margin-top:var(--t-s2);transition:opacity var(--t-d) var(--t-ease)}
 html:not([data-touch]) ${C} #trial-cb-back{display:none}
@@ -263,7 +267,7 @@ export function installControls(trial){
     rows.hidden=on;for(const r of rows.querySelectorAll('.item'))r.hidden=on;
     el.toggleAttribute('data-more',on);renderFoot();trial.refocus();
   }
-  const fx=(g,label)=>`<div class="cb-fx"><span class="g">${g}</span>${label}</div>`;
+  const fx=(g,label)=>`<div class="cb-fx"><span class="n">${label}</span><span class="g">${g}</span></div>`;
   function renderSide(){
     if(device==='keys'){
       const c=k=>keycapFixed(k);

@@ -125,8 +125,10 @@ ${T} .gx-back .gx-chev{display:grid;font-size:18px;color:var(--t-icon)}
 ${T} .gx-back:active .gx-chev{color:#fff}
 
 /* ---- Phones: the same composition in pixels. ---- */
-${T}{--t-r:6px;--t-sr:4px;display:block;padding:0;background:linear-gradient(0deg,rgba(4,5,8,.82),transparent 190px)}
-${T} .headbar{display:none}
+/* clip, not hidden: focusing the plate must not scroll the whole screen sideways. */
+${T}{--t-r:6px;--t-sr:4px;display:block;padding:0;overflow:clip;background:linear-gradient(0deg,rgba(4,5,8,.82),transparent 190px)}
+${T} .headbar{display:flex;align-items:center;position:absolute;left:calc(18px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));height:44px;padding:0;min-width:0;clip-path:none;background:none}
+${T} .headbar h2{margin:0;font:var(--t-disp);font-size:24px;letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff;text-shadow:0 1px 8px #0009}
 ${T} .gx-strip{left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));align-items:center;gap:10px}
 ${T} .gx-rail{max-width:100%;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left))}
 ${T} .gx-track{gap:8px}

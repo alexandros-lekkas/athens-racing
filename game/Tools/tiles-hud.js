@@ -107,7 +107,7 @@ ${S} #trial-lights[data-n=go] text{fill:#fff}
 
 // The route carries its own dark edge (Tools/minimap.js), like a road on a map, so it needs no plate.
 const map=`
-${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:14rem;max-height:none;box-sizing:content-box;padding:0;border:0;
+${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:17rem;max-height:none;box-sizing:content-box;padding:0;border:0;
  background:none;clip-path:none;box-shadow:none;transition:${fade}}
 ${D} #trial-map svg{width:100%;height:100%}
 body[data-trial=countdown] #trial-map{transform:none;opacity:0}

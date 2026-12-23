@@ -37,11 +37,13 @@ execFileSync('python3',['Tools/leaderboard/package.py',file,dir+'/release'],{std
 const cfg=dir+'/release/wrangler.json';
 const quiet={...process.env,WRANGLER_HIDE_BANNER:'true',WRANGLER_SEND_METRICS:'false'};
 execFileSync('npx',['wrangler','d1','execute','vouliagmeni-leaderboard','--local','--persist-to',dir+'/state','--file','Tools/leaderboard/schema.sql','-c',cfg],{stdio:'inherit',env:quiet,shell:process.platform==='win32'});
+// Before the server: a missing browser must not leave a server running.
+const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
 const dev=spawn('npx',['wrangler','-c',cfg,'dev','--port',String(port),'--ip','127.0.0.1','--persist-to',dir+'/state','--show-interactive-dev-session=false'],
   {env:quiet,stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32',shell:process.platform==='win32'});
 let log='';dev.stdout.on('data',d=>log+=d);dev.stderr.on('data',d=>log+=d);
 const stop=()=>{try{process.platform==='win32'?execFileSync('taskkill',['/pid',String(dev.pid),'/T','/F'],{stdio:'ignore'}):process.kill(-dev.pid);}catch{}};
-const b=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+for(const [sig,code] of [['SIGTERM',143],['SIGINT',130]])process.once(sig,()=>{stop();process.exit(code);});
 try{
   for(let i=0;;i++){try{if((await fetch(base+'/play/api/scores')).ok)break;}catch{}if(i>180)throw Error('wrangler dev did not start\n'+log);await new Promise(r=>setTimeout(r,500));}
   // A real run: uploaded, checked, and named by its score.
@@ -102,7 +104,7 @@ try{
   console.log('ghost-link ok');
   // SHOWCASE=<dir>: stills and a clip for the owner, drawn on the GPU (Windows) at 1280x720.
   if(process.env.SHOWCASE)await showcase(process.env.SHOWCASE,id);
-}finally{await b.close();stop();}
+}finally{stop();await b.close();}
 
 async function showcase(out,id){
   const {mkdirSync,readdirSync}=await import('node:fs'),{join}=await import('node:path');

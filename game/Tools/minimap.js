@@ -105,7 +105,7 @@ function routeOverlay(el,pts,i0,i1,splits,W,H,sx,sy){
     return `<path transform="translate(${x} ${y}) rotate(${angle})" d="M0 -15V15" stroke="#fff" stroke-width="7"/>`;
   });
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
-    <polyline points="${points.join(' ')}" stroke="var(--t-hud)" stroke-width="29" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="${points.join(' ')}" stroke="var(--t-hud)" stroke-width="34" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <polyline points="${points.join(' ')}" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     ${gates.join('')}
     <g transform="translate(${finish.join(' ')})" fill="var(--t-tfg)">
