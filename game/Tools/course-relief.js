@@ -1739,7 +1739,7 @@ const HILLSIDE=`
     // rim, and they gather in patches with bare ground between (seen from
     // above, one even spot in every cell was polka dots).
     float knot=smoothstep(.44,.62,mid.g+.5*(big.a-.5)+.35*(mid.b-.5));
-    float inCell=smoothstep(.62,.8,top.g-.34*fract(top.b*7.3)+1.3*(fine.a-.5)+.5*(mid.a-.5)+.22*knot)*smoothstep(-.06,.06,hug*(.25+.95*knot)-top.b);
+    float inCell=smoothstep(.62,.8,top.g-.5*fract(top.b*7.3)+1.5*(fine.a-.5)+.5*(mid.a-.5)+.26*knot)*smoothstep(-.06,.06,hug*(.12+.5*knot)-top.b);
     float clumpF=sFade(pix,3.);
     float clumps=smoothstep(.70-.55*hug-.04,.70-.55*hug+.12,.62*(far3.g-.08)+.38*far3.a);
     float cover=mix(mix(hug*.85,clumps*.95,clumpF),max(inCell,.55*clumps),1.-farT);
@@ -1797,7 +1797,7 @@ function skinShader(m){
     const last='groundH*=1.-paved;',at=s.fragmentShader.lastIndexOf(last);
     if(at>0)s.fragmentShader=s.fragmentShader.slice(0,at)+HILLSIDE+s.fragmentShader.slice(at);
   };
-  m.customProgramCacheKey=()=>key+'|relief-skin10';
+  m.customProgramCacheKey=()=>key+'|relief-skin12';
 }
 // Plants and rocks on the skin stand on it: lift each by the skin's height
 // above the ground at its foot (the lowest of five points).

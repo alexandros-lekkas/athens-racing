@@ -74,7 +74,24 @@ export function* sliceFitSteps(road,course){
   report.solids=rockBodies(road,course,solids);
   report.faces=yield* rockFaces(road,course);
   report.flora=plantSlice(road,course,ground,lay);
+  if(cut.length)report.sunk=sinkBehind(cut[0],ground.filter(o=>!cut.includes(o)),course);
   return report;
+}
+
+// The hand-made cut is drawn as beds (Tools/road-joins.js bedCut) that step
+// back further than the cut itself, and the ground's two rows just behind the
+// face came through the lowest bed as white triangles. They sink under it.
+// Last, and drawing only: planting and driving keep the ground as it was.
+function sinkBehind(cut,meshes,course){
+  const {locate}=stationLocator(course),v=new T.Vector3(),crest=new Map();
+  const each=(mesh,f)=>{const p=mesh.geometry.attributes.position;for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j).applyMatrix4(mesh.matrixWorld);const q=locate(v.x,v.z);if(q&&q.u<0)f(q,Math.round(q.s/2),p,j);}};
+  each(cut,(q,k)=>crest.set(k,Math.max(crest.get(k)??-Infinity,v.y)));
+  let count=0;
+  for(const mesh of meshes)each(mesh,(q,k,p,j)=>{
+    if(q.gap<3.3||q.gap>4.6||v.y-q.y<.1||!(Math.min(crest.get(k-1)??-Infinity,crest.get(k)??-Infinity,crest.get(k+1)??-Infinity)>v.y+1))return;
+    p.setY(j,p.getY(j)-.9);p.needsUpdate=true;count++;
+  });
+  return count;
 }
 
 // Contact circles for rocks that stand more than half a metre out of the
@@ -115,7 +132,7 @@ function rockBodies(road,course,solids){
 // face steeper than about 50 degrees that rises over a metre is hit, gentler
 // ground is driven. The inland side only, where the ground data has such
 // faces (stations); never nearer the asphalt than the rock itself.
-export const FACES=[[366,386],[1560,1710],[2740,3140],[3980,4000],[5940,5990],[6704,8806],[9104,9304],[9540,9916]];
+export const FACES=[[366,386],[1560,1710],[2740,3140],[5940,5990],[6704,8806],[9104,9304],[9540,9916]];
 const FACE={reach:16,steep:1.19,rise:1,clear:1.5};
 // A row of points in pieces up to 6 m long that keep within `off` metres of it.
 function pieces(run,off){
@@ -160,13 +177,14 @@ export function* rockFaces(road,course){
     }
   }
   // The drawn retaining walls (Tools/course-dressing.js retaining) the same way.
-  // Their ends turn 1.8 m away from the road over 9 m: a square end stops a car.
+  // Their ends turn 3.5 m away from the road over 17.5 m: a square end, or
+  // the slot behind it, stops a car.
   road.userData.wallFaces=(road.userData.dressing?.wallRows??[]).map(r=>{
     const out=pieces(r.map(([x,z,s])=>({x,z,s})),.06).map(q=>[q.x,q.z,q.s]);
     const turn=([x,z,s],d)=>{
       const i=Math.min(P.length-2,Math.max(1,s>>1)),a=P[i-1],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;
       const n=Math.sign((x-P[i][0])*tz-(z-P[i][1])*tx);
-      return [x+tx*9*d+tz*1.8*n,z+tz*9*d-tx*1.8*n,s+8*d];
+      return [x+tx*17.5*d+tz*3.5*n,z+tz*17.5*d-tx*3.5*n,s+18*d];
     };
     return [turn(out[0],-1),...out,turn(out.at(-1),1)];
   });
