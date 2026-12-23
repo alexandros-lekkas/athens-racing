@@ -63,7 +63,8 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive .arrows button+button{left:calc(var(--u)*1.18)}
 
 /* Pedals: pads with rubber ribs. The ribs are the gauge: they light up from the bottom with the pressure,
-   whole ribs at a time, so the lit pattern lies exactly on the dark one. The brake has a red foot. */
+   whole ribs at a time, so the lit pattern lies exactly on the dark one. The brake lights
+   up red and gets a red foot, only while it is pressed. */
 #touch-drive .pedal{--ribs:8}
 #touch-drive .brake{--ribs:4}
 #touch-drive .gauge{position:absolute;inset:12px 20% 13px;overflow:hidden}
@@ -71,7 +72,6 @@ body:is([data-trial=countdown],[data-trial=running])[data-view=drive] #touch-dri
 #touch-drive .gauge .lvl{position:absolute;inset:0;transform:translateY(100%);will-change:transform;background-image:linear-gradient(0deg,transparent 30%,#fffffff0 30% 70%,transparent 70%)}
 #touch-drive .brake .gauge .lvl{background-image:linear-gradient(0deg,transparent 30%,#ff3b2ff5 30% 70%,transparent 70%)}
 #touch-drive .pedal.held{background:rgba(10,11,14,.56)}
-#touch-drive .brake{box-shadow:var(--edge),inset 0 -4px 0 #ff3b2f}
 #touch-drive .brake.held{box-shadow:var(--litedge),inset 0 -4px 0 #ff3b2f}
 #touch-drive .hand.held{background:rgba(229,38,28,.5)}
 /* The three small buttons: 44 px to touch, 36 px to see. Twice the id: Tools/tiles-hud.js still has an older look for them. */

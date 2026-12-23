@@ -84,10 +84,13 @@ try{
   await touch('End');await size(844,390);
   console.log('gas through a resize',held,moved);
   assert(moved>0,'a held pedal survives a resize');
-  // Gas and brake read apart at a glance: a red foot on the brake, opaque level fills.
+  // Opaque level fills, white and red; the brake's red foot shows only while it is pressed.
   const look=await page.evaluate(()=>{const st=s=>getComputedStyle(document.querySelector(s));
    return {foot:st('#touch-drive .brake').boxShadow,gas:st('#touch-drive .gas .lvl').backgroundImage,brake:st('#touch-drive .brake .lvl').backgroundImage};});
-  assert.match(look.foot,/rgb\(255, 59, 47\)/,'brake foot');
+  assert.doesNotMatch(look.foot,/rgb\(255, 59, 47\)/,'no red on the brake at rest');
+  await touch('Start',{...brake,id:1});
+  assert.match(await page.evaluate(()=>getComputedStyle(document.querySelector('#touch-drive .brake')).boxShadow),/rgb\(255, 59, 47\)/,'red foot while braking');
+  await touch('End');
   assert.match(look.gas,/rgba\(255, 255, 255, 0\.94/,'solid gas fill');
   assert.match(look.brake,/rgba\(255, 59, 47, 0\.96/,'solid brake fill');
  }
