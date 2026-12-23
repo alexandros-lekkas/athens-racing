@@ -22,6 +22,29 @@ const FAR={paint:[.001,.2,0,true],Body:[.003,.1,0,true],Windshield:[.002,.05,0,t
 const NEAR=3.6;
 // One draw beyond NEAR. The rest keeps its own: paint, lamps, plates, badges, calipers, mirrors, glass.
 const PLAIN={Body:/^Z4_(Recess|GlossBlack|Graphite|ShadowMesh|RearValance|Rotor|Turned|Brushed|BootChrome)$/,Interior:/./,Steering:/./};
+// Two places where the sun shines through the car onto the road, closed for its shadow alone. The cabin's
+// floor (its slit beside the seats drew a light line under the car on Low, where the cabin casts nothing) and
+// on under the boot (a light spot with the sun ahead), and the mirrors' arms: thinner than a texel of the shadow map, they left the mirror's shadow lying on the
+// road by itself. Forward, up and side in metres, each corner the paint's nearest own vertex, so they dent along.
+const ARM=[[.16,.945,.91],[.27,.945,.91],[.42,.862,.77],[.1,.86,.8]];
+const SEAL=[[[-.84,.335,.895],[.82,.303,.894],[.82,.303,-.894],[-.84,.335,-.895]],
+ [[-1.981,.32,.737],[-.84,.335,.895],[-.84,.335,-.895],[-1.981,.32,-.737]],ARM,ARM.map(([x,y,z])=>[x,y,-z])];
+export function sealed(position,index){
+ const more=[];
+ for(const quad of SEAL){
+  const at=quad.map(([x,y,z])=>{
+   let best=.08**2,k=-1;
+   for(let i=0;i<position.count;i++){const d=(position.getX(i)-x)**2+(position.getY(i)-y)**2+(position.getZ(i)-z)**2;if(d<best){best=d;k=i;}}
+   return k;
+  });
+  if(at.includes(-1))continue; // another body: leave it as it is
+  const [a,b,c,d]=at;more.push(a,b,c,a,c,d,c,b,a,d,c,a); // both ways round
+ }
+ if(!more.length)return index;
+ const list=new index.array.constructor(index.count+more.length);
+ list.set(index.array);list.set(more,index.count);
+ return new BufferAttribute(list,1);
+}
 const NONE=new BufferAttribute(new Uint16Array(0),1);
 
 // The parts' reduced triangles as one mesh beside them, each vertex with its part's finish.
@@ -66,7 +89,7 @@ export async function carDetail(car,quality,{phantom,plain}={}){
   let name;
   for(let a=o;a&&!name;a=a.parent)name=/^(Body|Interior|Steering|Windshield)(_|$)/.exec(a.name)?.[1];
   if(!name)return;
-  const part={o,name,g,full:g.index,body:name==='Body',far:FAR[o.material.name==='Z4_CarbonBlack'&&name==='Body'?'paint':name]??FAR_CABIN,near:FINE[name]??(READ.test(o.material.name)?null:FINE_CABIN),large:g.index.count>=3000&&/^(Body|Interior)_/.test(o.name)};
+  const part={o,name,g,full:g.index,body:name==='Body',paint:name==='Body'&&o.material.name==='Z4_CarbonBlack',far:FAR[o.material.name==='Z4_CarbonBlack'&&name==='Body'?'paint':name]??FAR_CABIN,near:FINE[name]??(READ.test(o.material.name)?null:FINE_CABIN),large:g.index.count>=3000&&/^(Body|Interior)_/.test(o.name)};
   parts.push(part);
   if(part.body)byName.set(o.name,part);
  });
@@ -104,7 +127,7 @@ export async function carDetail(car,quality,{phantom,plain}={}){
     done.push([part,lists.map(a=>new BufferAttribute(a,1))]);
    }
    // All parts at once: neighbours reduced alike.
-   for(const [part,lists] of done){if(kind==='potato')part.potato=lists[0];else{[part.light,part.fine=part.full]=lists;part.shade=part.light;}}
+   for(const [part,lists] of done){if(kind==='potato')part.potato=lists[0];else{[part.light,part.fine=part.full]=lists;part.shade=part.paint?sealed((part.clean??part.g.attributes).position,part.light):part.light;}}
    if(kind==='low'&&plain)for(const name in PLAIN){
     const some=done.map(([part])=>part).filter(({o,light,name:n})=>n===name&&light.count&&o.material.isMeshStandardMaterial&&
      !o.material.transparent&&!o.material.vertexColors&&PLAIN[name].test(o.material.name));
@@ -173,8 +196,9 @@ export async function carDetail(car,quality,{phantom,plain}={}){
    const whole=[part.full,part.potato,part.light,part.fine].includes(part.g.index);
    if(whole)part.g.setIndex(list);
    // One list for its shadow in every view of Low (Tools/quality.js carShadowBatches): a new
-   // view or a dent makes no new one.
-   part.g.userData.shadowIndex=whole&&tier==='low'?part.shade:undefined;
+   // view or a dent makes no new one. Medium and High cast the car as modelled, the arms closed.
+   if(part.paint&&tier!=='low'&&tier!=='potato')part.cast??=sealed((part.clean??part.g.attributes).position,part.full);
+   part.g.userData.shadowIndex=!whole?undefined:tier==='low'?part.shade:tier==='potato'||part.cast===part.full?undefined:part.cast;
   }
   for(const {mesh,body} of merged){
    mesh.visible=tier==='low'&&view==='light'&&!(hurt&&body);

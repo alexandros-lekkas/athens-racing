@@ -8,6 +8,7 @@ import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
 import {effects,warmEffects} from './effects.js';
 import {feelRumble} from './rumble.js';
+import {carShade} from './car-shade.js';
 import {hubHeight} from './car-lean.js';
 import {chaseCamera} from './chase-camera.js';
 import {lookAround} from './look.js';
@@ -724,34 +725,8 @@ async function play(){
  const carStyle=carLook(shell,{windscreen});
  carStyle.apply(driverFile.look);
  await yieldToPage();
- // Local contact shadow follows the slope even between shadow-map samples.
- const canvas=document.createElement('canvas');
- const length=5.6,width=2.8;
- canvas.width=256;canvas.height=128;
- const ctx=canvas.getContext('2d');
- ctx.translate(canvas.width/2,canvas.height/2);
- ctx.scale(canvas.width/length,canvas.height/width);
- function contact(x,z,rx,rz,alpha){
-  ctx.save();
-  ctx.translate(x,z);ctx.scale(rx,rz);
-  const fade=ctx.createRadialGradient(0,0,0,0,0,1);
-  fade.addColorStop(0,`rgba(0,0,0,${alpha})`);
-  fade.addColorStop(.48,`rgba(0,0,0,${alpha*.76})`);
-  fade.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.fillStyle=fade;ctx.fillRect(-1,-1,2,2);
-  ctx.restore();
- }
- // Broad chassis occlusion, then narrower patches at the actual hubs.
- contact(0,0,2.8,1.28,.82);
- for(const {position:{x,z}} of wheels){
-  contact(x,z,.58,.43,.55);
-  contact(x,z,.25,.20,.92);
- }
- const shade=new T.Mesh(new T.PlaneGeometry(length,width),new T.MeshBasicMaterial({
-  map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4
- }));
- // Just over the road: any higher and it cuts the tyres off flat.
- shade.rotation.x=-Math.PI/2;shade.position.y=.002;axles.add(shade);
+ // The dark under the car, on the ground whatever the car does (Tools/car-shade.js).
+ const shade=carShade();car.add(shade.mesh);
  const half=s=>{
   const [,,,lanes,div]=course.points[Math.max(0,Math.min(course.points.length-1,Math.round(s/2)))];
   return {lanes,div,width:Math.max(3.5,lanes*3.25+div)};
@@ -1356,6 +1331,12 @@ async function play(){
    const hub=wheels[i].position;
    patches[i].set(hub.x,0,hub.z).applyMatrix4(axles.matrixWorld);
   }
+  const land=drive.world,road=drive.at(p.s),edge=land.frame(p.s),aside=Math.abs((a.z-edge.y)*edge.tx-(a.x-edge.x)*edge.ty)-edge.w;
+  shade.update(car,axles,p.wheelLift,{loose:aside>.5||a.y>road.z+.15||Math.abs(p.groundRoll)>.3,wet:p.submerged,ground:(x,z)=>{
+   // As the car's own ground (Tools/coast.js): the road's height, then the land's from half a metre past its edge.
+   const h=land.terrain?.(x,z)??-1,k=Math.max(0,Math.min(1,(aside-.5)/2));
+   return h===-1?road.z:Math.max(0,road.z+(h-road.z)*k);
+  }});
   // Effects lane: the contact world's boundary kind (rail, wall, seawall, bank) picks sparks, dust or earth.
   p.edgeKind=drive.edgeKind;
   fx.update(p,patches,motionDt,isDay);
