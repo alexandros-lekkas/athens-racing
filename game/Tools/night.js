@@ -130,6 +130,9 @@ const waterEdits = [
   // Light scattered up out of the water fades with the sky.
   ['vec3 deep = mix(vec3(.009,.083,.116),vec3(.005,.112,.187),daylight)',
     `vec3 deep = mix(vec3(.009,.083,.116),vec3(.005,.112,.187),daylight)*mix(1.,night[ ${S} ].z,${dark})`],
+  // The Potato sea (SIMPLE_SEA) has one colour of its own for the same light.
+  ['vec3 blue = mix(vec3(.04,.33,.32),vec3(.007,.069,.148),smoothstep(0.,32.,shore));',
+    `vec3 blue = mix(vec3(.04,.33,.32),vec3(.007,.069,.148),smoothstep(0.,32.,shore))*mix(1.,night[ ${S} ].z,${dark});`],
   ['vec3 tint = mix(vec3(.205,.293,.385),vec3(.49,.30,.205),facing);',
     `vec3 tint = mix(mix(vec3(.205,.293,.385),vec3(.49,.30,.205),facing), twilight(.03,facing), ${dark});`],
   ['color += vec3(.025,.045,.057)*smoothstep(.04,.44,h)',

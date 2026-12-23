@@ -96,8 +96,8 @@ export function rain(scene, quality) {
         float a = dot( ray, right )/ahead, b = dot( ray, up )/ahead;
         float cut = -.0105 + .27*clamp( a, 0., .07 );
         float below = 1. - smoothstep( cut - .007, cut + .005, b );
-        float hot = exp( -sq( ( a - .035 )/.17 ) - sq( ( b + .02 )/.022 ) );
-        float broad = exp( -sq( a/.62 ) )*( .065*exp( -sq( ( b + .05 )/.07 ) ) + .015*smoothstep( -.5, -.1, b ) );
+        float hot = 1.35*exp( -sq( ( a - .03 )/.22 ) - sq( ( b + .018 )/.026 ) );
+        float broad = exp( -sq( a/.7 ) )*( .075*exp( -sq( ( b + .05 )/.085 ) ) + .015*smoothstep( -.5, -.1, b ) );
         // Light scattered just above the cut-off by the drops themselves.
         float glare = .03*exp( -sq( a/.3 ) - sq( max( b, 0. )/.08 ) );
         float c = night[ 0 ].w*( ( hot + broad )*below + glare );
@@ -143,7 +143,7 @@ export function rain(scene, quality) {
         // Light on the drop: the sky's grey, the lamps, lightning.
         vec3 light = sky*1.15;
         float d2;
-        if ( night[ 0 ].w + night[ 3 ].w > 0. ) light += vec3( 1., .93, .82 )*beam( head, d2 )/d2*.045;
+        if ( night[ 0 ].w + night[ 3 ].w > 0. ) light += vec3( 1., .95, .88 )*beam( head, d2 )/( d2 + 28. )*.045;
         if ( night[ 2 ].w > 0. ) for ( int i = 0; i < ${POINTS}; i ++ ) {
           vec4 pool = night[ 4 + i ];
           if ( pool.w <= 0. ) continue;
