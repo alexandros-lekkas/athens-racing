@@ -26,25 +26,25 @@ import {air as weatherAir, deck as weatherDeck} from './weather-look.js';
 //    seaSky, seaSun   light on foam and the sea bed (the sky, the moon)
 //    glint    colour of the sun or moon glitter on the water
 //    clouds   brightness of the high streaks, relative to the horizon
-//    grade    [rod shift, rod knee (linear luminance), lamp saturation]
+//    grade    [rod shift, rod knee (linear luminance)]
 export const presets = {
   dusk: {
     name: 'dusk', direction: [.77,-.045,.63], light: [.77,.18,.63], direct: 0xffb182, power: .32, daylight: 0,
-    sky: [.105,.133,.215], bounce: .38, envDiffuse: .75, environment: .82, matte: .57,
-    tint: [1,.99,1.03], chroma: .54, beams: .78, lamps: .82, cabin: .16,
-    fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 2.15,
-    twilight: {dark: 1, zenith: [.012,.037,.113], horizon: [.115,.095,.151], band: .85, width: .102,
-      bandColour: [1,.34,.165], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
-      glint: [0,0,0], clouds: .72, grade: [.14,.025,0]}
+    sky: [.09,.126,.225], bounce: .38, envDiffuse: .75, environment: .82, matte: .57,
+    tint: [1,.99,1.03], chroma: .54, beams: .78, lamps: .82, cabin: .11,
+    fog: 0x66627e, density: .00295, islands: 0x514b65, haze: .00007, exposure: 2.1, open: .7, lift: [1.6,.012],
+    twilight: {dark: 1, zenith: [.012,.037,.113], horizon: [.07,.086,.142], band: .5, width: .085,
+      bandColour: [1,.36,.1], stars: .065, moon: 0, halo: 0, sea: .4, seaSky: [.12,.14,.22], seaSun: 0,
+      glint: [0,0,0], clouds: .72, grade: [.14,.025]}
   },
   night: {
-    name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .13, daylight: 0,
-    sky: [.0035,.0045,.008], bounce: .3, envDiffuse: 1, environment: .7, matte: .5,
-    tint: [.92,.98,1.1], chroma: .7, beams: 1, lamps: 1, cabin: .3,
-    fog: 0x0b0e16, density: .00355, islands: 0x17191f, haze: .00007, exposure: 2.7,
-    twilight: {dark: 1, zenith: [.0011,.0017,.0042], horizon: [.0042,.0045,.0068], band: .025, width: .035,
+    name: 'night', direction: [.75,.25,.61], direct: 0xa8bbe6, power: .32, daylight: 0,
+    sky: [.018,.023,.037], bounce: .3, envDiffuse: 1, environment: .7, matte: .5,
+    tint: [.92,.98,1.1], chroma: .7, beams: 1, lamps: 1, cabin: .13,
+    fog: 0x0b0e16, density: .00355, islands: 0x17191f, haze: .00007, exposure: 2.7, open: .6, lift: [4.2,.005],
+    twilight: {dark: 1, zenith: [.0008,.0014,.0042], horizon: [.0046,.005,.0074], band: .025, width: .035,
       bandColour: [1,.62,.32], stars: 1, moon: 3.2, halo: .05, sea: .06, seaSky: [.005,.006,.01], seaSun: .17,
-      glint: [.3,.33,.4], clouds: .7, grade: [.7,.03,0]}
+      glint: [.3,.33,.4], clouds: .7, grade: [.5,.012]}
   }
 };
 
@@ -59,7 +59,8 @@ export function setTwilight(light) {
   night[S+2].set(h[0], h[1], h[2], t.width ?? .05);
   night[S+3].set(b[0], b[1], b[2], t.moon ?? 0);
   night[S+4].set(sea[0], sea[1], sea[2], t.seaSun ?? 0);
-  night[S+5].set(grade[0], grade[1], grade[2], 0);
+  const lift = light.lift ?? [0,1];
+  night[S+5].set(grade[0], grade[1], lift[0], lift[1]);
   night[S+6].set(glint[0], glint[1], glint[2], t.clouds ?? 1);
 }
 
@@ -82,13 +83,14 @@ vec3 twilightGlow( float r ) {
 }
 ${weatherAir()}
 vec3 horizon( float facing ) {
-  return wxSky( mix( horizonLit( facing ), twilight( 0., facing ), night[ ${S} ].x ), 0. );
+  // One model or the other: the lit sky by day, the twilight one after sunset.
+  return wxSky( night[ ${S} ].x > .5 ? twilight( 0., facing ) : horizonLit( facing ), 0. );
 }
 vec3 gradient( float h, float facing ) {
-  return wxSky( mix( gradientLit( h, facing ), twilight( h, facing ), night[ ${S} ].x ), h );
+  return wxSky( night[ ${S} ].x > .5 ? twilight( h, facing ) : gradientLit( h, facing ), h );
 }
 vec3 glow( float r ) {
-  return wxGlow( mix( glowLit( r ), twilightGlow( r ), night[ ${S} ].x ) );
+  return wxGlow( night[ ${S} ].x > .5 ? twilightGlow( r ) : glowLit( r ) );
 }
 `;
 const WRAPPED = ['horizon','gradient','glow'];
@@ -189,14 +191,19 @@ export function patchSea(scene, atmosphere) {
   let count = 0;
   scene.traverse(o => {
     const m = o.material;
-    if (!m?.isShaderMaterial || m.uniforms !== uniforms || m.userData.twilight) return;
+    if (!m?.isShaderMaterial || m.userData.twilight) return;
+    // The moored fleet (Tools/boats.js) keeps its own uniforms and lighting,
+    // but fades through the same air as the sea it floats on.
+    const fleet = m.name === 'Saronic fleet';
+    if (m.uniforms !== uniforms && !fleet) return;
+    if (fleet) m.uniforms.night = {value: night};
     const sky = m.side === T.BackSide, water = m.name === 'Aegean';
     m.userData.twilight = true;
     m.onBeforeCompile = shader => {
       let f = shader.fragmentShader;
       if (!f.includes(glsl)) { missed.push('atmosphere text'); return; }
       f = nightGlsl + f.replace(glsl, twilit);
-      if (!sky) f = edit(f, seaEdits, water ? 'sea' : 'collars');
+      if (!sky && !fleet) f = edit(f, seaEdits, water ? 'sea' : 'collars');
       if (water) f = edit(f, waterEdits, 'sea');
       if (sky) {
         f = edit(f, skyEdits, 'sky');
@@ -205,7 +212,7 @@ export function patchSea(scene, atmosphere) {
       }
       shader.fragmentShader = f;
     };
-    m.customProgramCacheKey = () => 'twilight-1' + (sky ? 's' : water ? 'w' : 'c');
+    m.customProgramCacheKey = () => 'twilight-1' + (fleet ? 'f' : sky ? 's' : water ? 'w' : 'c');
     m.needsUpdate = true;
     count++;
   });
@@ -221,10 +228,11 @@ export function installGrade() {
   C.tonemapping_pars_fragment = nightGlsl + C.tonemapping_pars_fragment + `
 vec3 nightGrade( vec3 c ) {
   vec4 g = night[ ${S+5} ];
-  if ( g.x <= 0. ) return c;
+  if ( g.x + g.z <= 0. ) return c;
   float l = dot( c, vec3( .2126, .7152, .0722 ) );
-  float rod = g.x*( 1. - smoothstep( .15*g.y, g.y, l ) );
-  return mix( c, l*vec3( .6, .78, 1.3 ), rod );
+  if ( g.x > 0. ) c = mix( c, l*vec3( .6, .78, 1.3 ), g.x*( 1. - smoothstep( .15*g.y, g.y, l ) ) );
+  // Open the shadows the film curve's toe would crush; lit tones keep theirs.
+  return c*( 1. + g.z*g.w/( g.w + l ) );
 }
 `;
   const original = 'gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );';

@@ -35,7 +35,7 @@ import {rain, rainOnDemand, COUNTS} from '../Tools/rain.js';
   assert.ok(shaders.sky.includes('return wxCloud( color );'), 'the sky ends in the cloud deck');
   assert.ok(shaders.sky.includes('vec3 wxCloud('));
   for (const label of ['sky', 'sea', 'collars']) {
-    assert.ok(shaders[label].includes('return wxSky( mix( horizonLit( facing )'), label + ': the air greys under cover');
+    assert.ok(shaders[label].includes('twilight( 0., facing ) : horizonLit( facing ), 0. );'), label + ': the air greys under cover');
     assert.ok(shaders[label].includes('return wxGlow('), label + ': cloud puts out the glow');
   }
   assert.ok(shaders.sea.includes('uniform vec4 seaWeather;') && shaders.sea.includes('(1.-seaWeather.x)'), 'the sea follows the weather');

@@ -1,6 +1,6 @@
 import {shareVec4} from './shared-vec4.js';
 import * as T from 'three';
-import {night, nightLights, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
+import {night, nightLights, SKY, glsl as nightGlsl, shading as nightShading, reflectorKey} from './night-light.js';
 import {weatherLight} from './weather.js';
 import {flash as weatherFlash, wetGround} from './weather-look.js';
 import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, patchSea, nightDecor, missed as nightMissed} from './night.js';
@@ -26,27 +26,34 @@ import {presets as nightPresets, setTwilight, twilightAtmosphere, installGrade, 
 // `islands` is the rock before any air. `tint` and `chroma` white-balance the
 // probe's diffuse sky light. `beams` and `lamps` scale the car's lamps and the
 // street lamps and shop spill (Tools/night-light.js).
+// `open` is the share of sky light left where something stands between the
+// ground and the sun: what hides the sun (a crown, a wall, a car) hides sky
+// as well. `lift` raises the darkest tones before the tone curve, whose toe
+// would crush them: [gain, luminance where it has halved].
 export const presets = {
   day: {
-    name: 'day', direction: [-.34,.69,.64], direct: 0xfff5e4, power: 4.85, daylight: 1,
-    sky: [.58,.62,.67], bounce: .75, envDiffuse: .34, environment: .72, matte: .55,
-    tint: [1,1,1], chroma: .35, beams: 0, lamps: 0,
-    fog: 0xc3daeb, density: .00265, islands: 0x4f6072, haze: .00007, exposure: .95
+    name: 'day', direction: [-.34,.69,.64], direct: 0xfff1da, power: 5.3, daylight: 1,
+    sky: [.4,.49,.65], bounce: .85, envDiffuse: .34, environment: .78, matte: .55,
+    tint: [1,1,1], chroma: .6, beams: 0, lamps: 0,
+    fog: 0xc3daeb, density: .00265, islands: 0x4f6072, haze: .00007, exposure: .9,
+    open: .62, lift: [.45,.025]
   },
   golden: {
-    name: 'golden', direction: [.6,.255,.76], direct: 0xffdbb5, power: 4.6, daylight: .4,
-    sky: [.32,.29,.27], bounce: .6, envDiffuse: .9, environment: .8, matte: .6,
-    tint: [1.08,.99,.9], chroma: .3, beams: .55, lamps: 0,
-    fog: 0xe3cdb2, density: .003, islands: 0x585660, haze: .00007, exposure: 1.06
+    name: 'golden', direction: [.6,.255,.76], direct: 0xffd2a0, power: 5.3, daylight: .15,
+    sky: [.27,.3,.37], bounce: .7, envDiffuse: .85, environment: .8, matte: .6,
+    tint: [1.02,1,.98], chroma: .4, beams: .55, lamps: 0,
+    fog: 0xe3cdb2, density: .003, islands: 0x585660, haze: .00007, exposure: 1.04,
+    open: .78, lift: [1.1,.035]
   },
   // Weather lane: a summer sunrise. The sun clears the hills inland to the
   // east-north-east, so the coast is lit across the land and the sea lies in
   // the cooler half of the sky; morning haze is thicker over the water.
   sunrise: {
-    name: 'sunrise', direction: [-.49,.2,-.85], direct: 0xffcfae, power: 4.1, daylight: .45,
-    sky: [.3,.3,.33], bounce: .55, envDiffuse: .85, environment: .78, matte: .6,
+    name: 'sunrise', direction: [-.49,.2,-.85], direct: 0xffcfae, power: 4.1, daylight: .22,
+    sky: [.255,.26,.3], bounce: .55, envDiffuse: .72, environment: .78, matte: .6,
     tint: [1.02,.99,.98], chroma: .32, beams: .4, lamps: 0,
-    fog: 0xdcd3d6, density: .0034, islands: 0x5c5d6c, haze: .00009, exposure: 1.08
+    fog: 0xdcd3d6, density: .0034, islands: 0x5c5d6c, haze: .00009, exposure: 1.18,
+    open: .78, lift: [1.1,.035]
   }
 };
 
@@ -170,7 +177,7 @@ vec3 finiteUnit(vec3 v) {
   // The sky probe's diffuse light has its own share, white balanced and
   // partly desaturated: the eye adapts to a blue zenith in shade and to a
   // pink one at dusk. Reflections keep the scene's environment intensity.
-  C.lights_pars_begin = declare + nightGlsl + reflectorKey + C.lights_pars_begin;
+  C.lights_pars_begin = declare + 'float sunOpen = 1.;\n' + nightGlsl + reflectorKey + C.lights_pars_begin;
   C.lights_fragment_maps = C.lights_fragment_maps.replace(
     'iblIrradiance += getIBLIrradiance( geometryNormal );',
     `vec3 skyIrradiance = getIBLIrradiance( geometryNormal );
@@ -184,7 +191,15 @@ vec3 finiteUnit(vec3 v) {
 #if defined( CAR_LIGHT ) && !defined( USE_CLEARCOAT ) && defined( RE_IndirectDiffuse )
   // An open cabin takes light from the whole sky; the film curve would
   // otherwise crush its dark leather to black in every patch of shade.
-  irradiance *= 1.5;
+  irradiance *= mix( 1.5, 1., night[ ${SKY} ].x );
+#elif defined( RE_IndirectDiffuse ) && defined( RE_Direct )
+  {
+    float skyShare = 1. - air[2].z*( 1. - sunOpen );
+    irradiance *= skyShare;
+    #if defined( RE_IndirectSpecular )
+      iblIrradiance *= skyShare;
+    #endif
+  }
 #endif
 ` + nightShading + C.lights_fragment_end;
   // Weather lane: a lightning strike lights the land (Tools/weather-look.js).
@@ -257,7 +272,21 @@ vec3 finiteUnit(vec3 v) {
   if (!C.lights_fragment_begin.includes(original)) throw Error('three.js light chunk changed: update Tools/daylight.js');
   C.lights_fragment_begin = C.lights_fragment_begin.replace(original, `
     #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
-      directLight.color *= ( directLight.visible && receiveShadow ) ? sunShadow() : 1.0;
+      if ( directLight.visible && receiveShadow ) {
+        // Faces turned from the sun take no direct light: spend no shadow
+        // samples on them. Skinned figures wrap light a little further.
+        #ifdef USE_SKINNING
+          const float turned = -.5;
+        #else
+          const float turned = -.02;
+        #endif
+        float sunward = dot( geometryNormal, directLight.direction );
+        float lit = sunward > turned ? sunShadow() : 0.;
+        directLight.color *= lit;
+        #ifndef CAR_LIGHT
+          sunOpen = mix( 1., lit, smoothstep( .0, .25, sunward ) );
+        #endif
+      }
     #elif NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 1
       directLight.color = vec3( 0. );
     #else
@@ -376,7 +405,7 @@ export function daylight(renderer, scene, road, sun, updateSea, start = 'dusk') 
     air[0].set(sunward.x, sunward.y, sunward.z, light.daylight);
     air[1].copy(atmosphere.uniforms.haze.value).setW(light.envDiffuse);
     air[1].x = light.haze;
-    air[2].set(light.density, light.matte, 0, 0);
+    air[2].set(light.density, light.matte, (1 - (light.open ?? 1))*(1 - .7*(sky?.cover ?? 0)), 0);
     air[3].set(...light.tint, light.chroma);
     lamps.set(light);
     Object.assign(state, {name: light.name, day: light.name === 'day', daylight: light.daylight, preset: light});

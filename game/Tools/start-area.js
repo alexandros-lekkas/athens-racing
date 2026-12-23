@@ -538,7 +538,7 @@ export function startArea(road,course,frames,{start,finish,mouths=[]}){
  // Time of day: lenses and pools light up when the street lamps do
  // (Tools/daylight.js presets: lamps), screens brighten a little.
  const onGlow=(r,scene)=>{const n=night(scene);M.glow.color.copy(lens.setRGB(.06+3.2*n,.06+3.0*n,.07+2.6*n));};
- const onPool=(r,scene)=>{const n=night(scene);M.pool.color.setRGB(.2*n,.18*n,.15*n);};
+ const onPool=(r,scene)=>{const n=night(scene);M.pool.color.setRGB(.03*n,.026*n,.02*n);};
  const onScreen=(r,scene)=>{const n=night(scene);M.screen.color.setScalar(.72+.5*n);};
  const onFlag=()=>{M.windTime.value=(typeof performance!=='undefined'?performance.now():0)/1000%1000;};
  function emitGate(label,firstItem){
@@ -556,7 +556,7 @@ export function startArea(road,course,frames,{start,finish,mouths=[]}){
   out.pools=own(pools.emit(road,name+'floodlit pools'));
   if(out.screens){out.screens.castShadow=false;out.screens.onBeforeRender=onScreen;}
   if(out.glow){out.glow.castShadow=out.glow.receiveShadow=false;out.glow.onBeforeRender=onGlow;}
-  if(out.pools){out.pools.castShadow=out.pools.receiveShadow=false;out.pools.renderOrder=2;out.pools.onBeforeRender=onPool;}
+  if(out.pools){out.pools.castShadow=out.pools.receiveShadow=false;out.pools.renderOrder=-1;out.pools.onBeforeRender=onPool;}
   if(marks.indices.length){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(marks.xyz,3));

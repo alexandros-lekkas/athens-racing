@@ -51,7 +51,7 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
     float d2 = max( dot( toLamp, toLamp ), 1e-6 ), d = sqrt( d2 );
     vec3 l = toLamp / d, ray = -l;
     float ahead = dot( ray, forward );
-    float range = night[ 3 ].w > 0. ? 240. : 100.;
+    float range = night[ 3 ].w > 0. ? 240. : 150.;
     if ( ahead > .05 && d < range ) {
       // ECE dipped beam for right-hand traffic, in tangents of the lamp's
       // own frame: a flat cut-off .6 degrees down on the oncoming side that
@@ -61,8 +61,8 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       float cut = -.0105 + .27*clamp( a, 0., .07 );
       float below = 1. - smoothstep( cut - .007, cut + .005, b );
       // The beam angles are signed. GLSL pow is undefined for negative bases.
-      float hot = exp( -pow2( ( a - .035 )/.17 ) - pow2( ( b + .02 )/.022 ) );
-      float broad = exp( -pow2( a/.62 ) )*( .065*exp( -pow2( ( b + .05 )/.07 ) ) + .015*smoothstep( -.5, -.1, b ) );
+      float hot = 1.35*exp( -pow2( ( a - .03 )/.22 ) - pow2( ( b + .018 )/.026 ) );
+      float broad = exp( -pow2( a/.7 ) )*( .075*exp( -pow2( ( b + .05 )/.085 ) ) + .015*smoothstep( -.5, -.1, b ) );
       // Stray light above the cut-off picks out signs and reflectors.
       float stray = .018*exp( -pow2( a/.35 ) - pow2( max( b, 0. )/.12 ) );
       float candela = night[ 0 ].w*( ( hot + broad )*below + stray );
@@ -70,8 +70,10 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       // wider fill that lights the verges.
       candela += night[ 3 ].w*( exp( -pow2( a/.09 ) - pow2( ( b - .002 )/.03 ) )
         + .05*exp( -pow2( a/.3 ) - pow2( ( b + .015 )/.07 ) ) );
-      float reach = pow( clamp( 1. - pow( d/range, 4. ), 0., 1. ), 2. )*smoothstep( 1.2, 3.5, d );
-      vec3 beamColour = vec3( 1., .93, .82 )*candela*reach/d2;
+      float reach = pow( clamp( 1. - pow( d/range, 4. ), 0., 1. ), 2. )*smoothstep( .8, 6., d );
+      // Eased near the car, as a reflector's foreground is, so the pool
+      // fades in ahead of the bumper instead of starting at an edge.
+      vec3 beamColour = vec3( 1., .95, .88 )*candela*reach/( d2 + 28. );
       nightLight.direction = ( viewMatrix*vec4( l, 0. ) ).xyz;
       nightLight.color = beamColour;
       RE_Direct( nightLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -95,9 +97,15 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
     vec3 toLamp = night[ 3 ].xyz - nightPoint;
     float d2 = max( dot( toLamp, toLamp ), 1e-6 );
     vec3 l = toLamp*inversesqrt( d2 );
+    // The two plate lamps under the boot lip.
+    vec3 q = -toLamp;
+    if ( d2 < .16 && dot( nightNormal, forward ) < -.6 ) {
+      float drop = -dot( q, up );
+      nightDiffuse += vec3( 1., .97, .9 )*.32*smoothstep( .06, .12, drop )*exp( -4.*drop )*( 1. - smoothstep( .3, .38, abs( dot( q, right ) ) ) );
+    }
     float behind = max( dot( l, forward ), 0. );
     float reach = pow( clamp( 1. - d2*d2/20736., 0., 1. ), 2. );
-    nightDiffuse += vec3( 1., .03, .015 )*night[ 1 ].w*behind*reach*max( dot( nightNormal, l ), 0. )/( d2 + .4 );
+    nightDiffuse += vec3( 1., .045, .02 )*night[ 1 ].w*behind*reach*max( dot( nightNormal, l ), 0. )/( d2 + .4 );
   }
   if ( night[ 2 ].w > 0. ) {
     // The body, screen frame and dash shade the cabin from lamps outside
@@ -108,9 +116,29 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       vec3 q = vec3( dot( c, forward )/1.25, dot( c, right )/.85, ( dot( c, up ) + .05 )/.55 );
       sheltered = .75*( 1. - smoothstep( .8, 1., length( q ) ) );
     }
+    // The car's own shadow from each lamp: ground points near it look toward
+    // the lamp through a slab the size of the body, and the ground right
+    // under it keeps little light of any kind.
+    vec3 fromCar = nightPoint - .5*( night[ 0 ].xyz + night[ 3 ].xyz );
+    vec3 bodyAt = vec3( dot( fromCar, forward ), dot( fromCar, right ), dot( fromCar, up ) );
+    bool besideCar = night[ 0 ].w > 0. && dot( fromCar, fromCar ) < 64. && bodyAt.z < -.5 && nightNormal.y > .8;
+    float under = 1.;
+    if ( besideCar ) {
+      under = smoothstep( -.1, .6, length( max( abs( bodyAt.xy ) - vec2( 1.85, .66 ), 0. ) ) );
+      under = .12 + .88*under;
+      #if defined( RE_IndirectDiffuse )
+        irradiance *= under;
+      #endif
+      #if defined( RE_IndirectSpecular )
+        iblIrradiance *= under;
+        radiance *= under;
+      #endif
+      reflectedLight.directDiffuse *= under;
+    }
     for ( int i = 0; i < ${POINTS}; i ++ ) {
       vec4 pool = night[ 4 + i ];
-      if ( pool.w <= 0. ) continue;
+      // update() packs the lit pools first.
+      if ( pool.w <= 0. ) break;
       vec4 tint = night[ ${COLOURS} + i ];
       vec3 toLamp = pool.xyz - nightPoint;
       float d2 = max( dot( toLamp, toLamp ), 1e-6 ), r2 = tint.w*tint.w;
@@ -152,7 +180,13 @@ if ( night[ 0 ].w + night[ 3 ].w + night[ 1 ].w + night[ 2 ].w > 0. ) {
       // windows, signals and the cabin spill out in the open.
       float shape = tint.w > 0. ? smoothstep( .32, .7, l.y )/max( l.y, .3 ) : 1.;
       nightLight.direction = ( viewMatrix*vec4( l, 0. ) ).xyz;
-      nightLight.color = tint.rgb*pool.w*shape*reach/( d2 + 1.5 )*( abs( tint.w ) < 2. ? 1. : 1. - sheltered );
+      nightLight.color = tint.rgb*pool.w*shape*reach/( d2 + ( abs( tint.w ) < 2. ? 1.5 : 7. ) )*( abs( tint.w ) < 2. ? 1. : 1. - sheltered );
+      if ( besideCar ) {
+        float rise = max( dot( l, up ), .12 );
+        vec2 through = bodyAt.xy + vec2( dot( l, forward ), dot( l, right ) )*( .62/rise );
+        float spread = .12 + .3/rise*.2;
+        nightLight.color *= under*( .1 + .9*smoothstep( -spread, spread, length( max( abs( through ) - vec2( 1.8, .6 ), 0. ) ) - .28 ) );
+      }
       #ifdef WET_OWN
         // Weather lane: on a wet road a lamp out of view (overhead, behind
         // the eye) keeps its pool but leaves no mirror hot spot of its own.
@@ -300,8 +334,8 @@ function lampGlow(heads) {
         spot = position.xy;
         vec4 centre = viewMatrix*modelMatrix*vec4( instanceMatrix[3].xyz, 1. );
         float range = -centre.z;
-        // A small diffuser under the housing, fading with the lamp LOD.
-        centre.xy += position.xy*vec2(.36,.24)*(1. + .011*range);
+        // The lens and the glow the eye and damp air put around it.
+        centre.xy += position.xy*vec2(1.15,.95)*(1. + .009*range);
         fade = smoothstep(0., .055, (instanceMatrix[3].y-cameraPosition.y)/max(range, .01))
              * (1. - smoothstep(100., 550., range));
         gl_Position = projectionMatrix*centre;
@@ -312,7 +346,7 @@ function lampGlow(heads) {
         float r2 = dot( spot, spot );
         // Attenuate with alpha after colour conversion. Applying the falloff
         // before sRGB conversion used to brighten the entire billboard.
-        float glow = (.44*exp(-18.*r2) + .095*exp(-4.*r2))*(1.-smoothstep(.55,1.,r2));
+        float glow = (.5*exp(-110.*r2) + .3*exp(-22.*r2) + .12*exp(-5.*r2))*(1.-smoothstep(.55,1.,r2));
         gl_FragColor = vec4(vec3(1.,.69,.39),glow*strength*fade);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -441,15 +475,21 @@ export function nightLights(road, scene) {
       choose(lampPoints, 13, from, 260, chosen, (p, f) => pool('lamp', p, level.pools*70*f));
     }
     if (level.shops) choose(shops, POINTS - chosen.length, from, 140, chosen, (p, f) => pool('shop', p, level.shops*12*f));
-    chosen.forEach(([p, w, colour, radius], i) => {
+    // The shader stops at the first unlit slot.
+    let i = 0;
+    for (const [p, w, colour, radius] of chosen) {
+      if (!(w > 1e-4)) continue;
       night[4 + i].set(p.x, p.y, p.z, w);
-      night[COLOURS + i].set(colour[0], colour[1], colour[2], radius);
-    });
+      night[COLOURS + i++].set(colour[0], colour[1], colour[2], radius);
+    }
   }
   function set(light) {
-    level.beams = 3600*(light.beams ?? 0);
+    // Lamps in low sun are seen but light nothing: the ground there has a
+    // thousand times their light, so the whole block stays off.
+    const dark = light.daylight > 0 && !(light.weather in {rain: 1, storm: 1}) ? 0 : 1;
+    level.beams = 5200*dark*(light.beams ?? 0);
     level.main = light.name === 'dusk' || light.name === 'night' ? 14000 : 0;
-    level.tails = .28*(light.beams ?? 0);
+    level.tails = dark*(light.name === 'night' ? .42 : .22)*(light.beams ?? 0);
     level.pools = light.lamps ?? 0;
     level.shops = light.lamps ?? 0;
     level.cabin = light.cabin ?? 0;
