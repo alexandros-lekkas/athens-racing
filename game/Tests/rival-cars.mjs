@@ -148,6 +148,13 @@ async function unit(){
  const fleet=rivalCars({scene,exterior,quality,T});
  await fleet.ready;
  assert.equal(fleet.max,16);assert.equal(fleet.cars.length,16);
+ // Every near tyre turns about its hub and stands on the road: round, not a wheel off its centre.
+ {
+  const {position:p,tag}=fleet.root.getObjectByName('Rival cars near').geometry.attributes;
+  const low=[9,9,9,9],high=[0,0,0,0];
+  for(let i=0;i<p.count;i++){const w=Math.round(tag.getY(i))-1;if(w<0)continue;low[w]=Math.min(low[w],p.getY(i));high[w]=Math.max(high[w],p.getY(i));}
+  for(let w=0;w<4;w++){assert(Math.abs(low[w])<.003,`tyre ${w} stands on the road: ${low[w]}`);assert(Math.abs(high[w]+low[w]-.67)<.004,`tyre ${w} is centred on its hub`);}
+ }
  const [near,mid,far]=fleet.triangles;
  console.log('levels (triangles per car)',fleet.triangles);
  assert.ok(near>=18000&&near<=26000,'near '+near);

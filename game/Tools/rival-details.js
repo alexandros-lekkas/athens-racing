@@ -115,12 +115,12 @@ export function rivalDetails(Part,{body,cabin,wheels,hubs}){
  }
 
  // A tyre turned on a lathe to the model's own radius and width.
- function tyre(src,segments){
+ function tyre(src,segments,hub){
   const part=new Part(),n=src.position.length/3;
-  let hx=0,hy=0,m=0,radius=0,rim=Infinity,z0=Infinity,z1=-Infinity,first=-1;
-  for(let i=0;i<n;i++)if(TYRE(src.finish[4*i])){hx+=src.position[3*i];hy+=src.position[3*i+1];m++;if(first<0)first=i;}
-  if(!m)return null;
-  hx/=m;hy/=m;
+  const hx=hub.x,hy=hub.y; // where the wheel turns, not the middle of its vertices
+  let radius=0,rim=Infinity,z0=Infinity,z1=-Infinity,first=-1;
+  for(let i=0;i<n;i++)if(TYRE(src.finish[4*i])){first=i;break;}
+  if(first<0)return null;
   for(let i=0;i<n;i++)if(TYRE(src.finish[4*i])){
    const [x,y,z]=at(src,i),r=Math.hypot(x-hx,y-hy);
    radius=Math.max(radius,r);rim=Math.min(rim,r);z0=Math.min(z0,z);z1=Math.max(z1,z);
@@ -143,7 +143,7 @@ export function rivalDetails(Part,{body,cabin,wheels,hubs}){
   // Past the near level nobody sees the footwells: their triangles go to the seats and hoops.
   cabin:index=>keep(index,i=>cabin.position[3*i+1]<.66),
   wheel:(src,index)=>keep(index,i=>TYRE(src.finish[4*i])),
-  tyres:segments=>wheels.map(w=>tyre(w,segments)).filter(Boolean),
+  tyres:segments=>wheels.map((w,i)=>tyre(w,segments,hubs[i])).filter(Boolean),
   marks:marks.seal(),plates:plates.seal(),liners:liners.seal()
  };
 }
