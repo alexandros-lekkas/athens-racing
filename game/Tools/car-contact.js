@@ -301,6 +301,10 @@ function impulse(a, b, C, sweep) {
     if (!a.kinematic) { a.vx -= Jx*ima; a.vy -= Jy*ima; a.w -= (rax*Jy-ray*Jx)*iia; }
     if (!b.kinematic) { b.vx += Jx*imb; b.vy += Jy*imb; b.w += (rbx*Jy-rby*Jx)*iib; }
     a.shoved = b.shoved = true;
+    // What driveFromBody writes back at most. Past it a car is not sane, and
+    // its other contacts this step were skipped (a neighbour 0.9 m inside it).
+    if (a.drive) a.w = Math.max(-SPIN, Math.min(SPIN, a.w));
+    if (b.drive) b.w = Math.max(-SPIN, Math.min(SPIN, b.w));
   }
   if (!a.kinematic && !b.kinematic && C.depth > CENTRES && (!a.drive || a.drive.alignTime > 0 || b.drive?.alignTime > 0)) {
     // While a barrier turns a car (align leaves yawRate high while the pose

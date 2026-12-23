@@ -486,6 +486,26 @@ for (const align of [0, .3]) for (const stag of [3, 3.8]) {
   assert.ok(worst < WORST_PACK && move <= MOVED, `packs: worst ${worst} m, step ${move} m`);
   console.log(`barrier packs at speed: worst overlap ${worst.toFixed(3)} m, ${(100*over/steps).toFixed(2)}% of steps over 0.1 m, largest step ${move.toFixed(3)} m`);
 }
+// The hardest known starts near those six (of 270). A pair's own push took a
+// car past SPIN mid-step, so its other contacts were skipped: 0.77 m.
+{
+  const known = [[9040, 34, .5], [9040, 34, 0], [1557, 26, 2.2], [9040, 41, 0], [9034, 41, 3.5], [9045, 41, 1]].map(([s0, v, phase]) => {
+    const cars = Array.from({length:8}, (_, i) => car(s0-i*(LENGTH+.3), edge(s0-i*3)-(i%3)*(WIDTH+.01), v+(8-i)*.4));
+    let worst = 0;
+    const r = field(cars, 4, (k, c, i) => ({steer:Math.sin(i*.02+k+phase)*.4, throttle:.6}), () => { worst = Math.max(worst, deepest(cars)); });
+    assert.ok(worst < .3 && r.move <= MOVED && r.rise < 1e-6, `known start ${s0} at ${v} m/s: ${worst} m deep, step ${r.move} m, energy +${r.rise} J`);
+    return worst.toFixed(3);
+  });
+  console.log(`barrier packs, hardest known starts: ${known.join(', ')} m deep`);
+}
+// A car spinning at the limit beside another in the open: no energy, no car
+// thrown further than a step's push, no more spin than SPIN.
+for (const w of [-7.9, 7.9]) for (const yaw of [-.4, .4]) for (const v of [0, 20]) {
+  const a = car(S0, 3, 20, yaw), b = car(S0+1, 3+WIDTH+.3, v);
+  a.yawRate = w;
+  const before = energy([a, b]), r = field([a, b], 1, () => ({}));
+  assert.ok(r.rise < 1e-6 && r.move <= MOVED && energy([a, b]) < before && Math.max(Math.abs(a.yawRate), Math.abs(b.yawRate)) <= 8, `spin ${w} rad/s in the open: energy +${r.rise} J, step ${r.move} m`);
+}
 // R6.4: a rub pressed in the 9040 bend stays one contact: a pair parted under
 // HOLD steps ago is still counted (not solid), so the count and the rub speed
 // do not flicker (ac16ba61: 44 on/off toggles in 3 s).
