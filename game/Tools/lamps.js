@@ -88,11 +88,25 @@ export function lamps(shell){
     totalEmissiveRadiance*=.45*spill*spill;`);
   };
  });
- // Use the same mipmapped grain as the seats with a matte top layer.
+ // Pebbled leather (owner 4506): the grain in finer cells, raised a little so
+ // low sun and the sky pick it out. The dash wears it with a matte top layer.
+ const smooth=hide?.onBeforeCompile;
+ const pebble=(shader,depth)=>{
+  smooth(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('hideUV*2.7','hideUV*7.')
+   .replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    vec3 hideX=dFdx(-vViewPosition),hideY=dFdy(-vViewPosition);
+    vec3 riseX=cross(hideY,normal),riseY=cross(normal,hideX);
+    float hideArea=dot(hideX,riseX);
+    float hideRise=${depth}*(1.-smoothstep(.012,.03,length(fwidth(hideUV*7.))));
+    normal=normalize(abs(hideArea)*normal-hideRise*sign(hideArea)*(dFdx(pore)*riseX+dFdy(pore)*riseY));`);
+ };
  if(pad && hide){
+  hide.onBeforeCompile=shader=>pebble(shader,'.00035');
   pad.onBeforeCompile=shader=>{
-   hide.onBeforeCompile(shader);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`
+   pebble(shader,'.0006');
+   shader.fragmentShader=shader.fragmentShader.replace('.52*pore','.8*pore').replace('#include <metalnessmap_fragment>',`
     #include <metalnessmap_fragment>
     roughnessFactor=min(1.,roughnessFactor+.15);`);
   };
@@ -101,10 +115,10 @@ export function lamps(shell){
  // the wheel legends switch to neutral ink in direct daylight.
  shell.getObjectByName('Steering').traverse(mesh=>{
   if(mesh.material?.name==='Z4_Nappa'){
-   const base=mesh.material,leather=mesh.material=base.clone();
+   const leather=mesh.material=mesh.material.clone();
    leather.roughness=.45;
    leather.onBeforeCompile=shader=>{
-    base.onBeforeCompile(shader);
+    smooth(shader);
     shader.fragmentShader=shader.fragmentShader.replace('hideUV*2.7','hideUV*8.1')
      .replace('.52*pore','.26*pore').replace('.38*pore','.19*pore');
    };

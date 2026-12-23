@@ -280,7 +280,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     lb.clearRect(0, 0, W, H);
     lb.textBaseline = 'alphabetic'; lb.fontKerning = 'normal';
     lb.font = T.unit; lb.fillStyle = '#bdbdbd'; lb.textAlign = 'left';
-    lb.fillText('km/h', Math.round((LP[0][0] + .026) * W), Math.round((LP[0][1] + .018) * H));
+    lb.fillText('km/h', Math.round((LP[0][0] + .036) * W), Math.round((LP[0][1] + .018) * H));
     lb.textAlign = 'right'; lb.fillText('rpm', Math.round((1 - LP[0][0] - .026) * W), Math.round((LP[0][1] - .024) * H));
     lb.fillText('×1000', Math.round((1 - LP[0][0] - .026) * W), Math.round((LP[0][1] + .022) * H));
     lb.font = T.fuel; lb.fillStyle = '#e8e8e8'; lb.textAlign = 'center';
@@ -632,9 +632,9 @@ const TRACKS = [
   {title: 'Lomvarda at Six', artist: 'The Varkiza Tapes', album: 'Coast Road', length: 198, hue: [200, 260]},
   {title: 'Thermal Wind', artist: 'Kavouri Static', album: 'Low Tide Radio', length: 241, hue: [40, 10]},
 ];
-// Map palettes. Night: land and roads in blue-greys, the route in blue.
-const MAP_NIGHT = {land: '#18212d', land2: '#1d2836', scrub: '#1a2633', water: '#0a1220', shore: '#2c4a6e', block: '#243244', street: '#3f5068', streetCase: '#121a26', avenue: '#62748f', avenueCase: '#121a26', road: '#7d8ea8', route: '#3d9bff', glow: '#3d9bff40', label: '#c9d4e4', halo: '#0a1220'};
-const MAP_DAY = {land: '#efece6', land2: '#e8e4dc', scrub: '#dce8cf', water: '#9cc4ee', shore: '#7eaee0', block: '#ded8cf', street: '#ffffff', streetCase: '#d3cec5', avenue: '#fbe39a', avenueCase: '#dfc06a', road: '#fdd86a', route: '#1a7cf2', glow: '#1a7cf240', label: '#3a3f46', halo: '#ffffff'};
+// Map palette, dark in every light as in the owner's car (4508): land and
+// roads in blue-greys over a deeper sea, the route in blue.
+const MAP = {land: '#1f2a38', land2: '#253243', scrub: '#20303a', water: '#0b1a30', shore: '#3d6694', block: '#2b3b50', street: '#4b5e79', streetCase: '#141d2a', avenue: '#7487a5', avenueCase: '#141d2a', road: '#90a2bd', route: '#3d9bff', glow: '#3d9bff40', label: '#c9d4e4', halo: '#0a1220'};
 // Centre display pages, cycled by I.
 export const PAGES = ['CarPlay dashboard', 'CarPlay map', 'iDrive home', 'iDrive navigation'];
 
@@ -773,7 +773,7 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
   ]);
 
   // ---- helpers (no allocation on the update path)
-  let palette = MAP_NIGHT, page = 0;
+  let page = 0;
   function text(s, x, y, f, color, align = 'left') { g.font = f; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); }
   // Copy the page's static art back under a region, then clip to it.
   function region(x, y, w, h) {
@@ -792,7 +792,7 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
   function localMap(p, x, y, w, h, scale, cx, cy, r) {
     g.save();
     roundClip(x, y, w, h, r);
-    const pal = palette;
+    const pal = MAP;
     const bg = g.createLinearGradient(x, y, x + w, y + h);
     bg.addColorStop(0, pal.land2); bg.addColorStop(1, pal.land);
     g.fillStyle = bg; g.fillRect(x, y, w, h);
@@ -958,7 +958,6 @@ export function centrePainter(canvas, {course, routeXY, dirty = () => {}}) {
         dirty(0, 0, W, H);
         stats.full++;
         page = s.mode;
-        palette = s.light === 'dusk' || s.light === 'night' ? MAP_NIGHT : MAP_DAY;
         g.drawImage(pages[page], 0, 0, LW, LH);
         last.mode = s.mode; last.light = s.light;
         last.clock = ''; last.bars = -1; last.x = NaN; last.distance = ''; last.track = -1; last.bar = -1; last.limit = -1;
