@@ -71,8 +71,8 @@ const kmh=v=>v*3.6;
 // 180 km/h, closer and lower as speed rises, then a little more of both
 // distance and field above 180 km/h (67° at 250).
 const shape={fov:56, distance:6.55, height:1.82};
-// Fastest the boom swings round the car, rad/s: about 40 cm of eye travel a frame at 60 Hz.
-const SWING=4;
+// Fastest the boom swings round the car, rad/s: under half a metre of eye travel a frame at 60 Hz.
+const SWING=3.6;
 export function framing(speed, out=shape) {
   const k=kmh(Math.abs(speed)), fast=Math.min(1,k/180), top=MathUtils.smoothstep(k,180,250);
   out.fov=56+8*fast+3*top;
