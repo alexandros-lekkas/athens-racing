@@ -1165,7 +1165,7 @@ export function trialMenu(course,onReset,hooks={}){
   <dt>Engine</dt><dd>Three.js, © three.js authors, MIT licence. meshoptimizer, © Arseny Kapoulkine, MIT licence.</dd>
   <dt>Sound</dt><dd>Freesound (CC0 1.0) · editboy23, orlandorizo, peqdavid5, blaukreuz, audible-edge, OBXJohn, kyles, bsumusictech, FunWithSound, EwanPenman11, craigsmith, deerlord, colorsCrimsonTears, apinasaundi, emainta, Kinoton, LewisEmmott5, sengjinn.</dd>
   <dt>Car and coast</dt><dd>Modelled for this game. The car is an approximation of a BMW Z4 M40i; no manufacturer assets are used.</dd>
-  <dt>Privacy</dt><dd>Anonymous performance data (device and frame rate) is collected. No names, no IP addresses.</dd>
+  <dt>Privacy</dt><dd>The game sends an anonymous report: country, kind of device, system and browser, graphics chip, processor cores, memory, screen size, controls and graphics settings, loading times, frame rate, pauses and where on the route they happened, how far you drove, and errors. Reports are kept for 30 days, without a name, an IP address or a lasting identifier. The latest report is kept in this browser while the page is open. If the page stops unexpectedly, your next visit sends it. With Do Not Track or Global Privacy Control on, no report is sent.</dd>
  </dl>
  <button class="item act back" id="trial-credits-back">${icon('back')}${back}</button>
 </div>
