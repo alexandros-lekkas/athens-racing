@@ -10,30 +10,27 @@ body{margin:0;overflow:hidden}
 #boot .shot,#boot .shot img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
 #boot::after{content:"";position:absolute;inset:0;background:linear-gradient(#070b1180,#070b1100 34%,#070b1100 66%,#070b11d9)}
 #boot .name{position:absolute;z-index:1;top:max(clamp(22px,6.4vh,72px),env(safe-area-inset-top));left:max(var(--x),env(safe-area-inset-left));width:clamp(230px,31vw,620px);height:auto;fill:#fff}
-#load-bar{position:absolute;z-index:1;left:max(var(--x),env(safe-area-inset-left));right:max(var(--x),env(safe-area-inset-right));bottom:max(clamp(22px,6.4vh,72px),env(safe-area-inset-bottom));height:4px;overflow:hidden;background:#ffffff38;border-radius:2px}
+#load-bar{position:absolute;z-index:1;left:max(var(--x),env(safe-area-inset-left));right:max(var(--x),env(safe-area-inset-right));bottom:max(clamp(22px,6.4vh,72px),env(safe-area-inset-bottom));height:4px;overflow:hidden;background:#5b5e64;border-radius:2px}
 #load-bar i{position:absolute;inset:0;background:#e5261c;transform-origin:0 50%}
-/* Two fills, the longer one counts: the real progress, and one that creeps on by itself where there is no
-   number to show, while the scripts arrive and while the start gate waits (body[data-gate]). */
+/* Flat red on flat grey. Two fills, the longer one counts: the real progress, and one that creeps on by itself,
+   so the bar is never still: while the scripts arrive, through a long step, and while the start gate waits (body[data-gate]). */
 #load-bar .done{transform:scaleX(calc(var(--load,0)*.86));transition:transform .5s ease-out}
-#load-bar .creep{animation:load-creep 14s cubic-bezier(.1,.6,.3,1) both}
-body[data-gate] #load-bar .creep{animation:load-gate 14s cubic-bezier(.1,.6,.3,1) both}
-@keyframes load-creep{from{transform:scaleX(0)}to{transform:scaleX(.24)}}
+#load-bar .creep{animation:load-creep 45s cubic-bezier(.15,.5,.5,1) both}
+body[data-gate] #load-bar .creep{animation:load-gate 15s cubic-bezier(.2,.5,.6,1) both}
+@keyframes load-creep{from{transform:scaleX(0)}to{transform:scaleX(.82)}}
 @keyframes load-gate{from{transform:scaleX(.834)}to{transform:scaleX(.985)}}
-/* A light runs along the bar, so it is never still. */
-#load-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff0 30%,#ffffff8c 50%,#fff0 70%);transform:translateX(-100%);animation:load-sweep 2.2s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes load-sweep{to{transform:translateX(100%)}}
 /* What is loading right now: for the client log and the tests, not on the screen. */
 #boot .log{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Gone, not only clear: no picture is kept in memory and nothing goes on moving. */
 body[data-ready]:not([data-gate]) #boot{opacity:0;display:none}
 /* An upright phone is asked to turn while the page still loads (Tools/touch-orient.js): over the picture. */
-body:not([data-ready]) #touch-rotate,body[data-gate] #touch-rotate{background:#070b1140!important}
+body:not([data-ready]) #touch-rotate,body[data-gate] #touch-rotate{background:#070b11a6!important}
 @media (orientation:portrait){
  #boot{--x:9vw;background-image:url(data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAABQBQCdASoSACAAPu1ur1KppiQiqAgBMB2JYgCsMyS0bLDEkHwr+Z5ZqHOhX1iEQAsjWcAA95psWw32GNP4oXMGvHPrz9x/4hVrzZYffNFMDGHDmV7OgmJsGj+5EpH1bv+/xKoA9i50NQZ42BnFCuTtw83xmPvLxwakNRgoiQnjoT75qfUlWdcPvJcgmkq8GUje4SQIggXwAA==)}
  #boot .shot img{object-position:28% 50%}
  #boot .name{width:82vw;top:max(7vh,env(safe-area-inset-top) + 16px)}
 }
-@media (prefers-reduced-motion:reduce){#load-bar::after{content:none}#load-bar .done{transition:none}}
+@media (prefers-reduced-motion:reduce){#load-bar .done{transition:none}}
 </style><body><div id="boot" role="progressbar" aria-label="Loading Athens Racing" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><!--start-picture-->
 <svg class="name" viewBox="0 0 1145 100" aria-hidden="true"><path d="M37.3 0H55L91.6 100H71.9L63.7 77.9H28.6L20.4 100H0.7ZM59.4 61.9 46.1 23.9H45.9L33 61.9ZM127.3 16.4H97.4V0H176.6V16.4H146.7V100H127.3ZM191 0H210.4V41.9H252.7V0H272.1V100H252.7V58.4H210.4V100H191ZM293.7 0H366V16.4H313.1V41.7H361.9V57.9H313.1V83.6H366V100H293.7ZM383.3 0H400.7L445.3 67.9H445.6V0H464.3V100H446.9L402.3 32.3H402V100H383.3ZM483.7 84.6V70.3H502.9V78.7L507.6 83.4H537.1L542 78.6V62L537.3 57.3H499.4L484 41.9V15.4L499.4 0H544.6L560 15.4V29.9H540.9V21.3L536.1 16.6H507.9L503.1 21.3V36L507.9 40.7H545.7L561.1 56.1V84.3L545.4 100H499.1ZM700.3 66.9V100H680.9V71.3L672.3 61.7H641.1V100H621.7V0H684.4L699.7 15.4V45.7L690 55.6ZM641.1 45.7H675.6L680.6 40.7V21.3L675.6 16.3H641.1ZM749.1 0H766.9L803.4 100H783.7L775.6 77.9H740.4L732.3 100H712.6ZM771.3 61.9 758 23.9H757.7L744.9 61.9ZM815 83.6V16.4L831.4 0H880.3L896.4 16.1V31.4H877V23.3L870.3 16.6H841.7L834.4 23.9V76.1L841.7 83.4H870.3L877 76.7V68.6H896.4V83.9L880.3 100H831.4ZM913.7 0H933.1V100H913.7ZM955.4 0H972.9L1017.4 67.9H1017.7V0H1036.4V100H1019L974.4 32.3H974.1V100H955.4ZM1056.6 83.6V16.4L1073 0H1122.7L1138.9 16.1V31.4H1119.4V23.3L1112.7 16.6H1083.3L1076 23.9V76.1L1083.3 83.4H1113L1120 76.4V60.9H1098.6V44.3H1138.9V83.6L1122.4 100H1073Z"/></svg>
 <div id="load-bar"><i class="creep"></i><i class="done"></i></div>
