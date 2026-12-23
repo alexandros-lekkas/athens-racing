@@ -120,3 +120,25 @@ console.log('PASS glancing rail, breach, open cliff, fall, sinking, recovery and
   const batches=[[0,1,2, 3,1,2, 0,1,4, 0,1,5]];
   assert.deepEqual(buriedTerrain(doc,{vertices,batches}),[[0]]);
 }
+
+// A half metre ledge off the road on a 6% hill: the car rides up it on its
+// springs and neither jumps in height or tilt, nor on leaving or rejoining the road.
+{
+  const hill=points.map(([x,y])=>[x,y,4+x*.06,2]);
+  const w=new ContactWorld(hill,{urban:()=>false});
+  w.terrain=x=>4+x*.06+(x>90?.5:0);w.shore=hill.map(()=>1e3);w.finish();
+  const d=new Drive(hill);d.attachWorld(w);
+  d.s=61;d.offset=3;d.relativeYaw=.2;d.speed=d.wheelSpeed=16;
+  let last=d.pose(),rise=0,tilt=0,off=0;
+  for(let i=0;i<720;i++){
+    if(i===300)d.relativeYaw=-.2;
+    d.tick(1/120,{throttle:.3});
+    const p=d.pose();
+    rise=Math.max(rise,Math.abs(p.z-last.z));tilt=Math.max(tilt,Math.abs(p.pitch-last.pitch),Math.abs(p.groundRoll-last.groundRoll));
+    off=Math.max(off,p.z-(4+p.x*.06));last=p;
+  }
+  assert.ok(off>.45,'climbed the ledge');
+  assert.ok(!d.coast,'back on the road');
+  assert.ok(rise<.05&&tilt<.02,`largest step ${rise} m, ${tilt} rad`);
+  console.log('PASS ledge and hillside without a step');
+}

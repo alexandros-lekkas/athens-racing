@@ -55,6 +55,8 @@ export const LOOK={
   parkedSpeed:.6, // m/s, formerly 1 cm per frame at 60 Hz
   parkedPull:14, // m/s while waiting for a clear bearing
   lowLift:.08, // radians over low roadside markers
+  through:.6, // s the arm ignores something the car itself has just driven through
+  nearest:2, jump:.6, // m: closest the driving view comes to the car, and the largest instant pull-in
   // Round 2, "Follow pointer": the pointer's place on the screen is the look
   // direction. Centre is straight ahead; the screen edge is `yaw` round the
   // car (chase) or LOOK.headYaw (cockpit); held at the edge the chase view
@@ -557,7 +559,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
   let headYaw=0,headPitch=0,headHeld=false;
   // Collision smoothing: fast in, eased out, and a lift over the roof.
   const clip=new Float64Array(2),lift=new Float64Array(2);clip[0]=1;
-  const lastK=new T.Vector3();let seen=false,lastHz=0,lastEl=0;
+  const lastK=new T.Vector3();let seen=false,lastHz=0,lastEl=0,passing=0;
   let world=null,carBox=null,carRef=null,boxFrames=3;
   // The car's solid box in its own frame, from the body after the suspension
   // is placed (so measured over the first frames), without glass or the shadow card.
@@ -619,6 +621,18 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
       if(parked)hz=lastHz+clamp(wrap(hz-lastHz),-20*dt,20*dt);
       // Find the lowest lift (0 to 60°) whose ray leaves the car before anything else is hit.
       let want=0,fraction=1;
+      // Scenery without a contact body (a rock or a house far off the road, a
+      // bush) can pass through the car. It would block the arm at its root and
+      // drop the eye into the cabin, so leave the arm alone while it goes by,
+      // then ease in if something still stands behind the car.
+      if(!ctx.drive)passing=0;
+      else if(dt>0){
+        dir(hz,el,D);
+        P.copy(K).addScaledVector(D,Math.min(dist,carExit(car,D,dist)));
+        if(passing>0)passing+=dt;
+        else if(Math.abs(ctx.speed)>LOOK.parkedSpeed&&world.segment(K,P)<1)passing=dt;
+      }
+      const through=passing>0&&passing<LOOK.through;
       for(let step=0;step<6;step++){
         const e=Math.min(1.25,el+step*.2);
         dir(hz,e,D);
@@ -645,8 +659,9 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
       const idleReturn=!following&&!free&&gain[1]<0&&Math.abs(ctx.speed||0)<1;
       const ahead=idleReturn ? .65 : LOOK.ahead;
       let soon=fraction;
+      if(through){want=0;fraction=soon=1;}
       const e0=el+want;
-      if(dt>0&&seen&&K.distanceToSquared(lastK)<9){
+      if(dt>0&&seen&&!through&&K.distanceToSquared(lastK)<9){
         const vh=clamp(wrap(hz-lastHz)/dt,-6,6),ve=clamp((e0-lastEl)/dt,-3,3);
         W.copy(K).sub(lastK).divideScalar(dt);
         if(W.lengthSq()>.01||Math.abs(vh)>.05||Math.abs(ve)>.05){
@@ -690,11 +705,13 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
         fraction=shortest;
       }
       lastK.copy(K);lastHz=hz;lastEl=e0;seen=true;
-      // Lift and pull in at once, let go gently.
-      if(want>=lift[0]||!(dt>0)){lift[0]=want;lift[1]=0;}else damp(lift,0,want,5,dt);
+      // Lift and pull in at once, let go gently. A long pull-in while driving
+      // (the forecast missed it) is eased as well: a flash of wall beats a cut.
+      if(ctx.drive&&dt>0&&!parked&&!passing&&((clip[0]-fraction)*dist>LOOK.jump||(want-lift[0])*dist>LOOK.jump))passing=LOOK.through;
+      if((want>=lift[0]&&!passing)||!(dt>0)){lift[0]=want;lift[1]=0;}else damp(lift,0,want,5,dt);
       raise=lift[0];
       const goal=Math.min(fraction,soon);
-      if(fraction<=clip[0]||!(dt>0)){clip[0]=fraction;clip[1]=0;}
+      if((fraction<=clip[0]&&!passing)||!(dt>0)){clip[0]=fraction;clip[1]=0;}
       if(dt>0){
         // A stationary orbit can see the entire railing enter the forecast
         // at once. Limit the predicted approach, never the hard clearance.
@@ -702,7 +719,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
         damp(clip,0,goal,goal<clip[0]?LOOK.pull:4,dt);
         clip[0]=Math.max(minReach,clip[0]);
       }
-      if(clip[0]>fraction){clip[0]=fraction;clip[1]=Math.min(0,clip[1]);}
+      if(clip[0]>fraction&&!passing){clip[0]=fraction;clip[1]=Math.min(0,clip[1]);}
       shown=clip[0];
       // Re-test at the final angle so easing out never passes through, and
       // never leave the eye inside the car while the clear ray allows it outside.
@@ -711,12 +728,15 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
         dir(hz,el+raise,D);P.copy(K).addScaledVector(D,dist);
         const f=world.segment(K,P);
         clear=f>=1?1:Math.max(.05,(f*dist-LOOK.margin)/dist);
-        out=Math.min(1,(carExit(car,D,dist)+.05)/dist);
+        out=Math.min(1,Math.max(carExit(car,D,dist)+.05,ctx.drive?LOOK.nearest:0)/dist);
         // A lift easing down that would leave the eye in the car goes back to the clear angle.
-        if(clear>=out||Math.abs(raise-want)<1e-6)break;
+        if(passing||clear>=out||Math.abs(raise-want)<1e-6)break;
         raise=lift[0]=want;lift[1]=0;
       }
-      shown=Math.min(Math.max(shown,Math.min(out,clear)),clear);
+      if(passing){
+        shown=Math.max(shown,out);
+        if(!through&&shown<=clear+.01)passing=0;
+      }else shown=Math.min(Math.max(shown,Math.min(out,clear)),ctx.drive?Math.max(clear,out):clear);
       // The longer reverse boom can clear a trunk while the easing eye
       // is still inside it. Parked sweeps already wait on a clear bearing.
       if(ctx.speed< -LOOK.parkedSpeed&&world.roadside&&shown<.9999){
@@ -751,7 +771,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
     if(P.y<floor){
       P.y=floor;
       // Lifted over a grazing slope: the new ray may pass over or under a rail.
-      if(collide&&world){
+      if(collide&&world&&!passing){
         const f=world.segment(K,P);
         if(f<1){const len=K.distanceTo(P);P.sub(K).multiplyScalar(Math.max(.05,f-LOOK.margin/len)).add(K);}
       }
@@ -790,7 +810,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
     free=holding=returning=false;back=0;
     dx=dy=0;pinch=1;wheel=0;lx=ly=0;
     headYaw=headPitch=0;headState.fill(0);
-    clip[0]=1;clip[1]=0;lift[0]=lift[1]=0;seen=false;
+    clip[0]=1;clip[1]=0;lift[0]=lift[1]=0;seen=false;passing=0;
     lastInput=lastLock=-Infinity;
     rest();gain.fill(0);follow.fill(0);edge.fill(0);edgeHeld=0;aimX=aimY=0;
     turnX=turnY=lookYaw=lookPitch=0;screenWas=null;
