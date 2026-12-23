@@ -18,7 +18,7 @@ import {clusterFont, tabular, clusterPainter, centrePainter, CLUSTER_SIZE, CENTR
 export const RATES = {cluster: 30, clusterMap: 10, centre: 8};
 // Screen brightness per light state (the cabin is dark at dusk, so the
 // screens dim as the real ones do with the headlights on).
-const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .6, night: .42};
+const LEVEL = {sunrise: .84, day: 1, golden: .84, dusk: .7, night: .56};
 // Clock time shown at the start of a run for each light state; it then runs
 // with real time.
 const CLOCK = {sunrise: 6 * 60 + 25, day: 14 * 60 + 10, golden: 19 * 60 + 25, dusk: 20 * 60 + 40, night: 23 * 60 + 15};
@@ -190,6 +190,17 @@ export function instruments(body, knots, finish, opts = {}) {
     body.add(glass);
     return {canvas, map, material, mesh, glass, dirty: screenUpdates(mesh, map, canvas)};
   }
+  // BMW's switch legends glow red-orange and the owner's ambient line is a
+  // blue violet. The film curve bends both toward yellow and pink, so these
+  // finishes skip it.
+  const ambient = new Set();
+  body.traverse(o => {
+    const m = o.material, key = /^Z4_(Wheel)?Key$/.test(m?.name);
+    if (!key && m?.name !== 'Z4_Ambient') return;
+    m.toneMapped = false;
+    if (key) { m.emissive.setRGB(1, .085, .03); m.emissiveIntensity = .9; }
+    else { m.emissive.setRGB(.17, .055, 1); ambient.add(m); }
+  });
   const cluster = screen(.362, .874, .212, .080, CLUSTER_SIZE, .014);
   const centre = screen(-.0215, .8685, .2432, .0912, CENTRE_SIZE);
   const hud = windshieldHUD(body);
@@ -197,7 +208,7 @@ export function instruments(body, knots, finish, opts = {}) {
   const display = centrePainter(centre.canvas, {course, routeXY, dirty: centre.dirty});
 
   // State handed to the painters, reused every update.
-  const dialState = {shift: 0, limiter: false, flash: false, kmh: 0, krpm: 0, gear: 'D', gearNo: '1', sport: 0, lap: '0:00.0', clock: '00:00', range: '0', outside: '+24.0', night: true, fuel: .78, coolant: .5};
+  const dialState = {shift: 0, limiter: false, flash: false, kmh: 0, krpm: 0, gear: 'D', gearNo: '1', sport: 0, lap: '0:00.0', clock: '00:00', range: '0', outside: '+24.0', fuel: .78, coolant: .5};
   const centreState = {mode: 0, light: 'dusk', clock: '00:00', bars: 4, x: 0, y: 0, s: 0, distance: '', eta: '', track: 0, progress: 0, range: '0', outside: '+24.0', street: 'Leof. Poseidonos', limit: 50};
   const stats = {cluster: 0, clusterMap: 0, clusterMapDraws: 0, clusterDraws: 0, centre: 0, centreUploads: 0, clusterMs: 0, centreMs: 0, mode: 0, sport: 0, level: 1};
   let mode = 0;
@@ -244,6 +255,7 @@ export function instruments(body, knots, finish, opts = {}) {
     if (name !== light) {
       light = name;
       const l = LEVEL[name] ?? 1;
+      for (const m of ambient) m.emissiveIntensity = name === 'day' ? .55 : .95;
       if (l !== level) { level = stats.level = l; cluster.material.color.setScalar(l); centre.material.color.setScalar(l); }
     }
     const minute = (CLOCK[light] ?? CLOCK.dusk) + Math.floor((t - start) / 60000);
@@ -265,7 +277,7 @@ export function instruments(body, knots, finish, opts = {}) {
         s.gear = p.manual ? 'M' : (p.selector ?? 'D');
         s.gearNo = NUMS[p.gear ?? (motor.gear + 1)] ?? '';
       }
-      s.sport = 1; s.night = light === 'dusk' || light === 'night';
+      s.sport = 1;
       // Shift light (feel lane): manual and paddle driving only, flashing at 8 Hz on the cut.
       s.shift = p.shiftLights || 0; s.limiter = !!p.limiter && s.shift > 0; s.flash = (t / 62.5 | 0) % 2 === 0;
       // The trial's clock (penalties included, Tools/trial.js) to the tenth,

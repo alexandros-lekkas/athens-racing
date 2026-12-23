@@ -154,8 +154,8 @@ export function tabular(c, str, x, y, font, color, align = 'left', outline = fal
 // ---------------------------------------------------------------- cluster
 // Mode colours: [lit band outer, lit band core, lit band inner, dim band, needle, glow]
 const MODES = {
-  comfort: {name: 'COMFORT', edge: '#ff7a1c', core: '#e04a00', deep: '#5a1600', dim: '#2a1509', needle: '#ff7f22', glow: '255,96,16', plate: '#1d1f22'},
-  sport: {name: 'SPORT', edge: '#ff2a3a', core: '#d0001c', deep: '#4a0008', dim: '#2a0b0e', needle: '#ffffff', glow: '255,24,40', plate: '#181c22'},
+  comfort: {name: 'COMFORT', edge: '#ff7a1c', core: '#e04a00', deep: '#5a1600', dim: '#2a1509', needle: '#ff7f22', glow: '255,96,16', plate: '#282c40'},
+  sport: {name: 'SPORT', edge: '#ff2a3a', core: '#d0001c', deep: '#4a0008', dim: '#6e0c17', needle: '#ffffff', glow: '255,24,40', plate: '#262b40'},
 };
 
 // Flat [west, north] pairs use the same station indices as Course.json.
@@ -176,7 +176,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   const LABELS = [[.212, .832], [.150, .786], [.117, .637], [.084, .48], [.128, .312], [.197, .192], [.285, .142], [.364, .124]];
   const labelU = LABELS.map(([x, y]) => frame.nearest(x * W, y * H));
   // Numerals sit at one inset from the frame all round, clear of the band.
-  const INSET = .118 * H;
+  const INSET = .124 * H;
   const LP = labelU.map(u => { const q = frame.at(u, INSET); return [q[0] / W, q[1] / H]; });
   const SPEEDS = [0, 20, 40, 60, 100, 140, 200, 260], REVS = [0, 1, 2, 3, 4, 5, 6, 7];
   const speedU = kmh => lerpTable(SPEEDS, labelU, kmh), revU = krpm => lerpTable(REVS, labelU, krpm);
@@ -226,7 +226,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     const endD = (a, b) => path(fuel, a, b, -FUELW + .005 * H);
     const g6 = .016 * H;
     const defs = `
-      <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="${.04 * W}" y1="0" x2="${.36 * W}" y2="0"><stop offset="0" stop-color="${m.plate}"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+      <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="${.04 * W}" y1="0" x2="${.36 * W}" y2="0"><stop offset="0" stop-color="${m.plate}"/><stop offset="1" stop-color="#0f1322"/></linearGradient>
       <linearGradient id="plateTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
       <pattern id="grid" patternUnits="userSpaceOnUse" width="${g6}" height="${g6}"><path d="M0 .5H${g6}M.5 0V${g6}" stroke="#fff" stroke-opacity=".045" stroke-width="1"/></pattern>
       <linearGradient id="well" gradientUnits="userSpaceOnUse" x1="0" y1="${.6 * H}" x2="0" y2="${.93 * H}"><stop offset="0" stop-color="#1c1c1e"/><stop offset="1" stop-color="#2c2c30"/></linearGradient>
@@ -243,15 +243,15 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
         ${[false, true].map(r => side(r, `<path d="${plateD}" fill="url(#plate)"/><path d="${plateD}" fill="url(#grid)"/><path d="${plateD}" fill="url(#plateTop)"/>`)).join('')}
       </g>
       ${[false, true].map(r => side(r, `
-        <path d="${path(frame, 0, frame.total, 0)}" fill="none" stroke="#d9d6d2" stroke-width="${.0065 * H}" stroke-linejoin="round"/>
-        <path d="${ticks}" stroke="#e8e6e3" stroke-width="${.006 * H}"/>
+        <path d="${path(frame, 0, frame.total, 0)}" fill="none" stroke="#f4f4f6" stroke-width="${.011 * H}" stroke-linejoin="round"/>
+        <path d="${ticks}" stroke="#f4f4f6" stroke-width="${.0075 * H}"/>
         ${r ? `<path d="${red}" fill="none" stroke="#e8001e" stroke-width="${.016 * H}"/>` : ''}
         <path d="${wellD}" fill="url(#well)" stroke="#a5a5a5" stroke-width="${.0045 * H}"/>
         <path d="${endD(2, fuel.total * .14)}" fill="none" stroke="${r ? '#2f7cff' : '#e8001e'}" stroke-width="${.01 * H}"/>
         ${r ? `<path d="${endD(fuel.total * .86, fuel.total - 2)}" fill="none" stroke="#e8001e" stroke-width="${.01 * H}"/>` : ''}`)).join('')}
       ${rule(.205, .392, .582)}${rule(.205, .262, .582, .006 * H, '#e6e6e6')}
       ${rule(.608, .795, .582)}${rule(.738, .795, .582, .006 * H, '#e6e6e6')}
-      ${rule(.372, .408, .893, .0055 * H, '#d9d6d2')}${rule(.592, .628, .893, .0055 * H, '#d9d6d2')}
+      ${rule(.372, .408, .893, .009 * H, '#f4f4f6')}${rule(.592, .628, .893, .009 * H, '#f4f4f6')}
       ${A.icon('fuel', .002 * W, .858 * H, .062 * H, '#d0d0d0')}
       <path d="M${.024 * W} ${.885 * H}L${.03 * W} ${.897 * H}L${.024 * W} ${.909 * H}z" fill="#d0d0d0"/>
       ${A.icon('coolant', .985 * W - .05 * H, .8 * H, .1 * H, '#d0d0d0', 1.3)}
@@ -267,7 +267,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   // heavier readout; small regular units, kerned by the font.
   const px = f => Math.round(f * H);
   const T = {
-    scale: `300 ${px(.066)}px ${CF}`, unit: `400 ${px(.054)}px ${CF}`, read: `600 ${px(.175)}px ${CF}`,
+    scale: `600 ${px(.078)}px ${CF}`, unit: `400 ${px(.054)}px ${CF}`, read: `600 ${px(.175)}px ${CF}`,
     gear: `600 ${px(.205)}px ${CF}`, gearNo: `600 ${px(.14)}px ${CF}`, mode: `600 ${px(.052)}px ${CF}`,
     lapLabel: `400 ${px(.052)}px ${CF}`, lap: `600 ${px(.09)}px ${CF}`, line: `400 ${px(.068)}px ${CF}`,
     lineUnit: `400 ${px(.052)}px ${CF}`, fuel: `400 ${px(.056)}px ${CF}`, mark: `600 ${px(.074)}px ${CF}`,
@@ -296,14 +296,13 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     lb.restore();
   }
   buildLabels();
-  // Scale numerals: white by day; red-orange at night, as the owner's car
-  // shows them with the lights on. Same face, size and weight either way.
-  function numerals(c, night) {
+  // Scale numerals: white in every light, as the owner's car shows them with
+  // the lights on (4512).
+  function numerals(c) {
     c.textBaseline = 'middle';
-    const color = night ? '#ff5a2c' : '#f2f2f2';
     LP.forEach(([x, y], i) => {
-      tabular(c, NUM[SPEEDS[i]], x * W, y * H, T.scale, color, 'center');
-      tabular(c, NUM[REVS[i]], (1 - x) * W, y * H, T.scale, color, 'center');
+      tabular(c, NUM[SPEEDS[i]], x * W, y * H, T.scale, '#ffffff', 'center');
+      tabular(c, NUM[REVS[i]], (1 - x) * W, y * H, T.scale, '#ffffff', 'center');
     });
     c.textBaseline = 'alphabetic';
   }
@@ -315,7 +314,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   function drawMap(p) {
     const c = mg, cw = map.width, ch = map.height;
     c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#121518'; c.fillRect(0, 0, cw, ch);
+    c.fillStyle = '#0c111d'; c.fillRect(0, 0, cw, ch);
     const cos = Math.cos(p.yaw), sin = Math.sin(p.yaw), k = H / 272, k1 = k;
     let flagX, flagY;
     function project(ways, color, width, endpoint = -1) {
@@ -353,22 +352,22 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
         }
       }
     }
-    c.strokeStyle = '#26303a'; c.lineWidth = 1.2; c.stroke();
+    c.strokeStyle = '#26334a'; c.lineWidth = 1.2; c.stroke();
     project(local.shore, '#2c4a66', 2.5);
-    project(local.street, '#3c4348', 3);
-    project(local.avenue, '#4f585e', 4.5);
+    project(local.street, '#3d4a5f', 3);
+    project(local.avenue, '#52617a', 4.5);
     // Stations are 2 m apart: the kilometre around the car, not all 11 km.
     const near = Math.max(0, Math.round(p.s / 2) - 100) * 2;
     routeWindow[0] = routeXY.subarray(near, Math.min(routeXY.length, near + 1100));
-    project(routeWindow, '#5d676d', 7);
+    project(routeWindow, '#6f809c', 7);
     // Only the inner stripe ends at timing. Keep the run-off road visible.
     if (near >= routeStart && near + 1100 <= finish) {
       // Reuse the projected path anywhere the whole window is timed.
-      c.strokeStyle = '#8fa0aa'; c.lineWidth = 2.2 * k; c.stroke();
+      c.strokeStyle = '#c3d2ea'; c.lineWidth = 2.2 * k; c.stroke();
     } else {
       const from = Math.max(routeStart, near);
       routeWindow[0] = routeXY.subarray(from, Math.min(finish + 2, near + 1100));
-      project(routeWindow, '#8fa0aa', 2.2, finish - from);
+      project(routeWindow, '#c3d2ea', 2.2, finish - from);
     }
     if (flagX !== undefined) finishFlag(c, flagX, flagY, 4 * k);
     // Car marker: an orange arrow, as on the reference.
@@ -389,20 +388,19 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
     return Promise.all(Object.keys(MODES).map(k => A.rasterise(clusterSvg(k), W, H).then(c => { art[k] = c; })));
   });
   const layers = {};
-  function layer(key, night) {
-    const name = night ? key + '-night' : key;
-    if (layers[name]) return layers[name];
+  function layer(key) {
+    if (layers[key]) return layers[key];
     const m = MODES[key];
     const [base, c] = surface(W, H);
     c.drawImage(art[key], 0, 0);
     c.drawImage(labels, 0, 0);
-    numerals(c, night);
+    numerals(c);
     // Needle glow sprite.
     const [glow, s] = surface(128, 128);
     const grad = s.createRadialGradient(64, 64, 0, 64, 64, 64);
     grad.addColorStop(0, `rgba(${m.glow},.75)`); grad.addColorStop(.45, `rgba(${m.glow},.25)`); grad.addColorStop(1, `rgba(${m.glow},0)`);
     s.fillStyle = grad; s.fillRect(0, 0, 128, 128);
-    return (layers[name] = {base, glow, m});
+    return (layers[key] = {base, glow, m});
   }
 
   // The speed and rev bands share one track. Keep the unlit outline
@@ -508,7 +506,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
   const prev = {};
   let mapChanged = false;
   function changes(s, su, ru, left, right) {
-    if (prev.sport !== s.sport || prev.night !== s.night) {
+    if (prev.sport !== s.sport) {
       dirty(0, 0, W, H);
       return true;
     }
@@ -544,7 +542,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
       return true;
     },
     ready, svg: (key = 'comfort') => clusterSvg(key),
-    // s: {kmh, krpm, gear, gearNo, sport (0..1), night, lap, clock, range, outside, fuel, coolant}
+    // s: {kmh, krpm, gear, gearNo, sport (0..1), lap, clock, range, outside, fuel, coolant}
     draw(s) {
       if (!art.comfort || !art.sport) return false;
       const su = speedU(s.kmh), ru = revU(s.krpm);
@@ -566,7 +564,7 @@ export function clusterPainter(canvas, {course, routeXY, dirty: upload = () => {
       // Leave a margin at the centre and around text for antialiasing.
       const speedSide = minX < .51 * W, revSide = maxX > .49 * W;
       if (maxX > MX - 2 && minX < MX + MW + 2) g.drawImage(map, MX, MY);
-      const b = s.sport, A = b < 1 ? layer('comfort', s.night) : null, B = b > 0 ? layer('sport', s.night) : null;
+      const b = s.sport, A = b < 1 ? layer('comfort') : null, B = b > 0 ? layer('sport') : null;
       for (const right of SIDES) {
         if (right ? !revSide : !speedSide) continue;
         const u = right ? ru : su;
