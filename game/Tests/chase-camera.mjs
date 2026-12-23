@@ -108,3 +108,9 @@ console.log('PASS steady chase view over kerbs and hits, even motion at 60 to 24
     console.log('PASS '+name+': own car '+(own*57.3).toFixed(2)+' degrees, other player '+(far*57.3).toFixed(2));
   }
 }
+// Each hub stands at its own tyre's radius, less the 2 mm the tyre is pressed into the road.
+{
+  const {hubHeight,PRESS}=await import('../Tools/car-lean.js'),{Mesh,CylinderGeometry}=await import('three');
+  for(const r of [.3298,.3306,.3375]){const hub=new Object3D();hub.position.y=.335;assert.equal(hubHeight(hub),.335);hub.add(new Mesh(new CylinderGeometry(r,r,.25,64).rotateX(Math.PI/2)));assert.ok(Math.abs(hubHeight(hub)-r+PRESS)<1e-4);}
+  console.log('PASS every tyre size meets the road');
+}

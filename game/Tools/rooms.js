@@ -1,4 +1,4 @@
-import {bodyLean,leaning} from './car-lean.js';
+import {bodyLean,leaning,hubHeight} from './car-lean.js';
 import {PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
 import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
@@ -467,12 +467,12 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       car.visible=room.contact&&!room.spectator?!b.stale||Math.hypot(b.x-p.x,b.y-p.y)>4.7:Math.hypot(b.x-p.x,b.y-p.y)>4.7;
       entry.fade(!!room.contact&&!solidCar(player,b));
       if(car.visible){
-        car.position.set(b.x,b.z+.012,b.y);
+        car.position.set(b.x,b.z,b.y);
         car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');
         const L=bodyLean(entry.lean,b.acc,(b.vx*Math.cos(b.yaw)+b.vy*Math.sin(b.yaw))*b.w,entry.leanAt?Math.min(.1,Math.max(0,(clock-entry.leanAt)/1000)):0);
         entry.leanAt=clock;entry.sprung.rotation.set(L.roll,0,L.pitch,'ZXY');
         // Station already travels with every pose, including during a tow.
-        for(const hub of entry.wheels)hub.rotation.z=-b.s/.335;
+        for(const hub of entry.wheels){hub.rotation.z=-b.s/.335;hub.position.y=hubHeight(hub);}
       }
       const gap=Math.round(b.s-p.s);
       if(Math.abs(gap)<nearest){

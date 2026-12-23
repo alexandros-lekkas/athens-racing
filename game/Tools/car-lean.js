@@ -13,4 +13,12 @@ export function bodyLean(state,along,across,dt){
   step('pitch','vp',PITCH*hold(along));step('roll','vr',-ROLL*hold(across));
   return state;
 }
+// How far a tyre is drawn into the road, metres: its contact patch. The hub stands at its own tyre's radius less
+// this, so front and rear sizes and every wheel choice touch the road alike.
+export const PRESS=.002;
+export function hubHeight(hub){
+  const g=hub.children[0]?.geometry;if(!g)return hub.position.y;
+  if(!g.boundingBox)g.computeBoundingBox();
+  return g.boundingBox.max.y-PRESS;
+}
 export const leaning=()=>({pitch:0,roll:0,vp:0,vr:0});

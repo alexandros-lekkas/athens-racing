@@ -20,7 +20,7 @@
 // of the coarsest level. Main pass: at most 6 draws.
 //
 // Slots are in route coordinates, the reference point of the player's car:
-// position (x, z+.012, y), rotation (roll, -yaw, pitch, 'YXZ'), as play.js
+// position (x, z, y), rotation (roll, -yaw, pitch, 'YXZ'), as play.js
 // places `car`. steer is the front road-wheel angle, spin the wheel roll.
 // bodyPitch and bodyRoll lean the body on its springs over the standing wheels.
 // paint is a BMW paint id (Tools/z4-paints.js Z4_PAINTS).
@@ -71,7 +71,7 @@ export function rivalCars({scene,exterior,quality,T}){
  const uniforms={rivalHubs:{value:[new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()]},rivalLamps:{value:new Float32Array(6)}};
  let built=null,mainCamera=null,filledFor=null,renderer=null,disposed=false,warmed=false,light='day',shadows=false;
  const material=bodyMaterial(T,uniforms);
- const shadeMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const shadeMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4});
  shadeMaterial.name='Rival car shade';
  const glowMaterial=lampMaterial(T);
  const casterMaterial=new T.MeshBasicMaterial();
@@ -136,7 +136,7 @@ export function rivalCars({scene,exterior,quality,T}){
    meshes.push(mesh);root.add(mesh);
   });
   if(!extras.shade){
-   const plane=new T.PlaneGeometry(5.6,2.8).rotateX(-Math.PI/2).translate(0,.006,0);
+   const plane=new T.PlaneGeometry(5.6,2.8).rotateX(-Math.PI/2).translate(0,.005,0); // 2 mm over the road, or it cuts the tyres off flat
    shadeMaterial.map=shadeTexture(T,next.hubs);
    const shade=extras.shade=new T.InstancedMesh(plane,shadeMaterial,MAX);
    shade.name='Rival cars shade';shade.boundingSphere=new T.Sphere();
@@ -219,7 +219,7 @@ export function rivalCars({scene,exterior,quality,T}){
    if(!c.visible||!Number.isFinite(c.x+c.y+c.z+c.yaw)){level[i]=-1;continue;}
    const d=Math.hypot(c.x-cx,c.z+.6-cy,c.y-cz);
    if(d>reach){level[i]=-1;continue;}
-   position.set(c.x,c.z+.012,c.y);
+   position.set(c.x,c.z-.003,c.y); // its tyres are 1 mm short of the ground: 2 mm into the road
    euler.set(c.roll||0,-c.yaw,c.pitch||0,'YXZ');
    matrices[i].compose(position,quaternion.setFromEuler(euler),unit);
    if(painted[i]!==c.paint){

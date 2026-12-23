@@ -8,6 +8,7 @@ import {titleScene} from './title.js';
 import {roadDiagnostic} from './finite.js';
 import {effects,warmEffects} from './effects.js';
 import {feelRumble} from './rumble.js';
+import {hubHeight} from './car-lean.js';
 import {chaseCamera} from './chase-camera.js';
 import {lookAround} from './look.js';
 import {startCamera} from './start-camera.js';
@@ -697,7 +698,6 @@ async function play(){
  const steering=car.getObjectByName('Steering');
  const column=new V(1,-.2,0).normalize();
  const wheels=['FL','FR','RL','RR'].map(n=>car.getObjectByName('Wheel_'+n));
- const hubY=wheels.map(w=>w.position.y);
  const axles=new T.Group();
  car.add(axles);axles.add(...wheels);
  const sprung=new T.Group(),shell=new T.Group();
@@ -741,9 +741,10 @@ async function play(){
   contact(x,z,.25,.20,.92);
  }
  const shade=new T.Mesh(new T.PlaneGeometry(length,width),new T.MeshBasicMaterial({
-  map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
+  map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4
  }));
- shade.rotation.x=-Math.PI/2;shade.position.y=.006;axles.add(shade);
+ // Just over the road: any higher and it cuts the tyres off flat.
+ shade.rotation.x=-Math.PI/2;shade.position.y=.002;axles.add(shade);
  const half=s=>{
   const [,,,lanes,div]=course.points[Math.max(0,Math.min(course.points.length-1,Math.round(s/2)))];
   return {lanes,div,width:Math.max(3.5,lanes*3.25+div)};
@@ -1299,10 +1300,10 @@ async function play(){
   // Recordings keep the step's own pose.
   p.ahead=staged||replay.active||drive.stuckTime>0?0:race&&!practice.sector?race.ahead:drive.remainder;
   const nose=p.yaw+p.ahead*p.yawRate,go=Math.cos(p.yaw),turn=Math.sin(p.yaw);
-  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+.012+p.groundLift+p.ahead*p.speed*Math.sin(p.pitch),p.y+p.ahead*(p.speed*turn+p.lateral*go));
+  a.set(p.x+p.ahead*(p.speed*go-p.lateral*turn),p.z+p.groundLift+p.ahead*p.speed*Math.sin(p.pitch),p.y+p.ahead*(p.speed*turn+p.lateral*go));
   car.rotation.set(p.groundRoll,-nose,p.pitch+p.groundPitch,'YXZ');
   // Contact lane: each wheel on its own ground (a kerb, the verge).
-  for(let i=0;i<4;i++)wheels[i].position.y=hubY[i]+(p.wheelLift?.[i]??0);
+  for(let i=0;i<4;i++)wheels[i].position.y=hubHeight(wheels[i])+(p.wheelLift?.[i]??0);
   if(p.submerged&&!splashed){
    for(const side of [-1,1])sparkle.burst('spray',54,p.x-side*Math.sin(p.yaw),.06,p.y+side*Math.cos(p.yaw),0,2,0,4,0);
   }
@@ -1345,7 +1346,7 @@ async function play(){
   // Hide it while the two cars overlap on the grid.
   phantom.visible=!!lead&&Math.hypot(lead.x-p.x,lead.y-p.y)>5;
   if(lead){
-   phantom.position.set(lead.x,lead.z+.012,lead.y);phantom.rotation.set(0,-lead.yaw,0);
+   phantom.position.set(lead.x,lead.z,lead.y);phantom.rotation.set(0,-lead.yaw,0);
    for(const hub of ghostWheels)hub.rotation.z=-lead.s/.335;
   }
   updateSea(t,a);
@@ -1546,7 +1547,7 @@ async function play(){
  // until the first kilometre is ready, so no frame after the car is
  // released compiles a program, uploads a buffer or binds a new target.
  const start=drive.pose();
- car.position.set(start.x,start.z+.012,start.y);car.rotation.set(0,-start.yaw,start.pitch,'YXZ');
+ car.position.set(start.x,start.z,start.y);car.rotation.set(0,-start.yaw,start.pitch,'YXZ');
  // Sample the start sequence at the grid and lift it clear of trees, gantry and buildings.
  intro.prepare(car,start.yaw);
  profile.step('start camera');
