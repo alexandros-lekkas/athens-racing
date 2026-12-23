@@ -20,6 +20,7 @@ import {SETTINGS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,apply
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
 import {controlHtml,settingsCss,gridHtml,arrangeGrid,panelStep,settingHint} from './settings-groups.js';
 import {createLesson} from './lesson.js';
+import {setText} from './set-text.js';
 
 const MINUS='−';
 export const formatTime = seconds => {
@@ -2670,7 +2671,7 @@ export function trialMenu(course,onReset,hooks={}){
       // Within a twentieth either way the runs are level: no colour.
       const level=gap!=null&&Math.abs(gap)<.05;
       const text=over?'Not counted':gap==null||s<from+30?'':level?'±0.0':signed(gap,1);
-      if(live.textContent!==text)live.textContent=text;
+      setText(live,text);
       const cls=over?'void':gap==null||level||!text?'':gap<0?'ahead':'behind';
       if(live.className!==cls)live.className=cls;
     }
@@ -2685,7 +2686,7 @@ export function trialMenu(course,onReset,hooks={}){
     else if(lostFor>0)lostFor-=lastDt;
     const chain=open?`×${drift.multiplier.toFixed(1).replace('.0','')} ${formatPoints(open)}`:lostFor>0?'Lost':'';
     if(chain!==shownDrift){
-      shownDrift=chain;live.textContent=chain;live.className=chain==='Lost'?'behind':chain?'ahead':'';
+      shownDrift=chain;setText(live,chain);live.className=chain==='Lost'?'behind':chain?'ahead':'';
     }
   }
   function finishDrift(drive,total){

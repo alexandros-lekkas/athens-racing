@@ -8,6 +8,7 @@ import {roomLooks,paintRoom,wireLook,cleanLook} from './car-look.js';
 import {ROOM_PAINTS} from './z4-paints.js';
 import {rude} from './leaderboard/worker.js';
 import {uiIcon} from './ui-icons.js';
+import {setText} from './set-text.js';
 
 // Styles: tiles with cockpit (docs/interface.md), from the tokens in Tools/interface.js.
 // Selectors repeat #trial to outrank trial.js and interface.js. Desktop placement under D
@@ -481,7 +482,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
         label=nickname(player.name)+'  '+(player.time?'Finished':(gap>0?'+':'')+gap+' m');
       }
     }
-    if(gapLabel.textContent!==label)gapLabel.textContent=label;
+    setText(gapLabel,label);
     show.frame(t,p,clock);
   }
   return {open,frame,invited,get active(){return !!room;},get modal(){return trial.view==='rooms';},
