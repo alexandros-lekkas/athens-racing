@@ -191,7 +191,7 @@ function setPaint(material,look){
 
 // Front and rear plate faces in car space (Art/roadster.py's plate blocks),
 // just proud of the raised lettering so the model's text is covered.
-const PLATES=[{x:2.1797,y:[.303,.409],dir:1},{x:-2.1002,y:[.551,.657],dir:-1}];
+const PLATES=[{x:2.1797,y:[.314,.420],dir:1},{x:-2.1002,y:[.551,.657],dir:-1}];
 const PLATE_HALF=.2575;
 // Paint the plate: white, the blue EU band with its ring of stars and GR, the
 // registration in a condensed face. Greek letters, as on a real plate.
