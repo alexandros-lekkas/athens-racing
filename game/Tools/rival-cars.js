@@ -27,20 +27,21 @@
 //
 // Nothing is built or allocated at import; update() allocates nothing.
 import {paintFinish} from './car-look.js';
+import {rivalDetails} from './rival-details.js';
 
 const MAX=16;
 // Triangle budgets per car and the largest deviation allowed (metres) for
 // the body shell, the cabin (interior, windscreen and the driver) and each
 // wheel. Far wheels are plain 40-triangle drums.
 const LEVELS=[
- {name:'near',body:[15000,.012],cabin:[3000,.025],wheel:[1250,.012]},
- {name:'mid',body:[3000,.035],cabin:[900,.05],wheel:[250,.03]},
+ {name:'near',body:[15000,.012],cabin:[3000,.025],wheel:[1000,.012],tyre:36},
+ {name:'mid',body:[3300,.03],cabin:[1050,.03],wheel:[170,.03],tyre:18},
  {name:'far',body:[800,.12],cabin:[300,.15],wheel:null}
 ];
 // Hidden beyond these distances (metres from the camera), per tier.
 const REACH={potato:250,low:350};
 const FAR_REACH=600;
-const NEAR=18,MID=70,POTATO_MID=35;
+const NEAR=26,LOW_NEAR=18,MID=70,POTATO_MID=35;
 // Potato: two cars at most at the mid level, the rest at the cheapest (7 cars about +17k triangles).
 // Wider exit than entry, so a car at the boundary does not flicker between levels.
 const KEEP=1.12;
@@ -87,14 +88,20 @@ export function rivalCars({scene,exterior,quality,T}){
   source=parts.source;
   await yieldToPage();
   const lists=LEVELS.map(()=>[]);
+  // Drawn whole beside the reduced mesh: tyres, arches and, past the near level, plates and badges.
+  const details=rivalDetails(Part,parts);
+  lists[0].push([details.liners,null]);lists[1].push([details.liners,null],[details.marks,null]);lists[2].push([details.plates,null]);
+  for(const l of [0,1])for(const t of details.tyres(LEVELS[l].tyre))lists[l].push([t,null]);
   // Chain the levels: near from the full mesh, mid from near, far from mid.
   for(const [key,src] of [['body',parts.body],['cabin',parts.cabin],...parts.wheels.map(w=>['wheel',w])]){
-   let index=src.index;
+   let index=key==='wheel'?details.wheel(src,src.index):src.index;
    const scale=reduce.supported?reduce.getScale(src.position,3):1;
    for(let l=0;l<LEVELS.length;l++){
     const budget=LEVELS[l][key];
     if(!budget){lists[l].push([drum(src),null]);continue;}
     const [target,error]=budget;
+    if(l===1&&key==='body')index=details.body(index);
+    if(l===1&&key==='cabin')index=details.cabin(index);
     if(reduce.supported&&index.length>3*target){
      index=reduce.simplifyWithAttributes(index,src.position,3,src.weights,6,WEIGHTS,null,3*target,error/scale,['Permissive','Prune'])[0];
      if(src.position.length>90000)await yieldToPage();
@@ -199,7 +206,7 @@ export function rivalCars({scene,exterior,quality,T}){
   mainCamera=camera;light=daylight||'day';
   camera.updateMatrixWorld();
   const tier=quality.tier,potato=tier==='potato';
-  const reach=REACH[tier]??FAR_REACH,nearMax=potato?0:tier==='low'?1:2,midMax=potato?2:MAX,midRange=potato?POTATO_MID:MID;
+  const reach=REACH[tier]??FAR_REACH,nearMax=potato?0:tier==='low'?1:tier==='medium'?2:3,midMax=potato?2:MAX,midRange=potato?POTATO_MID:MID,nearRange=tier==='low'?LOW_NEAR:NEAR;
   shadows=!potato&&tier!=='low'&&quality.settings?.dynamicShadows!==false;
   const e=camera.matrixWorld.elements,cx=e[12],cy=e[13],cz=e[14];
   const dark=light==='dusk'||light==='night',gains=dark?LAMPS_DARK:LAMPS_DAY;
@@ -221,7 +228,7 @@ export function rivalCars({scene,exterior,quality,T}){
    }
    distance[i]=d;
    const was=level[i];
-   let l=d<NEAR*(was===0?KEEP:1)?0:d<midRange*(was===1||was===0?KEEP:1)?1:2;
+   let l=d<nearRange*(was===0?KEEP:1)?0:d<midRange*(was===1||was===0?KEEP:1)?1:2;
    if(c.lod>=0&&c.lod<=2)l=c.lod;
    if(l===0&&nearMax===0)l=1;
    level[i]=l;shown++;
@@ -425,10 +432,11 @@ function gather(T,exterior,scene){
    const m=mats[group.materialIndex??0];
    if(!m||m.visible===false)continue;
    const name=m.name||'';
-   let tint=[m.color?.r??.5,m.color?.g??.5,m.color?.b??.5],finish=[m.roughness??.6,m.metalness??0,m.clearcoat??0,1],paintFlag=0,lamp=0,flip=false;
+   let tint=[m.color?.r??.5,m.color?.g??.5,m.color?.b??.5],finish=[m.roughness??.6,m.metalness??0,m.clearcoat??0,1],paintFlag=0,lamp=0;
+   const clear=name==='Z4_Windscreen';
    if(kind==='driver'){finish=[.8,0,0,.6];}
    else if(name==='Z4_OpticCover')continue;
-   else if(name==='Z4_Windscreen'){tint=GLASS.tint;finish=GLASS.finish;flip=true;}
+   else if(clear){tint=GLASS.tint;finish=GLASS.finish;} // clear from behind: the sheet faces outwards only
    else if(kind==='cabin'&&!CABIN.test(name))continue;
    else if(name==='Z4_CarbonBlack'){paintFlag=1;finish=PAINT;}
    else if(kind==='body'){
@@ -464,19 +472,8 @@ function gather(T,exterior,scene){
     }
     corners.push(map[i]);
    }
-   for(const c of corners)part.indices.push(c);
-   if(flip){
-    // Glass seen from behind: a second, inward-facing sheet.
-    const back=new Map();
-    const twin=i=>{
-     if(!back.has(i)){
-      const s=part;
-      back.set(i,s.vertex(s.position.subarray(3*i,3*i+3),[-s.normal[3*i],-s.normal[3*i+1],-s.normal[3*i+2]],tint,finish,tag));
-     }
-     return back.get(i);
-    };
-    for(let k=0;k<corners.length;k+=3)part.indices.push(twin(corners[k]),twin(corners[k+2]),twin(corners[k+1]));
-   }
+   // The wind blocker between the hoops is clear glass; opaque it hides the cabin.
+   for(let k=0;k<corners.length;k+=3)if(!clear||part.position[3*corners[k]]>-.8)part.indices.push(corners[k],corners[k+1],corners[k+2]);
   }
  }
  shellBody.traverse(o=>{
