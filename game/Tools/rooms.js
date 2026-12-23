@@ -1,3 +1,4 @@
+import {bodyLean,leaning} from './car-lean.js';
 import {PeerRoom,discover,codeOK,nickname,VERSION,FLAG,savedSeat} from './peer-room.js';
 import {attachCarContact} from './car-contact.js';
 import {remoteCars} from './remote-cars.js';
@@ -261,7 +262,10 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     };
     const made=style?style.dress(car,entry.look):[];
     const wheels=car.children.filter(o=>o.name.startsWith('Wheel_'));
-    return {car,paint,fade,wheels,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
+    // The body leans on its springs over the standing wheels, about the same point as the player's (play.js sprung).
+    const body3=car.getObjectByName('Body'),sprung=new T.Group();
+    if(body3){sprung.position.y=.42;body3.position.y-=.42;sprung.add(body3);car.add(sprung);}
+    return {car,sprung,lean:leaning(),leanAt:0,paint,fade,wheels,sig:signature(player),dispose(){ghost.dispose();paint.dispose();for(const x of made)x.dispose();}};
   }
   function clean(){
     // No race, no horns: a horn held when the race ended or the driver left stops now.
@@ -463,6 +467,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       if(car.visible){
         car.position.set(b.x,b.z+.012,b.y);
         car.rotation.set(b.roll,-b.yaw,b.pitch,'YXZ');
+        const L=bodyLean(entry.lean,b.acc,(b.vx*Math.cos(b.yaw)+b.vy*Math.sin(b.yaw))*b.w,entry.leanAt?Math.min(.1,Math.max(0,(clock-entry.leanAt)/1000)):0);
+        entry.leanAt=clock;entry.sprung.rotation.set(L.roll,0,L.pitch,'ZXY');
         // Station already travels with every pose, including during a tow.
         for(const hub of entry.wheels)hub.rotation.z=-b.s/.335;
       }

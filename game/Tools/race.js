@@ -179,7 +179,7 @@ html[data-touch] #race-board{font-size:16px;max-width:none}html[data-touch] #rac
       c.x = f.x - Math.sin(f.yaw) * d.offset + acc * (d.speed * cos - d.lateral * sin);
       c.y = f.y + Math.cos(f.yaw) * d.offset + acc * (d.speed * sin + d.lateral * cos);
       c.z = chord.z + d.heave + acc * d.speed * Math.sin(chord.pitch); c.yaw = yaw + acc * d.yawRate;
-      c.pitch = chord.pitch + d.roadPitch; c.roll = 0;
+      c.pitch = chord.pitch + d.roadPitch; c.roll = 0; c.bodyPitch = d.bodyPitch; c.bodyRoll = d.bodyRoll;
       c.steer = d.wheels[0].steer; c.spin = d.wheels[2].roll;
       c.brake = !live || (d.speed > 1 && d.accel < -2);
       c.paint = paints[i]; c.lights = true;

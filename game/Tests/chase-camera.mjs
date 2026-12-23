@@ -63,3 +63,20 @@ console.log('PASS steady chase view over kerbs and hits, even motion at 60 to 24
   assert.ok(last.x<-5&&Math.abs(last.z)<.5,'and ends behind the car');
   console.log('PASS the view swings round after a spin instead of whipping');
 }
+// Other players' cars lean as the physics leans the player's own.
+{
+  const {bodyLean,leaning}=await import('../Tools/car-lean.js');
+  for(const [name,start,input,seconds] of [['braking',50,{brake:.6},1.2],['bend',30,{throttle:.3,steer:.12},2]]){
+    const d=new Drive(points),lean=leaning();d.s=30;d.offset=0;d.speed=d.wheelSpeed=start;
+    let speed=start,own=0,far=0;
+    for(let i=0;i<seconds*60;i++){
+      d.tick(1/60,input);
+      bodyLean(lean,(d.speed-speed)*60,d.speed*d.yawRate,1/60);speed=d.speed;
+      if(Math.abs(d.bodyPitch)>Math.abs(own)||name==='bend')own=name==='bend'?d.bodyRoll:d.bodyPitch;
+      if(Math.abs(lean.pitch)>Math.abs(far)||name==='bend')far=name==='bend'?lean.roll:lean.pitch;
+    }
+    assert.ok(Math.abs(own)>.008,name+': the own car leans '+own);
+    assert.ok(Math.abs(far-own)<.25*Math.abs(own),name+': '+far+' against '+own);
+    console.log('PASS '+name+': own car '+(own*57.3).toFixed(2)+' degrees, other player '+(far*57.3).toFixed(2));
+  }
+}

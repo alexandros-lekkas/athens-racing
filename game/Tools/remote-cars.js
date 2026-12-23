@@ -74,6 +74,7 @@ export function remoteCars(){
       // Hittable while the estimate is still close: fresh, or so slow that its age
       // cannot have moved it far (a creeping or parked car stays solid).
       p.solid=!p.stale&&(p.age<SURE||Math.hypot(p.vx,p.vy)*p.age<DRIFT);
+      p.acc=c.acc||0;
       p.jumped=c.jumped!=null&&now-c.jumped<500;
       return p;
     },

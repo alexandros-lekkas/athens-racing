@@ -22,6 +22,7 @@
 // Slots are in route coordinates, the reference point of the player's car:
 // position (x, z+.012, y), rotation (roll, -yaw, pitch, 'YXZ'), as play.js
 // places `car`. steer is the front road-wheel angle, spin the wheel roll.
+// bodyPitch and bodyRoll lean the body on its springs over the standing wheels.
 // paint is a BMW paint id (Tools/z4-paints.js Z4_PAINTS).
 //
 // Nothing is built or allocated at import; update() allocates nothing.
@@ -53,7 +54,7 @@ const GLASS={tint:[.010,.016,.021],finish:[.05,0,1,1.25]};
 const LAMPS_DAY=[.34,.34,2.3,.55,.55,1.2],LAMPS_DARK=[.95,.18,2.6,2.2,.3,1.2];
 
 export function rivalCars({scene,exterior,quality,T}){
- const cars=Array.from({length:MAX},()=>({visible:false,x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,brake:false,paint:'black-sapphire',lights:true,lod:-1}));
+ const cars=Array.from({length:MAX},()=>({visible:false,x:0,y:0,z:0,yaw:0,pitch:0,roll:0,steer:0,spin:0,bodyPitch:0,bodyRoll:0,brake:false,paint:'black-sapphire',lights:true,lod:-1}));
  const info={shown:0,near:0,mid:0,far:0,draws:0,triangles:0};
  const root=new T.Group();
  root.name='Rival cars';
@@ -113,6 +114,7 @@ export function rivalCars({scene,exterior,quality,T}){
   meshes.length=0;
   next.geometries.forEach((g,l)=>{
    g.setAttribute('rig',new T.InstancedBufferAttribute(new Float32Array(4*MAX),4).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('lean',new T.InstancedBufferAttribute(new Float32Array(2*MAX),2).setUsage(T.DynamicDrawUsage));
    const mesh=new T.InstancedMesh(g,material,MAX);
    mesh.name='Rival cars '+LEVELS[l].name;
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -278,6 +280,7 @@ export function rivalCars({scene,exterior,quality,T}){
     mesh.geometry.attributes.paintSpec.array[k]=sheen[5*i+4];
     const rig=mesh.geometry.attributes.rig.array;
     rig[4*k]=c.spin||0;rig[4*k+1]=c.steer||0;rig[4*k+2]=c.brake?1:0;rig[4*k+3]=c.lights?1:0;
+    const lean=mesh.geometry.attributes.lean.array;const still=quality.tier==='potato';lean[2*k]=still?0:c.bodyRoll||0;lean[2*k+1]=still?0:c.bodyPitch||0;
     if(l===0)near++;else if(l===1)mid++;else far++;
     if(distance[i]<150){m.toArray(shade.instanceMatrix.array,16*shade.count);shade.count++;}
    }
@@ -303,7 +306,7 @@ export function rivalCars({scene,exterior,quality,T}){
    const mesh=meshes[l];
    mesh.visible=mesh.count>0;
    if(!mesh.count)continue;
-   touch(mesh.instanceMatrix);touch(mesh.instanceColor);touch(mesh.geometry.attributes.paintFinish);touch(mesh.geometry.attributes.paintSpec);touch(mesh.geometry.attributes.rig);
+   touch(mesh.instanceMatrix);touch(mesh.instanceColor);touch(mesh.geometry.attributes.paintFinish);touch(mesh.geometry.attributes.paintSpec);touch(mesh.geometry.attributes.rig);touch(mesh.geometry.attributes.lean);
    bound(mesh,2.9);
   }
   shade.visible=shade.count>0;
@@ -586,7 +589,7 @@ function bodyMaterial(T,uniforms){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,uniforms);
   shader.vertexShader=`attribute vec3 tint;attribute vec4 finish;attribute vec4 tag;attribute vec4 rig;
-attribute vec4 paintFinish;attribute float paintSpec;
+attribute vec4 paintFinish;attribute float paintSpec;attribute vec2 lean;
 uniform vec3 rivalHubs[4];uniform float rivalLamps[6];
 flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rSpec;
 `+shader.vertexShader
@@ -599,6 +602,11 @@ flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rS
    mat3 spin=mat3(cos(a),sin(a),0.,-sin(a),cos(a),0.,0.,0.,1.);
    mat3 turn=mat3(cos(b),0.,-sin(b),0.,1.,0.,sin(b),0.,cos(b));
    rTurn=turn*spin;rHub=rivalHubs[rWheel];
+  }else if(lean!=vec2(0.)){ // zero on Potato
+   // play.js: sprung at .42 m, rotation.set(bodyRoll,0,bodyPitch,'ZXY').
+   float a=lean.x,b=lean.y;
+   rTurn=mat3(cos(b),sin(b),0.,-sin(b),cos(b),0.,0.,0.,1.)*mat3(1.,0.,0.,0.,cos(a),sin(a),0.,-sin(a),cos(a));
+   rHub=vec3(0.,.42,0.);
   }
   objectNormal=rTurn*objectNormal;`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -638,7 +646,7 @@ flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rS
   material.specularF90=mix(rSpec,1.,metalnessFactor);
   material.clearcoat=rFinish.z;`);
  };
- m.customProgramCacheKey=()=>'rival-cars-3';
+ m.customProgramCacheKey=()=>'rival-cars-4';
  return m;
 }
 
