@@ -160,8 +160,9 @@ export function wheelBatches(wheels,quality,library,phantom,data){
   }
  }
  const own=detailed({root,meshes:player});
- // Lit and shaded as the rest of the car (Tools/daylight.js dress): a clone loses the mark.
- own.material.defines={...own.material.defines,CAR_LIGHT:''};
+ // Lit and shaded as the rest of the car (Tools/daylight.js dress): a clone loses the mark. Near and
+ // far alike, or the wheels change shade where one takes over from the other.
+ for(const m of [own.material,material])m.defines={...m.defines,CAR_LIGHT:''};
  cars.add(own);
  // Leaving Potato puts the near wheels on at once, so their shader is prepared
  // with the rest of the change (Tools/quality.js presetSteps), not in the first frame after it.
