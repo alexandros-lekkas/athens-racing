@@ -113,7 +113,7 @@ try{
  // Touch setup from Settings > Controls: choices persist, Escape steps back to Settings.
  await size(844,390);
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vouliagmeni.touch.v1')));
- await tap(button('pause'));await tap('#trial-psettings');await tap('#trial-controls');
+ await tap(button('pause'));await tap('#trial-psettings');await tap('[data-tab=controls]');await tap('#trial-controls');
  await page.locator('#touch-setup').waitFor({timeout:3000});await shot('setup');
  await tap('#touch-setup [data-mode=wheel]');assert.equal((await saved()).mode,'wheel');
  await tap('#touch-setup [data-row=size] [data-step="1"]');assert.equal((await saved()).size,1.15);

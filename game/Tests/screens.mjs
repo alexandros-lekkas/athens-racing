@@ -44,7 +44,8 @@ try{
  // Settings › Buttons: feel's screen, stacked through addScreen.
  await click('#trial-open');
  assert.equal(await view(),'trial-settings');
- // Settings is one screen of groups (Tools/settings-groups.js): Buttons and Lesson sit in the Controls panel.
+ // Settings shows one list at a time (Tools/settings-groups.js): Buttons and Lesson are on the Controls tab.
+ await click('#trial-settings [data-tab=controls]');
  assert.ok(await shown('#trial-controls')&&await shown('#trial-lesson'),'Buttons and Lesson in Settings');
  await click('#trial-controls');
  assert.equal(await view(),'trial-cb','the Controls screen opens');
