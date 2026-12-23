@@ -1412,14 +1412,23 @@ def build(cabin, root, top, xs, wind, seals, finishes):
     # it turns up into the rim. Bank coordinates go through switch_point.
     frame=[(73,-41),(104,-41),(126,-39.5),(140,-38),(150,-34.5),(156,-26),(160,-12),
            (160,6),(157,16),(150,20.5),(128,18.5),(100,18.3),(85,18.3),(78.5,15)]
-    keypad=[(81,-36),(104,-34.5),(124,-32),(130.5,-30.6),(135.6,-26.8),(138.6,-19.5),(139.2,-9),
-            (137.2,1),(132.5,6.8),(126,10),(118,12),(95,12.6),(90,12.4),(88,10.5)]
     # The satin face is one piece with the band over the cover: from the switch
     # bank its top edge climbs in a hollow curve and runs into the band (4472).
     face=[(72,-41)]+frame[1:9]+[(149,20.8),(119,24.5),(97.5,31),(82.5,40),(68,51),(69.5,31),(75,8)]
-    bank=keypad[:9]+[(126,10),(118,12),(108,12.5),(97,12.6),(93,12.5),(90,12.4),(88,10.5)]
-    # The gloss panel fills the spoke, leaving a slim satin frame (4472).
-    keypad,bank=([grown(x,y) for x,y in path] for path in (keypad,bank))
+    # One gloss panel per side with a round outer end, filling the spoke but
+    # for a slim satin frame. Its points pair up with those of the face.
+    bank=[(81,-38.2),(104,-36.7),(120,-35),(131,-33.2),(138.8,-29.6),(144.6,-22.5),(146.9,-13),
+          (146.4,-2),(142.2,5.4),(134,9.6),(122,11.8),(110,13.3),(100,14.1),(93,14.4),(89.5,13.6),(87,11)]
+    def rounded(path):
+        # Ease the outer end through extra points halfway along each edge.
+        out=[]
+        for i,(x,y) in enumerate(path):
+            out.append((x,y))
+            if 1<i<9:
+                (a,b),(c,d),(e,f)=path[i-1],path[i+1],path[i+2]
+                out.append(((9*(x+c)-a-e)/16,(9*(y+d)-b-f)/16))
+        return out
+    face,bank=rounded(face),rounded(bank)
     def climb(y):
         return .12*max(0,y-20)
     for side in (-1,1):
@@ -1441,18 +1450,17 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 ring.append(switch_point(x,y,d-.105*abs(x)-climb(y)))
             bezel.append(ring)
         steer.grid(smoked,bezel,True,True)
-        wheel_panel(gap,mirror(keypad),29,34,.6,.105)
-        # Fit the key edges to the slanted rows, leaving thin shut lines.
-        keys=[
-            [(88.4,-3.3),(109.7,-3.3),(109.7,11.6),(89.9,12)],
-            [(110.3,-3.3),(136.8,-3.3),(135.6,1),(131.6,5.8),(125.5,9),(117.8,11),(110.3,11.6)],
-            [(86,-17),(98.4,-17),(98.4,-3.9),(88,-3.9)],
-            [(117.6,-17),(137.4,-17),(137.8,-9),(137.2,-3.9),(117.6,-3.9)],
-            [(82.5,-35.2),(99.2,-34.1),(99.2,-17.6),(85.5,-17.6)],
-            [(99.8,-34),(117.2,-32.1),(117.2,-17.6),(99.8,-17.6)],
-            [(117.8,-32),(124.5,-31.1),(130.5,-29.6),(135,-25.8),(137.4,-19),(137.5,-17.6),(117.8,-17.6)]]
-        for key in keys:
-            wheel_panel(key_satin,mirror([grown(x,y) for x,y in key]),33,36.3,.45,.105)
+        wheel_panel(gap,mirror(bank),29,34,.6,.105)
+        middle=(114,-11)
+        wheel_panel(key_satin,mirror([(lerp(x,middle[0],.012),lerp(y,middle[1],.018)) for x,y in bank]),33,36.3,.8,.105)
+        # Hairline shut lines between the keys.
+        for (a,b),(c,d) in (((83.6,-18.3),(145,-18.3)),((87.2,-3),(145.2,-3)),((113.7,-3),(113.7,12)),
+                            ((101,-18.3),(101,-3)),((121.6,-18.3),(121.6,-3)),((101.8,-36),(101.8,-18.3)),
+                            ((121.8,-34),(121.8,-18.3))):
+            length=sqrt((c-a)**2+(d-b)**2)
+            u,v=.16*(d-b)/length,.16*(c-a)/length
+            steer.emit(satin,[switch_point(side*x,y,36.36-.105*x) for x,y in
+                            ((a-u,b+v),(a+u,b-v),(c+u,d-v),(c-u,d+v))],[(0,1,2,3)],reverse=side<0)
         wheel_panel(satin,mirror([grown(x,y) for x,y in ((99,-16),(117,-16),(117,-6),(99,-6))]),35,39,1,.105)
         for i in range(7):
             x=side*(102+2*i)
@@ -1554,8 +1562,8 @@ def build(cabin, root, top, xs, wind, seals, finishes):
                 glow(x,y,[((pen+u)*cap,(v-.5)*cap) for u,v in run],size=1)
             pen+=advance+gap
     # Driving assistance on the left spoke.
-    label(-121.6,4.1,'RESUME')
-    label(-99.4,4.2,'CANCEL')
+    label(-121.2,2.9,'RESUME')
+    label(-99.4,2.9,'CANCEL')
     label(-127,-23.8,'SET')
     # Distance: a small car over three receding bars, 5 mm overall.
     glow(-108.5,-24.6,[(-2.3,.7),(-2.3,1.5),(-1.6,1.7),(-1.1,2.5),(1.1,2.5),(1.6,1.7),(2.3,1.5),(2.3,.7),(-2.3,.7)])
@@ -1575,9 +1583,9 @@ def build(cabin, root, top, xs, wind, seals, finishes):
             glow(x,-12.2,[(-w,1.7*i),(w,1.7*i)],.62)
     # Media and voice on the right spoke: - and + volume, previous and
     # next either side of the roller, then phone, list and voice.
-    glow(99,4.2,[(-2.3,0),(2.3,0)])
-    glow(121.6,4.1,[(-2.3,0),(2.3,0)])
-    glow(121.6,4.1,[(0,-2.3),(0,2.3)])
+    glow(99,2.9,[(-2.3,0),(2.3,0)])
+    glow(121,2.9,[(-2.3,0),(2.3,0)])
+    glow(121,2.9,[(0,-2.3),(0,2.3)])
     for sign,x in ((-1,92.2),(1,127.2)):
         glow(x,-10.5,[(-1.1*sign,1.6),(1.1*sign,0),(-1.1*sign,-1.6),(-1.1*sign,1.6)])
     glow(91,-25.6,arc(1.1,1.1,3.1,3.1,178*deg,272*deg,12),.9)
