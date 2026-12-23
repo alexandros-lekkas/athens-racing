@@ -8,7 +8,8 @@ export function coastStep(car,world,dt){
   if(out<.5&&!car.coast)return;
   // Start from the road pose and hand back to it, so neither end shows a step.
   const road=car.axleChord(car.s),tilt=road.pitch+(car.roadPitch||0);
-  const c=car.coast??={z:road.z,vz:0,up:0,pitch:tilt,roll:0,wet:0};
+  const placed=!car.coast&&out>1; // a car set down out here never drove over the verge
+  const c=car.coast??={z:road.z,vz:0,up:0,pitch:tilt,roll:0,wet:0,blend:0};
   if(out<.5&&!c.wet&&Math.abs(c.z-road.z)<.01&&Math.abs(c.pitch-tilt)<.004&&Math.abs(c.roll)<.004){car.coast=null;return;}
   // Use the same arc length and heading as Drive.pose. The contact grid's
   // uniformly spaced stations can land on a different face on steep cuts.
@@ -36,10 +37,16 @@ export function coastStep(car,world,dt){
     // Stand on the four wheels, not on the point under the middle: a ledge
     // then lifts one axle at a time.
     const fl=under(FRONT,TRACK),fr=under(FRONT,-TRACK),rl=under(REAR,TRACK),rr=under(REAR,-TRACK);
-    const target=water?0:h===-1?road.z:road.z+((fl+fr+rl+rr)/4-road.z)*blend;
-    const pitch=tilt+(clamp(Math.atan((fl+fr-rl-rr)/2/(FRONT-REAR)),-.65,.65)-tilt)*blend;
-    const roll=clamp(Math.atan((fl+rl-fr-rr)/4/TRACK),-.65,.65)*blend;
-    const climb=car.speed*Math.sin(pitch)+car.lateral*Math.sin(roll);
+    const mean=(fl+fr+rl+rr)/4,ahead=(fl+fr-rl-rr)/2/(FRONT-REAR),across=(fl+rl-fr-rr)/4/TRACK;
+    const target=water?0:h===-1?road.z:road.z+(mean-road.z)*blend;
+    const pitch=tilt+(clamp(Math.atan(ahead),-.65,.65)-tilt)*blend;
+    const roll=clamp(Math.atan(across),-.65,.65)*blend;
+    if(placed){c.z=target;c.pitch=pitch;c.roll=roll;c.blend=blend;}
+    // How fast the ground under the wheels rises. The car moves over the map, so this is the slope itself,
+    // however steep: from the clamped lean, a fast car sank into a steep cut.
+    const grade=Math.tan(tilt);
+    const climb=car.speed*(grade+(ahead-grade)*blend)+car.lateral*across*blend+(h===-1?0:(blend-c.blend)/dt*(mean-road.z));
+    c.blend=blend;
     const fell=c.airborne;
     c.vz-=9.81*dt;
     c.airborne=c.z+c.vz*dt>target+.06;
