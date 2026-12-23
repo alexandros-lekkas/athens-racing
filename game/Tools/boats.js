@@ -2,6 +2,7 @@
 // Geometry is already in Three coordinates after GLTFLoader + unquantize.
 import * as T from 'three';
 import {outputOnly} from './high-output.js';
+import {PLACES,bathing,seaside} from './seaside.js';
 
 function paints(){
   // Texel centres in Art/boats.py. Hardware sRGB decode, no filtering between paints.
@@ -66,6 +67,54 @@ function yacht(name,source){
   return g;
 }
 
+// Swimmers, kayaks and swim lines, modelled here in metres about the water's
+// surface. V .25 makes them ride the local crest like the mooring balls.
+function small(kind){
+  const p=[],u=[],i=[];
+  const put=(x,y,z,c)=>{p.push(x,y,z);u.push((c+.5)/16,.25);return p.length/3-1;};
+  // A tapering body along rows [x, y, z, half height, half width].
+  const loft=(rows,n,paint)=>{
+    let last=null;
+    for(const [x,y,z,a,b,c=paint] of rows){
+      const row=[];for(let k=0;k<n;k++){const t=(k+.5)/n*Math.PI*2;row.push(put(x,y+Math.sin(t)*a,z+Math.cos(t)*b,c));}
+      if(last)for(let k=0;k<n;k++){const j=(k+1)%n;i.push(last[k],row[k],row[j],last[k],row[j],last[j]);}
+      last=row;
+    }
+  };
+  const skin=4,hair=15;
+  if(kind==='swimmer'){
+    loft([[-.55,-.1,0,.07,.13],[-.1,-.02,0,.1,.19],[.12,.02,0,.06,.1]],5,skin);
+    loft([[.1,.05,0,.04,.05],[.17,.12,0,.12,.085],[.28,.13,0,.1,.08],[.35,.1,0,.03,.03]],6,skin);
+    loft([[.08,.16,0,.05,.05,hair],[.16,.19,0,.09,.09,hair],[.26,.22,0,.05,.07,hair]],5,hair);
+    loft([[.02,.02,.2,.04,.04],[.3,.25,.3,.035,.035],[.62,.02,.26,.025,.025]],4,skin);
+    loft([[.02,0,-.2,.04,.04],[-.3,-.06,-.32,.03,.03]],4,skin);
+  }else if(kind==='kayak'){
+    loft([[-1.75,.12,0,.02,.02],[-1.1,.07,0,.13,.26],[0,.05,0,.15,.34],[1.1,.07,0,.13,.26],[1.8,.14,0,.02,.02]],6,9);
+    loft([[-.3,.2,0,.02,.02],[-.25,.21,0,.03,.2],[.45,.21,0,.03,.2],[.5,.2,0,.01,.01]],5,8);
+  }else if(kind==='paddler'){
+    // Sits in a kayak drawn beside it.
+    loft([[-.02,.18,0,.1,.16],[-.02,.2,0,.12,.17]],5,3);
+    const ring=(y,a,b,c)=>{const q=[];for(let k=0;k<6;k++){const t=(k+.5)/6*Math.PI*2;q.push(put(Math.cos(t)*a,y,Math.sin(t)*b,c));}return q;};
+    let last=null;for(const [y,a,b,c] of [[.15,.13,.17,3],[.45,.11,.16,3],[.68,.12,.2,3],[.76,.05,.07,skin],[.84,.07,.07,skin],[.95,.095,.08,skin],[1.04,.07,.065,hair],[1.08,.02,.02,hair]]){
+      const row=ring(y,a,b,c);if(last)for(let k=0;k<6;k++){const j=(k+1)%6;i.push(last[k],row[j],row[k],last[k],last[j],row[j]);}last=row;}
+    loft([[.02,.64,.2,.045,.045],[.25,.5,.36,.035,.035],[.42,.62,.4,.03,.03]],4,skin);
+    loft([[.02,.64,-.2,.045,.045],[.25,.44,-.34,.035,.035],[.42,.46,-.36,.03,.03]],4,skin);
+    // Double paddle across the lap.
+    for(const [a,b] of [[-1,-1],[1,1]])loft([[.42,.54,0,.015,.015,0],[.43,.54+a*.12,b*.75,.018,.018,0]],3,0);
+    for(const b of [-1,1]){const q=[put(.42,.54+b*.1,b*.72,9),put(.5,.54+b*.13,b*.8,9),put(.5,.54+b*.24,b*1.15,9),put(.36,.54+b*.24,b*1.15,9),put(.36,.54+b*.13,b*.8,9)];i.push(q[0],q[1],q[2],q[0],q[2],q[3],q[0],q[3],q[4]);}
+  }else{
+    // Eight metres of swim line: rope and four floats.
+    loft([[-4,.02,0,.018,.018],[4,.02,0,.018,.018]],3,0);
+    for(const x of [-3,-1,1,3])loft([[x-.17,.05,0,.02,.02],[x-.09,.05,0,.13,.13],[x+.09,.05,0,.13,.13],[x+.17,.05,0,.02,.02]],6,x===3?9:3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(p),3));
+  g.setAttribute('uv',new T.BufferAttribute(new Float32Array(u),2));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(i),1));
+  return g;
+}
+const SMALL=['swimmer','kayak','paddler','line'];
+
 const vertex=`
   #include <batching_pars_vertex>
   varying vec3 ray;
@@ -119,7 +168,8 @@ const vertex=`
     float tint=fract(anchor.x*.117+m[0].z*.4);
     if(id==3. && tint<.47 && abs(uv.y-.25)>.001)id=2.;
     if(id==6. && tint>.65)id=14.;
-    paint=vec3((id+.5)/16.,world.y-sea,position.x);
+    // Small floats keep their colour: the damp waterline is for hulls.
+    paint=vec3((id+.5)/16.,abs(uv.y-.25)<.001 ? 1. : world.y-sea,position.x);
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
   }`;
 
@@ -210,6 +260,8 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
     vertices+=o.geometry.attributes.position.count;
     indices+=o.geometry.index.count;
   });
+  const floats=SMALL.map(small);
+  for(const g of floats){vertices+=g.attributes.position.count;indices+=g.index.count;}
   const mat=new T.ShaderMaterial({
     // Render after opaque water. Explicit blending keeps hulls, rigging
     // and contact strips together in the same depth-tested multi-draw.
@@ -220,7 +272,7 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
     vertexShader:water+vertex,fragmentShader:lighting+fragment
   });
   mat.name='Saronic fleet';
-  const fleet=new T.BatchedMesh(256,vertices,indices,mat);
+  const fleet=new T.BatchedMesh(512,vertices,indices,mat);
   // The Aegean dome draws at 1000. Blend stays over the sky as well.
   fleet.renderOrder=1001;
   fleet.name='Saronic fleet';
@@ -228,6 +280,7 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
   fleet.sortObjects=false;
   fleet.frustumCulled=false;
   models.traverse(o=>{if(o.isMesh)ids[o.name]=fleet.addGeometry(yacht(o.name,o.geometry));});
+  SMALL.forEach((kind,k)=>{ids[kind+'Near']=ids[kind+'Far']=fleet.addGeometry(floats[k]);});
   const matrix=new T.Matrix4(), distance=uniforms.shoreMap.value.userData.distance;
   function place(kind,x,z,yaw,scale=1){
     const radius=lengths[kind]*scale*.54;
@@ -238,6 +291,13 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
     fleet.setMatrixAt(id,matrix);
     sites.push({id,kind,x,z,radius,near,far});
     return true;
+  }
+  // Alongside a pier, closer to the shore than an anchorage may lie.
+  function tie(kind,x,z,yaw){
+    if(distance(x,z)<2)return;
+    const near=ids[kind+'Near'],far=ids[kind+'Far'],id=fleet.addInstance(far);
+    matrix.makeRotationY(-yaw).scale(new T.Vector3(.72,.72,.72)).setPosition(x,0,z);
+    fleet.setMatrixAt(id,matrix);sites.push({id,kind,x,z,radius:3,near,far});
   }
   let seed=437;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
@@ -275,12 +335,43 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
       }
     });
   }
+  // Off the bathing places (Tools/seaside.js): swimmers and paddlers by full
+  // day, swim lines and tied-up boats at every hour. All in open water.
+  const bathers=(kind,x,z,yaw,clear)=>{
+    if(distance(x,z)<clear)return false;
+    matrix.makeRotationY(-yaw).setPosition(x,0,z);
+    const id=fleet.addInstance(ids[kind+'Near']);fleet.setMatrixAt(id,matrix);
+    sites.push({id,kind,x,z,radius:.6,near:ids[kind+'Near'],far:ids[kind+'Near'],reach:kind==='line'?500:380,bather:kind!=='line'});
+    return true;
+  };
+  for(const place of PLACES)for(const w of place.water??[]){
+    const spot=(s,out)=>{
+      const i=Math.round(s/2),[x,z]=course.points[i],a=course.points[i-1],b=course.points[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const c=(b[0]-a[0])/l,t=(b[1]-a[1])/l;
+      // `out` metres beyond the water's edge as the sea sees it.
+      let d=Math.max(8,course.shore[i]-30);while(d<course.shore[i]+30&&distance(x-t*d,z+c*d)<0)d+=1;
+      return [x-t*(d+out),z+c*(d+out),Math.atan2(t,c)];
+    };
+    if(w.swimmers)for(let k=0;k<w.swimmers;k++){const [x,z,yaw]=spot(w.from+(w.to-w.from)*random(),2.5+random()*random()*(w.out??22));bathers('swimmer',x,z,yaw+random()*6.28,1.4);}
+    if(w.kayaks)for(let k=0;k<w.kayaks;k++){const [x,z,yaw]=spot(w.from+(w.to-w.from)*(k+random())/w.kayaks,14+random()*24),turn=yaw+(random()-.5)*2;if(bathers('kayak',x,z,turn,4))bathers('paddler',x,z,turn,3);}
+    if(w.line){
+      let last=null;
+      for(let s=w.from;s<=w.to;s+=2){const q=spot(s,w.line);
+        if(!last){last=q;continue;}
+        const l=Math.hypot(q[0]-last[0],q[1]-last[1]);if(l<8)continue;
+        bathers('line',(q[0]+last[0])/2,(q[1]+last[1])/2,Math.atan2(q[1]-last[1],q[0]-last[0]),5);last=q;}
+    }
+    for(const [kind,s,out,turn] of w.boats??[]){const [x,z,yaw]=spot(s,out);tie(kind,x,z,yaw+turn);}
+  }
   // Offshore crossing. Wrap beyond the north and south ends of the route.
   place('ferry',2880,1200,-Math.PI/2);
+  const beaches=seaside(scene,road,course);
+  fleet.userData.beaches=beaches;
   const draw=fleet.onBeforeRender;
   fleet.onBeforeRender=function(renderer,scene,camera,geometry,material){
     mat.uniforms.viewportHeight.value=renderer.domElement.height;
-    const eye=camera.position;
+    const eye=camera.position,light=scene.userData.lightCycle?.state?.preset;
+    const full=bathing(light?.name??'day',light?.weather??'clear');
     for(let i=0;i<sites.length;i++){
       const p=sites[i], underway=p.kind==='ferry';
       if(underway){
@@ -289,9 +380,10 @@ export function moorFleet(scene,road,course,uniforms,water,lighting){
         fleet.setMatrixAt(i,matrix);
       }
       const d=(eye.x-p.x)**2+(eye.z-p.z)**2;
-      fleet.setVisibleAt(i,underway||d<950*950);
+      fleet.setVisibleAt(i,underway||(p.bather?full&&d<p.reach**2:d<(p.reach??950)**2));
       fleet.setGeometryIdAt(i,d<145*145?p.near:p.far);
     }
+    beaches.update(camera.position);
     draw.call(this,renderer,scene,camera,geometry,material);
   };
   scene.add(fleet);

@@ -67,6 +67,8 @@ Each file states it was "explicitly released as CC0 in september 2020" (Data Col
 
 The boats lane authored the hulls, fittings, floats, lights and palette for this project in Art/boats.py and Tools/boats.js on 13 December 2026. All seven vessel types and the buoy are generated from scratch. No catalogue geometry, reference pixels or third-party boat materials enter the page. No additional boat credit is required by the implementation. The [boat inventory](docs/boats.md) records private visual references and selection reasoning.
 
+The beaches (umbrellas, loungers, towels, bathers, canteen, pier, bathing platforms and ladders in Tools/seaside.js, swimmers, kayaks and swim lines in Tools/boats.js) were modelled in code for this project on 23 December 2026. OpenStreetMap (credited above) says which stretches have beaches, steps and piers; the layouts are our own. No photographs, brand names or third-party models are used.
+
 Research only, excluded from the build and distribution
 
 | Candidate and author | Listed licence | Faces if reported |
