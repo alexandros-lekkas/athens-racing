@@ -35,6 +35,11 @@ function doorBounds(uv,sign){
  return new T.Matrix4().set(x,x*shear,0,-x*centre.x, 0,y,0,-y*centre.y, 0,0,1,0, 0,0,0,1);
 }
 
+// The world moves past the glass between two passes, so its lists also take
+// in what is just outside: a fifth wider and 15 m larger all round. They are
+// sent again only when a block is missing or most have gone out of view.
+const BESIDE=new T.Matrix4().makeScale(1/1.2,1/1.2,1);
+
 function mirrorBlocks(stride,rigid=false){
  const boxes=[],point=new T.Vector3(),clip=new T.Matrix4(),planes=new T.Frustum();
  const views=new Map();
@@ -74,6 +79,21 @@ function mirrorBlocks(stride,rigid=false){
    return index;
   }
   if(rigid)(v.planes??=new T.Frustum()).copy(planes);
+  if(!rigid){
+   let need=0,missing=!v.valid;
+   for(let i=0;i<boxes.length;i++)if(planes.intersectsBox(boxes[i])){need++;if(!v.mask[i])missing=true;}
+   // Nothing in the glass: an empty list, and the next block seen sends a new one.
+   if(!need){g.setIndex(v.index);g.setDrawRange(0,0);return index;}
+   if(!missing&&need>=v.need*.6-4){
+    if(v.count===index.count)return;
+    g.setIndex(v.index);
+    g.setDrawRange(0,v.count);
+    return index;
+   }
+   v.need=need;
+   planes.setFromProjectionMatrix(clip.premultiply(BESIDE));
+   for(const plane of planes.planes)plane.constant+=15;
+  }
   let changed=!v.valid;
   for(let i=0;i<boxes.length;i++){
    let keep=planes.intersectsBox(boxes[i])?1:0;
@@ -178,7 +198,7 @@ function ridgeBatch(scene){
 // indexed meshes whose vertex shaders preserve position. Keep instanced
 // and multi-draw LOD selection with their respective renderers.
 function worldRanges(scene,textures){
- const batches=/^(Distant_ridge|Street (furniture|paint) |Riviera buildings massing$|Mainland$|Course (asphalt|kerbs|edges|markings|signs|mouths and lay-bys) )/;
+ const batches=/^(Distant_ridge|Street (furniture|paint) |Riviera buildings massing$|Mainland$|Course (asphalt|kerbs|edges|markings|signs|mouths and lay-bys) |Shore_(Limestone_Rocks|Terrain_Ground)$)/;
  scene.traverse(mesh=>{
   if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isBatchedMesh||!batches.test(mesh.name))return;
   const byLOD=new WeakMap(),before=mesh.onBeforeRender,after=mesh.onAfterRender;

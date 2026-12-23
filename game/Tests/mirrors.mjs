@@ -428,12 +428,12 @@ console.log('PASS cold probe, per-lens handoff, camera turn, jump, relight, resi
 
 // Long batches straddle the frustum several times. Check the actual
 // indices (including order), reuse, a changed source LOD and restoration.
-for(const name of ['Street furniture 4800','Mainland','Riviera buildings massing',
+for(const name of ['Street furniture 4800','Shore_Limestone_Rocks','Mainland','Riviera buildings massing',
                    'Course asphalt 5120','Course kerbs 5120','Course markings 5120','Course edges 5120']){
   const scene=new T.Scene(),shell=new T.Group(),street=new T.Group();
   scene.add(shell,street);street.name='Street';
   const geometry=new T.BufferGeometry(),positions=[],indices=[];
-  for(const x of [0,20,1,25]){
+  for(const x of [0,60,1,120]){
     const i=positions.length/3;
     positions.push(x,0,-5,x+.1,0,-5,x,.1,-5);
     for(let j=0;j<32;j++)indices.push(i,i+1,i+2);
@@ -473,7 +473,11 @@ for(const name of ['Street furniture 4800','Mainland','Riviera buildings massing
   geometry.setIndex(indices.slice(0,192));
   assert.equal(draw(rear).count,96);
   geometry.setIndex(source);
-  camera.position.x=20;camera.updateMatrixWorld();
+  // A small move needs no new list; what comes into view later does.
+  draw(rear);const sent=first.index.version;
+  camera.position.x=1;camera.updateMatrixWorld();
+  assert.equal(draw(rear).count,192);assert.equal(first.index.version,sent);
+  camera.position.x=60;camera.updateMatrixWorld();
   assert.equal(draw(rear).count,96);
   geometry.translate(0,0,10);
   assert.equal(draw(rear).count,0);
