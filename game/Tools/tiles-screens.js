@@ -172,6 +172,8 @@ ${D} #trial-results.expanded{display:flex;flex-direction:column;align-items:flex
 ${D} #trial-results.expanded :is(.bar,#trial-table,.facts){position:static}
 ${D} #trial-results.expanded .bar{flex:none}
 ${D} #trial-results.expanded :is(#trial-time,#trial-verdict:not(:empty)){display:flex}
+/* The breakdown below lists the penalties, so their total and limit are not said twice. */
+${D} #trial-results.expanded #trial-charge{display:none}
 ${S} #trial-table:not(:empty){${panel};padding:var(--t-s2) var(--t-s5);gap:0}
 ${S} #trial-table>div{padding:var(--t-s3) 0;clip-path:none}
 ${S} #trial-table>div+div{box-shadow:inset 0 1px var(--t-line)}

@@ -367,7 +367,8 @@ try{
  await p.keyboard.press('ArrowLeft');await p.keyboard.press('Enter');
  assert.equal(await p.locator('#trial-details').getAttribute('aria-expanded'),'true');
  assert.ok(!await p.locator('#trial-events').isVisible(),'hit counts appear only in the breakdown');
- for(const id of ['basis','charge','time','retry'])assert.ok(!await p.locator('#trial-'+id).isVisible());
+ for(const id of ['basis','charge','retry'])assert.ok(!await p.locator('#trial-'+id).isVisible(),id+' is not in the breakdown');
+ assert.ok(await p.locator('#trial-time').isVisible(),'the final time stays above its breakdown');
  const held=await p.evaluate(()=>{
   const read=id=>document.querySelector('#trial-'+id).textContent;
   return {time:read('time'),verdict:read('verdict'),hits:+read('walls'),penalty:read('walls-pen'),
