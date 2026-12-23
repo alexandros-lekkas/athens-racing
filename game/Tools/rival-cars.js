@@ -452,6 +452,7 @@ function gather(T,exterior,scene){
       n.fromBufferAttribute(N,i).applyMatrix3(normalMatrix).normalize();
      }
      const t=C?[C.getX(i),C.getY(i),C.getZ(i)]:tint;
+     if(kind==='driver')tag[3]=[3,1,2][g.attributes._kind?.getX(i)]??0; // skin, shirt, hair (Tools/driver-figure.js)
      map[i]=part.vertex(p.toArray(pa),n.toArray(na),t,finish,tag);
      if(lamp===3||name==='Z4_TailCore'){
       const side=p.z<0?0:1,acc=lamps[lamp===3?'head':'tail'][side];
@@ -607,6 +608,15 @@ flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rS
   #else
    rColor=tint;
   #endif
+  #ifdef USE_INSTANCING_COLOR
+  if(tag.w>.5){// Another person in each car: shirt, hair and skin, picked by the car's paint.
+   vec3 pick=fract(sin(dot(instanceColor,vec3(127.1,311.7,74.7))*vec3(1.,1.7,2.3)+vec3(0.,2.1,4.4))*437.5853);
+   int w=int(tag.w+.5);float k=w==1?pick.x*6.:w==2?pick.y*5.:pick.z*3.;
+   rColor*=w==1?(k<1.?vec3(1.):k<2.?vec3(1.7,1.4,1.2):k<3.?vec3(.13,.18,.33):k<4.?vec3(1.15,.45,.27):k<5.?vec3(.55,.5,.33):vec3(.12,.1,.09)):
+    w==2?(k<1.?vec3(1.):k<2.?vec3(.5,.55,.6):k<3.?vec3(1.6,1.5,1.4):k<4.?vec3(5.5,8.,11.):vec3(4.2,3.5,2.6)):
+    (k<1.?vec3(1.):k<2.?vec3(.7,.64,.6):vec3(1.2,1.3,1.35));
+  }
+  #endif
   // The paint: the per-car finish of its BMW paint; everything else its own.
   bool rPaint=tag.x>.5;
   rFinish=rPaint?paintFinish:finish;
@@ -628,7 +638,7 @@ flat out vec4 rFinish;flat out vec3 rColor;flat out vec3 rEmit;flat out float rS
   material.specularF90=mix(rSpec,1.,metalnessFactor);
   material.clearcoat=rFinish.z;`);
  };
- m.customProgramCacheKey=()=>'rival-cars-2';
+ m.customProgramCacheKey=()=>'rival-cars-3';
  return m;
 }
 
