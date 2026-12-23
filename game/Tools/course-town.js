@@ -9,7 +9,7 @@ import {assignShops,shopFront,hotelDressing} from './town-shops.js';
 import {church,churchFits} from './town-landmarks.js';
 import {person,tableSet,car,washing,PAINT,scooter,bin,standing} from './town-props.js';
 import {plantFlora} from './course-flora.js';
-import {townReal} from './road-real.js';
+import {townReal,medianWidening} from './road-real.js';
 import './map-9600.js'; // adds the traced footprints for 9600-10988 to Town.json (docs/map/9600-10988.md)
 import {hash,random,lin,scale,PLASTER,VILLA,RENDER,ACCENT,AWNING,CANOPY,CARS,WHITE,STEEL,WARM,COOL,SHOP,SIGNLIGHT,NONE,
   add,mul,cross,UP,Builder,signedArea,clean,inside,segmentsCross,inset,norm2,segDist,outset} from './town-kit.js';
@@ -1159,8 +1159,25 @@ function venueGate(course,cellAt){
 // kerb, never on the road. Baked into the town mesh, about 150 triangles each.
 function pedestrians(course,road,plan,cellAt,props){
   const rnd=random(2026),pts=course.points;
-  const put=(s,u,turn,pose)=>{
+  // The street's walls and shelters are built after the town and stand
+  // further out where the median was widened (course-street.js shiftFor):
+  // a walker steps to the far side of a wall, and nobody stands in a shelter.
+  const lines=(course.street??[]).flatMap(f=>f.items??[]).filter(i=>/^(wall|fence|hedge|bus_shelter)$/.test(i.type)&&/^(left|right)$/.test(i.side));
+  const clear=(s,u)=>{
+    const [x,z]=stationPoint(course,s,u),edge=Math.abs(u)-road(x,z,30).gap,side=Math.sign(u);
+    for(const i of lines){
+      const shelter=i.type==='bus_shelter',a=+i.s,over=shelter?2.4:.4;
+      if(Math.sign(i.u)!==side||s<a-over||s>a+(shelter?0:+i.length||0)+over)continue;
+      const at=Math.max(Math.abs(i.u)+medianWidening(s),edge+(shelter?2.1:.75)),d=Math.abs(u)-at;
+      if(shelter?Math.abs(d)<1.2:Math.abs(d)<.6)return shelter?null:side*(at+.9);
+    }
+    return u;
+  };
+  const put=(s,want,turn,pose)=>{
+    const u=clear(s,want);
+    if(u===null)return;
     const [x,z]=stationPoint(course,s,u);
+    if(u!==want&&standing.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+.4))return;
     const y=groundAt(x,z),i=Math.round(s/2);
     if(road(x,z,30).gap<2.6||Math.abs(y-pts[i][2])>1.6||y<.35||plan.inFootprint(x,z,null))return;
     // Flat, open ground only: not on a wall, a planter or a bank.
