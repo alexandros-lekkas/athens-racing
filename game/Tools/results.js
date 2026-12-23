@@ -92,12 +92,10 @@ ${S} #trial-verdict .tag.behind span{font-size:var(--t-f5);line-height:1.2;${SMA
 ${S} #trial-basis{display:none}
 @keyframes end-in{from{opacity:0}}
 @keyframes end-pop{from{opacity:0;transform:scale(.86)}}
-@keyframes end-sweep{from{transform:translateX(-110%)}80%{opacity:1}to{transform:translateX(300%);opacity:0}}
 @keyframes end-grow{from{transform:scaleX(0)}}
 ${S} ${RES}.rolling #trial-verdict,${S} ${RES}.rolling #trial-where{visibility:hidden}
 ${S} ${RES}:not(.rolling) #trial-verdict{animation:end-in .2s var(--t-ease) both}
 ${S} ${RES}:not(.rolling) #trial-verdict .tag.ahead{transform-origin:0 50%;animation:end-pop .28s var(--t-ease) both}
-${S} ${RES}:not(.rolling) #trial-time.record::after{content:"";position:absolute;inset:-.2em auto -.2em 0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.34),transparent);pointer-events:none;animation:end-sweep .8s .06s ease-out both}
 
 /* Where: the four landmark sectors in driving order, each with its gain or loss. */
 ${S} #trial-where{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--t-s2);margin-top:var(--t-s4)}
