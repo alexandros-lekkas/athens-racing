@@ -580,7 +580,7 @@ export function limestoneMaterial(){
         // scrub cushions on the face's shelves and in its cracks
         float shelf=smoothstep(.55,.85,up)*smoothstep(.55,.72,mid.g+.35*(big.g-.5)+.2*(mac.a-.5))*vFace;
         c=mix(c,vec3(.15,.16,.11)*(.8+.4*fin.a),shelf*.85);
-        rockLean=sin(big.b*vec3(9.1,12.7,7.3)+vec3(0.,1.9,4.1))*(.24*f0)+sin(fin.b*vec3(8.3,11.9,7.1)+vec3(2.,.5,3.3))*(.13*f1);
+        rockLean=(vec3(big.a,fin.a,mid.r)-.5)*vec3(1.4*f0,1.*f1,.7);
         rockHt+=.04*rGrad(shelf*big.g);
         rockHt+=(.07*rGrad(big.g*mix(1.,.35,vFace))-.05*rGrad(crack)*f0)*f0;
         rockHt+=(.016*rGrad(fin.g)-.02*rGrad(pit)*f1)*f1;
@@ -593,7 +593,7 @@ export function limestoneMaterial(){
       .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
         material.specularColor=vec3(.03);material.specularF90=.25;`);
   };
-  m.customProgramCacheKey=()=>'relief-limestone4';
+  m.customProgramCacheKey=()=>'relief-limestone5';
   limestone=m;
   return m;
 }
@@ -1727,24 +1727,38 @@ const HILLSIDE=`
     // black weathering runs and a little rust. Same cells as the bump.
     float lichen=smoothstep(.56,.8,mix(mid.a,.35*mid.a+.65*tri.a,steep)+.35*(rockGrain.a-.5));
     vec3 lime=mix(vec3(.50,.455,.375),vec3(.37,.345,.29),clamp(.55*bedTone*steep+.5*mix(mid.g,tri.g,.6*steep),0.,1.));
-    lime*=.98+.07*jointFade*sin(tri.b*11.);
+    lime*=.86+.28*mix(.5,tri.a,jointFade);
     lime=mix(lime,vec3(.19,.185,.17),lichen*.5);
     lime=mix(lime,vec3(.40,.27,.16),smoothstep(.66,.82,mix(mid.b,tri.a,.5*steep)+.3*(rockGrain.a-.5))*.4);
-    lime*=(1.-.34*sLine(tri.r,.055)*jointFade)*(1.-.4*seam)*(.8+.4*grain)*(1.-.35*sLine(rockGrain.r,.05)*sFade(pix,.35));
+    lime*=(1.-.4*sLine(tri.r,.05)*jointFade*smoothstep(.5,.66,mix(mid.g,rockGrain.a,.5)))*(1.-.4*seam)*(.8+.4*grain)*(1.-.35*sLine(rockGrain.r,.05)*sFade(pix,.35));
     g=mix(g,lime,.95*rockW*open);
     // Phrygana: a cushion in most 70 cm cells near the camera, 3 m clumps
     // beyond, thicker in hollows, thin on ribs, rooted in the ledges too.
     float hug=clamp(.47+.9*(mid.a-.5)+.5*(mac.g-.5)+.4*hr.a+.25*hr.r-.3*max(0.,hr.g*2.-1.)+.2*maquis,.15,.92)*(1.-.75*rockW)*(1.-.6*steep);
-    float inCell=(1.-smoothstep(.5,.8,top.g+.3*(fine.a-.5)))*smoothstep(-.06,.06,hug-top.b);
+    float inCell=smoothstep(.48,.72,top.g+.3*(fine.a-.5))*smoothstep(-.06,.06,hug-top.b);
     float clumpF=sFade(pix,3.);
-    float clumps=smoothstep(.70-.55*hug-.04,.70-.55*hug+.12,.62*(1.-far3.g)+.38*far3.a);
+    float clumps=smoothstep(.70-.55*hug-.04,.70-.55*hug+.12,.62*(far3.g-.08)+.38*far3.a);
     float cover=mix(mix(hug*.85,clumps*.95,clumpF),max(inCell,.55*clumps),1.-farT);
     vec3 bushC=mix(vec3(.070,.080,.040),vec3(.130,.122,.072),.5+.5*sin(mix(far3.b,top.b,1.-farT)*14.));
     bushC=mix(bushC,vec3(.165,.155,.10),smoothstep(.5,.75,mid.r)*.4)*(.72+.5*fine.a);
     g=mix(g,bushC,cover*wild*.9);
-    groundH=mix(groundH,.12*sGrad(1.-top.g*top.g)*sFade(pix,.7),inCell*wild*(1.-farT)*.7);
+    groundH=mix(groundH,.12*sGrad(top.g*top.g)*sFade(pix,.7),inCell*wild*(1.-farT)*.7);
     // The 3 m clumps stand up as mounds: a lit and a dark side each.
-    groundH=mix(groundH,.75*sGrad(1.-far3.g*far3.g)*sFade(pix,3.),clumps*wild*(1.-rockW)*farT*.8);
+    groundH=mix(groundH,.75*sGrad(far3.g*far3.g)*sFade(pix,3.),clumps*wild*(1.-rockW)*farT*.8);
+    // The open verge, 1.5 to 14 m out: stones, thyme cushions between the
+    // plants, and the two worn wheel lines of cars that pulled over.
+    float verge=open*(1.-rockW)*smoothstep(1.2,2.6,gap)*(1.-smoothstep(9.,15.,gap+5.*(mid.g-.5)));
+    if(verge>.01){
+      g=mix(g,vec3(dot(g,vec3(.333)))*vec3(1.09,1.,.84)*.86,verge*.6);
+      float worn=smoothstep(.42,.6,mid.r+.35*(mac.b-.5));
+      float wheel=max(1.-abs(gap-2.7-.8*(mac.g-.5))/.34,1.-abs(gap-4.2-.8*(mac.g-.5))/.34);
+      g*=1.-.2*smoothstep(0.,.6,wheel+.5*(fine.a-.5))*worn*verge;
+      float thyme=smoothstep(.55,.78,top.g+.4*(fine.a-.5))*step(top.b,.12+.3*mid.a)*(1.-farT);
+      g=mix(g,mix(vec3(.12,.12,.07),vec3(.20,.18,.115),fine.a),thyme*verge*.85);
+      float stone=smoothstep(.5,.72,fine.g)*step(.8,fine.b+.25*(mid.b-.5))*sFade(pix,.09);
+      g=mix(g,mix(vec3(.43,.41,.36),vec3(.25,.24,.215),fract(fine.b*23.)),stone*verge*.8);
+      groundH=mix(groundH,.1*sGrad(top.g*top.g)*sFade(pix,.7),thyme*verge)+.02*sGrad(fine.g*fine.g)*stone*verge;
+    }
     // The mapped promenade paths behind the sea fence at 240 to 560 m are
     // a few terrain triangles wide: drawn as paving they were slabs with sharp
     // slanted corners, so they stay trodden sand.
@@ -1765,13 +1779,13 @@ function skinShader(m){
     // Rock breaks along planes: let the facets of the mesh show on it.
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
       {
-        // Rock breaks along planes. Mix in the facets of the mesh, lean
-        // each joint block its own way (its cell's random value, so the
-        // tilt averages out with the mips) and step the beds.
+        // Rock breaks along planes: the facets of the mesh, roughened by
+        // smooth noise, and stepped beds. (A tilt and tone for each joint
+        // cell drew a checkerboard at 6500.)
         float breaks=rockW*(1.-paved);
         vec3 facet=cross(dFdx(vViewPosition),dFdy(vViewPosition));
         float n2=dot(facet,facet);
-        vec3 lean=sin(tri.b*vec3(9.1,12.7,7.3)+vec3(0.,1.9,4.1))*(.2*jointFade)+sin(rockGrain.b*vec3(8.3,11.9,7.1)+vec3(2.,.5,3.3))*(.16*sFade(pix,.4));
+        vec3 lean=(vec3(tri.a,rockGrain.a,mid.r)-.5)*vec3(1.5*jointFade,1.1*sFade(pix,.4),.7);
         lean.y+=(bf-.42)*.8*steep*bedFade;
         normal=finiteUnit(normal+breaks*(.45*(n2>1e-20?facet*inversesqrt(n2)*(gl_FrontFacing?1.:-1.):normal)+(viewMatrix*vec4(lean,0.)).xyz));
       }
@@ -1779,7 +1793,7 @@ function skinShader(m){
     const last='groundH*=1.-paved;',at=s.fragmentShader.lastIndexOf(last);
     if(at>0)s.fragmentShader=s.fragmentShader.slice(0,at)+HILLSIDE+s.fragmentShader.slice(at);
   };
-  m.customProgramCacheKey=()=>key+'|relief-skin5';
+  m.customProgramCacheKey=()=>key+'|relief-skin7';
 }
 // Plants and rocks on the skin stand on it: lift each by the skin's height
 // above the ground at its foot (the lowest of five points).

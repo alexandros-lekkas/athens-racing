@@ -380,7 +380,7 @@ function paintAtlas(){
       const centre=1-Math.abs(c-.5)*1.4,len=H*rr(.35,.92)*centre;
       const lean=(c-.5)*1.1+rr(-.25,.25),w=rr(1.3,2.6);
       const tx=x+lean*len,ty=Y+H-len,mx=x+lean*len*.3,my=Y+H-len*.6;
-      g.fillStyle=hsl(rr(38,56),rr(9,19),rr(26,44));
+      g.fillStyle=hsl(rr(36,50),rr(7,14),rr(28,46));
       g.beginPath();g.moveTo(x-w/2,Y+H);g.quadraticCurveTo(mx-w*.3,my,tx,ty);
       g.quadraticCurveTo(mx+w*.3,my,x+w/2,Y+H);g.closePath();g.fill();
       if(r()<.06){
@@ -1211,14 +1211,14 @@ const SPECIES={
     const near=new Shape(2),mid=new Shape(2);
     // Three low tufts apart from each other, each two crossed fans of blades
     // that stand up from one foot; straw, bleached straw and grey-green.
-    const tint=[[1,1,.94],[1.04,1.02,.96],[.82,.94,.78]][v%3];
+    const tint=[[1,1,.94],[1.04,1.02,.96],[.94,.98,.84]][v%3];
     for(let k=0;k<3;k++){
-      const a=k*2.4+r()*.8,d=k?.35+r()*.45:0,W=.26+r()*.2,h=.24+r()*.26,at=new V3(Math.cos(a)*d,0,Math.sin(a)*d),yaw=r()*3.14;
-      const hue=shade(k%2?[.86*tint[0],.95*tint[1],.86*tint[2]]:tint,.85+.25*r());
+      const a=k*2.4+r()*.8,d=k?.3+r()*.5:0,W=.1+r()*.07,h=.2+r()*.22,at=new V3(Math.cos(a)*d,0,Math.sin(a)*d),yaw=r()*3.14;
+      const hue=shade(k===2?[.9*tint[0],.96*tint[1],.84*tint[2]]:tint,.9+.3*r());
       for(let q=0;q<2;q++){
         const right=new V3(Math.cos(yaw+q*1.57),0,Math.sin(yaw+q*1.57)).multiplyScalar(W);
-        const up=new V3(right.z*.25,h/2,-right.x*.25);
-        card(near,at.clone().add(up).add(new V3(0,-.03,0)),right,up,q?UV.grass:UV.grassDense,hue,at.clone().add(new V3(0,-1.2,0)),1,0,.07);
+        const up=new V3(right.z*.3,h/2,-right.x*.3);
+        card(near,at.clone().add(up).add(new V3(0,-.03,0)),right,up,UV.grass,hue,at.clone().add(new V3(0,-1.2,0)),1,0,.07);
       }
     }
     return {near,mid};
@@ -1795,7 +1795,7 @@ export function floraMaterial(map,band,billboardMode){
     // One instanced draw per plant model (Tools/batch-groups.js).
     groupedShader(s,renderer);
   };
-  m.customProgramCacheKey=()=>'flora12'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
+  m.customProgramCacheKey=()=>'flora13'+(billboardMode?'b':'')+band.flat().join()+(multisampled(drawRenderer)?'':'-1x');
   return m;
 }
 export function depthMaterial(map){
@@ -2016,6 +2016,9 @@ function planFlora(course){
         const h=groundAt(x+a*reach,z+b*reach);
         if(Math.abs(h-g.y-(g.gx*a+g.gz*b)*reach)>(cls===2?.12:.38))return null;
       }
+      // The first metres beside the open road have verge plants of their own
+      // (verges() in Tools/course-dressing.js).
+      if(cls===2&&gap<3.6&&(i*2>=1346&&i*2<3960||i*2>=5550))return null;
       return {y:g.y-(cls===2?.02:.08),g,i,gap,u};
     }
     // Skip kerbs, walls and terrace steps.
@@ -2265,11 +2268,12 @@ function planFlora(course){
       }
       // Dry grass in open ground near the road, in drifts.
       if(gap<36&&!zn.town){
-        const grass=.6*smooth(.35,.6,fbm(X/25-4,Z/25+8))*(1-stand*.6);
+        const grass=.35*smooth(.35,.6,fbm(X/25-4,Z/25+8))*(1-stand*.6);
         for(let j=0;j<4;j++){
           const h=hash(X-j*3.3,Z+j*5.1);
           if(h>grass)continue;
           const gx=X+(hash(cx-j,cz+1)-.5)*6,gz=Z+(hash(cz-j,cx+2)-.5)*6;
+          if(gap<22&&hash(gx,gz)<.4){add('cushion',Math.floor(hash(gz,gx)*4),gx,gz,.45+.6*hash(gx+3,gz)**2,{});continue;}
           add('grass',Math.floor(hash(gz,gx)*3),gx,gz,.7+.7*h,{mat:true,tint:soilTint(gx,gz,.35+.4*h)});
         }
       }

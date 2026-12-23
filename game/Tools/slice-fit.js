@@ -115,8 +115,21 @@ function rockBodies(road,course,solids){
 // face steeper than about 50 degrees that rises over a metre is hit, gentler
 // ground is driven. The inland side only, where the ground data has such
 // faces (stations); never nearer the asphalt than the rock itself.
-export const FACES=[[2740,3140],[5940,5990],[6704,8806],[9104,9304],[9540,9916]];
+export const FACES=[[366,386],[1560,1710],[2740,3140],[3980,4000],[5940,5990],[6704,8806],[9104,9304],[9540,9916]];
 const FACE={reach:16,steep:1.19,rise:1,clear:1.5};
+// A row of points in pieces up to 6 m long that keep within `off` metres of it.
+function pieces(run,off){
+  const out=[run[0]];
+  for(let i=0;i<run.length-1;){
+    let j=i+1;
+    for(let k=i+2;k<run.length&&run[k].s-run[i].s<=6;k++){
+      const A=run[i],B=run[k],l=Math.hypot(B.x-A.x,B.z-A.z);
+      if(run.slice(i+1,k).every(q=>Math.abs((q.x-A.x)*(B.z-A.z)-(q.z-A.z)*(B.x-A.x))/l<off))j=k;
+    }
+    out.push(run[j]);i=j;
+  }
+  return out;
+}
 export function* rockFaces(road,course){
   const P=course.points,h=road.userData.driveGround,runs=road.userData.rockFaces=[];
   for(const [from,to] of FACES){
@@ -142,10 +155,21 @@ export function* rockFaces(road,course){
       // or a foot that steps back is still the same cut: two row ends there
       // would make a funnel that stops a sliding car.
       const point={x:p[0]+nx*foot,z:p[1]+nz*foot,nx,nz,s:i*2,foot};
-      if(!run||i*2-run.at(-1).s>14||Math.abs(foot-run.at(-1).foot)>6)runs.push(run=[]);
+      if(!run||i*2-run.at(-1).s>14||Math.abs(foot-run.at(-1).foot)>9)runs.push(run=[]);
       run.push(point);
     }
   }
+  // The drawn retaining walls (Tools/course-dressing.js retaining) the same way.
+  // Their ends turn 1.8 m away from the road over 9 m: a square end stops a car.
+  road.userData.wallFaces=(road.userData.dressing?.wallRows??[]).map(r=>{
+    const out=pieces(r.map(([x,z,s])=>({x,z,s})),.06).map(q=>[q.x,q.z,q.s]);
+    const turn=([x,z,s],d)=>{
+      const i=Math.min(P.length-2,Math.max(1,s>>1)),a=P[i-1],b=P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;
+      const n=Math.sign((x-P[i][0])*tz-(z-P[i][1])*tx);
+      return [x+tx*9*d+tz*1.8*n,z+tz*9*d-tx*1.8*n,s+8*d];
+    };
+    return [turn(out[0],-1),...out,turn(out.at(-1),1)];
+  });
   let count=0;
   road.userData.rockFaces=runs.map(run=>{
     // The line a sliding car feels: single teeth and notches of the 2 m
@@ -154,18 +178,9 @@ export function* rockFaces(road,course){
     let mid=f.map((_,i)=>{const w=f.slice(Math.max(0,i-2),i+3).sort((x,y)=>x-y);return w[w.length>>1];});
     for(let k=0;k<6;k++)mid=mid.map((v,i)=>((mid[i-1]??v)+2*v+(mid[i+1]??v))/4);
     run.forEach((q,i)=>{const d=mid[i]-f[i];q.x+=q.nx*d;q.z+=q.nz*d;});
-    // Pieces up to 6 m long that keep within 20 cm of the foot.
-    const out=[run[0]];
-    for(let i=0;i<run.length-1;){
-      let j=i+1;
-      for(let k=i+2;k<run.length&&run[k].s-run[i].s<=6;k++){
-        const A=run[i],B=run[k],l=Math.hypot(B.x-A.x,B.z-A.z);
-        if(run.slice(i+1,k).every(q=>Math.abs((q.x-A.x)*(B.z-A.z)-(q.z-A.z)*(B.x-A.x))/l<.2))j=k;
-      }
-      out.push(run[j]);i=j;
-    }
+    const out=pieces(run,.2);
     // Both ends slant back into the hill, so none stands out as a post.
-    const end=(q,dir)=>({x:q.x+1.8*q.nx+dir*5*-q.nz,z:q.z+1.8*q.nz+dir*5*q.nx,s:q.s});
+    const end=(q,dir)=>({x:q.x+1.8*q.nx+dir*9*-q.nz,z:q.z+1.8*q.nz+dir*9*q.nx,s:q.s});
     out.unshift(end(run[0],-1));out.push(end(run.at(-1),1));
     count+=out.length-1;
     return out.map(q=>[q.x,q.z,q.s]);
@@ -633,7 +648,10 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
       // Bushes stand shoulder to shoulder there, in drifts with stony gaps.
       const drift=step(.3,.5,fbm(X/26-3,Z/26+8)+.2*hollow-.12*ridge);
       if(hill)scrub=scrub*(1-hill)+hill*(.16+.8*drift);
-      const mats=(.16+.7*Math.max(patch,hill*drift)+.15*hollow)*(1-.55*stand)*(1-.35*ridge);
+      const mats=(.16+.7*Math.max(patch,hill*drift)+.15*hollow)*(1-.55*stand)*(1-.35*ridge)*(u>0?.6:1);
+      // Behind the sea wall the bushes stand in groups with the sea between,
+      // not in one closed hedge.
+      if(u>0)scrub*=.15+.85*step(.47,.6,fbm(X/14-6,Z/14+21));
       const knot=step(.4,.58,fbm(X/10+31,Z/10-12));
       for(let j=0;j<2;j++){
         const h=hash(X*1.7+j*9.3,Z*.6+j*4.1);
@@ -647,10 +665,10 @@ export function slicePlan(course,ground,existing=[],overhead=[]){
         const [sx,sz]=knotted(X,Z,cx,cz,j,0);
         const kind=hill>.5?(h<scrub*(.2+.6*drift)?'lentisk':h<scrub*(.55+.35*drift)?'garrigue':'cushion'):stand>.5?(h<scrub*.45?'lentisk':h<scrub*.7?'garrigue':'cushion')
           :(h<scrub*.15?'lentisk':h<scrub*.45?'garrigue':'cushion');
-        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,(.45+1.05*hash(sz,sx)**2)*(kind==='lentisk'?1+.3*hill*drift:1));
+        add(kind,Math.floor(hash(sx,sz)*4),sx,sz,(u>0?.4+1.25*hash(sz,sx)**3:.45+1.05*hash(sz,sx)**2)*(kind==='lentisk'?1+.3*hill*drift:1));
       }
       if(Math.abs(u)-site.edge[i]<36){
-        const grass=.6*step(.35,.6,fbm(X/25-4,Z/25+8))*(1-stand*.6);
+        const grass=.35*step(.35,.6,fbm(X/25-4,Z/25+8))*(1-stand*.6);
         for(let j=0;j<4;j++){
           const h=hash(X-j*3.3,Z+j*5.1);
           if(h>grass)continue;

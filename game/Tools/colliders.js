@@ -258,6 +258,8 @@ export function courseColliders(road,course,{reach=REACH}={}){
     }
     if(kind==='rockfall'&&footprint){add('rock',x,z,footprint);continue;}
     if(kind==='gabion'||kind==='rockfall'||kind==='boulder')add('rock',x,z,{r:Math.max(.3,r*.9)});
+    // The retaining wall's own rows (wallFaces, below) replace its posts.
+    else if(kind==='wall'&&road.userData.wallFaces?.length)continue;
     else if(kind==='wall'||kind==='seawall')add('wall',x,z,{r:Math.max(.25,r)});
     else if(kind==='barrier'||kind==='barriers')add('barrier',x,z,{r:Math.max(.3,r*.8)});
     else if(['house','shed','barn','greenhouse','tank','cabin','tower','gazebo'].includes(kind))add('building',x,z,{r:r*.85});
@@ -327,19 +329,21 @@ export function courseColliders(road,course,{reach=REACH}={}){
       prev=foot;
     }
   }
-  // Every other steep face: rows of points along its foot (Tools/slice-fit.js
-  // rockFaces), one box from each to the next, seamed like the walls.
-  for(const run of road.userData.rockFaces??[]){
+  // Every other steep face and the drawn retaining walls: rows of points along
+  // the foot (Tools/slice-fit.js rockFaces), one box from each to the next.
+  const faces=(rows,kind,hw)=>{for(const run of rows??[]){
     let last=null;
     run.forEach(([x,y,s],i)=>{
       const [a,b]=run[i-1]??[];
       if(!i)return;
       const f=world.project((a+x)/2,(b+y)/2,s,{s:0,u:0}),clear=Math.abs(f.u)>world.W[world.index(f.s)]+1.4;
-      const box=clear?add('rock',(a+x)/2,(b+y)/2,{s,yaw:Math.atan2(y-b,x-a),hl:Math.hypot(x-a,y-b)/2,hw:.24,run:true},18):null;
+      const box=clear?add(kind,(a+x)/2,(b+y)/2,{s,yaw:Math.atan2(y-b,x-a),hl:Math.hypot(x-a,y-b)/2,hw,run:true},18):null;
       if(box&&last){last.seam|=2;box.seam|=1;}
       last=box;
     });
-  }
+  }};
+  faces(road.userData.rockFaces,'rock',.24);
+  faces(road.userData.wallFaces,'wall',.4);
   world.shore=course.shore;
   for(const beams of [CR.beams,ST?.beams])for(const beam of beams||[])world.addRail(...beam);
   if(world.sliceRail){
