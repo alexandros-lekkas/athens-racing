@@ -114,6 +114,9 @@ function glass(p,x,y,w,h,r,{curtain=0,lit=1}={}){
 
 function sill(p,x,y,w){
   p.rect(x-.06,y-.07,w+.12,.07,'rgb(226,224,216)',[0,0,.15]);
+  // The two dirty tears under the ends of every old sill.
+  for(const [a,len] of [[x-.05,.62],[x+w-.02,.48]]){const g=p.c.createLinearGradient(0,y-.1,0,y-.1-len);
+    g.addColorStop(0,'rgba(78,66,52,.24)');g.addColorStop(1,'rgba(78,66,52,0)');p.c.fillStyle=g;p.c.fillRect(a,y-.1-len,.07,len);}
   p.shade(x-.06,y-.11,w+.12,.04,.18);
 }
 
@@ -150,16 +153,22 @@ function rollShutter(p,x,y,w,h,down,col){
   p.rect(x-.02,y+h-.04,w+.04,.06,'rgb(190,186,176)',[0,0,.2]);
 }
 
-function slabBand(p){
+function slabBand(p,k=0){
   // The next floor's slab edge and the faint run-off under it.
   p.rect(0,FLOOR-.24,BAY_W,.24,'rgb(240,238,233)',TINT);
   p.shade(0,FLOOR-.25,BAY_W,.015,.25);
-  const r=rng(77);
-  for(let k=0;k<9;k++){
-    const x=r()*BAY_W,len=.25+r()*1.1;
-    p.c.fillStyle=`rgba(80,72,60,${.02+r()*.04})`;
-    p.c.fillRect(x,FLOOR-.25-len,.04+r()*.12,len);
-  }
+  const r=rng(77+k*131);
+  // Rain off the slab above: a soft dark band, then streaks that fade out.
+  const fade=(x,y,w,len,a,col='78,68,54')=>{
+    const g=p.c.createLinearGradient(0,y,0,y-len);
+    g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(.35,`rgba(${col},${a*.6})`);g.addColorStop(1,`rgba(${col},0)`);
+    p.c.fillStyle=g;p.c.fillRect(x,y-len,w,len);
+  };
+  fade(0,FLOOR-.25,BAY_W,.42,.13);
+  for(let k=0;k<11;k++)fade(r()*BAY_W,FLOOR-.25,.03+r()*.13,.35+r()*1.35,.04+r()*.09);
+  // Splash and damp at the foot of the wall.
+  for(let k=0;k<7;k++){const x=r()*BAY_W;const g=p.c.createLinearGradient(0,0,0,.42);
+    g.addColorStop(0,'rgba(86,76,62,.10)');g.addColorStop(1,'rgba(86,76,62,0)');p.c.fillStyle=g;p.c.fillRect(x,0,.3+r()*.5,.2+r()*.22);}
 }
 
 const SHUTTER={green:['rgb(72,96,78)','rgb(48,66,54)'],brown:['rgb(118,88,62)','rgb(82,60,42)'],
@@ -167,7 +176,7 @@ const SHUTTER={green:['rgb(72,96,78)','rgb(48,66,54)'],brown:['rgb(118,88,62)','
 
 function paintBay(p,k){
   p.rect(0,0,BAY_W,FLOOR,PLASTER,TINT);
-  slabBand(p);
+  slabBand(p,typeof k==='number'?k:0);
   const W=1.25,H=1.42,X=(BAY_W-W)/2,Y=.92;
   const door=()=>{const w=2.1,h=2.32,x=(BAY_W-w)/2;opening(p,x,.04,w,h);return [x,.04,w,h];};
   switch(k){
@@ -413,7 +422,7 @@ function paintParts(p){
    p.rect(0,.9,1,.1,'rgb(226,222,212)',[0,.6,0]);}
   at('edge',1,1);
   p.rect(0,0,1,1,'rgb(244,242,238)',TINT);
-  {const r=rng(59);for(let k=0;k<10;k++){p.c.fillStyle=`rgba(80,70,58,${.06+r()*.08})`;const x=r();p.c.fillRect(x,0,.02+r()*.05,.25+r()*.45);}}
+  {const r=rng(59);for(let k=0;k<10;k++){p.c.fillStyle=`rgba(80,70,58,${.09+r()*.12})`;const x=r();p.c.fillRect(x,0,.02+r()*.05,.25+r()*.6);}}
   p.shade(0,0,1,.05,.25);
   at('white',1,1);
   p.rect(0,0,1,1,'rgb(238,238,236)',[0,1,0]);
@@ -538,7 +547,7 @@ const SIGN_TEXT2=[
   ['ΟΥΖΕΡΙ','ΤΟ ΚΑΪΚΙ','rgb(28,70,104)','rgb(240,232,210)'],
   ['ΣΟΥΒΛΑΚΙ','GRILL HOUSE','rgb(150,44,34)','rgb(246,232,200)'],
   ['ΑΡΤΟΠΟΙΕΙΟ','BAKERY · ΦΟΥΡΝΟΣ','rgb(232,214,170)','rgb(110,62,30)'],
-  ['GELATO','ΠΑΓΩΤΑ · ICE CREAM','rgb(246,226,232)','rgb(170,60,96)'],
+  ['GELATO','ΠΑΓΩΤΑ · ICE CREAM','rgb(168,48,86)','rgb(250,240,232)'],
   ['ΚΑΦΕΤΕΡΙΑ','ΑΥΡΑ','rgb(40,44,46)','rgb(232,210,150)'],
   ['PIZZA','ΠΙΤΣΑΡΙΑ','rgb(36,110,60)','rgb(250,244,232)'],
   ['ΚΟΜΜΩΤΗΡΙΟ','HAIR · BEAUTY','rgb(240,240,236)','rgb(60,60,64)'],

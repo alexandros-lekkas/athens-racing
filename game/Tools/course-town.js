@@ -170,6 +170,19 @@ function survey(entry,index,road,course){
     family,hint,floor,floors,street:below,entrance,base,rnd,town,beach,real,approach,arcade,marina};
 }
 
+// Neighbours take turns: a building's place among its own kind along the road
+// decides roof, balconies and colour, so no two in a row come out the same.
+const turns=new WeakMap();
+function turnOf(b,all){
+  let m=turns.get(all);
+  if(!m){
+    turns.set(all,m=new Map());const n={};
+    for(const o of [...all].sort((p,q)=>p.s-q.s||p.index-q.index)){n[o.family]=(n[o.family]??-1)+1;m.set(o.index,n[o.family]);}
+  }
+  return m.get(b.index)??b.index;
+}
+const ROWS=['wrap','pairs','front','ends'];
+
 function dressing(b,all){
   const {rnd,family}=b;
   const style={
@@ -207,9 +220,12 @@ function dressing(b,all){
   if(family==='block'||family==='shop'){
     if(!b.arcade&&tint()<.3)style.rail='parapet';
     if(style.rail==='parapet'&&tint()<.6)style.accent=tint.pick(ACCENT);
+    // A coloured house keeps its balcony fronts white: one colour a building.
+    if(style.accent&&RENDER.includes(style.plaster))style.accent=VILLA[1];
   }
   // Low modern villas: flat oversailing roof slabs, timber screens, glass.
-  if(family==='villa'&&(b.hint?.modern||!b.real&&tint()<.42)){
+  const turn=turnOf(b,all),own=!b.real&&!b.hint&&!b.landmark&&!b.marina&&!b.arcade&&!b.beach;
+  if(family==='villa'&&(b.hint?.modern||!b.real&&(own?turn%3===1:tint()<.42))){
     b.modern=true;style.hip=false;style.shutters='modern';style.rail='clearRail';
     style.stone=tint()<.45;style.plaster=VILLA[tint()<.8?0:1];
     if(b.hint)style.lit=.6;
@@ -218,6 +234,8 @@ function dressing(b,all){
     style.pilotis=false;style.shutters='modern';style.rail=b.hint.office?'parapet':'glassRail';
     style.plaster=VILLA[0];style.accent=null;style.depth=2.1;
     if(b.hint.office)style.penthouse=null;
+    // Of the two stepped blocks on the slope one is sand with dark rails.
+    if(b.hint.stepped&&!b.hint.office&&b.index%2===0){style.plaster=lin(0xefdfc2);style.rail='rail';style.shutters='roll';style.trim0=VILLA[0];}
   }
   // Set-back loggias behind the balconies, in upright rows: which bays, and
   // how much of the front carries sun tents.
@@ -227,6 +245,16 @@ function dressing(b,all){
     style.tents=tint.pick([.22,.45,.7]);
     if(b.arcade)style.rail=tint.pick(['rail','glassRail','parapet','clearRail','rail']);
   }
+  if(family==='block'&&own){
+    style.row=ROWS[(turn+(turn>>2))%4];
+    style.rail=['glassRail','rail','parapet','rail','clearRail'][turn%5];
+    style.shutters=['roll','green','modern'][(turn+(turn>>3))%3];
+    style.plaster=[PLASTER[1],RENDER[1],PLASTER[7],PLASTER[3],RENDER[(turn>>1)%RENDER.length],PLASTER[4],VILLA[0]][turn%7];
+    style.accent=style.rail==='parapet'&&!RENDER.includes(style.plaster)?ACCENT[(turn>>2)%ACCENT.length]:null;
+    style.depth=[1.4,1.75,1.55,1.95][(turn>>1)%4];
+    if(style.row!=='wrap')style.recess=null;
+    if(turn%3===2)style.penthouse=null;
+  }
   style.rings=style.penthouse?[style.penthouse]:[];
   if(b.hint?.stepped){
     const one=inset(b.o,1.9),two=one&&inset(one,1.7);
@@ -235,9 +263,9 @@ function dressing(b,all){
   if(b.real?.plaster)style.plaster=b.real.plaster;
   if(b.real?.roofTint)style.roofTint=b.real.roofTint;
   // Coloured render carries white slabs and balcony fronts.
-  style.trim=Math.max(...style.plaster)-Math.min(...style.plaster)>.16&&tint()<.8?VILLA[0]:style.plaster;
+  style.trim=style.trim0??(Math.max(...style.plaster)-Math.min(...style.plaster)>.16&&tint()<.8?VILLA[0]:style.plaster);
   // Hip roofs only on near-rectangular villa outlines.
-  if(family==='villa'&&b.o.length===4&&rnd.chance(.45)&&!b.modern){
+  if(family==='villa'&&b.o.length===4&&(rnd.chance(.45)&&!own||own&&turn%3===0)&&!b.modern){
     const e=b.edges,right=e.every((f,j)=>Math.abs(f.t[0]*e[(j+1)%4].t[0]+f.t[1]*e[(j+1)%4].t[1])<.12);
     style.hip=right;
   }
@@ -256,7 +284,9 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
   // Keep the selection of occupied flats stable between lighting presets.
   // A separate hash varies their intensity without reshuffling the geometry.
   let room=0;
-  const shopGlow=scale(SHOP,.5+(hash(b.index,b.s,19)%40)/100);
+  // Shelves, crates and bread are pale and a bar is dark: each room takes the
+  // light that still leaves its goods readable through the glass at night.
+  const shopGlow=scale(SHOP,(.5+(hash(b.index,b.s,19)%40)/100)*({shopMarket:.36,shopBakery:.42,shopGlass:.55}[b.shop?.bay]??.8));
   const lit=(p=style.lit)=>rnd()<p?scale(rnd()<.85?WARM:COOL,.3+(hash(b.index,++room,71)%45)/100):NONE;
   const rings=style.rings,top=floors-rings.length;   // storeys on the full outline
   const balcony=new Set();
@@ -265,6 +295,28 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     const p=family==='villa'?(e.sea>.4?.7:0):e.sea>.25?1:e.road>.45?.8:e.w>7?.3:0;
     if(rnd()<p||((b.approach||b.arcade||b.marina)&&e.road>.45))balcony.add(e.j);
   }
+  // How the balconies lie: right round, along the front only, in pairs of
+  // flats with bare wall between, or at the two ends of the front.
+  if(style.row==='front'&&balcony.size>1){
+    const main=edges.filter(e=>balcony.has(e.j)).reduce((a,e)=>e.w*(1+Math.max(e.road,e.sea))>a.w*(1+Math.max(a.road,a.sea))?e:a);
+    balcony.clear();balcony.add(main.j);
+  }
+  const held=(e,k)=>{
+    const n=Math.max(1,Math.round(e.w/BAY_W));
+    if(n<4||style.row!=='pairs'&&style.row!=='ends')return true;
+    return style.row==='pairs'?k%3<2:k<Math.floor((n-1)/2)||k>=n-Math.floor((n-1)/2);
+  };
+  // The same front as the stretches that carry a slab, each an edge of its own.
+  const stretches=e=>{
+    const n=Math.max(1,Math.round(e.w/BAY_W)),out=[];
+    for(let k=0;k<n;k++){
+      if(!held(e,k))continue;
+      const a=k;while(k+1<n&&held(e,k+1))k++;
+      const u=e.w*a/n;
+      out.push(!a&&k===n-1?e:{...e,p:[e.p[0]+e.t[0]*u,e.p[1]+e.t[1]*u],w:e.w*(k+1-a)/n});
+    }
+    return out;
+  };
   // A driver sees the short return of a corner before the main elevation.
   // Glaze the first bays of that return and carry the upper balconies round
   // where there is clearance, leaving the rear service bays residential.
@@ -356,7 +408,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
         const n=Math.min(16,nb-s),u0=e.w*s/nb,u1=e.w*(s+n)/nb;
         B.quad(at(e,u0,v,y),at(e,u1,v,y),at(e,u1,v,y+FLOOR),at(e,u0,v,y+FLOOR),
           [uv[0],uv[1],uv[0]+(uv[2]-uv[0])*n/16,uv[3]],strip==='stone'?WHITE:plaster,
-          strip==='shop'?SHOP:rnd()<style.lit*.7?scale(WARM,.6):NONE);
+          strip==='shop'?scale(SHOP,.45):rnd()<style.lit*.7?scale(WARM,.6):NONE);
       }
       return;
     }
@@ -372,7 +424,7 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
       else if(family==='villa'&&style.stone&&f===0)tile=rnd()<.5?BAY.stone:BAY.picture;
       else if(stairEdge&&e===stairEdge&&k===Math.floor(nb/2)&&family!=='villa'&&!ground)tile=BAY.stair;
       else if(ring==='penthouse')tile=e.sea>0?BAY.door:rnd.pick([BAY.picture,BAY.plain,BAY.door]);
-      else if(balcony.has(e.j)&&(f>0||family==='villa'))tile=k%2===0||rnd()<.4?rnd.pick(doors):rnd.pick(windows);
+      else if(balcony.has(e.j)&&held(e,k)&&(f>0||family==='villa'))tile=k%2===0||rnd()<.4?rnd.pick(doors):rnd.pick(windows);
       else{const r=rnd();tile=r<.74?rnd.pick(windows):r<.86?BAY.small:BAY.plain;}
       if(tile===BAY.lobby)glow=WARM;
       else if(tile===BAY.stair)glow=rnd()<.6?scale(COOL,.8):NONE;
@@ -463,13 +515,19 @@ function makeBuilding(b,style,G,far,road,others,plants=[],props={}){
     }
   }
 
+  // A rain pipe down the bare sides, a hand's width off the corner.
+  if((family==='shop'||family==='block')&&b.town&&b.gap<36)for(const e of edges){
+    if(e.party||balcony.has(e.j)||e.w<5||e.gap>36||e.road<-.35)continue;
+    const u=hash(b.index,e.j,29)%2?.42:e.w-.42,y0=floor+(style.pilotis?FLOOR:.1),y1=floor+top*FLOOR-.05;
+    G.box(at(e,u,.075,(y0+y1)/2),[e.t[0],0,e.t[1]],.05,(y1-y0)/2,.05,{side:PART.white},lin(hash(b.index,31)%3?0xdad8d0:0x8a7a68),{top:1,bottom:1,back:1});
+  }
+
   // Balconies: continuous slab, railing, awnings, lamps and AC units.
   const streetDetail=b.gap<36&&b.town;
-  for(const e of edges){
-    if(!balcony.has(e.j))continue;
+  for(const e of edges.flatMap(e=>balcony.has(e.j)?stretches(e):[])){
     const D=family==='villa'?Math.min(1.4,style.depth):style.depth;
     const x=[e.t[0],0,e.t[1]],n=[e.n[0],0,e.n[1]];
-    const last=family==='villa'?Math.min(top-1,1):top-1;
+    const last=family==='villa'&&top<3?Math.min(top-1,1):top-1;
     // Never let a slab reach over the road.
     const clear=Math.min(D,e.gap-1.2);
     if(clear<.9)continue;

@@ -40,8 +40,8 @@ const C={
 };
 // Greek street colours: mostly white, silver and grey, then black, blue, red.
 export const CAR_PAINT=[
-  [0xf1f0ea,27],[0xb4b8bb,18],[0x898e94,12],[0x51555a,11],[0x191b21,12],
-  [0x203758,6],[0x42688e,4],[0x9f2522,5],[0xb7a787,3],[0x3d554b,2],
+  [0xeef1f3,22],[0xb2bac1,18],[0x7f8894,12],[0x474d56,12],[0x14161b,14],
+  [0x1b3a6b,7],[0x3a6fa8,5],[0xa81f1f,7],[0xb9ac90,1],[0x35584a,2],
 ];
 const PAINT_TOTAL=CAR_PAINT.reduce((a,[,w])=>a+w,0);
 export function carPaint(t){

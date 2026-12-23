@@ -178,7 +178,13 @@ export function pot(B,o,r,h){
 }
 
 export function bin(B,o,x){
-  B.box(add(o,[0,.62,0]),x,.62,.58,.5,{side:PART.bin,top:PART.bin},WHITE,{bottom:1});
+  const z=side(x);
+  B.box(add(o,[0,.63,0]),x,.6,.47,.48,{side:PART.bin},WHITE,{bottom:1,top:1});
+  // Lid with a lip, two dark wheels and the bar the lorry lifts it by.
+  B.box(add(o,[0,1.14,0]),x,.65,.05,.54,{side:PART.white,top:PART.white},[.07,.2,.1],{bottom:1});
+  B.box(add(o,[0,1.24,0]),x,.6,.05,.36,{side:PART.white,top:PART.white},[.09,.25,.13],{bottom:1});
+  for(const s of [-1,1])B.box(add(add(o,mul(x,s*.45)),[0,.09,0]),x,.07,.09,.4,{side:PART.white},[.05,.05,.05],{top:1,bottom:1});
+  B.box(add(add(o,mul(z,.55)),[0,.95,0]),x,.6,.025,.025,{side:PART.white},[.35,.36,.37],{});
 }
 
 // Street lamp: tapered pole, arm and a head that glows at dusk.
