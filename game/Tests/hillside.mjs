@@ -54,3 +54,16 @@ for(const [degrees,controls,low,high] of [[25,{},0,.3],[25,{brake:1},0,.1],[55,{
   assert.ok(last<0&&pull>-.2,`dropped by ${(-pull).toFixed(2)} m/s in one step`);
 }
 console.log('PASS a car on a hillside stands on the ground');
+// A wall at the foot of a downhill stops a car that is hopping, and one flying well over it does not touch it.
+for(const [name,drop,stops] of [['a hop',.35,true],['a flight over it',3,false]]){
+  const points=Array.from({length:90},(_,i)=>[i*10,0,4,4.5]),w=new ContactWorld(points,{urban:()=>false});
+  w.terrain=(x,y)=>14-(y<-20?drop:0);w.shore=points.map(()=>1e3);
+  for(let x=250;x<350;x+=4)w.add('wall',x,-22.5,{hl:2,hw:.15,s:x});
+  w.finish();
+  const d=new Drive(points);d.attachWorld(w);d.reset();d.s=300;d.offset=-15;d.relativeYaw=-Math.PI/2;d.speed=d.wheelSpeed=17;
+  let air=false;
+  for(let i=0;i<90;i++){d.tick(1/120,{});if(d.offset<-20&&d.offset>-22.5)air||=!!d.coast?.airborne;}
+  assert.ok(air,name+': in the air before the wall');
+  assert.equal(d.offset>-22.5,stops,`${name}: at ${d.offset.toFixed(1)} m`);
+}
+console.log('PASS a wall still stands for a car in a short hop');

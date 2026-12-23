@@ -2,8 +2,16 @@
 // that, follow the terrain mesh, letting gravity take over at a drop.
 // The car's own wheels (Tools/contact.js CAR.hubs), forward and left of the pose.
 const FRONT=1.265,REAR=-1.205,TRACK=.804,RIDE=14,LIFT=5; // 1/s, m/s
+const OVER=1; // m: above this the car clears what stands on the ground
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 export function coastStep(car,world,dt){
+  // Off its wheels the car skips the tyres (Tools/browser-drive.js), but a wall is still a wall.
+  if(car.coast?.airborne&&!car.coast.wet&&car.coast.high<OVER){
+    // The flight has already aged the last hit and its shake by this step.
+    car.impact.age-=dt;car.shake*=Math.exp(dt/.35);
+    world.step(car,dt,car.prior);
+    if(!car.coast)return;
+  }
   const f=world.frame(car.s),out=Math.abs(car.offset)-f.w;
   if(out<.5&&!car.coast)return;
   // Start from the road pose and hand back to it, so neither end shows a step.
@@ -77,6 +85,7 @@ export function coastStep(car,world,dt){
       }
     }
     const t=1-Math.exp(-8*dt);
+    if(c.airborne){c.high=c.z-target;world.pose(car,car.prior);}
     c.pitch+=t*((c.z>target+.4?-.28:pitch)-c.pitch);
     c.roll+=t*(roll-c.roll);
   }else{
