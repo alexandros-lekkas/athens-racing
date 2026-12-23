@@ -89,6 +89,8 @@ ${T} .tower .item[data-kind=daily] .sub{font-family:var(--t-ui)}
 ${T} .tower .item .rec{display:flex;align-items:center;gap:6px;font:600 15px/1 var(--t-num);letter-spacing:.02em}
 ${T} .tower .item:active{background:#24262c;box-shadow:inset 0 0 0 2px var(--t-red);color:#fff}
 ${T}[data-stage=setup] :is(.headbar,.tower){display:none}
+/* Upright, what you press sits by the thumb and the car stands above it, as on the title and in the garage. */
+@media(orientation:portrait){${T} .tower{margin-top:auto}}
 ${setupTouchCss(T)}`;
   return {html,css,touchCss,render(entries,current,root){
     const list=root.querySelector('#trial-mode-list');

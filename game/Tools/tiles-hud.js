@@ -105,10 +105,10 @@ ${S} #trial-lights text{font:var(--t-numw) 196px var(--t-num);fill:#fff;stroke:#
 ${S} #trial-lights[data-n=go] text{fill:#fff}
 `;
 
-// The route carries its own dark edge (Tools/minimap.js), like a road on a map, so it needs no plate.
+// The route carries its own dark edge (Tools/minimap.js), like a road on a map, so it needs no plate, only a soft shade behind it for night branches and pale sky.
 const map=`
 ${D} #trial-map{left:auto;right:var(--edge);top:var(--edge);bottom:auto;width:17rem;max-height:none;box-sizing:content-box;padding:0;border:0;
- background:none;clip-path:none;box-shadow:none;transition:${fade}}
+ background:radial-gradient(closest-side,rgba(6,8,12,.5),rgba(6,8,12,.34) 55%,transparent);clip-path:none;box-shadow:none;transition:${fade}}
 ${D} #trial-map svg{width:100%;height:100%}
 body[data-trial=countdown] #trial-map{transform:none;opacity:0}
 `;

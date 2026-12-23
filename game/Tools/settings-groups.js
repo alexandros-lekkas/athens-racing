@@ -80,6 +80,8 @@ const DAMAGE = {
   off:'Impacts count without damage.',
 };
 export function settingHint(row,value) {
+  // The one thing worth saying about a preset is what Auto does.
+  if (row.id === 'quality' && value !== undefined && value !== 'auto') return '';
   return (row.id === 'damage' && DAMAGE[value]) || ABOUT[row.id] || row.about || '';
 }
 const labelHtml = (id,label) =>
@@ -191,6 +193,7 @@ ${S} .ar svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width
 ${S} .panel>.act{grid-template-columns:1fr auto}
 ${S} .panel>[data-id=quality]{grid-template-columns:1fr;grid-template-rows:1fr 1fr;height:calc(2 * var(--row));padding-block:.3rem}
 ${S} [data-id=quality] .seg{display:grid;grid-template-columns:repeat(5,1fr)}
+html:not([data-touch]) ${S} [data-id=stability] .seg .ic{display:none}
 /* Keep the scratch visible at 22px or larger. Smaller controls show just the names. */
 ${S} [data-id=damage] .seg{container:damage / inline-size;display:grid;grid-template-columns:1fr 1.5fr 1fr}
 ${S} [data-id=damage] .seg .ic{display:none}

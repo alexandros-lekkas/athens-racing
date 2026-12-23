@@ -35,9 +35,10 @@ export function panelHtml({ico,name,note,rows}){
 
 // Desktop (rem, `D` the screen's prefix).
 export const setupCss=D=>`
-${D} #trial-setup{position:absolute;left:var(--t-s6);top:var(--t-s6);width:51.6rem;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--t-s3);padding:var(--t-s4);
+${D} #trial-setup{position:absolute;left:var(--t-s6);top:12rem;width:51.6rem;box-sizing:border-box;display:flex;flex-direction:column;gap:var(--t-s3);padding:var(--t-s4);
  border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);font-family:var(--t-ui);color:var(--t-tfg)}
-${D} #trial-setup h3{margin:var(--t-s1) var(--t-s3) var(--t-s2);font:var(--t-disp);font-size:calc(var(--t-dsz)*.62);letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
+/* The name stands where every screen's heading stands, so it does not jump from the modes list. */
+${D} #trial-setup h3{position:absolute;left:0;top:calc(var(--t-s6) - 12rem);margin:0;white-space:nowrap;font:var(--t-disp);font-size:calc(var(--t-dsz)*.62);letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
 ${D} #trial-setup h3 .note{margin-left:1.4rem;font:600 1.7rem/1 var(--t-ui);letter-spacing:var(--t-uls);color:rgba(255,255,255,.72)}
 ${D} #trial-setup .rows{display:flex;flex-direction:column}
 ${D} #trial-setup .row{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:1.7rem;min-height:5.5rem;padding:.6rem 1rem .6rem 1.2rem;margin:0;
@@ -81,6 +82,7 @@ ${D} #trial-setup #trial-setup-start:focus .ico{color:var(--t-onicon)}
 export const setupTouchCss=T=>`
 ${T} #trial-setup{display:flex;flex-direction:column;gap:8px;width:100%;max-width:460px}
 ${T} #trial-setup[hidden]{display:none}
+@media(orientation:portrait){${T} #trial-setup{flex:1 0 auto}${T} #trial-setup .rows{margin-top:auto}}
 ${T} #trial-setup h3{display:block;margin:0;font:var(--t-disp);font-size:22px;letter-spacing:var(--t-dls);text-transform:var(--t-case);color:#fff}
 ${T} #trial-setup h3 .note{margin-left:10px;font:600 13px/1 var(--t-ui);letter-spacing:var(--t-uls);color:rgba(255,255,255,.72)}
 ${T} #trial-setup .rows{display:flex;flex-direction:column;border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);padding:4px 10px}

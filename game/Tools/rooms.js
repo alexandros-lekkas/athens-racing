@@ -113,6 +113,7 @@ ${T} #trial-rooms .list small{font-size:13px;line-height:1.3;padding:8px 12px 10
  ${T} #peer-drivers span{font-size:12px}
  ${T} #peer-drivers span.t{font-size:15px}
 }
+@media(orientation:portrait){${T} #trial-rooms .room-body{margin-top:auto}}
 @media(max-aspect-ratio:5/4){
  #trial #trial-rooms{overflow:auto}
  #trial-rooms .room-body{padding-bottom:8rem}

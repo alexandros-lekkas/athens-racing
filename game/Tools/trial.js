@@ -27,7 +27,10 @@ export const formatTime = seconds => {
   const ms=Math.round(seconds*1000);
   return Math.floor(ms/60000)+':'+(ms%60000/1000).toFixed(3).padStart(6,'0');
 };
-const signed=(seconds,digits=3)=>(Math.abs(seconds)<.5*10**-digits?'±':seconds<0?MINUS:'+')+Math.abs(seconds).toFixed(digits);
+const signed=(seconds,digits=3)=>{
+  const size=Math.abs(seconds),minutes=Math.floor((size+.5*10**-digits)/60);
+  return (size<.5*10**-digits?'±':seconds<0?MINUS:'+')+(minutes?minutes+':'+Math.max(0,size-minutes*60).toFixed(digits).padStart(3+digits,'0'):size.toFixed(digits));
+};
 // Whole milliseconds: a run level to the millisecond is never a record.
 const ms=t=>Math.round(t*1000);
 // Colour for a time difference: none when level to the millisecond.
@@ -1636,7 +1639,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='modes')set=item?.matches('#trial-setup .row')?'setup':item?.matches('#trial-setup-start')?'modeStart':item?.matches('[data-run]')?'modeList':'actions';
     if(view==='rooms')set='rooms';
     if(added[view]?.prompts)set=added[view].prompts(item)??set;
-    if(view==='runs')set=item?.hasAttribute('data-date')?'race':get('reset').hidden?'back':'actions';
+    if(view==='runs')set=item?.hasAttribute('data-date')?'race':get('reset').hidden||!item?'back':'actions';
     if(view==='board'&&item?.matches('.race'))set='race';
     if(view==='finished')set=screens.finished.classList.contains('expanded')?'back':
       item?.matches('.race')?'raceResult':item?.matches('#trial-name-box')?'post':'resultActions';

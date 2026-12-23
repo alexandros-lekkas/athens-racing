@@ -159,6 +159,10 @@ ${S} #trial-results .actions .item:is(:focus,:focus-within){background:var(--t-o
 ${S} #trial-results .actions .item:is(:focus,:focus-within) .ico{color:var(--t-onicon)}
 ${D} #trial-results .actions .item{flex:1 1 0;width:auto;min-width:0;height:7.2rem;padding:var(--t-s3) .9rem}
 ${D} #trial-results .actions .item.big{flex:0 0 13rem}
+/* Share makes six: the tiles close up so every name still fits. */
+${D} #trial-results .actions:has(#trial-share:not([hidden])){gap:var(--t-s2)}
+${D} #trial-results .actions:has(#trial-share:not([hidden])) .item{padding-inline:.7rem;font-size:calc(var(--t-tsz)*.7)}
+${D} #trial-results .actions:has(#trial-share:not([hidden])) .item.big{flex-basis:9.6rem}
 /* The time has the first moment to itself: what comes next fades in once it has counted up. It answers from the start. */
 ${S} #trial-results :is(.actions,#trial-post){transition:opacity .35s var(--t-ease) .9s}
 ${S} #trial-results.rolling :is(.actions,#trial-post){opacity:0;transition:none}
@@ -192,8 +196,8 @@ ${S} #trial-results .facts b{${NUM};font-size:2.4rem}
 ${S} #trial-results .facts small{font:500 1.6rem/1 var(--t-ui);color:rgba(255,255,255,.62)}
 ${S} #trial-results .facts em{${NUM};font-size:2rem}
 ${S} #trial-results.expanded .facts em:not(:empty)::after{font:500 1.6rem/1 var(--t-ui)}
-${D} #trial-results.expanded .facts{gap:var(--t-s3)}
-${D} #trial-results.expanded .facts:has(#trial-walls-pen:not(:empty),#trial-recovery-box:not([hidden])){${panel};padding:var(--t-s3) var(--t-s5)}
+${D} #trial-results.expanded .facts{${panel};display:grid;grid-template-columns:1fr 1fr;gap:var(--t-s3) var(--t-s5);width:var(--col);box-sizing:border-box;padding:var(--t-s4) var(--t-s5)}
+${D} #trial-results.expanded .facts>div:not([hidden]){display:flex;align-items:baseline;gap:var(--t-s2);margin:0;grid-area:auto}
 
 /* The name for the board: a field and a Post tile, under the actions. */
 ${S} #trial-post .item{clip-path:none;border-radius:var(--t-r);background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-tfg);
@@ -242,11 +246,13 @@ ${T} #trial-history .mb{font-size:16px}
 ${T} #trial-credit-list :is(dt,dd,.link){margin:0;padding:var(--t-s1) 0;font-size:15px;box-shadow:none}
 ${T} #trial-credit-list{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 ${T} #trial-credit-list dt:not(:first-child){padding-top:var(--t-s3)}
-${T} #trial-results :is(.bar,.actions,#trial-post,#trial-board){width:min(100%,340px);box-sizing:border-box}
+${T} #trial-results :is(.bar,.actions,#trial-post,#trial-board){width:min(100%,340px);max-width:none;box-sizing:border-box}
+@media(orientation:portrait){${T} #trial-results :is(.bar,.actions,#trial-post,#trial-board){width:min(100%,420px)}}
 ${T} #trial-results .bar{padding:var(--t-s3) var(--t-s4)}
 ${T} #trial-time{font-size:clamp(44px,14vh,60px)}
 ${T} #trial-verdict :is(.vs,.vs>span,.tag,.tag.ahead>span){margin:0;font-size:16px}
-${T} #trial-verdict .tag.ahead{display:flex;align-items:baseline;gap:10px}
+${T} #trial-verdict :is(.tag.ahead,.vs){display:flex;align-items:baseline;gap:10px}
+${T} #trial-verdict .vs span::before{content:"PB";margin-right:6px;font-size:13px}
 ${T} #trial-results .actions{gap:var(--t-s2)}
 ${T} #trial-results .actions .item{flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--t-s2);font-size:15px;padding:0 var(--t-s3)}
 ${T} #trial-results .actions .item .ico{position:static;font-size:20px}

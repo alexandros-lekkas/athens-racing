@@ -95,6 +95,7 @@ ${S} .board li .race:focus{${on}}
 // ---- Mobile: touch setup, the rotate prompt, the lost-context cover (all on <body>), the footer band. ----
 const mobile=`
 ${B} #touch-setup#touch-setup{background:var(--t-scrim2);${label}}
+@media(orientation:portrait){${B} #touch-setup#touch-setup{padding-top:calc(66px + env(safe-area-inset-top))}}
 ${B} #touch-setup#touch-setup h2{${label};letter-spacing:var(--t-dls)}
 ${B} #touch-setup#touch-setup button{${tile};${label}}
 ${B} #touch-setup#touch-setup button svg{color:var(--t-icon)}

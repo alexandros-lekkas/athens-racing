@@ -322,7 +322,7 @@ export function installControls(trial){
       const showDef=device!=='wheel'||!!profileFor(rig());
       const isUndo=undo?.device===device;
       html=(showDef?`<button class="item act${!isUndo&&isDefault(device)?' dim':''}" id="trial-cb-def">${isUndo?ICON.undo:ICON.reset}<span>${isUndo?'Undo':'Defaults'}</span></button>`:'')+
-        (device!=='wheel'?`<button class="item act" id="trial-cb-more" aria-pressed="${el.hasAttribute('data-more')}"><span>More</span></button>`:'')+
+        (device!=='wheel'?`<button class="item act" id="trial-cb-more" aria-pressed="${el.hasAttribute('data-more')}"><span>${el.hasAttribute('data-more')?'Driving':'More'}</span></button>`:'')+
         `<button class="item act" id="trial-cb-back">${pb(btn('B'),cap('Esc'),'Back')}</button>`;
     }
     if(foot.dataset.html===html)return;
