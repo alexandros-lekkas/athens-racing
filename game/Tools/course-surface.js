@@ -914,14 +914,14 @@ const roadFragment=`
   float meander=(along.z-.5)*.5+(midR.w-.5)*.1;
   float longOn=smoothstep(.72,.77,along.w);
   float sealedL=step(.7,along.y);
-  float crack=longOn*max(sLine(lj+.15*meander,mix(.006,.018,sealedL)),
-                         sLine(rW-rA-.45-.25*meander,.01));
+  float crack=longOn*max(sLine(lj+.3*meander,mix(.009,.03,sealedL)),
+                         sLine(rW-rA-.45-.35*meander,.01));
   float tid=floor(rS/13.);
   float th=sHash(vec2(tid,rSide*3.));
   float tPos=tid*13.+13.*sHash(vec2(tid,9.+rSide));
   float tWobble=.05*sin(rU*1.3+th*6.28)+.015*sin(rU*4.1+th*17.)+(agg.a-.5)*.012;
   float sealedT=step(.6,sHash(vec2(tid,21.)));
-  float tCrack=step(th,.18)*smoothstep(.3,.45,midR.z)*sLine(rS-tPos+tWobble,mix(.006,.018,sealedT));
+  float tCrack=step(th,.18)*smoothstep(.3,.45,midR.z)*sLine(rS-tPos+tWobble,mix(.009,.03,sealedT));
   // Fatigue cracking only in the wheel tracks of the worn stretches, in
   // patches a few metres long; the rest of the road stays sound.
   float wheel=(1.-smoothstep(.12,.38,abs(abs(inLane-1.625)-.82)+.12*(midR.w-.5)))*carriage;
@@ -937,14 +937,17 @@ const roadFragment=`
   float gator=fatigue*sLine(cellA.r,.3*gScale)*smoothstep(.3,.5,cellA.a+.3*(midR.y-.5))*gFade;
   rc*=1.-.2*fatigue*(1.-gFade)*smoothstep(.3,.5,midR.y);
   float sealed=max(sealedL*crack,sealedT*tCrack);
-  crack=max(max(crack,tCrack),.75*gator);
+  crack=max(max(crack,tCrack),.5*gator);
+  // Fines and water darken the whole tired patch, not only its cracks.
+  rc*=1.-.12*fatigue;
   float crackFade=1.-.75*smoothstep(25.,90.,length(vViewPosition));
   crack*=crackFade;sealed*=crackFade;
   // Open cracks are dark hairlines; sealant is a low-contrast band.
   rc*=1.-.65*max(crack-sealed,0.)-.35*sealed;
   rRough-=.3*sealed;
-  vec2 longGrad=sGrad(max(sGroove(lj+.15*meander,.006),sGroove(rW-rA-.45-.25*meander,.01)));
-  vec2 crossGrad=sGrad(sGroove(rS-tPos+tWobble,.006));
+  // No bump on the single long and transverse cracks: a groove narrower than
+  // a pixel turned one wall to the sun and drew white or dotted seams that
+  // flashed past in motion.
   vec2 cellGrad=sGrad(sGroove(cellA.r,.3*gScale));
   // Only the broad patch lip survives beyond the fine bump fade.
   // Keep the cell sample, coverage and every gradient unconditional:
@@ -953,8 +956,7 @@ const roadFragment=`
     roadH+=.0012*chipGrad*sFade(rPix,.03);
     roadH+=.005*hasPatch*patchGrad*sign(1.-patchTone)*fLarge
           +.002*hasPatch*seamGrad*seamOn*fSmall;
-    roadH-=.008*fSmall*crackFade*(longGrad*longOn*(1.-sealedL)+crossGrad*step(th,.18)*(1.-sealedT)*smoothstep(.3,.45,midR.z)
-         +.75*cellGrad*fatigue*gFade*smoothstep(.3,.5,cellA.a+.3*(midR.y-.5)));
+    roadH-=.008*fSmall*crackFade*.5*cellGrad*fatigue*gFade*smoothstep(.3,.5,cellA.a+.3*(midR.y-.5));
   }else if(hasPatch>0.&&fLarge>0.){
     roadH=.005*patchGrad*sign(1.-patchTone)*fLarge;
   }

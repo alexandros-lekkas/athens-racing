@@ -2535,11 +2535,34 @@ export function courseStreet(road,course,data){
   const endS=it.s+it.length;
   const next=it.type==='guard_rail'&&it.length>20&&items.find(r=>
    r.type==='guard_rail'&&r.side===it.side&&r.s===endS&&r.length>20&&Math.abs(r.u-u)<1.5);
-  const axis=s=>next?u+(next.u-u)*smooth(1-(endS-s)/16):u;
+  // Turned-down ends: over the last 8 m the beam slopes into the ground and
+  // eases away from traffic, unless another rail or wall carries on from it.
+  const RAMP=8,joined=e=>slice&&(Math.abs(e-SLICE_RAIL.to)<4||Math.abs(e-SLICE_RAIL.from)<4)||items.some(r=>r!==it&&r.type==='guard_rail'&&r.side===it.side&&
+   (Math.abs(r.s-e)<3||Math.abs(r.s+r.length-e)<3||r.s<e&&r.s+r.length>e)&&!(r.s===it.s&&r.length===it.length));
+  const down=it.length>=24?[!joined(it.s),!joined(endS)]:[false,false];
+  const ramp=s=>Math.max(down[0]?1-(s-it.s)/RAMP:0,down[1]?1-(endS-s)/RAMP:0,0);
+  const drop=s=>.93*ramp(s);
+  const axis=s=>(next?u+(next.u-u)*smooth(1-(endS-s)/16):u)+(median?0:face*.4*ramp(s)**2);
+  // The beam follows the road's own grade. Its height over the carriageway
+  // comes from the ground beside it, held near kerb level and averaged over
+  // 24 m each way, so humps in the bank no longer kink the steel.
+  const rel=[],REACH=12;
+  if(!median)for(let j=-REACH;j<=Math.ceil(it.length/2)+REACH;j++){
+   const s=clampS(it.s+2*j),off=at(s,u)[1]-onRoadAt(s,u)[1];
+   rel.push(Math.max(-.12,Math.min(.22,Number.isFinite(off)?off:0)));
+  }
+  const relAt=rel.map((_,j)=>{let sum=0,n=0;for(let k=-REACH;k<=REACH;k++)if(rel[j+k]!=null){const w=1+Math.cos(Math.PI*k/(REACH+1));sum+=w*rel[j+k];n+=w;}return sum/n;});
+  const level=s=>{
+   const road=onRoadAt(s,axis(s))[1];
+   if(median)return road;
+   const k=Math.max(0,Math.min(relAt.length-1.001,(s-it.s)/2+REACH)),j=Math.floor(k);
+   return road+relAt[j]+(relAt[j+1]-relAt[j])*(k-j);
+  };
   along(it,2,(s0,s1)=>{
-   const g0=median?onRoadAt(s0,u)[1]:at(s0,axis(s0))[1],g1=median?onRoadAt(s1,u)[1]:at(s1,axis(s1))[1];
+   const g0=level(s0)-drop(s0),g1=level(s1)-drop(s1);
    const f=frameAt(frames,s0);
-   if(it.type==='guard_rail'){
+   // Buried tips carry no collision, as on the course's own rails.
+   if(it.type==='guard_rail'&&drop((s0+s1)/2)<.55){
     const a=onRoadAt(s0,axis(s0)),b=onRoadAt(s1,axis(s1));
     a[1]=g0;b[1]=g1;
     log.beams.push([s0,s1,a,b]);
@@ -2561,11 +2584,12 @@ export function courseStreet(road,course,data){
   // used by the contact collector.
   for(let t=0;t<=it.length+1e-6;t+=4){
     if(next&&it.length-t<1)break;
-    const s=it.s+t,g=median?onRoadAt(s,axis(s))[1]:at(s,axis(s))[1];
+    const s=it.s+t,g=level(s)-drop(s),foot=median?-.36:Math.min(-.36,at(s,axis(s))[1]-g-.3);
+    if(drop(s)>.6)continue;
     const end=t===0?-1:t+4>it.length?1:0;
     B.set(frame(s,axis(s),1,g));
     const top=tube?1.05:.79;
-    B.box(-.055,-.36,-.043,.055,top,.043,steel,{glow:ZINC});
+    B.box(-.055,foot,-.043,.055,top,.043,steel,{glow:ZINC});
     B.detail(()=>{
      B.quad([-.057,0,-.027],[-.057,top,-.027],[-.057,top,.027],[-.057,0,.027],C.dark,{out:[-1,0,0]});
      for(const sd of sides){
@@ -2578,7 +2602,8 @@ export function courseStreet(road,course,data){
   }
   for(const end of [-1,1]){
     const s=it.s+(end>0?it.length:0);
-    B.set(frame(s,axis(s),1,median?onRoadAt(s,axis(s))[1]:at(s,axis(s))[1]));
+    if(down[end>0?1:0])continue;
+    B.set(frame(s,axis(s),1,level(s)));
     for(const sd of sides){
      // Fold the blunt end away from traffic around the terminal post.
      const path=[[0,.1],[.12,.064],[.17,-.017],[.145,-.113],[.06,-.17]];

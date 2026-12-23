@@ -185,9 +185,10 @@ export function roadFurniture(road,course,frames,{parts,lines,signs,surfaces,mou
   const f=frameAt(frames,s);
   if(f.div>.29)continue;
   const q=parts.at(s).quad;
-  box(q,f,0,.012,0,.1,.024,.14,[.7,.7,.66]);
-  box(q,f,0,.014,-.072,.07,.014,.006,white);
-  box(q,f,0,.014,.072,.07,.014,.006,amber);
+  // A pale body as wide as the gap joined the two lines and read as a nick.
+  box(q,f,0,.012,0,.07,.024,.11,[.16,.158,.15]);
+  box(q,f,0,.014,-.057,.05,.014,.006,white);
+  box(q,f,0,.014,.057,.05,.014,.006,amber);
   count.catseyes++;
  }
 
