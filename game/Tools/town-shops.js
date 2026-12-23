@@ -92,7 +92,7 @@ function terraces(b,G,far,edges,shopEdges,at){
     G.quad(c[0],c[1],c[2],c[3],stoneUV(w,H),WHITE);far.quad(c[0],c[1],c[2],c[3],PART.far_stone,WHITE);
     const n=[-(q[2]-p[2])/w,0,(q[0]-p[0])/w];
     G.quad(add([p[0],top+.02,p[2]],mul(n,.06)),add([q[0],top+.02,q[2]],mul(n,.06)),add([q[0],top+.02,q[2]],mul(n,-.24)),add([p[0],top+.02,p[2]],mul(n,-.24)),PART.edge,WHITE);
-    if(top-g>=.4)lotWalls.push([p[0],p[2],q[0],q[2],top-g]);
+    if(top-g>=.4)lotWalls.push([p[0],p[2],q[0],q[2],top-g,-.24,.06]);
   };
   for(const e of edges){
     const it=deck.get(e.j);if(!it)continue;

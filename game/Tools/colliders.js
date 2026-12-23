@@ -18,14 +18,16 @@
 import {ContactWorld} from './contact.js';
 import {groundAt} from './course-terrain.js';
 import {VEHICLE_SIZES} from './props.js';
-import {trunkContact} from './course-flora.js';
-import {STREET} from './course-street.js';
+import {trunkContacts} from './course-flora.js';
 import {capeField,capeLeftKerb} from './road-cape.js';
 import {baked,current,OPPOSING_RANGE} from './road-real.js';
 import {SLICE_RAIL,sliceMedian} from './road-joins.js';
 import {frameAt} from './road-kit.js';
 import {lotWalls} from './town-ground.js';
-import {standing} from './town-props.js';
+import {fixed} from './town-props.js';
+import {bakedSteps} from './bake.js';
+import {ISLAND,islandPieces,solidPlanSteps} from './solid-plan.js';
+import {HALF,cliffSteps} from './cliffs.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
@@ -33,9 +35,13 @@ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const SURFACE_OF={0:'gravel',1:'paving',2:'paving',3:'sand',4:'sand',5:'sand',6:'gravel',10:'asphalt'};
 const TREES={pine:.3,cypress:.18,olive:.24,date:.24,fan:.2,eucalyptus:.3,tamarisk:.11};
 const SHRUBS=new Set(['oleander','lentisk','bougainvillea','cushion','garrigue']);
+// Bikes are narrow: only the bars reach the width they are parked by.
+const BIKE={scooter:.2,motorcycle:.24};
 // Props models (Tools/props.js) to kinds and footprints [half length, half width] or radius.
 const PROP={bench:['bench',[.92,.3]],bin:['bin',.25],pole:['pole',.14],transformer:['pole',.3],
   umbrella:['umbrella',.06],strawUmbrella:['umbrella',.08],scooter:['bin',[.9,.3]]};
+// A bare face has no thickness of its own.
+const THIN=.08;
 const REACH=16;   // roadside things further than this beyond the asphalt are left out
 const TOWN_REACH=u=>u<0?58:180;   // a car is put back 55 m inland (coast.js); toward the sea only the water stops it
 
@@ -180,17 +186,6 @@ export function* courseColliderSteps(road,course,{reach=REACH}={}){
   // Mouths stay open across the rails' gaps (course-road.js cuts them).
   capeSolids(world,CR,counts,reach);
 
-  yield;
-  // ------------------------------------------------ roadside furniture (course-road.js)
-  const chunkMesh=(name,chunk)=>meshes.get(`Course ${name==='parts'?'edges':'signs'} ${chunk*512}`);
-  const rangesSrc=(chunk,ranges)=>({type:'ranges',parts:ranges.map(([name,v0,v1,i0,i1])=>[chunkMesh(name,chunk),v0,v1,i0,i1]).filter(r=>r[0])});
-  for(const it of CR.furniture?.items||[]){
-    const [x,y]=at(it.s,it.u);
-    const r={kmpost:.12,chevron:.04,sign:.04,delineator:.07}[it.kind]??.05;
-    add(it.kind,x,y,{r,s:it.s,src:rangesSrc(it.chunk,it.ranges)});
-  }
-  for(const m of CR.mouths||[])if(m.post)add('sign',m.post.x,m.post.y,{r:.05,s:m.post.s,src:rangesSrc(m.post.chunk,m.post.ranges)});
-
   // ------------------------------------------------ first-draft scenery (course-scenery.js)
   const SC=road.userData.scenery;
   const M=new Float32Array(16);
@@ -214,74 +209,63 @@ export function* courseColliderSteps(road,course,{reach=REACH}={}){
       add('rock',M[12],M[14],{s:rec.s,r:Math.max(.3,.8*Math.min(sx,sz))});
     }
   }
-  // Straight walls in pieces of at most 3 m seamed end to end, so a long
+  // Straight walls in pieces of at most 6 m seamed end to end, so a long
   // wall running away from the road keeps the part a car can reach, and none
-  // ever stands on the road or its first metre of shoulder.
-  const wallRun=(kind,x0,z0,x1,z1,hw,h)=>{
+  // ever stands on the road or its first metre of shoulder. from, to: what is
+  // drawn either side of the line, along its left normal.
+  const wallRun=(kind,x0,z0,x1,z1,from,to,h)=>{
     const len=Math.hypot(x1-x0,z1-z0);if(len<.2)return;
-    const m=Math.max(1,Math.ceil(len/3)),yaw=Math.atan2(z1-z0,x1-x0);
+    if(to-from<THIN){const m=(from+to)/2;from=m-THIN/2;to=m+THIN/2;}
+    const m=Math.max(1,Math.ceil(len/6)),yaw=Math.atan2(z1-z0,x1-x0),hw=(to-from)/2,off=(from+to)/2;
+    const ox=-(z1-z0)/len*off,oz=(x1-x0)/len*off;
     let last=null;
     for(let k=0;k<m;k++){
-      const at=t=>[x0+(x1-x0)*t,z0+(z1-z0)*t];
+      const at=t=>[x0+(x1-x0)*t+ox,z0+(z1-z0)*t+oz];
       const [x,z]=at((k+.5)/m),s=world.nearest(x,z);
-      const clear=[k/m,(k+.5)/m,(k+1)/m].every(t=>{
+      const clear=[0,.25,.5,.75,1].map(t=>(k+t)/m).every(t=>{
         const f=world.project(...at(t),s,{s:0,u:0});return Math.abs(f.u)>world.W[world.index(f.s)]+1.1+hw;});
       const b=clear?add(kind,x,z,{yaw,hl:len/m/2,hw,h,run:true,s},TOWN_REACH):null;
       if(b&&last){last.seam|=2;b.seam|=1;}
       last=b;
     }
   };
-  // Town building outlines (course-town.js via course-scenery.js): their walls.
-  for(const {outline:o} of SC?.town?.buildings||[])
-    if(o?.length>2)o.forEach((a,j)=>{const c=o[(j+1)%o.length];wallRun('building',a[0],a[1],c[0],c[1],.25);});
-  // The 7330 venue gate (course-town.js venueGate, which took over the street's
-  // landmark box): stepped piers and the closed ironwork, one wall along the
-  // road, ±6.2 m on the town's axis through 7329-7331 and 0.6 m deep.
-  const gate=SC?.town?.venueGate;
-  if(gate){
-    const a=points[Math.round(7329/step)],c=points[Math.round(7331/step)];
-    const tx=c[0]-a[0],ty=c[1]-a[1],l=Math.hypot(tx,ty)||1;
-    add('building',gate.x+ty/l*.1,gate.z-tx/l*.1,{yaw:Math.atan2(ty,tx),hl:6.2,hw:.6,s:7330});
+  // Town building outlines (course-town.js via course-scenery.js): their walls,
+  // half a metre inwards from the drawn face.
+  for(const {outline:o} of SC?.town?.buildings||[])if(o?.length>2){
+    let area=0;o.forEach((a,j)=>{const c=o[(j+1)%o.length];area+=a[0]*c[1]-c[0]*a[1];});
+    o.forEach((a,j)=>{const c=o[(j+1)%o.length];wallRun('building',a[0],a[1],c[0],c[1],...area>0?[0,.5]:[-.5,0]);});
   }
-
   // Town lot walls, gates, terrace faces and bank feet (Tools/town-ground.js
   // lotWalls; driving review 4: the car climbed the kerb at 4126 m and was
   // drawn through the parapet beyond the pavement).
-  for(const [x0,z0,x1,z1,h] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,.2,h);
-  // Café tables tip over; the people standing about do not (nobody is driven through).
-  for(const [x,z,r,kind,y] of standing){
-    if(y-groundAt(x,z)>2)continue;   // up on a balcony, over the car: nothing on the ground below
-    const s=world.nearest(x,z),f=world.project(x,z,s,{s:0,u:0});
-    if(Math.abs(f.u)>world.W[world.index(f.s)]+1.1+r)add(kind,x,z,{r,s},TOWN_REACH);
-  }
-
-  // ------------------------------------------------ dressing (course-dressing.js)
-  for(const [kind,x,z,r,,,,footprint] of road.userData.dressing?.items||[]){
-    if(kind==='boulder'&&footprint!==undefined){
-      if(footprint&&footprint.r>.05)add('rock',footprint.x,footprint.z,{r:footprint.r});
-      continue;
-    }
-    if(kind==='rockfall'&&footprint){add('rock',x,z,footprint);continue;}
-    if(kind==='gabion'||kind==='rockfall'||kind==='boulder')add('rock',x,z,{r:Math.max(.3,r*.9)});
-    // The retaining wall's own rows (wallFaces, below) replace its posts.
-    else if(kind==='wall'&&road.userData.wallFaces?.length)continue;
-    else if(kind==='wall'||kind==='seawall')add('wall',x,z,{r:Math.max(.25,r)});
-    else if(kind==='barrier'||kind==='barriers')add('barrier',x,z,{r:Math.max(.3,r*.8)});
-    else if(['house','shed','barn','greenhouse','tank','cabin','tower','gazebo'].includes(kind))add('building',x,z,{r:r*.85});
+  for(const [x0,z0,x1,z1,h,from=0,to=0] of lotWalls)if(h>=.4)wallRun('wall',x0,z0,x1,z1,from,to,h);
+  // One thing made of several shapes stands and falls as one.
+  const together=list=>{const all=list.filter(Boolean);if(all.length>1)for(const b of all)b.group=all;return all;};
+  // What the town's own models draw (Tools/town-props.js fixed). Tables tip over;
+  // the people standing about do not (nobody is driven through).
+  const own=new Set();
+  for(const t of fixed){
+    if(t.y-groundAt(t.x,t.z)>1.2)continue;   // up on a balcony or a deck, over the car: nothing on the ground below
+    const s=world.nearest(t.x,t.z),f=world.project(t.x,t.z,s,{s:0,u:0}),w=world.W[world.index(f.s)]+1.1;
+    if(Math.abs(f.u)<=w+.3)continue;
+    for(const b of together(t.shapes.map(([l,a,p,q])=>{
+      const x=t.x+l*t.c-a*t.s,z=t.z+l*t.s+a*t.c;
+      return add(t.kind,x,z,q===undefined?{r:p,s,h:t.h}:{yaw:Math.atan2(t.s,t.c),hl:p,hw:q,s,h:t.h},TOWN_REACH);
+    })))own.add(b);
   }
 
   // ------------------------------------------------ start and finish (start-area.js)
   // Water barriers slide, tyre walls stand; cones, fences, the timing kit and the
   // marshals' tents go down, with their debris sources.
   for(const it of road.userData.startArea?.items||[])
-    add(it.kind,it.x,it.z,{r:it.r||0,yaw:it.yaw||0,hl:it.hl||0,hw:it.hw||0,src:it.src||null});
+    if(it.src?.type!=='ranges')add(it.kind,it.x,it.z,{r:it.r||0,yaw:it.yaw||0,hl:it.hl||0,hw:it.hw||0,src:it.src||null});
 
   // ------------------------------------------------ props (props.js 'Props' LOD)
   // The dressing's 'Props' and the audited street's 'Street cars' (Tools/course-street.js parkCars).
   for(const props of road.children.filter(c=>c.items&&c.near&&c.far))props.items.forEach((it,id)=>{
     const src={type:'batch',meshes:[props.near,props.far],id,lod:props};
     const size=VEHICLE_SIZES[it.model];
-    if(size){add('car',it.x,it.z,{yaw:it.yaw??0,hl:size.length/2,hw:size.width/2,src});return;}
+    if(size){add('car',it.x,it.z,{yaw:it.yaw??0,hl:size.length/2,hw:BIKE[it.model]??size.width/2,src});return;}
     const p=PROP[it.model];if(!p)return;
     if(Array.isArray(p[1]))add(p[0],it.x,it.z,{yaw:it.yaw??0,hl:p[1][0],hw:p[1][1],src});
     else add(p[0],it.x,it.z,{r:p[1],src});
@@ -296,64 +280,29 @@ export function* courseColliderSteps(road,course,{reach=REACH}={}){
       const src={type:'flora',refs:p.refs,plant:p};
       const scale=p.s??1;
       if(TREES[p.kind]!=null){
-        const trunk=p.kind==='tamarisk'?null:trunkContact(p);
-        const r=trunk?.r??TREES[p.kind]*scale;
+        // Each stem where a bumper meets it: a tamarisk has several.
+        const stems=trunkContacts(p)??[{x:p.x,z:p.z,r:TREES[p.kind]*scale}],r=Math.max(...stems.map(t=>t.r));
         const small=p.kind==='tamarisk'||(p.r!=null&&p.r<1.6)||r<.12;
-        add(small?'smalltree':'tree',trunk?.x??p.x,trunk?.z??p.z,{r:Math.max(.08,r),src});
+        together(stems.map(t=>add(small?'smalltree':'tree',t.x,t.z,{r:Math.max(.03,t.r),src})));
       }else if(SHRUBS.has(p.kind)||p.cls===1)add('shrub',p.x,p.z,{r:clamp((p.r??.8)*.45*scale,.25,.8),src});
     }
   }
 
-  // ------------------------------------------------ street furniture (course-street.js)
+  // ------------------------------------------------ islands (course-street.js)
   const ST=road.userData.street;
   yield;
-  let solids=0;
-  for(const it of ST?.solids||[]){
-    if(++solids%8===0)yield;
-    if(it.type==='guard_rail'&&!/new jersey|concrete barrier|concrete parapet/i.test(it.detail))continue;
-    streetSolid(world,add,meshes,it,counts);
+  const meshNamed=name=>meshes.get(name);
+  for(const it of ST?.solids||[])if(ISLAND.has(it.type)){
+    // A raised island: ground the wheels climb, in 2 m pieces.
+    const mesh=meshNamed('Street furniture '+it.chunk);if(!mesh)continue;
+    const pieces=islandPieces(mesh,it,world);
+    for(const f of pieces)if(f.hw<4)world.island(f.x,f.y,f.yaw,f.hl,f.hw,.15);
+    counts.island=(counts.island||0)+pieces.length;
   }
 
   // Two-sided finite beams. A car behind one can drive along its back
   // and rejoin through a gap. The sampled limits remain for route queries.
   world.terrain=road.userData.driveGround??groundAt;
-  // A near-vertical cut is a rock face, not a ramp. Follow its measured
-  // foot and leave gaps wherever it gives way to a driveable slope.
-  const cuts=road.userData.dressing?.cutRuns??[];
-  for(const [start,end] of slice?[slice,...cuts]:cuts){
-    let prev=null,last=null;
-    for(let s=start;s<=end;s+=2){
-      const f=world.frame(s);
-      let foot=null,lo=f.z;
-      for(let u=f.w+.5;u<f.w+reach;u+=.5){
-        const x=f.x+f.ty*u,y=f.y-f.tx*u,h=world.terrain(x,y);
-        if(lo>0&&h-lo>1&&h>f.z+1){foot={x,y};break;}
-        lo=h;
-      }
-      if(foot&&prev&&Math.hypot(foot.x-prev.x,foot.y-prev.y)<2.7){
-        const dx=foot.x-prev.x,dy=foot.y-prev.y;
-        const b=add('rock',prev.x+dx/2,prev.y+dy/2,{s:s-1,yaw:Math.atan2(dy,dx),hl:Math.hypot(dx,dy)/2,hw:.24,run:true});
-        if(b&&last){last.seam|=2;b.seam|=1;}
-        last=b;
-      }else last=null;
-      prev=foot;
-    }
-  }
-  // Every other steep face and the drawn retaining walls: rows of points along
-  // the foot (Tools/slice-fit.js rockFaces), one box from each to the next.
-  const faces=(rows,kind,hw)=>{for(const run of rows??[]){
-    let last=null;
-    run.forEach(([x,y,s],i)=>{
-      const [a,b]=run[i-1]??[];
-      if(!i)return;
-      const f=world.project((a+x)/2,(b+y)/2,s,{s:0,u:0}),clear=Math.abs(f.u)>world.W[world.index(f.s)]+1.4;
-      const box=clear?add(kind,(a+x)/2,(b+y)/2,{s,yaw:Math.atan2(y-b,x-a),hl:Math.hypot(x-a,y-b)/2,hw,run:true},18):null;
-      if(box&&last){last.seam|=2;box.seam|=1;}
-      last=box;
-    });
-  }};
-  faces(road.userData.rockFaces,'rock',.24);
-  faces(road.userData.wallFaces,'wall',.4);
   world.shore=course.shore;
   for(const beams of [CR.beams,ST?.beams])for(const beam of beams||[])world.addRail(...beam);
   if(world.sliceRail){
@@ -371,149 +320,65 @@ export function* courseColliderSteps(road,course,{reach=REACH}={}){
   }
 
   yield;
+  // ------------------------------------------------ everything else that is drawn
+  // Rock faces along the line where a bumper meets them, and street furniture,
+  // posts, gates, gabions, stones: shapes fitted to the triangles. Worked out at
+  // pack time (Tools/bake.js) in this same finished world.
+  const cliffs=yield* bakedSteps('solid-cliffs',()=>cliffSteps(road,course,world),{float32:true});
+  let face=null,last=null;
+  for(const {run,x,y,yaw,hl,s} of cliffs){
+    const b=world.add('rock',x,y,{yaw,hl,hw:HALF,s,run:true});counts.rock=(counts.rock||0)+1;
+    if(run===face){last.seam|=2;b.seam|=1;}
+    face=run;last=b;
+  }
+  yield;
+  const rows=yield* bakedSteps('solid-plan',()=>solidRows(road,world,reach,own),{float32:true});
+  for(let i=0;i<rows.length;){
+    const {unit}=rows[i],list=[];
+    let src=rows[i].src;
+    if(src){const parts=src.map(([name,...r])=>[meshNamed(name),...r]);src=parts.every(p=>p[0])?{type:'ranges',parts}:null;}
+    for(;i<rows.length&&rows[i].unit===unit;i++){
+      const q=rows[i],b=add(q.kind,q.x,q.y,{yaw:q.yaw,hl:q.hl,hw:q.hw,r:q.r,h:q.h,run:q.seam>0,src:list.some(Boolean)?null:src},reach+4);
+      if(b)b.seam=q.seam;
+      list.push(b);
+    }
+    // Walls and rock never break: their pieces need no common fate.
+    if(list[0]?.breakJ<Infinity)together(list);
+  }
+
+  yield;
   world.finish();
   world.counts=counts;
   world.buildMs=(typeof performance!=='undefined'?performance.now():0)-t0;
   return world;
 }
 
-// One drawn street item: its footprint from its own vertices (the band a
-// car body meets), as circles and boxes; rows split into the pieces that
-// were drawn together (each bollard, each fence bay).
-const POINT={sign_other:'sign',sign_warning:'sign',sign_stop:'sign',sign_direction:'sign',sign_speed:'sign',
-  bus_stop:'busstop',lamp_post:'lamp',traffic_light:'signal',pedestrian_light:'signal',utility_pole:'pole',
-  billboard:'pole',bus_shelter:'shelter',kiosk:'kiosk'};
-const ROW={bollards:['bollard',.5],fence:['fence',1.6],median_fence:['fence',1.6],hedge:['shrub',1.5],wall:['wall',2.2],
-  guard_rail:['barrier',4.2],median_barrier:['barrier',2.2],landmark_building:['building',5],shop_front:['building',5]};
-const ISLAND=new Set(['median_island','median_kerb','median_planting']);
-// Pieces drawn apart (legs, piers, columns), each solid; a beach sign and its two bollards.
-Object.assign(ROW,{gantry:['kiosk',1.5],pedestrian_bridge:['wall',1.5],petrol_station:['kiosk',1.5],
-  beach_access:['bollard',.8],marina:['sign',.8]});
-// 'other' items (course-street.js TYPES.other) by what the words made of them.
-function otherKind(it){
-  const d=it.detail||'';
-  if(it.side==='over')return ['pole',3];
-  if(/shrine|iconostasi|kandylaki|memorial/i.test(d))return ['sign',1];
-  if(/skips?\b/i.test(d))return ['kiosk',1.2];
-  if(/wheelie bins?|\bbins?\b|recycling/i.test(d)&&!/kiosk|barrier/i.test(d))return ['bin',.9];
-  if(/flag ?poles?|flagpoles?|flags? on poles/i.test(d))return ['sign',1];
-  if(/planters?/i.test(d))return ['bollard',1];
-  return ['kiosk',1.5];
-}
-function streetSolid(world,add,meshes,it,counts){
-  const mesh=meshes.get('Street furniture '+it.chunk);
-  if(!mesh)return;
-  const pos=mesh.geometry.attributes.position.array,idx=mesh.geometry.index.array;
-  if(!POINT[it.type]&&!ROW[it.type]&&!ISLAND.has(it.type)&&it.type!=='other')return;
-  let minY=Infinity;
-  for(let v=it.v0;v<it.v1;v++)minY=Math.min(minY,pos[v*3+1]);
-  // Atoms: vertex runs no triangle crosses.
-  const atoms=[];
-  let lo=-1,hi=-1,ia=it.i0;
-  for(let t=it.i0;t<it.i1;t+=3){
-    const a=idx[t],b=idx[t+1],c=idx[t+2],mn=Math.min(a,b,c),mx=Math.max(a,b,c);
-    if(lo<0){lo=mn;hi=mx;ia=t;continue;}
-    if(mn>hi){atoms.push([lo,hi+1,ia,t]);lo=mn;hi=mx;ia=t;}
-    else hi=Math.max(hi,mx);
+// The fitted shapes as flat rows, which the pack-time bake stores by column.
+function* solidRows(road,world,reach,own){
+  // Already inside something: a rail's own posts, the parts of a listed wall.
+  const cells=new Map(),key=(x,y)=>Math.floor(x/2)*131072+Math.floor(y/2);
+  for(const b of world.bodies){
+    if(b.kind==='shrub')continue;
+    const r=b.reach+(own.has(b)?.4:.1);
+    for(let x=Math.floor((b.x-r)/2)*2;x<=b.x+r;x+=2)for(let y=Math.floor((b.y-r)/2)*2;y<=b.y+r;y+=2){const k=key(x,y);let l=cells.get(k);if(!l)cells.set(k,l=[]);l.push(b);}
   }
-  if(lo>=0)atoms.push([lo,hi+1,ia,it.i1]);
-  // The part a car body meets: up to 1.9 m over the lowest vertex (posts are sunk 0.5 m).
-  const band=(v,y0)=>pos[v*3+1]<y0+1.9;
-  // Footprint of a vertex set in the road frame at its own station.
-  const foot=(v0,v1,y0,all=false)=>{
-    let sx=0,sy=0,c=0;
-    for(let v=v0;v<v1;v++)if(all||band(v,y0)){sx+=pos[v*3];sy+=pos[v*3+2];c++;}
-    if(!c)return null;
-    const cx=sx/c,cy=sy/c,pr=world.project(cx,cy,it.s,{s:0,u:0}),f=world.frame(pr.s);
-    let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;
-    for(let v=v0;v<v1;v++)if(all||band(v,y0)){
-      const dx=pos[v*3]-cx,dy=pos[v*3+2]-cy,a=dx*f.tx+dy*f.ty,b=-dx*f.ty+dy*f.tx;
-      a0=Math.min(a0,a);a1=Math.max(a1,a);b0=Math.min(b0,b);b1=Math.max(b1,b);
-    }
-    const ma=(a0+a1)/2,mb=(b0+b1)/2;
-    return {x:cx+ma*f.tx-mb*f.ty,y:cy+ma*f.ty+mb*f.tx,s:pr.s,yaw:Math.atan2(f.ty,f.tx),hl:Math.max(.04,(a1-a0)/2),hw:Math.max(.04,(b1-b0)/2)};
+  // What the town's list draws (a person's elbow, a chair leg) is that thing's,
+  // a hand's breadth further.
+  const solid=(x,y,town=false)=>(cells.get(key(x,y))??[]).some(b=>{
+    const dx=x-b.x,dy=y-b.y,m=town&&own.has(b)?.35:.045;
+    return b.box?Math.abs(dx*b.c+dy*b.sn)<b.hl+m&&Math.abs(-dx*b.sn+dy*b.c)<b.hw+m:dx*dx+dy*dy<(b.r+m)**2;
+  });
+  // The ground a car stands on there: the road's own level, easing into the
+  // land over the first metres of the verge as Tools/coast.js does.
+  const pr={s:0,u:0},ground=(x,y)=>{
+    world.project(x,y,world.nearest(x,y),pr);
+    const f=world.frame(pr.s),out=Math.abs(pr.u)-f.w,h=world.terrain(x,y);
+    return h===-1?f.z:Math.max(0,f.z+(h-f.z)*clamp((out-.5)/2,0,1));
   };
-  const src=(v0,v1,i0,i1)=>({type:'ranges',parts:[[mesh,v0,v1,i0,i1]]});
-  if(ISLAND.has(it.type)){
-    // A raised island: ground the wheels climb, in 2 m pieces.
-    const pieces=group(atoms,pos,2.5);
-    for(const [v0,v1] of pieces){
-      const f=foot(v0,v1,minY,true);
-      if(f&&f.hw<4)world.island(f.x,f.y,f.yaw,f.hl,f.hw,.15);
-    }
-    counts.island=(counts.island||0)+pieces.length;
-    return;
-  }
-  if(POINT[it.type]){
-    const kind=POINT[it.type];
-    const f=foot(it.v0,it.v1,minY)??foot(it.v0,it.v1,minY,true);
-    if(!f)return;
-    if(Math.max(f.hl,f.hw)>3.5){
-      const solid=kind==='kiosk'||kind==='shelter';
-      rowSolid(world,add,it,atoms,pos,minY,foot,src,solid?'building':kind,solid?4:1.5,counts);return;
-    }
-    const big=Math.max(f.hl,f.hw)>.45;
-    const s=src(it.v0,it.v1,it.i0,it.i1);
-    // A wide footing does not make a sign or a billboard a building: it still
-    // gives way as what it is (a 0.1 x 0.9 m billboard leg stopped a car dead at 2372 m).
-    if(big)add(kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:f.hw,s:f.s,src:s});
-    else add(kind,f.x,f.y,{r:Math.max(f.hl,f.hw),s:f.s,src:s});
-    return;
-  }
-  let [kind,gap]=it.type==='other'?otherKind(it):ROW[it.type];
-  // Flexible orange posts (on the centre line, along hatching) give way like delineators.
-  if(it.type==='bollards'&&/flexible|delineator/i.test(it.detail||''))kind='delineator';
-  rowSolid(world,add,it,atoms,pos,minY,foot,src,kind,gap,counts);
-}
-function rowSolid(world,add,it,atoms,pos,minY,foot,src,kind,gap,counts){
-  if(kind==='building'||kind==='wall'||kind==='barrier'&&it.type!=='guard_rail'){binned(world,add,it,pos,minY,kind);return;}
-  for(const [v0,v1,i0,i1] of group(atoms,pos,gap)){
-    const f=foot(v0,v1,minY);
-    if(!f)continue;
-    const s=src(v0,v1,i0,i1);
-    // Unnamed odds and ends: a thin one (a barrier arm's post, a rack) gives way.
-    if(it.type==='other'&&kind==='kiosk'&&Math.min(f.hl,f.hw)<.15&&Math.max(f.hl,f.hw)<1.3){add('sign',f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:f.hw,s:f.s,src:s});continue;}
-    if(kind==='bollard'||kind==='delineator'||kind==='sign'||kind==='pole')add(kind,f.x,f.y,{r:Math.max(.04,Math.max(f.hl,f.hw)),s:f.s,src:s});
-    else add(kind,f.x,f.y,{yaw:f.yaw,hl:f.hl,hw:Math.max(f.hw,.08),s:f.s,src:kind==='wall'||kind==='barrier'?null:s});
-  }
-}
-// Merge atoms into pieces whose centres stay within `gap` of the piece's first.
-function group(atoms,pos,gap){
-  const out=[];
-  let cur=null,cx=0,cy=0;
-  for(const [v0,v1,i0,i1] of atoms){
-    let sx=0,sy=0;
-    for(let v=v0;v<v1;v++){sx+=pos[v*3];sy+=pos[v*3+2];}
-    const ax=sx/(v1-v0),ay=sy/(v1-v0);
-    if(cur&&Math.hypot(ax-cx,ay-cy)<gap){cur[1]=v1;cur[3]=i1;continue;}
-    cur=[v0,v1,i0,i1];cx=ax;cy=ay;out.push(cur);
-  }
-  return out;
-}
-
-// Solid runs that never break (walls, frontages, median barriers): each
-// vertex in the body band projected onto the road, the across extent per
-// 3 m of station.
-function binned(world,add,it,pos,minY,kind){
-  const bins=new Map(),pr={s:it.s,u:0};
-  for(let v=it.v0;v<it.v1;v++){
-    if(v===it.v0||v%8===0)pr.s=world.nearest(pos[v*3],pos[v*3+2]);
-    world.project(pos[v*3],pos[v*3+2],pr.s,pr);
-    // The band a car body meets: up to 1.9 m over the road there (a run's
-    // own lowest vertex can be metres away and lower: the 4060 m wall
-    // follows a raised pavement, and 200 m of it were left out).
-    const h=pos[v*3+1]-world.frame(pr.s).z;
-    if(h>=1.9||h<-1.5)continue;
-    const k=Math.floor(pr.s/3);
-    let b=bins.get(k);if(!b)bins.set(k,b=[Infinity,-Infinity]);
-    b[0]=Math.min(b[0],pr.u);b[1]=Math.max(b[1],pr.u);
-  }
-  for(const [k,[u0,u1]] of bins){
-    const s=k*3+1.5,f=world.frame(s),u=(u0+u1)/2;
-    const b=add(kind,f.x-f.ty*u,f.y+f.tx*u,{yaw:Math.atan2(f.ty,f.tx),hl:1.55,hw:Math.max(.08,(u1-u0)/2),s,run:true});
-    // Ends that meet the next piece (bit 1 the start, bit 2 the far end) are seams.
-    if(b)b.seam=(bins.has(k-1)?1:0)|(bins.has(k+1)?2:0);
-  }
+  const rows=[];
+  const units=yield* solidPlanSteps(road,world,ground,{reach,solid});
+  units.forEach((u,unit)=>u.shapes.forEach((q,k)=>rows.push({unit,kind:u.kind,x:q.x,y:q.y,yaw:Math.atan2(q.s,q.c),hl:q.r?0:q.hl,hw:q.r?0:q.hw,r:q.r,h:q.h,seam:q.seam,src:k?null:u.src})));
+  return rows;
 }
 
 // The cape (Tools/road-cape.js, 9290-9582). Content/Course.json carries our

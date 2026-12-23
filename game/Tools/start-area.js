@@ -827,13 +827,13 @@ export function startArea(road,course,frames,{start,finish,mouths=[]}){
     const it=put(place.fence,s,u,{yaw:flip+hash(s)*.02});
     const sc=put(place.scrim,s,u,{yaw:flip+hash(s)*.02});
     sc.rect=uvOf('scrim_'+((k+(face>0?1:0))%4));
-    items.push({kind:'fence',x:it.p[0],z:it.p[2],yaw:routeYaw(it.f,it.yaw-yawOf(it.f)),hl:1.17,hw:.3,fence:place.fence.length-1});
+    items.push({kind:'fence',x:it.p[0],z:it.p[2],yaw:routeYaw(it.f,it.yaw-yawOf(it.f)),hl:1.17,hw:.04,fence:place.fence.length-1});
    }
   };
   // ---------------------------------------------------------- cones
   const cone=(s,u)=>{const f=frameAt(frames,s);const onRoad=Math.abs(u)<f.w;
    const it=put(place.cone,s,u,{yaw:hash(s,u)*TAU,lift:onRoad?f.z+.005:null});
-   items.push({kind:'cone',x:it.p[0],z:it.p[2],r:.2,cone:place.cone.length-1});};
+   items.push({kind:'cone',x:it.p[0],z:it.p[2],r:.13,cone:place.cone.length-1});};
   // ---------------------------------------------------------- the marshals' post
   const post=isStart?{s:S+8,u:w+2.8,face:-1}:{s:S+6,u:-(w+3.4),face:1};
   if(post){

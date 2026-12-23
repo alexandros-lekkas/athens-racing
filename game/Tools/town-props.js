@@ -27,9 +27,17 @@ const BODY={
 };
 export const CAR_KINDS=['hatch','hatch','hatch','saloon','saloon','suv','van'];
 
+// What stands on the ground here and how large it is drawn, for Tools/colliders.js:
+// {kind, x, z, y, c, s, h, shapes: [[along, across, half length, half width] or [along, across, radius]]}
+// in the thing's own axes ((c, s) in plan).
+export const fixed=[];
+const solid=(kind,o,x,h,shapes)=>{fixed.push({kind,x:o[0],z:o[2],y:o[1],c:x[0],s:x[2],h,shapes});};
+const EAST=[1,0,0];
+
 // A parked car, about 110 triangles. o: ground point under its centre.
 export function car(B,o,x,kind,paint){
   const m=BODY[kind],pts=m.pts,W=m.w/2;
+  solid('kiosk',o,x,1.45,[[0,0,Math.max(...pts.map(p=>Math.abs(p[0]))),W]]);
   const belt=pts.reduce((a,p)=>Math.max(a,p[1]<1.05?p[1]:a),0);
   const half=h=>h>belt?W-.2*Math.min(1,(h-belt)/.5):W;
   const body=PART.white,glass=PART.glass,col=paint;
@@ -92,6 +100,7 @@ const SCOOTER=[   // [half width, colour (0 paint, 1 dark, 2 seat), outline from
   [.075,0,[[.42,.42],[.86,.38],[.8,.5],[.56,.54]]],
 ];
 export function scooter(B,o,x,paint){
+  solid('bollard',o,x,1.05,[[0,0,.86,.19]]);
   const z=side(x),body=PART.white,mid=[(body[0]+body[2])/2,(body[1]+body[3])/2],uv=[mid,mid,mid];
   for(const [w,c,pts] of SCOOTER){
     const col=c===0?paint:c===1?[.05,.05,.055]:[.09,.075,.065];
@@ -127,6 +136,7 @@ export function scooter(B,o,x,paint){
 // A taverna table with a cloth and two to four chairs (about 60 triangles).
 export function tableSet(B,o,x,chairs,cloth,wood){
   standing.push([o[0],o[2],chairs>2?.8:.6,'table',o[1]]);
+  solid('table',o,x,.95,[[0,0,.39,.39],[chairs>1?0:.42,0,chairs>1?.82:.4,.2],...chairs>2?[[0,chairs>3?0:.42,.2,chairs>3?.82:.4]]:[]]);
   const z=side(x),top=cloth?PART.cloth:PART.wood;
   B.box(at(o,x,0,.74,0),x,.38,.025,.38,{side:top,top},WHITE,{bottom:1});
   if(cloth)for(const [l,w,n,u] of [[.39,0,x,z],[-.39,0,mul(x,-1),z],[0,.39,z,x],[0,-.39,mul(z,-1),x]])
@@ -148,6 +158,7 @@ export function tableSet(B,o,x,chairs,cloth,wood){
 // A square parasol on a pole: canvas pyramid and a short valance.
 export function parasol(B,o,x,size,canvas){
   const z=side(x),h=2.35,top=add(o,[0,h+.35,0]);
+  solid('umbrella',o,x,h,[[0,0,.03,.03]]);
   B.box(add(o,[0,(h+.3)/2,0]),x,.03,(h+.3)/2,.03,{side:PART.white},STEEL,{top:1,bottom:1});
   const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(add(add(o,[0,h,0]),mul(x,a*size)),mul(z,b*size)));
   const uv=PART.canvas;
@@ -159,6 +170,7 @@ export function parasol(B,o,x,size,canvas){
 }
 
 export function menuBoard(B,o,x){
+  solid('chair',o,x,1.05,[[0,0,.3,.28]]);
   const z=side(x);
   for(const s of [-1,1]){
     const f=add(o,mul(z,s*.28)),t=add(o,[0,1.05,0]);
@@ -169,15 +181,18 @@ export function menuBoard(B,o,x){
 }
 
 export function fridge(B,o,x){
+  solid('bollard',o,x,.86,[[0,0,.45,.32]]);
   B.box(add(o,[0,.43,0]),x,.45,.43,.32,{side:PART.white,front:PART.fridge,top:PART.glass},WHITE,{bottom:1});
 }
 
 export function pot(B,o,r,h){
+  if(h>=.25)solid('bin',o,EAST,h,[[0,0,r]]);
   B.prism(add(o,[0,h/2,0]),UP,r,h,6,PART.pot,WHITE);
   B.polygon([0,1,2,3,4,5].map(k=>[o[0]+Math.cos(k/6*6.283)*r*.95,o[2]+Math.sin(k/6*6.283)*r*.95]),[],o[1]+h-.06,true,PART.lawn,[.42,.36,.28]);
 }
 
 export function bin(B,o,x){
+  solid('bollard',o,x,1.29,[[0,0,.65,.56]]);
   const z=side(x);
   B.box(add(o,[0,.63,0]),x,.6,.47,.48,{side:PART.bin},WHITE,{bottom:1,top:1});
   // Lid with a lip, two dark wheels and the bar the lorry lifts it by.
@@ -190,6 +205,7 @@ export function bin(B,o,x){
 // Street lamp: tapered pole, arm and a head that glows at dusk.
 export function streetLamp(B,o,toward){
   const x=toward,h=6.2;
+  solid('lamp',o,x,h,[[0,0,.07,.07]]);
   B.box(add(o,[0,h/2,0]),x,.07,h/2,.07,{side:PART.white},[.42,.43,.44],{top:1,bottom:1});
   B.box(add(add(o,mul(x,.6)),[0,h-.05,0]),x,.65,.035,.035,{side:PART.white},[.42,.43,.44],{});
   const head=add(add(o,mul(x,1.2)),[0,h-.12,0]);
@@ -200,6 +216,7 @@ export function streetLamp(B,o,toward){
 
 // Wooden utility pole with a crossarm; returns the wire attachment points.
 export function utilityPole(B,o,along,h=8.5){
+  solid('pole',o,along,h,[[0,0,.11,.11]]);
   const z=side(along);
   B.box(add(o,[0,h/2-.5,0]),along,.11,h/2+.5,.11,{side:PART.wood},[.86,.82,.76],{bottom:1});   // a metre of it in the ground
   B.box(add(o,[0,h-.5,0]),z,.85,.05,.05,{side:PART.wood},[.8,.76,.7],{});
@@ -236,6 +253,7 @@ export function stringLights(B,a,b,sag=.25){
 // Timber pergola with a vine or cane roof over a rectangle centred at o.
 export function pergola(B,o,x,hl,hw,h,roof='vine',col=[.86,.8,.72]){
   const z=side(x);
+  for(const a of [-1,1])for(const b of [-1,1])solid('bollard',at(o,x,a*(hl-.1),0,b*(hw-.1)),x,h,[[0,0,.07,.07]]);
   for(const a of [-1,1])for(const b of [-1,1])
     B.box(add(add(add(o,mul(x,a*(hl-.1))),mul(z,b*(hw-.1))),[0,h/2,0]),x,.07,h/2,.07,{side:PART.wood},col,{bottom:1,top:1});
   for(const b of [-1,1])B.box(add(add(o,mul(z,b*(hw-.1))),[0,h+.05,0]),x,hl,.06,.06,{side:PART.wood},col,{});
@@ -272,6 +290,7 @@ export function potPlant(B,plants,o,i,kind='oleander',s=.45){
 // oranges (about 22 triangles).
 export function citrus(B,o,s=1,yaw=0){
   const h=2.6*s,r=1.15*s;
+  solid('smalltree',o,EAST,h,[[0,0,.07*s]]);
   B.box(add(o,[0,.45*s,0]),[1,0,0],.06*s,.45*s,.06*s,{side:PART.wood},[.7,.62,.52],{top:1,bottom:1});
   for(let k=0;k<3;k++){
     const a=yaw+k*Math.PI/3,d=[Math.cos(a)*r,0,Math.sin(a)*r];
@@ -290,7 +309,7 @@ const SKIN=[0xc99873,0xb98460,0xd8ab88,0x9a6a4a].map(lin),HAIR=[0x1d1714,0x2c211
 const TOPS=[0xf1efe8,0x2f4a6b,0xb8453a,0xd9c79a,0x5f7f78,0x20242b,0xe3b9a4,0x7f94ad,0xf4f2ec,0xc98a3d].map(lin);
 const LEGS=[0x2b3444,0xb9a582,0x20232a,0x54606e,0xe6e0d2,0x7a6b57].map(lin);
 export function person(B,o,x,seed,pose='stand'){
-  if(pose!=='sit')standing.push([o[0],o[2],.32,'wall',o[1]]);
+  if(pose!=='sit'){standing.push([o[0],o[2],.32,'wall',o[1]]);solid('wall',o,x,1.75,[[0,0,.25]]);}
   const from=B.k,z=side(x),pick=(a,k)=>a[Math.abs(Math.imul(seed+k*31,2654435761)>>>7)%a.length];
   const skin=pick(SKIN,1),hair=pick(HAIR,2),top=pick(TOPS,3),leg=pick(LEGS,4);
   const dress=pick([0,0,0,1],5),shorts=pick([0,1,1],6),size=pick([.94,1,1.03,.97,.9],7);

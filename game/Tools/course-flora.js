@@ -577,6 +577,8 @@ function mound(s,r,R,H,sides,cell,col){
 function tube(s,path,radii,sides,R,col,swayAt,tile=2,cap=false,flare=null){
   // Keep the first woody tube, before branches and crown cards are added.
   if(s.cls===0&&!s.trunk)s.trunk={path,radii};
+  // Every tube that starts at the root is a stem (a tamarisk has several).
+  if(s.cls===0&&path[0].y<.2)(s.stems??=[]).push(s.trunk.path===path?s.trunk:{path,radii});
   const frames=[];
   let normal=new V3(1,0,0);
   for(let i=0;i<path.length;i++){
@@ -2431,21 +2433,23 @@ function matrixOf(p,out=new T.Matrix4()){
 
 // Cross the woody centreline at bumper height. Use the same yaw, lean
 // and nonuniform scaling as the drawn instance, without its leafy crown.
-export function trunkContact(p){
-  const tube=floraLibrary()[p.kind]?.[p.v]?.near.trunk;
-  if(!tube)return null;
-  const {path,radii}=tube,m=matrixOf(p);
-  const a=path[0].clone().applyMatrix4(m),b=new V3(),height=p.y+.46;
-  for(let i=1;i<path.length;i++){
-    b.copy(path[i]).applyMatrix4(m);
-    if(b.y>=height||i===path.length-1){
-      const t=Math.min(1,Math.max(0,(height-a.y)/Math.max(.001,b.y-a.y)));
-      a.lerp(b,t);
-      const k=tube.widthScale??1;
-      return {x:p.x+(a.x-p.x)*k,z:p.z+(a.z-p.z)*k,r:p.s*k*(radii[i-1]*(1-t)+radii[i]*t)};
+export function trunkContact(p){return trunkContacts(p)?.[0]??null;}
+export function trunkContacts(p){
+  const near=floraLibrary()[p.kind]?.[p.v]?.near;
+  if(!near?.trunk)return null;
+  const m=matrixOf(p),height=p.y+.46;
+  return (near.stems??[near.trunk]).map(({path,radii,widthScale:k=1})=>{
+    const a=path[0].clone().applyMatrix4(m),b=new V3();
+    for(let i=1;i<path.length;i++){
+      b.copy(path[i]).applyMatrix4(m);
+      if(b.y>=height||i===path.length-1){
+        const t=Math.min(1,Math.max(0,(height-a.y)/Math.max(.001,b.y-a.y)));
+        a.lerp(b,t);
+        return {x:p.x+(a.x-p.x)*k,z:p.z+(a.z-p.z)*k,r:p.s*k*(radii[i-1]*(1-t)+radii[i]*t)};
+      }
+      a.copy(b);
     }
-    a.copy(b);
-  }
+  });
 }
 
 class FloraLOD extends T.Object3D{

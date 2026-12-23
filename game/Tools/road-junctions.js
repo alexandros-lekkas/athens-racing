@@ -1,6 +1,6 @@
 import * as T from 'three';
 import terrain from '../Content/Terrain.json' with {type:'json'};
-import {frameAt,location,chunked,box,smooth,lerp,projector,lettering} from './road-kit.js';
+import {frameAt,location,chunked,box,smooth,lerp,projector,lettering,CHUNK} from './road-kit.js';
 import {groundAt} from './course-terrain.js';
 
 // Junction mouths where mapped side roads meet the route. The side roads
@@ -184,7 +184,7 @@ export function buildMouths(road,course,frames,mouths,{parts,lines,signs,surface
    tri(.52,.01,red);
    tri(.36,.016,white);
   }
-  const post={x:base[0],y:base[2],s:ss,chunk:Math.max(0,Math.floor(ss/2/256)),
+  const post={x:base[0],y:base[2],s:ss,chunk:Math.max(0,Math.floor(ss/2/CHUNK)),
    ranges:[['parts',start[0],pb.xyz.length/3,start[1],pb.indices.length],['signs',start[2],sb.xyz.length/3,start[3],sb.indices.length]]};
   log.push({side,from:m.k0,to:m.k1,mouth:[s0,s1],kind:tight?'stop':'give way',post});
  }

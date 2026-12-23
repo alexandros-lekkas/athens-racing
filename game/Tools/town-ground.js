@@ -698,7 +698,9 @@ export function parcel(b,k,plan,road,G,F,plants,props,rnd){
   return ring;
 }
 
-// Every wall, gate, terrace face and bank foot drawn on the lots, [x0, z0, x1, z1, height] (Tools/colliders.js makes them solid).
+// Every wall, gate, terrace face and bank foot drawn on the lots, [x0, z0, x1, z1, height, from, to]
+// (Tools/colliders.js makes them solid). from, to: how far it is drawn to either side of that
+// line, along its left normal (-dz, dx); a bare face has none.
 export const lotWalls=[];
 // A boundary wall along p..q following the ground, with an optional gate.
 function wallRun(G,F,p,q,w,style,plaster,gate,coping){
@@ -733,7 +735,7 @@ function wallRun(G,F,p,q,w,style,plaster,gate,coping){
     const c=[[A[0],bottom,A[1]],[Bp[0],bottom,Bp[1]],[Bp[0],top,Bp[1]],[A[0],top,A[1]]];
     G.quad(c[0],c[1],c[2],c[3],tile,col);
     if(coping)F.quad(c[0],c[1],c[2],c[3],tile,col);
-    lotWalls.push([A[0],A[1],Bp[0],Bp[1],h]);
+    lotWalls.push([A[0],A[1],Bp[0],Bp[1],h+(style==='railing'?.9:style==='hedge'?1:0),...style==='hedge'&&h<1.4?[-.45,0]:coping&&h<1.5?[-.12,.1]:[]]);
     const nx=-(Bp[1]-A[1])/(b-a),nz=(Bp[0]-A[0])/(b-a);
     if(style!=='hedge'&&coping)G.quad([A[0]+nx*.1,top,A[1]+nz*.1],[Bp[0]+nx*.1,top,Bp[1]+nz*.1],[Bp[0]-nx*.12,top,Bp[1]-nz*.12],[A[0]-nx*.12,top,A[1]-nz*.12],PART.edge,[.95,.94,.92]);
     // Bougainvillea over the tall white walls, on about a third of the panels.

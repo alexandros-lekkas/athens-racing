@@ -1,6 +1,6 @@
 import * as T from 'three';
 import town from '../Content/Town.json' with {type:'json'};
-import {frameAt,location,chunked,box,lettering,smooth,lerp} from './road-kit.js';
+import {frameAt,location,chunked,box,lettering,smooth,lerp,CHUNK} from './road-kit.js';
 import {streetClaims} from './course-street.js';
 
 // Roadside furniture, merged into the per-chunk trim, paint and sign
@@ -54,7 +54,7 @@ export function roadFurniture(road,course,frames,{parts,lines,signs,surfaces,mou
  count.items=items;
  function mark(kind,s,u){
   const bs=[parts.at(s),signs.at(s)],start=bs.map(b=>[b.xyz.length/3,b.indices.length]);
-  return ()=>items.push({kind,s,u,chunk:Math.max(0,Math.floor(s/2/256)),
+  return ()=>items.push({kind,s,u,chunk:Math.max(0,Math.floor(s/2/CHUNK)),
    ranges:bs.map((b,j)=>[j?'signs':'parts',start[j][0],b.xyz.length/3,start[j][1],b.indices.length]).filter(r=>r[2]>r[1])});
  }
  // A plate facing approaching traffic: x across the road (right), y up.

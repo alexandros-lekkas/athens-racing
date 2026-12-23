@@ -34,7 +34,8 @@ const tables=standing.filter(q=>q[3]==='table'&&q[4]-groundAt(q[0],q[1])>2);
 assert.equal(tables.filter(q=>w.bodies.some(b=>b.kind==='table'&&Math.hypot(q[0]-b.x,q[1]-b.y)<.01)).length,0,'invisible tables under balconies');
 console.log(`${up.length} people and ${tables.length} tables on balconies leave nothing on the ground`);
 assert.equal(down.filter(q=>!body(q)).length,0,'people on the ground a car drives through');
-for(const [x,z] of people){const b=hit(x,z,.2);if(b)bad.push(`a person in the ${b.kind} at ${b.s.toFixed(0)}`);}
+// Walls end where they are drawn (Tests/hitboxes.mjs): somebody may lean on one, but not stand in it.
+for(const [x,z] of people){const b=hit(x,z,.12);if(b)bad.push(`a person in the ${b.kind} at ${b.s.toFixed(0)}`);}
 globalThis.window={quality:{tier:'high'}};
 scene.userData.lightCycle={state:{preset:{name:'day',weather:'clear'}}};
 const beaches=seaside(scene,g,c);beaches.finish();
