@@ -50,24 +50,33 @@ try{
  await p.evaluate(()=>document.querySelector('#trial-modes-open').click());
  await p.evaluate(()=>advance(.3));
  const list=await p.evaluate(()=>[...document.querySelectorAll('#trial-modes [data-run]')].map(e=>e.dataset.run));
- assert.deepEqual(list,['full','stage-limanakia','stage-varkiza','stage-ribas','stage-lomvarda','daily'],'the mode screen lists the verified ways to drive');
+ assert.deepEqual(list,['full','stage-limanakia','stage-varkiza','stage-ribas','stage-lomvarda','race','daily','reverse'],'the mode screen lists the ways to drive');
  assert.equal(await p.evaluate(()=>document.activeElement.dataset.run),'full','focus starts on the chosen run');
- // Enter opens the run's race setup (Tools/race-setup.js): the Race rows, then Start.
- await keys('ArrowDown','ArrowDown','ArrowDown','Enter');
+ // Conditions, the last row, opens the settings of the next run (Tools/race-setup.js), then Start.
  const setup=()=>p.evaluate(()=>({stage:document.querySelector('#trial-modes').dataset.stage??null,rows:[...document.querySelectorAll('#trial-setup .row')].map(e=>e.dataset.id),
-  focus:document.activeElement?.dataset.run||document.activeElement?.id,light:JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')||'{}').light}));
+  focus:document.activeElement?.dataset.run||document.activeElement?.dataset.id||document.activeElement?.id,light:JSON.parse(localStorage.getItem('vouliagmeni.settings.v1')||'{}').light}));
+ await keys('ArrowUp','Enter');
  let su=await setup();
- assert.equal(su.stage,'setup','Enter on a run opens its setup');
- assert.deepEqual(su.rows,['light','weather','ghost'],'a stage sets the time of day, the weather and the ghost (the target is the full course\'s)');
- assert.equal(su.focus,'trial-setup-start','Start is focused as setup opens');
- await keys('Escape');su=await setup();
- assert.ok(su.stage==null&&su.focus==='stage-ribas','Esc goes back to the list, on the chosen run: '+JSON.stringify(su));
- await keys('Enter','ArrowUp','ArrowUp','ArrowUp','ArrowRight');su=await setup();
+ assert.equal(su.stage,'setup','Conditions opens');
+ assert.deepEqual(su.rows,['light','weather','ghost'],'the time of day, the weather and the ghost (the target is the full course\'s)');
+ assert.equal(su.focus,'light','the first row is focused');
+ await keys('ArrowRight');su=await setup();
  assert.notEqual(su.light,'day','Right on Time of day changes the stored setting: '+su.light);
  await keys('ArrowLeft','ArrowDown','ArrowDown','ArrowDown');
  assert.equal((await setup()).focus,'trial-setup-start');
- await keys('Enter');
- assert.equal(await p.evaluate(()=>__debug.game.run().id),'stage-ribas','Start begins the chosen stage');
+ await keys('Escape');su=await setup();
+ assert.ok(su.stage==null&&su.focus==='trial-setup-open','Esc goes one step back, to the list: '+JSON.stringify(su));
+ // Enter on a run starts it at once with those settings.
+ await keys('ArrowDown','ArrowDown','ArrowDown','ArrowDown','Enter');
+ assert.equal(await p.evaluate(()=>document.body.dataset.trial),'countdown','choosing a run starts it');
+ assert.equal(await p.evaluate(()=>__debug.game.run().id),'stage-ribas','with the chosen stage');
+ // Over a paused drive another run asks first, with Cancel in focus.
+ if(await p.evaluate(()=>!!document.querySelector('#trial-pmodes'))){
+ await keys('Escape');await p.evaluate(()=>{document.querySelector('#trial-pmodes').click();document.querySelector('[data-run="full"]').click();advance(.1);});
+ assert.deepEqual(await p.evaluate(()=>[document.body.dataset.view,document.activeElement.id,__debug.game.run().id]),['confirm','trial-cancel','stage-ribas'],'the run stays until the player gives it up');
+ await keys('Escape');assert.equal(await p.evaluate(()=>document.body.dataset.view),'modes');
+ await keys('Escape','Escape');
+ }
  let r=await p.evaluate(()=>advance(4));
  assert.equal(r.state,'running');
  assert.ok(r.s>5375-200&&r.s<5375+60,'the Ribas stage rolls up to its line: '+r.s);

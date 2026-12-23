@@ -1,12 +1,14 @@
 import {Vector3} from 'three';
 
 // Shared by the live orbit and the exported-car clearance check.
-// `aside`: a column of tiles on the left (Modes, Multiplayer), the car clear of it on the right.
+// Every list stands in a column on the left with the car clear of it on the right.
+// On a phone the title's list is on the right and only `aside` screens (Modes, Multiplayer) are on the left.
+const phone=()=>!!globalThis.document?.documentElement?.hasAttribute('data-touch');
 export function titlePose(t,aspect,table,runs=false,aside=false){
  const phase=Math.sin(t*.085);
  if(table)return {angle:3.05+.04*phase,radius:(runs?11.65:10.3)+.15*Math.sin(t*.053),height:2.4+.15*Math.sin(t*.07+1),offset:.279};
  return {angle:.58+.012*phase,radius:7.65+.12*Math.sin(t*.053)+Math.max(0,Math.min(.6,(16/9-aspect)*2.1)),
-  height:1.65+.045*Math.sin(t*.07),offset:aside?.25:-.18};
+  height:1.65+.045*Math.sin(t*.07),offset:aside||!phone()?.25:-.18};
 }
 
 // Once the roadside replay ends, open close behind the driver, whose hand is
@@ -55,8 +57,6 @@ export function titleScene(shell){
  });
  for(const material of paint)skyStrip(material,light);
 
- // The desktop row reserves space under the car. The phone grid sits beside it.
- const touch=document.documentElement.hasAttribute('data-touch');
  const up=new Vector3(0,1,0),point=new Vector3();
  return function presentTitle(camera,car,active,look,daylight,view){
   if(!active){light.value.setScalar(0);return;}
@@ -65,9 +65,6 @@ export function titleScene(shell){
   const {clip,zoom}=look.angles;
   if(Math.abs(zoom-1)>.001)return;
 
-  // Tilt the lens after pointer-follow so the bumper clears Start in both
-  // front and side views. trial.frame restores the orbit on the next draw.
-  if(view==='menu'&&!touch)camera.rotateX(-.064);
   if(camera.aspect<1.48||camera.aspect>2)return;
 
   // Aim after obstruction avoidance. A cut from the wide table can leave

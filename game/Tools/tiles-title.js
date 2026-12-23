@@ -1,39 +1,37 @@
 // Title menu and first-run controls. The shared tiles provide the focus fill,
-// keycaps and typography. Only the title needs a single variable-length row.
+// keycaps and typography.
 import {S,D} from './interface.js';
 const T='html[data-touch] '+S;
 export const tilesTitleCss=`
-/* Keep the road bright. The two pools of shade follow the text, not the car. */
-${D} #trial-menu{background:
- radial-gradient(ellipse 76rem 24rem at 13rem 4rem,rgba(4,5,8,.67),rgba(4,5,8,.44) 54%,transparent),
- linear-gradient(0deg,rgba(4,5,8,.74),transparent 23rem)}
+/* Keep the coast bright: shade only the column of text. */
+${D} #trial-menu{background:linear-gradient(90deg,rgba(4,5,8,.74),rgba(4,5,8,.6) 18rem,rgba(4,5,8,.34) 36rem,rgba(4,5,8,.12) 52rem,transparent 68rem)}
 ${S} #trial-menu::before{display:none}
 ${S} #trial-menu #trial-head{animation:none;text-shadow:0 .14rem .54rem #000a}
 ${D} #trial-menu #trial-head{left:var(--t-s6);top:var(--t-s6);right:auto;bottom:auto;transform:none;text-align:left}
-${D} #trial-menu h1{font:var(--t-disp);font-size:var(--t-dsz);line-height:1;letter-spacing:var(--t-dls);text-transform:var(--t-case)}
+${D} #trial-menu h1{font:var(--t-disp);font-size:var(--t-f1);line-height:1;letter-spacing:var(--t-dls);text-transform:var(--t-case)}
+${D} #trial-menu h1 span{display:block}
 ${D} #trial-menu h1 span+span{font:inherit;color:inherit;letter-spacing:inherit}
-${S} #trial-menu #trial-event{display:block;margin-top:var(--t-s2);gap:0;height:auto;color:#f1f1f3;font:600 1.8rem/1.2 var(--t-ui);
- letter-spacing:var(--t-uls);text-transform:none;text-shadow:0 .1em .32em #000}
-${S} #trial-menu #trial-event b{font:var(--t-numw) 1.12em/1 var(--t-num);letter-spacing:.03em}
+${S} #trial-menu #trial-event{display:block;margin-top:var(--t-s3);gap:0;height:auto;color:var(--t-tx);font:600 var(--t-f4)/1.2 var(--t-ui);
+ letter-spacing:0;text-transform:none;text-shadow:0 .1em .32em #000}
+${S} #trial-menu #trial-event b{font:var(--t-numw) 1em/1 var(--t-num);letter-spacing:0}
 
-/* Keep one horizontal focus order. Only Start gets a wider column. */
-${D} #trial-menu .tower{position:absolute;inset:auto var(--t-s6) calc(var(--t-s5) + var(--t-s6) + var(--t-s4));
- width:auto;height:auto;transform:none;padding:0;margin:0;background:none;box-shadow:none;
- display:grid;grid-auto-flow:column;grid-template-columns:1.3fr;grid-auto-columns:1fr;gap:var(--t-s2);
- --t-tsz:1.9rem;--title-inset:var(--t-s3)}
-${D} #trial-menu .tower:has(:nth-child(7 of .item:not([hidden]))){--t-tsz:1.76rem;--t-tls:var(--t-uls);--title-inset:var(--t-s2)}
-${D} #trial-menu .tower:has(:nth-child(8 of .item:not([hidden]))){--t-tsz:1.5rem}
-${D} #trial-menu .tower .item{
- position:relative;inset:auto;width:auto;height:10.8rem;padding:var(--t-s4) var(--title-inset)}
-${D} #trial-menu .tower .item .lab{text-box:trim-both cap alphabetic}
-${D} #trial-menu .tower #trial-start .lab{font-size:2.7rem}
-${D} #trial-menu .tower .item .ico{top:var(--t-s3);left:var(--title-inset);font-size:3.4rem}
-${S} #trial-menu .tower .item .ico{transition:none}
-${S} #trial-menu .tower .item:focus .ico{color:var(--t-onicon)}
+/* One short list without boxes: Start, then where else to go; what fewer people want stands smaller under it, on one line.
+   The words share the title's left edge and the red fill hangs out past it. */
+${S} #trial-menu .tower .item>.ico{display:none}
+${D} #trial-menu .tower{position:absolute;inset:auto auto calc(var(--t-s5) + var(--t-s6) + var(--t-s5)) calc(var(--t-s6) - var(--t-s3));
+ width:60rem;height:auto;transform:none;padding:0;margin:0;background:none;box-shadow:none;display:flex;flex-flow:row wrap;gap:var(--t-s1) 0}
+${S} #trial-menu .tower .item{position:relative;inset:auto;flex-direction:row;align-items:center;justify-content:flex-start;gap:0;transition:none}
+${S} #trial-menu .tower .item:not(:focus){background:none;box-shadow:none}
+${S} #trial-menu .tower #trial-start:not(:focus){background:var(--t-segbg)}
+${D} #trial-menu .tower .item{flex:none;width:36rem;margin:0 24rem 0 0;height:5rem;padding:0 var(--t-s3)}
+${D} #trial-menu .tower .item .lab{font-size:var(--t-f3);text-shadow:0 .1em .4em #000a}
+${D} #trial-menu .tower .item:focus .lab{text-shadow:none}
+${D} #trial-menu .tower #trial-start{height:7.6rem;margin-bottom:var(--t-s2)}
+${D} #trial-menu .tower #trial-start .lab{font-size:var(--t-f2)}
+${D} #trial-menu .tower .item.small{width:auto;margin:0 var(--t-s2) 0 0;height:4rem}
+${D} #trial-menu .tower .item.small .lab{font-size:var(--t-f4)}
+${S} #trial-menu .tower .item.small:not(:focus){color:var(--t-tx2)}
 ${S} #trial-menu .tower .item:is(:active,[data-held]){filter:brightness(.78)}
-/* The same slot fits keyboard, Xbox and the larger generic pad glyph. */
-${D} #trial-prompts[data-set=menu] .cap{padding:0 var(--t-s2)}
-${D} #trial-prompts[data-set=menu] .dpad{width:3rem;height:3rem}
 
 /* Fade the first draw and its controls together. Skip the fade on return. */
 @media(prefers-reduced-motion:no-preference){
@@ -43,33 +41,29 @@ ${D} #trial-prompts[data-set=menu] .dpad{width:3rem;height:3rem}
 @keyframes title-road{from{background-color:#0d0e11}to{background-color:transparent}}
 @keyframes title-fade{from{opacity:0}to{opacity:1}}
 
-/* Touch focus comes from the same pointerdown as desktop. Clear the default
-   primary fill when another control owns focus, including during a hold. */
-${T} #trial-menu{padding:calc(var(--t-s5) + env(safe-area-inset-top)) calc(var(--t-s5) + env(safe-area-inset-right))
- calc(var(--t-s5) + env(safe-area-inset-bottom)) calc(var(--t-s5) + env(safe-area-inset-left));gap:var(--t-s4)}
-${T} #trial-menu #trial-head h1{font-size:clamp(20px,3.35vw,28px);line-height:1.08}
-${T} #trial-menu #trial-event{font-size:clamp(12px,1.66vw,14px);margin-top:var(--t-s3)}
-${T} #trial-menu .tower{gap:var(--t-s3)}
-${T} #trial-menu .tower .item{padding:0 var(--t-s4);gap:var(--t-s3)}
-/* Pair Start with Multiplayer when the count is even. Credits never has
-   to span the last row, and every target keeps its minimum height. */
-${T} #trial-menu .tower #trial-credits-open{grid-column:auto}
-${T} #trial-menu .tower:has(#trial-credits-open:nth-child(even of .item:not([hidden]))) #trial-start{grid-column:auto}
-${T} #trial-menu .tower #trial-start{min-height:58px}
-${T} #trial-menu .tower #trial-start .ico{font-size:25px}
-${T} #trial-menu .tower .item.big:not(:focus){background:var(--t-tile);color:var(--t-tfg);box-shadow:var(--t-tb)}
-${T} #trial-menu .tower .item:focus{background:var(--t-on);box-shadow:var(--t-onb),var(--t-onsh);color:var(--t-onfg)}
+/* Touch focus comes from the same pointerdown as desktop. */
+${T} #trial-menu{padding:calc(16px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
+ calc(16px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));gap:14px}
+${T} #trial-menu #trial-head h1{font-size:var(--t-f1);line-height:1.04}
+${T} #trial-menu #trial-head h1 span{font-size:inherit;line-height:inherit}
+${T} #trial-menu #trial-event{font-size:var(--t-f5);margin-top:6px}
+${T} #trial-menu .tower{display:flex;flex-flow:row wrap;gap:4px 0}
+${T} #trial-menu .tower .item{flex:1 0 100%;width:auto;min-width:0;min-height:48px;margin:0;padding:0 14px}
+${T} #trial-menu .tower .item .lab{font-size:var(--t-f3)}
+${T} #trial-menu .tower .item.small{flex:1 0 auto;min-height:44px;padding:0 4px 0 14px}
+${T} #trial-menu .tower .item.small .lab{font-size:var(--t-f5);letter-spacing:0}
+${T} #trial-menu .tower #trial-start{min-height:60px;margin-bottom:4px}
+${T} #trial-menu .tower #trial-start .lab{font-size:var(--t-f2)}
+${T} #trial-menu .tower .item:focus{background:var(--t-on);box-shadow:none;color:var(--t-onfg)}
 @media(orientation:landscape){
- ${T} #trial-menu{justify-content:safe center;gap:var(--t-s5);background:radial-gradient(ellipse 560px 168px at 84% 22%,#06070acd,#06070a73 52%,transparent)}
+ ${T} #trial-menu{justify-content:safe center;background:linear-gradient(270deg,rgba(4,5,8,.8),rgba(4,5,8,.5) 330px,transparent 520px)}
  ${T} #trial-menu .tower{margin-top:0}
+ ${T} #trial-menu .tower :is(#trial-modes-open,#trial-online){flex-basis:50%}
+ ${T} #trial-menu .tower .item:not(#trial-start){min-height:44px}
+ ${T} #trial-menu .tower .item:not(#trial-start,.small) .lab{font-size:var(--t-f4)}
 }
 @media(orientation:portrait){
- ${T} #trial-menu{background:radial-gradient(ellipse 110% 32% at 22% 4%,#06070acc,transparent)}
-}
-@media(orientation:landscape) and (max-height:370px){
- ${T} #trial-menu{gap:var(--t-s3)}
- ${T} #trial-menu .tower{gap:var(--t-s2)}
- ${T} #trial-menu .tower .item,${T} #trial-menu .tower #trial-start{min-height:44px}
+ ${T} #trial-menu{background:linear-gradient(rgba(4,5,8,.66),transparent 26%,transparent 42%,rgba(4,5,8,.8) 66%)}
 }
 
 /* Five control pairs in one row beneath the car. On green the chase HUD

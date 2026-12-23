@@ -22,7 +22,7 @@ Map data © OpenStreetMap contributors, ODbL 1.0. Elevations from EU-DEM v1.1 vi
 
 ## Multiplayer
 
-Pause with Escape, open Multiplayer and choose Host race. Rooms are private by default. Share the invite or code, or enable Public room before hosting. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch.
+Open Multiplayer from the menu or Pause and choose Invite a friend: it makes the room and, with the same press, copies its link or opens the phone's share sheet. The link opens the game on Join, with no code to type. Rooms are private by default; switch Private to Public before inviting to list yours under Browse. Guests choose Ready and the host starts once everyone is ready. The host can end the race from the room screen for a rematch.
 
 The host chooses Ghost cars (cars pass through each other, one shared grid spot) or Contact. Contact rooms line up on a staggered two-wide grid in a new random order each race. Each browser simulates only its own car: another car's position is aged on a shared room clock and extrapolated with its velocity, and a collision pushes only your own car while the other browser pushes theirs. Cars that overlap after a grid placement, tow, reset or reconnect, and cars whose packets run more than 0.6 s late, pass through until they separate. Contact charges no time and causes no damage. Contact runs stay off the public leaderboard and do not replace your best ghost. The response lives in [Tools/car-contact.js](Tools/car-contact.js), which other car modules can share.
 

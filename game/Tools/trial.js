@@ -986,7 +986,7 @@ const vertical=pb(dpad('v'),cap('↑ ↓'),'Navigate'),horizontal=pb(dpad('h'),c
 const back=pb(btn('B'),cap('Esc'),'Back'),changeValue=pb(dpad('h'),cap('← →'),'Change');
 const adjust=changeValue+vertical+pb('<span class="shoulders"></span>',cap('Q E'),'Group');
 const PROMPTS={
-  menu:pb(btn('A'),cap('Enter'),'Select')+horizontal,
+  menu:pb(btn('A'),cap('Enter'),'Select')+vertical,
   settings:adjust+back,
   controller:changeValue+vertical,
   navigate:vertical,
@@ -1003,7 +1003,7 @@ const PROMPTS={
   raceResult:pb(btn('A'),cap('Enter'),'Race ghost')+pb(btn('B'),cap('Esc'),'Menu'),
   post:pb(btn('A'),cap('Enter'),'Post')+back,
   setup:pb(dpad('h'),cap('← →'),'Change')+vertical+back, // lane modes: a race setup row
-  modeList:pb(btn('A'),cap('Enter'),'Setup')+vertical+back, // lane modes: a run in the list opens its setup
+  modeList:pb(btn('A'),cap('Enter'),'Start')+vertical+back, // lane modes: a run in the list starts
   modeStart:pb(btn('A'),cap('Enter'),'Start')+vertical+back, // lane modes: the setup's Start
 };
 // Clock and split markers share the same axis at every HUD size.
@@ -1117,8 +1117,8 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-menu">
  <div id="trial-head"><h1></h1><div id="trial-event"></div></div>
  <nav class="tower sheet">
-  ${word('start','start','Start',' big')}${word('online','multiplayer','Multiplayer')}${word('modes-open','menu','Modes')}
-  ${word('board-open','leaderboard','Rankings')}${word('runs-open','runs','Runs')}${word('open','settings','Settings')}${word('credits-open','credits','Credits')}
+  ${word('start','start','Start',' big')}${word('modes-open','flag','Modes')}${word('online','multiplayer','Multiplayer')}
+  ${word('board-open','leaderboard','Leaderboard',' small')}${word('runs-open','runs','Runs',' small')}${word('open','settings','Settings',' small')}${word('credits-open','credits','Credits',' small')}
  </nav>
 </div>
 <div class="screen dark" id="trial-rooms">${head('multiplayer','<h2>Multiplayer</h2>')}</div>
@@ -1196,7 +1196,7 @@ export function trialMenu(course,onReset,hooks={}){
   if(map)get('hud').append(map.element);
   get('controls').hidden=false; // touch: opens the touch setup (Tools/touch-setup.js)
   // Rooms race the forward course.
-  if(course.reversed)for(const k of ['online','online-pause'])get(k).hidden=true;
+  if(course.reversed||params.has('race'))get('online-pause').hidden=true;
   get('skip-lesson').hidden=true;
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
@@ -1309,7 +1309,7 @@ export function trialMenu(course,onReset,hooks={}){
   // A mode chosen across a reload (#run=, from the reverse page) is chosen again.
   {const want=params.get('run')??read(RUN_KEY,v=>typeof v==='string');
    if(params.has('run')){params.delete('run');globalThis.history.replaceState?.(null,'',location.pathname+location.search+(params.size?'#'+params.toString().replace(/=(?=&|$)/g,''):''));}
-   if(want&&want!=='full'&&!course.reversed)queueMicrotask(()=>game.useRun(want));}
+   if(want&&want!=='full'&&!course.reversed&&!params.has('race'))queueMicrotask(()=>game.useRun(want));}
 
   let state,prior,remaining=FULL,marks,lastS,lastTime,splitUntil,top=0,from=null,lit=0,tenth=-1,green=0,penUntil=0,penShown=0;
   let unfocused=0,overlay=null,stack=[],introDone=false,applied=false,lastMode=null,orbitClock=0,blend=null,applyTimer=0;
@@ -1502,7 +1502,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(view==='menu')renderTitle();
     if(view==='settings')renderSettings();
     if(view==='runs')renderHistory();
-    if(view==='modes'){resetSetup();modeUi.render(modeEntries(),run.id,screens.modes);}
+    if(view==='modes'){resetSetup();modeUi.render(modeEntries(),racePage?'race':run.id,screens.modes,conditions());}
     added[view]?.render?.();
     // The prompt bar names what the pad or the keys do on this screen.
     prompts(view);
@@ -1538,7 +1538,7 @@ export function trialMenu(course,onReset,hooks={}){
     if(touch&&screen)screen.scrollTop=0;
     actions=screen?[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')]:[];
     if(name==='menu'&&document.body.dataset.ready)board.probe();
-    const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):name==='settings'?firstRow():null;
+    const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${racePage?'race':run.id}"]`):defaults[name]?get(defaults[name]):name==='settings'?firstRow():null;
     // Runs without a run to race opens with nothing in focus: Enter must never land on the reset.
     focusOn(want&&actions.includes(want)?want:actions[0]?.id==='trial-reset'?null:actions[0]);
   }
@@ -1668,20 +1668,24 @@ export function trialMenu(course,onReset,hooks={}){
   // What the mode screen lists (Tools/mode-select.js contract): the full
   // course, its stages, the day's challenge, the reverse course and drift.
   function modeEntries(){
-    // Reverse and Drift stay off the list until they have been verified in a
-    // browser: #extra-modes shows them (the reverse page itself is #reverse).
-    const extra=params.has('extra-modes')||course.reversed;
-    const list=[...RUNS.filter(r=>!r.drift),dailyRun(),...(extra?[{...REVERSE_RUN,from:0,to:10307},...RUNS.filter(r=>r.drift)]:[])];
-    return list.map(r=>{
+    // Drift stays off the list until it has been verified in a browser: #extra-modes shows it.
+    const list=[...RUNS.filter(r=>!r.drift),dailyRun(),{...REVERSE_RUN,from:0,to:10307},...(params.has('extra-modes')?RUNS.filter(r=>r.drift):[])];
+    const entries=list.map(r=>{
       const full=!r.stage,mine=r.id===run.id&&r.store===run.store;
       const saved=mine?best:read(r.id==='full'?'vouliagmeni.lomvarda.v1.'+(course.forwardCourse?.id??id):`vouliagmeni.best.${r.store??r.id}.v1`,full?ordered:times(1));
       const t=saved?.at(-1)??null;
       const today=r.id==='daily'?[r.stage?STAGES[r.stage-1].name:'Full course',LIGHT_NAMES[r.light]]:[];
       if(r.drift)today.push(STAGES[r.stage-1].name);
-      return {id:r.id,kind:r.drift?'drift':r.reversed?'reverse':r.id==='daily'?'daily':full?'full':'stage',name:r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
+      return {id:r.id,kind:r.drift?'drift':r.reversed?'reverse':r.id==='daily'?'daily':full?'full':'stage',name:r.id==='full'?'Time trial':r.name,stage:r.drift?null:r.stage??null,km:+((r.to-r.from)/1000).toFixed(1),
         best:r.drift?null:t,points:r.drift?t:null,note:today.join(' · '),soon:false};
     });
+    // The race against rivals (Tools/race.js) is a page of its own, like the reverse course.
+    entries.splice(5,0,{id:'race',kind:'race',name:'Race',stage:null,km:10.3,best:null,points:null,note:RACE_LEVELS[raceLevel()]+' rivals',soon:false});
+    return entries;
   }
+  const racePage=params.has('race'),RACE_KEY='athens.race.v1',RACE_LEVELS={easy:'Easy',medium:'Medium',hard:'Hard'};
+  const raceLevel=()=>{const v=read(RACE_KEY,v=>Object.hasOwn(RACE_LEVELS,v))??(racePage?params.get('race'):null);return Object.hasOwn(RACE_LEVELS,v??'')?v:'medium';};
+  const conditions=()=>[LIGHT_NAMES[run.light||settings.light]??'',formatSetting(rows.find(r=>r.id==='weather'),settings.weather)].filter(Boolean).join(' · ');
   function renderTitle(){
     // Keep the event and its record together. A saved time must not change
     // the Start tile or displace the daily's route and lighting.
@@ -1691,7 +1695,8 @@ export function trialMenu(course,onReset,hooks={}){
       :run.reversed?['Reverse']:stage?[`Stage <b>${stage}</b>`]:[];
     const record=best&&(run.drift?formatPoints(best[0]):formatTime(best.at(-1)));
     if(!(touch&&daily&&(record||practice)))info.push(`<b>${((run.to-run.from)/1000).toFixed(1)}</b> km`);
-    if(practice)info.push('Practice · Not counted');
+    if(racePage){get('head').querySelector('h1').innerHTML='<span>Race</span>';info.push(RACE_LEVELS[raceLevel()]+' rivals');}
+    else if(practice)info.push('Practice · Not counted');
     else if(record)info.push(`Best <b id="trial-best">${record}</b>`);
     get('event').innerHTML=info.join(' · ');
     // Runs lists the full course: its sectors and its saved ghosts.
@@ -1919,17 +1924,19 @@ export function trialMenu(course,onReset,hooks={}){
     saveSettings(settings,store);
     leave();
   });
-  on('start',start);
+  on('start',()=>racePage?pick('race'):start());
   on('modes-open',()=>enter('modes','trial-modes-open'));
   // ---- Lane modes: race setup (Tools/race-setup.js) ---------------------------------
-  // Choosing a way to drive opens its setup beside the list: the Race rows of
-  // Settings (the same ids and storage, the same controls), then Start. Esc / B
-  // (or the Back tile on touch) goes back to the list.
-  const SETUP_LABELS={light:'Time of day',weather:'Weather',ghost:'Ghost'};
+  // Choosing a way to drive starts it with the last settings. The list's last row
+  // opens those: the Race rows of Settings (the same ids and storage, the same
+  // controls), then Start. Esc / B (or the Back tile on touch) goes back to the list.
+  const SETUP_LABELS={rivals:'Rivals',light:'Time of day',weather:'Weather',ghost:'Ghost'};
+  const rivalsRow={id:'rivals',values:Object.keys(RACE_LEVELS)};
   const setupPanel=()=>screens.modes.querySelector('#trial-setup');
-  // The day's challenge brings its own light.
-  const setupIds=r=>Object.keys(SETUP_LABELS).filter(id=>!(id==='light'&&r.light));
+  // The day's challenge brings its own light. A race has rivals and no ghost.
+  const setupIds=r=>Object.keys(SETUP_LABELS).filter(id=>!(id==='light'&&r.light)&&id!==(racePage?'ghost':'rivals'));
   function setupControl(id){
+    if(id==='rivals')return controlHtml(rivalsRow,raceLevel(),RACE_LEVELS[raceLevel()],{name:v=>RACE_LEVELS[v]});
     const row=rows.find(r=>r.id===id),value=row===ghostRow?ghostLabel():settings[id];
     return optIcons(id,controlHtml(row,value,formatSetting(row,value),{dynamic:row===ghostRow,name:v=>id==='light'&&v==='golden'?'Golden':formatSetting(row,v)}),row.values);
   }
@@ -1937,15 +1944,21 @@ export function trialMenu(course,onReset,hooks={}){
     const el=setupPanel()?.querySelector(`.row[data-id="${id}"] .opts`);
     if(el)el.innerHTML=setupControl(id);
   }
-  function openSetup(item){
+  function setupChange(id,step){
+    if(id!=='rivals')return change(id,step);
+    const v=rivalsRow.values,i=v.indexOf(raceLevel());
+    write(RACE_KEY,v[(i+step+v.length)%v.length]);
+    sound('toggle');renderSetup(id);
+  }
+  function openSetup(){
     const screen=screens.modes,panel=setupPanel();
+    sound('select');
     screen.dataset.stage='setup';
-    for(const el of screen.querySelectorAll('[data-run]'))el.classList.toggle('chosen',el===item);
-    panel.innerHTML=setupPanelHtml({ico,name:item.querySelector('.lab')?.textContent??run.name,note:item.dataset.kind==='daily'?item.querySelector('.sub')?.textContent:null,
+    panel.innerHTML=setupPanelHtml({name:'Conditions',note:null,
       rows:setupIds(run).map(id=>({id,label:SETUP_LABELS[id],control:setupControl(id)}))});
     panel.hidden=false;
     actions=[...panel.querySelectorAll('.item')].filter(el=>touch||el.id!=='trial-setup-back');
-    focusOn(get('setup-start'));
+    focusOn(actions.find(el=>el.matches('.row'))??get('setup-start'));
     prompts('modes');
   }
   function resetSetup(){
@@ -1956,38 +1969,51 @@ export function trialMenu(course,onReset,hooks={}){
   function closeSetup(){
     const screen=screens.modes;
     if(screen.dataset.stage!=='setup')return false;
-    const chosen=screen.querySelector('[data-run].chosen');
     resetSetup();
-    chosen?.classList.remove('chosen');
+    modeUi.render(modeEntries(),racePage?'race':run.id,screen,conditions());
     actions=[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')];
     sound('back');
-    focusOn(chosen??actions[0]);
+    focusOn(get('setup-open'));
     prompts('modes');
     return true;
   }
-  added.modes={back:closeSetup};
+  added.modes={back:closeSetup,horizontal(item,x){if(item?.matches('.row'))setupChange(item.dataset.id,x);else moveFocus(x);}};
+  // The reverse course and the race are pages of their own: the choice crosses in the address.
+  // The hosted game starts as it opens (Tools/play.js), so these start at once too.
+  function openPage({run:id='full',rooms=false}={}){
+    const h=new URLSearchParams(location.hash.slice(1));
+    for(const k of ['reverse','race','rooms','run'])h.delete(k);
+    if(id==='reverse')h.set('reverse','');
+    else if(id==='race')h.set('race',raceLevel());
+    else if(rooms)h.set('rooms','');
+    else{h.set('run',id);write(RUN_KEY,id);}
+    location.hash=h.toString().replace(/=(?=&|$)/g,'');location.reload();
+  }
+  if(racePage&&Object.hasOwn(RACE_LEVELS,params.get('race')))write(RACE_KEY,params.get('race'));
+  function pick(id){
+    if(game.rooms?.active)return game.rooms.open();
+    // Over a paused drive the run changes only once the player gives it up.
+    if(state==='paused')return ask('Leave this run?',()=>go(id),'Start',null,'start');
+    go(id);
+  }
+  function go(id){
+    const here=racePage?'race':course.reversed?'reverse':null;
+    if(id==='race'?here!=='race'||params.get('race')!==raceLevel():id==='reverse'?here!=='reverse':here)return openPage({run:id});
+    if(here||game.useRun(id))start();
+  }
   screens.modes.addEventListener('click',e=>{
     if(e.target.closest('#trial-modes-back'))return leave();
     if(e.target.closest('#trial-setup-back'))return closeSetup();
-    if(e.target.closest('#trial-setup-start'))return start();
+    if(e.target.closest('#trial-setup-start'))return pick(racePage?'race':course.reversed?'reverse':run.id);
+    if(e.target.closest('#trial-setup-open'))return openSetup();
     const row=e.target.closest('#trial-setup .row');
     if(row){
       const step=e.target.closest('[data-step]')?.dataset.step;
-      change(row.dataset.id,step==null?(e.target.closest('.prev')?-1:1):Number(step));
+      setupChange(row.dataset.id,step==null?(e.target.closest('.prev')?-1:1):Number(step));
       return;
     }
     const item=e.target.closest('[data-run]');
-    if(!item||item.disabled)return;
-    const back=item.dataset.run==='reverse';
-    if(back!==!!course.reversed){
-      const h=new URLSearchParams(location.hash.slice(1));
-      if(back)h.set('reverse','');else h.delete('reverse');
-      h.set('run',item.dataset.run);
-      location.hash=h.toString().replace(/=(?=&|$)/g,'');location.reload();
-      return;
-    }
-    if(!back&&!game.useRun(item.dataset.run))return;
-    openSetup(item);
+    if(item&&!item.disabled)pick(item.dataset.run);
   });
   on('open',()=>{layoutRows();enter('settings','trial-open');});
   on('runs-open',()=>enter('runs','trial-runs-open'));
@@ -2006,7 +2032,8 @@ export function trialMenu(course,onReset,hooks={}){
   on('board-back',leave);
   on('credits-back',leave);
   on('resume',pause);
-  on('online',()=>game.rooms.open());
+  // Rooms race the forward course without rivals: from those pages the room opens on its own page.
+  on('online',()=>racePage||course.reversed?openPage({rooms:true}):game.rooms.open());
   on('online-pause',()=>game.rooms.open());
   on('restart',()=>retry(true));
   on('psettings',()=>{layoutRows();enter('settings','trial-psettings');});

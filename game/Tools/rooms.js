@@ -15,116 +15,118 @@ import {setText} from './set-text.js';
 // (the left column every list screen shares); phones keep the flow with pixel floors.
 const S='#trial#trial#trial',D='html:not([data-touch]) '+S,T='html[data-touch] '+S;
 const NUM='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;letter-spacing:0';
-// Panels over the scene blur it behind a light tint (flat on Potato and Low: Tools/interface.js).
-const PANEL='background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb);border-radius:var(--t-r)';
-const SMALL='font-family:var(--t-ui);font-style:normal;font-weight:600;text-transform:uppercase;letter-spacing:var(--t-uls)';
+// Rows without boxes on the screen's own dark side; nothing blurs over the moving picture.
 const CSS=`
 #trial #trial-rooms{--e:63rem}
-${D} #trial-rooms .room-body{position:absolute;left:4.8rem;top:11.4rem;width:58rem}
-${S} #trial-rooms :is(.list,.tower){position:relative;inset:auto;width:auto}
-/* The two fields: settings rows on one panel; the focused row a quiet fill, a red rim and a red label. */
-${S} #trial-rooms .list{display:block;padding:0 1.2rem;${PANEL}}
-${S} #trial-rooms .list .item{display:flex;flex-direction:row;align-items:center;justify-content:space-between;width:100%;height:5.6rem;margin:0;padding:0 1.2rem;
- clip-path:none;background:none;border-radius:calc(var(--t-r)*.6);animation:none;box-shadow:none}
-${S} #trial-rooms .list .item+.item{box-shadow:inset 0 1px var(--t-line)}
-${S} #trial-rooms .list .item:focus-within{background:var(--t-segbg);box-shadow:inset 0 0 0 1px var(--t-red)}
-${S} #trial-rooms .list .id{padding:0;min-width:0;background:none;clip-path:none}
-${S} #trial-rooms .list .n{font:600 1.9rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-transform:var(--t-kcase);color:rgba(255,255,255,.72)}
-${S} #trial-rooms .list .item:focus-within .n{color:var(--t-red)}
-${S} #trial-rooms input{margin-left:auto;width:24rem;height:4rem;padding:0 1.2rem;border:0;border-radius:calc(var(--t-r)*.5);background:rgba(0,0,0,.4);clip-path:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
- font:700 2.1rem/1 var(--t-ui);font-style:normal;text-transform:none;color:var(--t-tfg);text-align:right;caret-color:var(--t-red);outline:0}
-${S} #trial-rooms #peer-code{${NUM};font-size:2.2rem;letter-spacing:.12em;text-transform:uppercase}
-${S} #trial-rooms input::placeholder{color:rgba(255,255,255,.5)}
-/* The choices: one row of tiles, the next step wider. */
-${S} #trial-rooms section>.tower{display:flex;gap:1.2rem;margin-top:1.8rem}
-${S} #trial-rooms section>.tower .item{flex:1 1 0;min-width:0;width:auto;height:9.6rem;margin:0;padding:1.2rem 1.44rem;white-space:normal}
-${S} #trial-rooms section>.tower .item.big{flex-grow:1.7;order:-1}
-${S} #trial-rooms section>.tower .item.last{order:1}
-${D} #trial-rooms section>.tower .item:not(.big){max-width:16rem}
-${S} #trial-rooms section>.tower .item .ico{top:1.2rem;left:1.44rem;font-size:2.64rem}
-${S} #trial-rooms .tower .item .lab,${S} #trial-rooms .tower .item:is(:focus,:focus-within) .lab{font-size:calc(var(--t-tsz)*.8);line-height:1.1;white-space:nowrap}
-${S} #trial-rooms .tower .item.sel:not(:focus){box-shadow:inset 0 0 0 1px var(--t-red)}
-${S} #trial-rooms .tower .item.sel:not(:focus) .lab{color:var(--t-red)}
+${D} #trial-rooms{left:0;right:0;background:var(--t-field)}
+${D} #trial-rooms .room-body{position:absolute;left:calc(var(--t-s6) - 1.2rem);top:10.4rem;width:44rem}
+${S} #trial-rooms .room-body>section:is(#peer-home,#peer-lobby){box-sizing:border-box;padding:0;background:none}
+/* One column: your name, the one next step across it, then the rest in pairs. */
+${S} #trial-rooms .tower{position:relative;inset:auto;width:auto;margin:0;padding:0;background:none;box-shadow:none;clip-path:none}
+${S} #trial-rooms section>.tower{display:flex;flex-flow:row wrap;gap:.4rem}
+${S} #trial-rooms section>.tower .item>.ico{display:none}
+${S} #trial-rooms section>.tower .item{flex:1 1 40%;min-width:0;width:auto;height:5rem;margin:0;padding:0 1.2rem;flex-direction:row;align-items:center;justify-content:flex-start;order:2}
+${S} #trial-rooms section>.tower .item:not(:focus){background:none;box-shadow:none}
+${S} #trial-rooms section>.tower .item.big{flex-basis:100%;height:6.4rem;margin:.4rem 0;order:1}
+${S} #trial-rooms section>.tower .item.big:not(:focus){background:var(--t-segbg)}
+${S} #trial-rooms section>.tower .item.last{order:3}
+${S} #trial-rooms .tower .item .lab,${S} #trial-rooms .tower .item:is(:focus,:focus-within) .lab{font-size:var(--t-f4);line-height:1.1;white-space:nowrap}
+${S} #trial-rooms .tower .item.big .lab,${S} #trial-rooms .tower .item.big:is(:focus,:focus-within) .lab{font-size:var(--t-f3)}
+${S} #peer-lobby:not(.pairs)>.tower .item:not(.big){flex-basis:0}
+/* A field: its label, then what you type. In focus a quiet fill and a red label. */
+${S} #trial-rooms section>.tower .item.field{order:0;flex-basis:100%;padding:0 .4rem 0 1.2rem;color:var(--t-tx);cursor:text}
+${S} #trial-rooms section>.tower .item.field:focus-within{background:var(--t-segbg);box-shadow:none}
+${S} #trial-rooms section>.tower .item.code{order:2;flex:1 1 52%}
+${S} #trial-rooms section>.tower #peer-join:not(.big){flex:1 1 30%;justify-content:flex-end}
+${S} #trial-rooms .field .id{padding:0;min-width:0;background:none;clip-path:none}
+${S} #trial-rooms .field .n{font:700 var(--t-f4)/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-tls);text-transform:var(--t-kcase);color:var(--t-tx)}
+${S} #trial-rooms .field:focus-within .n{color:var(--t-red)}
+${S} #trial-rooms input{flex:1 1 0;min-width:0;margin-left:auto;height:4rem;padding:0 .8rem;border:0;border-radius:calc(var(--t-r)*.5);background:none;clip-path:none;box-shadow:none;
+ font:500 var(--t-f4)/1 var(--t-ui);font-style:normal;letter-spacing:0;text-transform:none;color:var(--t-tx);text-align:right;caret-color:var(--t-red);outline:0}
+${S} #trial-rooms #peer-code{${NUM};font-size:var(--t-f4);letter-spacing:.12em;text-align:left;text-transform:uppercase}
+${S} #trial-rooms input::placeholder{color:var(--t-tx3)}
+${S} #trial-rooms .tower .item.sel:not(:focus){background:var(--t-segbg)}
 ${S} #trial-rooms .tower .item:disabled{opacity:1}
-/* Join waits for a code: quiet until one is typed. Pressing it still says what is missing. */
-${S} #peer-home:has(#peer-code:placeholder-shown) #peer-join:not(:focus)>*{opacity:.55}
 ${S} #trial-rooms .tower .item:disabled>*{opacity:.4}
+/* Who can come in, at the end of the row. */
+${S} #peer-public .val{margin-left:auto;font:500 var(--t-f4)/1 var(--t-ui);letter-spacing:0;text-transform:none;color:var(--t-tx2)}
+${S} #peer-public:focus .val{color:#fff}
+/* Join waits for a code: quiet until one is typed. Pressing it still says what is missing. */
+${S} #peer-home:not(.invited):has(#peer-code:placeholder-shown) #peer-join:not(:focus)>*{opacity:.55}
+/* Opened from a friend's link: your name and Join. The code came with the link. */
+${S} #peer-home.invited :is(.code,#peer-public){display:none}
 /* Back is the Esc/B prompt on desktop, a tile on touch. */
 ${D} #trial-rooms .room-body>.tower{display:none}
 ${T} #trial-rooms .room-body>.tower{display:flex;margin-top:12px}
 ${T} #trial-rooms .room-body>.tower .item{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:auto;height:44px;padding:0 16px}
 ${T} #trial-rooms .room-body>.tower .item .ico{position:static;font-size:20px}
 /* The room code, the status line and the privacy note. */
-${S} #peer-key{display:block;margin:0 0 .4rem;${NUM};font-size:6rem;line-height:1;letter-spacing:.08em;color:#fff}
-${S} #peer-key.wait{display:flex;align-items:center;height:6rem;font:600 2.4rem/1 var(--t-ui);letter-spacing:var(--t-tls);text-transform:uppercase;color:rgba(255,255,255,.72)}
-${T} #peer-key.wait{height:30px;font-size:16px}
-${S} #peer-status{display:block;margin:1.4rem 0 0;font:500 1.5rem/1.35 var(--t-ui);font-style:normal;text-transform:none;letter-spacing:.02em}
-${S} #trial-rooms .list small{display:block;padding:1.1rem 1.2rem 1.3rem;box-shadow:inset 0 1px var(--t-line);font:500 1.4rem/1.3 var(--t-ui);letter-spacing:.02em;color:rgba(255,255,255,.55)}
+${S} #peer-key{display:block;margin:0 0 .4rem;padding:.8rem 1.2rem;${NUM};font-size:var(--t-f1);line-height:1;letter-spacing:.08em;color:#fff}
+${S} #peer-key.wait{display:flex;align-items:center;height:7.2rem;box-sizing:border-box;font:600 var(--t-f3)/1 var(--t-ui);letter-spacing:var(--t-tls);text-transform:uppercase;color:var(--t-tx2)}
+${T} #peer-key.wait{height:40px}
+${S} #peer-status{display:block;margin:1.2rem 0 0 1.2rem;font:500 var(--t-f4)/1.35 var(--t-ui);font-style:normal;text-transform:none;letter-spacing:0}
+${S} #peer-home small{display:block;margin:.8rem 1.2rem .4rem;font:500 var(--t-f5)/1.3 var(--t-ui);letter-spacing:0;color:var(--t-tx2)}
 ${S} #peer-status{color:var(--t-tfg)}
 ${S} #peer-status:empty{display:none}
-/* Drivers and open rooms: one panel of rows beside the column. */
-${S} :is(#peer-drivers,#peer-list){position:absolute;left:62rem;top:0;width:min(49rem,calc(100vw - 71.6rem));max-height:44rem;overflow:auto}
-${S} :is(#peer-drivers,#peer-list):not(:empty){padding:0 1.2rem;${PANEL}}
+/* Drivers and open rooms: rows at the foot of the same panel, so the cars stay in view. More than four drivers stand in two columns. */
+${S} :is(#peer-drivers,#peer-list){margin-top:.8rem;max-height:27rem;overflow:auto;scrollbar-width:none}
+${S} #peer-drivers.many{display:grid;grid-template-columns:1fr 1fr}
+${S} #peer-drivers.many div>span:last-child{padding-left:.8rem}
+${S} #peer-drivers.many .state{grid-column:1/-1}
+${S} :is(#peer-drivers,#peer-list):not(:empty){box-shadow:inset 0 1px var(--t-line)}
 ${S} :is(#peer-drivers,#peer-list):empty{display:none}
-${S} #peer-drivers div,${S} #peer-list .item{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;height:5.2rem;margin:0;padding:0 1.2rem;
- border:0;border-radius:0;clip-path:none;background:none;box-shadow:inset 0 1px var(--t-line);font:600 1.8rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg);animation:none}
+${S} #peer-drivers div,${S} #peer-list .item{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;height:4.4rem;margin:0;padding:0 1.2rem;
+ border:0;border-radius:0;clip-path:none;background:none;box-shadow:none;font:600 var(--t-f4)/1 var(--t-ui);font-style:normal;letter-spacing:0;text-transform:none;color:var(--t-tx);animation:none}
+${S} #peer-drivers div>.nm{margin-left:0;font:inherit;letter-spacing:inherit;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ${S} #peer-drivers div:first-child,${S} #peer-list .item:first-child{box-shadow:none}
 /* The panel's head line: what the room waits for and how full it is; browse messages use it too. */
-${S} :is(#peer-drivers,#peer-list) .state{display:flex;align-items:center;height:4.4rem;padding:0 1.2rem;${SMALL};font-size:1.4rem;color:rgba(255,255,255,.6)}
-${S} :is(#peer-drivers,#peer-list) .state .n{margin-left:auto;${NUM};font-size:1.6rem}
-${S} :is(#peer-drivers,#peer-list) .state+*{box-shadow:inset 0 1px var(--t-line)}
+${S} :is(#peer-drivers,#peer-list) .state{display:flex;align-items:center;height:4.4rem;padding:0 1.2rem;font:500 var(--t-f5)/1 var(--t-ui);letter-spacing:0;color:var(--t-tx2)}
+${S} :is(#peer-drivers,#peer-list) .state .n{margin-left:auto;${NUM};font-size:var(--t-f5)}
+${S} :is(#peer-drivers,#peer-list) .state span:first-child{margin-left:0}
 ${S} #peer-drivers .state::before{content:none}
-${S} #peer-list .state:only-child{height:5.2rem;color:var(--t-tfg)}
-${S} #peer-drivers div::before{content:"";flex:none;width:1.6rem;height:1.6rem;margin-right:1.4rem;border-radius:50%;background:var(--paint);transform:none}
-${S} #peer-drivers span{margin-left:auto;${SMALL};font-size:1.5rem;color:rgba(255,255,255,.5)}
+${S} #peer-list .state:only-child{height:5rem;color:var(--t-tx)}
+${S} #peer-drivers div::before{content:"";flex:none;width:1.6rem;height:1.6rem;margin-right:1.4rem;border-radius:50%;background:var(--paint);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);transform:none}
+${S} #peer-drivers span{margin-left:auto;font:500 var(--t-f5)/1 var(--t-ui);color:var(--t-tx2)}
 ${S} #peer-drivers span.live{color:#fff}
-${S} #peer-drivers span.t{${NUM};font-size:1.9rem;color:#fff}
-${S} #peer-drivers .you{margin-left:.8rem;font-style:normal;font-size:1.3rem;color:rgba(255,255,255,.55)}
+${S} #peer-drivers span.t{${NUM};font-size:var(--t-f4);color:var(--t-tx)}
+${S} #peer-drivers .you{margin-left:.8rem;font-style:normal;font-weight:500;font-size:var(--t-f5);color:var(--t-tx2)}
 ${S} #peer-drivers div.away{opacity:.5}
 ${S} #peer-drivers span.flagged::after{content:"?";display:inline-grid;place-items:center;margin-left:.6rem;width:1.8rem;height:1.8rem;border-radius:50%;
  box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);color:#fff;font:700 1.2rem/1 var(--t-ui);vertical-align:.1em}
-${S} #peer-list .item .n{margin-left:auto;${NUM};font-size:1.9rem;color:rgba(255,255,255,.6)}
+${S} #peer-list .item .n{margin-left:auto;${NUM};font-size:var(--t-f4);color:var(--t-tx2)}
 ${S} #peer-list .item:focus .n{color:#fff}
-${S} #peer-list .item:focus{background:var(--t-on);color:var(--t-onfg);border-radius:calc(var(--t-r)*.6);box-shadow:var(--t-onb)}
+${S} #peer-list .item:focus{background:var(--t-on);color:var(--t-onfg);border-radius:var(--t-r)}
 ${S} #peer-list .item:disabled{opacity:.45}
 /* In the race: the nearest driver and the gap, a HUD chip edged in their paint. */
 #peer-gap:not(:empty){position:absolute;right:4rem;top:30%;padding:1rem 1.6rem;border:0;border-left:.4rem solid;border-radius:var(--t-hr);background:var(--t-hud);
  box-shadow:var(--t-tb);${NUM};font-size:2.4rem;line-height:1;color:#fff}
 /* Phones: under the timer, clear of the camera, pause and horn buttons. */
 html[data-touch] #trial #peer-gap:not(:empty){top:calc(54px + env(safe-area-inset-top));right:auto;left:50%;translate:-50% 0;padding:6px 10px;font-size:15px;border-left-width:3px}
-/* Phones in landscape: two columns, the room on the left (code, a 2 x 2 grid of tiles, Back), its list on the right
-   scrolling on its own; the primary tile spans the row. Narrow windows: one scrolling column. */
+/* Phones: one scrolling column; in landscape it takes the left half and the cars stay in view on the right. */
 ${T} #trial-rooms .room-body{position:relative;inset:auto;width:100%}
-${T} #trial-rooms :is(.list,.tower,.item){max-width:100%}
-${T} #trial-rooms .list{padding:0}
-${T} #trial-rooms .list .item{height:48px;padding:0 12px}
-${T} #trial-rooms .list .n{font-size:15px}
-${T} #trial-rooms input,${T} #trial-rooms #peer-code{width:55%;height:36px;padding:0 10px;font-size:16px}
-${T} #trial-rooms section>.tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-${T} #trial-rooms section>.tower .item{height:48px;padding:0 12px}
-${T} #trial-rooms section>.tower .item.big{grid-column:1/-1}
-${T} #trial-rooms #peer-home>.tower .item.big{grid-column:auto}
-${T} #trial-rooms section>.tower .item .ico{position:static;font-size:20px}
-${T} #trial-rooms .tower .item .lab,${T} #trial-rooms .tower .item:is(:focus,:focus-within) .lab{font-size:14px}
-${T} #peer-key{font-size:30px;margin:0 0 2px}
-${T} #peer-status{font-size:13px;margin:8px 0 0}
-${T} #trial-rooms .list small{font-size:13px;line-height:1.3;padding:8px 12px 10px;color:rgba(255,255,255,.65)}
+${T} #trial-rooms :is(.tower,.item){max-width:100%}
+${T} #trial-rooms{background:var(--t-field)}
+${T} #trial-rooms .room-body>section{margin-left:-10px}
+${T} #trial-rooms section>.tower{gap:4px 8px}
+${T} #trial-rooms section>.tower .item{height:44px;min-height:44px;padding:0 10px}
+${T} #trial-rooms section>.tower .item.big{height:52px}
+${T} #trial-rooms section>.tower .item.field{padding:0 2px 0 10px}
+${T} #trial-rooms input,${T} #trial-rooms #peer-code{height:40px;padding:0 8px;font-size:16px}
+${T} #peer-list .item{height:44px;padding:0 10px}
+${T} #peer-drivers div{height:34px;padding:0 10px}
+${T} #peer-drivers div::before{width:11px;height:11px;margin-right:9px}
+${T} #peer-key{padding:4px 10px}
+${T} #peer-status{font-size:var(--t-f5);margin:8px 0 0 10px}
+${T} #peer-home small{margin:4px 10px}
 @media(min-aspect-ratio:5/4){
- ${T} #trial-rooms .room-body>:is(.tower,#peer-status),${T} :is(#peer-home,#peer-lobby)>:not(#peer-drivers,#peer-list){width:calc(50% - 6px)}
- ${T} :is(#peer-drivers,#peer-list){position:absolute;left:calc(50% + 6px);right:0;top:0;width:auto;max-height:calc(100dvh - 84px - env(safe-area-inset-bottom));overflow:auto}
- ${T} #peer-drivers div,${T} #peer-list .item{height:40px;font-size:15px}
- ${T} #peer-drivers div::before{width:10px;height:10px;margin-right:10px}
- ${T} #peer-drivers span{font-size:12px}
- ${T} #peer-drivers span.t{font-size:15px}
+ ${T} #trial-rooms .room-body>:is(section:is(#peer-home,#peer-lobby),.tower,#peer-status){width:calc(50% - 6px)}
+ ${T} #peer-drivers{max-height:none}
 }
-@media(orientation:portrait){${T} #trial-rooms .room-body{margin-top:auto}}
+@media(orientation:portrait){${T} #trial-rooms{background:linear-gradient(rgba(8,9,11,.7),transparent 24%,rgba(8,9,11,.8) 46%,rgba(8,9,11,.93) 64%)}${T} #trial-rooms .room-body{margin-top:auto}}
 @media(max-aspect-ratio:5/4){
  #trial #trial-rooms{overflow:auto}
  #trial-rooms .room-body{padding-bottom:8rem}
- ${S} :is(#peer-drivers,#peer-list){position:static;width:100%;max-height:none;margin-top:10px}
- ${S} #peer-drivers div,${S} #peer-list .item{height:40px;font-size:16px}
- ${S} #peer-drivers span{font-size:12px}
- ${S} #peer-drivers span.t{font-size:15px}
+ ${S} :is(#peer-drivers,#peer-list){width:100%;max-height:none;margin-top:10px}
 }
 `;
 
@@ -143,20 +145,21 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const el=id=>panel.querySelector('#peer-'+id);
   const status=text=>{el('status').textContent=text;};
   const button=(id,art,label)=>trial.roomWord(id,art,label);
-  const field=(id,label,max,placeholder)=>`<label class="item field"><span class="id"><span class="n">${label}</span></span><input id="peer-${id}" maxlength="${max}" placeholder="${placeholder}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>`;
+  const field=(id,label,max,placeholder)=>`<label class="item field ${id}"><span class="id"><span class="n">${label}</span></span><input id="peer-${id}" maxlength="${max}" placeholder="${placeholder}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>`;
   panel.insertAdjacentHTML('beforeend',`<style>${CSS}</style>
   <div class="room-body sheet">
     <section id="peer-home">
-      <div class="list">${field('name','Driver',16,'Driver')}${field('code','Room code',6,'ABC123')}<small>Direct connections may reveal your IP to other drivers.</small></div>
       <nav class="tower">
-        ${button('join','resume','Join')}${button('host','multiplayer','Host')}
-        ${button('public','lock','Private')}${button('find','search','Browse')}
+        ${field('name','Name',16,'Driver')}${button('host','link','Invite a friend')}
+        ${field('code','Code',6,'ABC123')}${button('join','resume','Join')}
+        ${button('find','search','Browse')}${button('public','lock','Private')}
       </nav>
+      <small>Direct connections may reveal your IP to other drivers.</small>
       <div id="peer-list"></div>
     </section>
     <section id="peer-lobby" hidden>
       <strong id="peer-key"></strong>
-      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('copy','link','Invite')}${button('leave','exit','Leave')}</nav>
+      <nav class="tower">${button('action','check','Ready')}${button('watch','eye','Watch')}${button('retire','close','Retire')}${button('mode','ghost','Ghosts')}${button('copy','link','Copy link')}${button('leave','exit','Leave')}</nav>
       <div id="peer-drivers"></div>
     </section>
     <nav class="tower">${button('close','back','Back')}</nav>
@@ -171,7 +174,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   const prefs=(()=>{try{const v=JSON.parse(localStorage.getItem(PREFS)||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}})();
   const keep=()=>{try{localStorage.setItem(PREFS,JSON.stringify({listed,contact:contactMode}));}catch{}};
   let listed=prefs.listed===true,contactMode=prefs.contact===true;
-  const publicLabel=()=>{el('public').querySelector('.lab').textContent=listed?'Public':'Private';setArt('public',listed?'unlock':'lock');};
+  el('public').insertAdjacentHTML('beforeend','<span class="val"></span>');
+  const publicLabel=()=>{el('public').querySelector('.lab').textContent=listed?'Public':'Private';el('public').querySelector('.val').textContent=listed?'Anyone':'Link only';setArt('public',listed?'unlock':'lock');};
   publicLabel();
   el('public').onclick=()=>{listed=!listed;publicLabel();keep();};
   if(codeOK(invite))el('code').value=invite;
@@ -283,23 +287,29 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     style?.room(room?.me?lookOf(room.me):null);
     gapLabel.textContent='';
   }
-  let lastPhase='',endArmed=0;
+  // sent: what to tell the host about the invite that just went out. asked: opened from a friend's link, until that fails.
+  let lastPhase='',endArmed=0,sent='',asked=invited,wasAlone=false;
+  const sheet=document.documentElement.hasAttribute('data-touch')&&typeof navigator.share==='function';
   function render(){
     clean();
     el('home').hidden=!!room;el('lobby').hidden=!room;
     trial.roomLabels(!!room);
     // The next step is the wider tile: Join when invited, otherwise Host.
-    el('join').classList.toggle('big',invited);el('host').classList.toggle('big',!invited);
+    el('home').classList.toggle('invited',asked);
+    el('join').classList.toggle('big',asked);el('host').classList.toggle('big',!asked);
+    el('join').querySelector('.lab').textContent=asked?'Join the race':'Join';
     // A new phase lights its own next step, so a room that goes live never leaves you on Leave.
     const phase=!room?'home':!room.live?'connecting':!room.round?'lobby':room.done?'done':room.spectator||room.me?.time||room.me?.retired?'over':'race';
     const fresh=phase!==lastPhase;lastPhase=phase;
-    if(!room){trial.roomFocus(invited?'join':'host',fresh);return;}
+    if(!room){trial.roomFocus(asked?'join':'host',fresh);return;}
     el('key').textContent=room.live?room.code:'Connecting';
     el('key').classList.toggle('wait',!room.live);
     el('copy').hidden=!room.live;
     el('leave').querySelector('.lab').textContent=room.live?'Leave':'Cancel';
     const action=el('action');
-    action.hidden=!room.live||!!room.round&&!room.leader;
+    // Alone in the room, the next step is the link; Start stands there once somebody has come.
+    const alone=room.live&&room.leader&&!room.round&&room.players.filter(p=>!p.away).length<2;
+    action.hidden=!room.live||alone||!!room.round&&!room.leader;
     action.disabled=room.leader&&!room.round&&!room.canStart;
     // Ready is a toggle: on, it keeps a red outline (a selection, not focus). End race ends it for
     // everyone, so it asks once more (Confirm) for a few seconds.
@@ -321,7 +331,10 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     // The next step is the wider tile, first in the row: Watch while others race, else the action.
     el('watch').classList.toggle('big',!el('watch').hidden);
     const midRace=!!room.round&&!room.done&&!over;
-    action.classList.toggle('big',el('watch').hidden&&!midRace);
+    action.classList.toggle('big',!alone&&el('watch').hidden&&!midRace);
+    el('copy').classList.toggle('big',alone);
+    el('copy').querySelector('.lab').textContent=!alone?'Invite':sheet?'Share link':'Copy link';
+    el('lobby').classList.toggle('pairs',midRace);
     action.classList.toggle('last',midRace);
     el('retire').hidden=!room.live||!room.round||over||!room.startAt;
     if(room.done&&show.watching)show.stop();
@@ -335,7 +348,7 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       const line=document.createElement('div');
       line.classList.toggle('mine',p.id===room.id);
       line.style.setProperty('--paint',lookOf(p).swatch);
-      line.textContent=nickname(p.name);
+      const name=document.createElement('span');name.className='nm';name.textContent=nickname(p.name);line.append(name);
       if(p.id===room.id){const you=document.createElement('i');you.className='you';you.textContent='You';line.append(you);}
       const state=document.createElement('span');
       state.textContent=
@@ -346,9 +359,10 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
       line.classList.toggle('away',!!p.away);
       line.append(state);return line;
     }));
-    status(room.recovering?'Reconnecting…':'');
+    el('drivers').classList.toggle('many',room.players.length>4);
+    status(room.recovering?'Reconnecting…':alone?sent:'');
     show.render();
-    trial.roomFocus(over&&!el('watch').hidden?'watch':midRace?'copy':'action',fresh);
+    trial.roomFocus(over&&!el('watch').hidden?'watch':midRace||alone?'copy':'action',fresh||wasAlone!==alone);wasAlone=alone;
   }
   function open(){
     trial.roomOpen();
@@ -356,7 +370,9 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   }
   function leave(message=''){
     const live=room?.live;
-    room?.close();room=null;
+    room?.close();room=null;sent='';
+    // A link that no longer works leaves the whole form, not a dead end.
+    if(message)asked=false;
     if(live){trial.menu();trial.roomOpen();}
     render();status(message);
   }
@@ -389,7 +405,8 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
   el('close').onclick=trial.roomBack;
   // Desktop: Back is the Esc/B footer prompt, so its tile leaves the focus order too. Touch keeps the tile.
   el('close').hidden=!document.documentElement.hasAttribute('data-touch');
-  el('host').onclick=()=>connect(true);
+  // One press: the room's code exists as soon as it is asked for, so its link goes out with the same press.
+  el('host').onclick=()=>{connect(true);if(room?.code)sendLink();};
   el('join').onclick=()=>connect(false);
   el('find').onclick=()=>{
     if(!/^https?:$/.test(location.protocol))return note('Rooms list on the hosted game only');
@@ -431,10 +448,15 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     if(room.round&&!room.done&&room.leader&&endArmed<=performance.now()){endArmed=performance.now()+3000;render();setTimeout(render,3050);return;}
     endArmed=0;room.round?room.lobby():room.leader?room.start():room.ready();
   };
-  el('copy').onclick=async()=>{
-    const link=location.origin+'/play?room='+room.code;
-    try{await navigator.clipboard.writeText(link);status('Invite link copied');}catch{status('Share the code '+room.code);}
-  };
+  // A phone opens its share sheet; elsewhere, or without one, the link is copied.
+  async function sendLink(){
+    const r=room,link=location.origin+'/play?room='+r.code;
+    if(sheet)try{await navigator.share({title:'Athens Racing',url:link});return;}catch(e){if(e?.name==='AbortError')return;}
+    try{await navigator.clipboard.writeText(link);sent='Link copied. Send it to your friend.';}
+    catch{sent='Send your friend the code '+r.code+'.';}
+    if(room===r)status(sent);
+  }
+  el('copy').onclick=sendLink;
   // A reload keeps the seat for a short while (savedSeat); Leave room gives it up.
   addEventListener('pagehide',()=>room?.close(false));
   // Contact rooms line up two by two, 8 m between rows, the right-hand column a car length ahead.
@@ -485,7 +507,10 @@ export function installRooms({trial,scene,exterior,T,look:style,profile}){
     setText(gapLabel,label);
     show.frame(t,p,clock);
   }
-  return {open,frame,invited,get active(){return !!room;},get modal(){return trial.view==='rooms';},
+  // #rooms: Multiplayer was chosen on the race or reverse page, which has no rooms (Tools/trial.js openPage).
+  const direct=new URLSearchParams(location.hash.slice(1)).has('rooms');
+  if(direct){const h=new URLSearchParams(location.hash.slice(1));h.delete('rooms');history.replaceState(null,'',location.pathname+location.search+(h.size?'#'+h.toString().replace(/=(?=&|$)/g,''):''));}
+  return {open,frame,invited:invited||direct,get active(){return !!room;},get modal(){return trial.view==='rooms';},
     camera:(camera,dt)=>show.camera(camera,dt),key:(code,repeat)=>show.key(code,repeat),pad:e=>show.pad(e),
     // Contact changes lap times: such runs stay off the public leaderboard and the local best.
     get unranked(){return !!room?.round&&!!room.contact;},
