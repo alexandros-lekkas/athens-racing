@@ -10,7 +10,8 @@ about 140 ms, instant under reduced motion.
 Code:
 - `Tools/interface.js`: tokens, components, and the restyle of the classes in `Tools/trial.js`
   (title, pause, practice, confirm and the low-FPS offer, prompts, key caps).
-- `Tools/settings-groups.js`: the Settings structure (groups as tab tiles, one row anatomy, controls).
+- `Tools/settings-groups.js`: the Settings structure (tabs, one short list at a time, controls).
+- `Tools/tiles-pause.js`: the pause menu, the leave question and the bar while graphics apply.
 - `Tools/tiles-screens.js`: runs, credits, controls, the panel every list screen shares.
 - `Tools/results.js` (`resultsCss`): the results and both leaderboards; the rows are `Tools/scoreboard.js`'s.
 - `Tools/replay-screen.js`: the replay's transport and Race my ghost, with its own styles.
@@ -49,8 +50,8 @@ Captures: `node Tests/interface-shots.mjs <round>` (`SHOT_SIZES=1366x768`, `SHOT
 - **Row of tiles** (title) and **column of tiles** (pause, practice, confirm): DOM order is the focus order.
 - **Focused item**: `:focus` fills with `--t-on`, white text and icon, red border and glow. One per screen.
 - **Plate**: `.act` (Back, actions): a tile in a row.
-- **Settings**: tab tiles (`.tabs button`) beside one panel (`.glass`) of rows: label left, control right;
-  segmented control, stepper, slider, switch in the accent; the focused row's label in red.
+- **Settings**: tabs (`.tab`) beside the list of the open one (above it on an upright phone), no box. A row is
+  label left, control right, no help text; which rows a tab holds is `PAGES` in `Tools/settings.js`. Segmented control, stepper, slider, switch in the accent; the focused row's label in red.
 - **Key cap** `.cap` and **pad button** `.key`: bordered dark keys with light text.
 - **Prompt bar** `#trial-prompts`: small tracked uppercase at the bottom left, one place and one
   size on every screen, 4.8 rem from the side and 2.4 rem from the foot.

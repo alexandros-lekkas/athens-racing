@@ -20,7 +20,7 @@ export const RULES = {penalty:.5, perMinute:30, floor:20};
 
 const percent = v => Math.round(v * 100) + '%';
 export const SETTINGS = [
-  {id:'quality', label:'Graphics', values:['auto','potato','low','medium','high'],
+  {id:'quality', label:'Quality', values:['auto','potato','low','medium','high'],
     names:{auto:'Recommended', potato:'Potato', low:'Low', medium:'Medium', high:'High'}},
   // Performance lane (owner, 13 December): the render height, the window size unchanged.
   {id:'resolution', label:'Resolution', values:['auto','360','480','540','720','900','1080','1440','native'],
@@ -30,8 +30,8 @@ export const SETTINGS = [
   // Kept for M, which mutes; Volume already covers it in the list.
   {id:'mute', label:'Sound', values:[false,true], format:v => v ? 'Off' : 'On', hidden:true},
   {id:'padReady',hidden:true,values:[false,true]},
-  {id:'pedals',label:'Gas & brake',page:'controls',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
-  {id:'padLabels',label:'Button labels',page:'controls',values:['auto','switch','xbox','ps'],
+  {id:'pedals',label:'Gas and brake',page:'controls',values:['triggers','stick'],names:{triggers:'Triggers',stick:'Left stick'}},
+  {id:'padLabels',label:'Button names',page:'controls',values:['auto','switch','xbox','ps'],
     names:{auto:'Auto',switch:'Switch',xbox:'Xbox',ps:'PlayStation'}},
   // Feel lane: automatic (the default) or manual sequential, the selector held in M
   // (paddles Q E, bumpers; held on the limiter in Sport, as the real car).
@@ -40,43 +40,47 @@ export const SETTINGS = [
   // The racing line drawn on the road (Tools/racing-line-a.js), off by default.
   {id:'line', label:'Racing line', page:'driving', values:['off','on'], names:{off:'Off',on:'On'},
     about:'The line through each bend drawn on the road: blue to keep your speed, amber then red where to brake. Runs post with a mark.'},
-  {id:'autobrake', label:'Auto brake', page:'driving', values:[false,true], format:v=>v?'On':'Off',
+  {id:'autobrake', label:'Braking help', page:'driving', values:[false,true], format:v=>v?'On':'Off',
     about:'Brakes for you before each bend. Runs with it are not posted.'},
   {id:'steerhelp', label:'Steering help', page:'driving', values:[false,true], format:v=>v?'On':'Off',
     about:'Keyboard steering holds the bend you choose without turning too far. Runs post with a mark.'},
   // ABS off locks the front wheels under a hard pedal (Tools/rear-drive.js car.absOff): slower, so it posts untagged.
   {id:'abs', label:'ABS', page:'driving', values:[true,false], format:v=>v?'On':'Off',
     about:'Off: a hard pedal locks the front wheels and the car stops steering until you ease off.'},
-  {id:'stability', label:'DSC', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Traction',0:'Off'}},
+  {id:'stability', label:'Stability', page:'driving', values:[1,.5,0], names:{1:'On',0.5:'Sport',0:'Off'}},
   {id:'light', label:'Time of day', values:['sunrise','day','golden','dusk','night'], names:{sunrise:'Sunrise', day:'Day', golden:'Golden hour', dusk:'Dusk', night:'Night'}},
   // Weather lane (Tools/weather.js). Rain and Storm are wet: lower grip, kept off the dry leaderboard.
   {id:'weather', label:'Weather', values:['clear','overcast','rain','storm'], names:{clear:'Clear', overcast:'Overcast', rain:'Rain', storm:'Storm'}},
   // Contact lane. Hidden like Camera and Speed (the owner trimmed the list); `#damage=` in the URL wins.
-  {id:'damage', label:'Damage', page:'driving', values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Cosmetic',off:'Off'},
+  {id:'damage', label:'Damage', page:'race', values:['full','cosmetic','off'], names:{full:'Full',cosmetic:'Looks only',off:'Off'},
     about:'Off keeps the collisions with no visible or mechanical damage. Cosmetic shows it only.'},
   // Effects lane (Tools/chase-camera.js shake, Tools/effects.js padRumble). Hidden for the same reason.
-  {id:'shake', label:'Motion', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Reduced',0:'Minimal'},
+  {id:'shake', label:'Camera shake', page:'access', values:[1,.5,0], names:{1:'Full',0.5:'Less',0:'Least'},
     about:'Road shake, kerb rumble, the knock of a hit and the widening view at speed; below Full, menus and the HUD stop animating too.'},
   // Feel lane accessibility (Tools/access.js).
   {id:'palette', label:'HUD colours', page:'access', values:['standard','cb'], names:{standard:'Standard',cb:'Colour-blind'},
     about:'Ahead, behind and best sector in blue, orange and magenta, which stay distinct for red-green colour blindness.'},
   {id:'hud', label:'HUD size', page:'access', values:[.8,.9,1,1.15,1.3], format:percent, clamp:true},
   {id:'contrast', label:'High contrast', page:'access', values:[false,true], format:v=>v?'On':'Off'},
-  {id:'throttle', label:'Throttle', page:'access', values:['hold','toggle'], names:{hold:'Hold',toggle:'Toggle'},
+  {id:'throttle', label:'Gas', page:'access', values:['hold','toggle'], names:{hold:'Hold',toggle:'Tap on / off'},
     about:'Toggle: tap the accelerator to keep it down, tap again or brake to let go.'},
-  {id:'hands', label:'One-handed', page:'access', values:['off','left','right'], names:{off:'Off',left:'Left hand',right:'Right hand'},
+  {id:'hands', label:'One-handed', page:'access', values:['off','left','right'], names:{off:'Off',left:'Left',right:'Right'},
     about:'Every driving key under one hand: WASD and the keys round it, or the arrows and the keys round them. Changes the key bindings.'},
   // Feel lane: a strength, not a switch (Tools/rumble.js). Old saves of 1 and 0 still read.
   {id:'vibration', label:'Vibration', page:'controls', values:[0,.25,.5,.75,1], format:percent, clamp:true,
     about:'Kerbs, hits and rail scrapes in the body; wheelspin, the limiter and gear changes in the hands; ABS and wheelspin in the triggers where the pad has trigger motors.'},
 ];
-// Settings › Driving, Controls and Accessibility (feel lane): rows with a `page`
-// live on that page; the main page keeps the everyday rows and links to these.
+// Settings, one short list at a time (Tools/settings-groups.js). A row says its
+// page itself (`page`) or is listed here. The order is the order of the tabs.
 export const PAGES = [
-  {id:'driving', label:'Driving', icon:'stability'},
+  {id:'display', label:'Graphics', icon:'set-quality', rows:['quality','resolution']},
+  {id:'sound', label:'Sound', icon:'sound', rows:['volume','mute']},
+  {id:'driving', label:'Driving help', icon:'set-steerhelp'},
   {id:'controls', label:'Controls', icon:'controls'},
-  {id:'access', label:'Accessibility', icon:'access'},
+  {id:'race', label:'Race', icon:'flag', rows:['light','weather','ghost']},
+  {id:'access', label:'Accessibility', icon:'set-hud'},
 ];
+export const pageOf = row => row.page ?? PAGES.find(page => page.rows?.includes(row.id))?.id ?? 'race';
 export const DEFAULTS = {padReady:false, pedals:'triggers', padLabels:'auto', quality:'auto', resolution:'auto', volume:1, mute:false, stability:.5, light:'golden', gearbox:'auto', line:'off', autobrake:false, steerhelp:false, abs:true, weather:'clear', damage:'full', shake:1, vibration:1, palette:'standard', hud:1, contrast:false, throttle:'hold', hands:'off'};
 
 export function formatSetting(row, value) {

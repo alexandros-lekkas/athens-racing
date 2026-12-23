@@ -87,24 +87,24 @@ const type='font-family:var(--t-ui);font-style:normal;letter-spacing:var(--t-uls
 const num='font-family:var(--t-num);font-weight:var(--t-numw);font-style:normal;letter-spacing:0';
 const capBox='display:inline-grid;place-items:center;flex:none;box-sizing:border-box;font:700 1.5rem/1 var(--t-ui);font-style:normal;letter-spacing:var(--t-uls);text-shadow:none;background:var(--t-kbg);color:var(--t-kfg);box-shadow:var(--t-kb)';
 const CSS=`
-${C}{--pitch:4.05rem;background:var(--t-scrim2);${type};text-transform:none}
+/* The settings' field: dark on the left, clearing to the right. No box, no blur. */
+${C}{--pitch:4.7rem;background:var(--t-field) 0 0/150% 100%;${type};text-transform:none}
 ${C}::before,${C}::after{content:none}
 ${C} .headbar{position:absolute;left:var(--t-s6);top:var(--t-s6);display:flex;align-items:center;gap:var(--t-s5);clip-path:none;min-width:0;padding:0}
 ${C} .headbar .blk{display:none}
-${C} h2{text-shadow:0 .12rem .65rem #000,0 0 1.2rem #0009}
 /* The device: the settings' segmented control. */
 ${C} .cb-tabs{position:relative;display:flex;align-items:stretch;height:4.4rem;padding:var(--t-s1);gap:var(--t-s1);border-radius:var(--t-r);clip-path:none;background:var(--t-tile);box-shadow:var(--t-tb);color:var(--t-segfg)}
 ${C} .cb-tabs .t{display:flex;align-items:center;padding:0 var(--t-s4);border-radius:var(--t-sr);font:var(--t-tf);font-size:1.5rem;letter-spacing:var(--t-uls);text-transform:uppercase}
 ${C} .cb-tabs .t.on{color:#fff;background:rgba(255,255,255,.14)}
 ${C} .cb-tabs:focus .t.on{background:var(--t-on);box-shadow:var(--t-onb)}
 ${C} .cb-tabs .hint{display:none}
-${C} .cb-panel{position:absolute;left:var(--t-s6);top:11.4rem;display:grid;grid-template-columns:50rem;column-gap:var(--t-s5);padding:var(--t-s2);
- border-radius:var(--t-r);background:var(--t-panel);-webkit-backdrop-filter:var(--t-panel-filter);backdrop-filter:var(--t-panel-filter);box-shadow:var(--t-tb)}
+${C} .cb-panel{position:absolute;left:var(--t-s6);top:11.4rem;display:grid;grid-template-columns:58rem;column-gap:var(--t-s5)}
 ${C} .cb-rows{position:static;width:auto}
 ${C} .cb-row{position:relative;display:flex;align-items:center;width:100%;height:var(--pitch);margin:0;padding:0 var(--t-s4);clip-path:none;border-radius:var(--t-sr);background:none;box-shadow:none;color:var(--t-tfg);
- font:600 1.8rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;transition:background-color var(--t-d) var(--t-ease),opacity var(--t-d) var(--t-ease)}
+ font:600 1.62rem/1 var(--t-ui);letter-spacing:.04em;text-transform:uppercase;transition:background-color var(--t-d) var(--t-ease),opacity var(--t-d) var(--t-ease)}
 ${C} .cb-row+.cb-row{box-shadow:inset 0 1px var(--t-line)}
-${C} .cb-row:focus{background-color:var(--t-red-lo);background-image:linear-gradient(#ff432f44,transparent);box-shadow:var(--t-onb);color:#fff}
+${C} .cb-row:focus{background-color:var(--t-segbg);box-shadow:none;color:#fff}
+${C} .cb-row:focus .n{color:var(--t-red-hi)}
 ${C} .cb-row .n{flex:1 1 auto;white-space:nowrap}
 ${C} .cb-row .n em,${C} .cb-fx em{margin-left:var(--t-s1);${num};font-size:.95em;color:rgba(255,255,255,.62);text-transform:none}
 ${C} .cb-row:focus .n em{color:#fff}
@@ -130,12 +130,12 @@ ${C} .cb-listen.no{animation:cb-no .4s ease-out}
 #trial .cb-dpad{width:2.9rem;height:2.9rem;flex:none}
 /* What cannot be changed is read once: More shows it in the rows' place. The wheel's live preview stays beside its rows. */
 ${C} .cb-side{transition:opacity var(--t-d) var(--t-ease)}
-${C}[data-device=wheel] .cb-panel{grid-template-columns:50rem 21rem}
+${C}[data-device=wheel] .cb-panel{grid-template-columns:58rem 21rem}
 ${C}[data-device=wheel] .cb-side:not(:empty){padding:0 var(--t-s3) 0 var(--t-s5);border-left:1px solid var(--t-line)}
 ${C}:not([data-device=wheel]) .cb-side{display:none}
 ${C}:not([data-device=wheel])[data-more] .cb-side{display:block;padding:0}
 ${C}:not([data-device=wheel])[data-more] .cb-rows{display:none}
-${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/12);padding:0 var(--t-s4);font:600 1.6rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg);white-space:nowrap}
+${C} .cb-fx{display:flex;align-items:center;gap:var(--t-s3);height:calc(var(--pitch)*10/12);padding:0 var(--t-s4);font:600 1.5rem/1 var(--t-ui);letter-spacing:var(--t-uls);text-transform:uppercase;color:var(--t-tfg);white-space:nowrap}
 ${C} .cb-fx+.cb-fx{box-shadow:inset 0 1px var(--t-line)}
 ${C} .cb-fx .n{flex:1 1 auto}
 ${C} .cb-fx .g{flex:0 0 24rem;display:flex;align-items:center}

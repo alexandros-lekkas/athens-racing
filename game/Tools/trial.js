@@ -3,7 +3,7 @@ import {interfaceCss,glide} from './interface.js';
 import {tilesScreensCss} from './tiles-screens.js';
 import {tilesHudCss,installTach} from './tiles-hud.js';
 import {tilesTitleCss} from './tiles-title.js';
-import {tilesPauseCss,offerDial,pausePress} from './tiles-pause.js';
+import {tilesPauseCss,offerDial,pausePress,pauseItems} from './tiles-pause.js';
 import {tilesLanesCss} from './tiles-lanes.js';
 import {UI_ICONS} from './ui-icons.js';
 import {connectedPad,controllerReader,padLabels,buttonName} from './gamepad.js';
@@ -18,7 +18,7 @@ import {DriftScore,formatPoints} from './drift.js';
 import faces from './fonts/display-face.js';
 import {SETTINGS,RULES,loadSettings,saveSettings,stepSetting,formatSetting,applySettings,readQuality,safeStorage} from './settings.js';
 import {scoreboard,boardCss,boardTouchCss} from './scoreboard.js';
-import {controlHtml,settingsCss,gridHtml,arrangeGrid,panelStep,settingHint} from './settings-groups.js';
+import {controlHtml,settingsCss,gridHtml,showPage,nextPage,settingHint,qualityHint} from './settings-groups.js';
 import {createLesson} from './lesson.js';
 import {setText} from './set-text.js';
 
@@ -1126,7 +1126,7 @@ export function trialMenu(course,onReset,hooks={}){
 <div class="screen" id="trial-pause"><div class="t-panel pause-panel">
  ${head('pause','<h2>Paused</h2>')}
  <nav class="tower">
-  ${word('resume','resume','Resume',' big')}${word('restart','restart','Restart')}${word('psettings','settings','Settings')}${word('online-pause','multiplayer','Multiplayer')}${word('skip-lesson','right','Skip lesson')}${word('pphoto','photo','Photo')}${word('quit','menu','Menu')}
+  ${pauseItems(word)}
  </nav>
  <div id="trial-pause-note" aria-hidden="true"></div></div></div>
 <div class="screen" id="trial-results"><div class="end">
@@ -1200,25 +1200,30 @@ export function trialMenu(course,onReset,hooks={}){
   get('skip-lesson').hidden=true;
   const screens={rooms:get('rooms'),modes:get('modes'),menu:get('menu'),paused:get('pause'),finished:get('results'),settings:get('settings'),confirm:get('confirm'),controls:get('keys-screen'),runs:get('runs'),credits:get('credits'),board:get('board-screen')};
   const defaults={modes:null,menu:'start',paused:'resume',finished:'retry',settings:null,confirm:'cancel',controls:'keys-back',runs:'runs-back',credits:'credits-back',board:'board-back'};
-  // All panels stay visible. Focus and the one-line hint follow the actual row.
+  // Settings shows one list at a time and opens on the last one used.
   const groupKey='vouliagmeni.settingsGroup';
-  function firstRow(){
-    const visible='.list>.item:not([hidden]):not([data-off])';
-    let group;
-    if(!setup&&!touch)try{group=store?.getItem(groupKey);}catch{}
-    return [...screens.settings.querySelectorAll(visible)].find(row=>row.dataset.group===group)??screens.settings.querySelector(visible);
+  function openList(id){
+    if(id===undefined)try{id=store?.getItem(groupKey);}catch{}
+    id=showPage(screens.settings,setup?'controls':id);
+    if(!setup)try{store?.setItem(groupKey,id);}catch{}
+    screens.settings.querySelector('.cols').scrollTop=0;
   }
-  function showGroup(direction){
-    const next=panelStep(screens.settings,current(),direction);
-    if(next&&next!==current()){sound('tab');focusOn(next);}
+  function changePage(id){
+    const same=id===screens.settings.dataset.group;
+    if(!same){sound('tab');openList(id);actions=listActions('settings');}
+    if(!same||!current())focusOn(firstRow());
   }
+  // On a phone Back stands before the rows: it is never what a list opens on.
+  const firstRow=()=>actions.find(el=>el.closest('.list'));
+  const showGroup=direction=>changePage(nextPage(screens.settings.dataset.group,direction));
   screens.settings.addEventListener('focusin',e=>{
     const item=e.target.closest('.item');
     updateHint(item);
-    if(!item?.dataset.group||setup)return;
-    screens.settings.dataset.group=item.dataset.group;
-    if(!touch)try{store?.setItem(groupKey,item.dataset.group);}catch{}
-    if(touch)item.scrollIntoView({block:'nearest'});
+    if(touch)item?.scrollIntoView({block:'nearest'});
+  });
+  screens.settings.querySelector('.tabs').addEventListener('click',e=>{
+    const tab=e.target.closest('[data-tab]');
+    if(tab)changePage(tab.dataset.tab);
   });
   screens.settings.addEventListener('pointerdown',e=>{
     if(e.pointerType==='touch')e.target.closest('button.item')?.focus({preventScroll:true});
@@ -1394,11 +1399,11 @@ export function trialMenu(course,onReset,hooks={}){
       prompts(v);
     },
     menus(on){
-      get('board-open').hidden=!on;
+      get('board-open').hidden=get('pboard').hidden=!on;
       const v=visible();
       if(v==='menu'){actions=listActions(v);for(const t of screens[v].querySelectorAll('[data-tower]'))layout(t);}
     }});
-  get('board-open').hidden=true;
+  get('board-open').hidden=get('pboard').hidden=true;
   // One line while the car is off the road, stuck or facing back down it for
   // two seconds; it goes once the car is back on the road. A tap on phones.
   const rescue=get('rescue'),roadFrame={};let troubleFor=0;
@@ -1474,8 +1479,17 @@ export function trialMenu(course,onReset,hooks={}){
     if(next!==list[i])sound('move');
     focusOn(next);
   }
+  // The garage opened from a pause turns round the car, as over the title; the driver's view comes back with the pause.
+  let pausedView=null;
+  function garageView(){
+    const on=state==='paused'&&overlay==='garage';
+    if(on===(pausedView!==null)||!game.mode)return;
+    if(on){pausedView=game.mode();orbitClock=0;blend=null;game.mode(0);}
+    else{game.mode(pausedView);pausedView=null;}
+  }
   function render(){
     const view=visible();
+    garageView();
     for(const [name,el] of Object.entries(screens)){
       el.toggleAttribute('hidden',name!==view);
     }
@@ -1522,7 +1536,6 @@ export function trialMenu(course,onReset,hooks={}){
     render();
     const screen=screens[visible()];
     if(touch&&screen)screen.scrollTop=0;
-    if(name==='settings'&&touch&&!focusId)screen.querySelector('.cols').scrollTop=0;
     actions=screen?[...screen.querySelectorAll('.item:not([hidden]):not([data-off])')]:[];
     if(name==='menu'&&document.body.dataset.ready)board.probe();
     const want=focusId?root.querySelector('#'+focusId):name==='modes'?screens.modes.querySelector(`[data-run="${run.id}"]`):defaults[name]?get(defaults[name]):name==='settings'?firstRow():null;
@@ -1717,9 +1730,7 @@ export function trialMenu(course,onReset,hooks={}){
 
   // ---- Run control ---------------------------------------------------------
   function updateHint(item){
-    const hint=get('desc'),head=item?.closest('.panel')?.querySelector('.group-head');
-    if(head&&head!==hint.parentElement)head.append(hint);
-    hint.textContent=item?.dataset.about??'';
+    get('desc').textContent=item?.dataset.about??'';
   }
   function start(){
     sound('select');
@@ -1810,7 +1821,6 @@ export function trialMenu(course,onReset,hooks={}){
   // Each row's control comes from Tools/settings-groups.js controlHtml.
   const readings=new Map();
   function renderSettings(changed){
-    arrangeGrid(screens.settings,game.raceSetup===undefined);
     const quality=readQuality();
     for(const row of rows){
       if(changed&&row.id!==changed&&!(changed==='mute'&&row.id==='volume'))continue;
@@ -1819,7 +1829,7 @@ export function trialMenu(course,onReset,hooks={}){
       const value=row===ghostRow?ghostLabel():settings[row.id];
       let text=formatSetting(row,value),sub=null;
       // Keep the Auto chip short and name the detected tier in the panel hint.
-      if(row.id==='quality'&&value==='auto'){text='Auto';if(quality)sub='('+formatSetting(row,quality)+')';}
+      if(row.id==='quality'){sub=quality;if(value==='auto')text='Auto';}
       if(row.id==='resolution'&&value==='auto'){
         if(quality==='potato')sub='(540p)';
         else if(globalThis.quality?.auto720)sub='(720p)';
@@ -1831,9 +1841,9 @@ export function trialMenu(course,onReset,hooks={}){
       readings.set(row,{value,reading,sub});
       if(row.id==='volume')el.classList.toggle('silent',settings.mute);
       el.setAttribute('aria-label',row.label+', '+reading);
-      el.dataset.about=row.id==='quality'&&sub?'Auto chose '+formatSetting(row,quality)+'.':settingHint(row,value);
+      el.dataset.about=row.id==='quality'?qualityHint(quality,value==='auto'&&quality?formatSetting(row,quality):''):settingHint(row,value);
       if(el===document.activeElement)updateHint(el);
-      el.querySelector('.opts').innerHTML=controlHtml(row,value,reading,{sub,dynamic:row===ghostRow,name:v=>formatSetting(row,v)});
+      el.querySelector('.opts').innerHTML=controlHtml(row,value,reading,{sub,segments:row.id==='quality',dynamic:row===ghostRow,name:v=>formatSetting(row,v)});
     }
   }
   function change(id,direction){
@@ -1896,6 +1906,7 @@ export function trialMenu(course,onReset,hooks={}){
     for(const el of screens.settings.querySelectorAll('.row'))el.hidden=!rowShown(el);
     get('controls').hidden=setup;
     get('lesson').hidden=setup||!!game.rooms?.active||!!course.reversed;
+    openList();
   }
   function previewPad(){
     const preview=get('pad-preview');
@@ -1986,11 +1997,12 @@ export function trialMenu(course,onReset,hooks={}){
   });
   on('runs-back',leave);
   on('credits-open',()=>enter('credits','trial-credits-open'));
-  on('board-open',()=>{
+  const openBoard=from=>{
     get('board-screen').querySelector('h2').textContent=run.category?run.name+' leaderboard':'Leaderboard';
-    enter('board','trial-board-open');
+    enter('board',from);
     board.openScreen(run.category);
-  });
+  };
+  on('board-open',()=>openBoard('trial-board-open'));
   on('board-back',leave);
   on('credits-back',leave);
   on('resume',pause);
@@ -2008,6 +2020,9 @@ export function trialMenu(course,onReset,hooks={}){
   on('replay',()=>hooks.replay?.());
   on('share',()=>hooks.share?.());
   on('pphoto',()=>hooks.photo?.('paused'));
+  on('pmodes',()=>enter('modes','trial-pmodes'));
+  on('pgarage',()=>enter('garage','trial-pgarage'));
+  on('pboard',()=>openBoard('trial-pboard'));
   function details(show){
     const wasOpen=screens.finished.classList.contains('expanded');
     screens.finished.classList.toggle('expanded',show);
@@ -2850,7 +2865,7 @@ export function trialMenu(course,onReset,hooks={}){
         tach(game.motor?.rpm,p.limiter);
       }
     }
-    if(!inspecting&&(state==='menu'&&orbitMenu||state==='finished'&&orbitEnd))orbit(dt,p,camera);
+    if(!inspecting&&(state==='menu'&&orbitMenu||state==='finished'&&orbitEnd||pausedView!==null))orbit(dt,p,camera);
   }
   // Throttle for the engine while the car is held on the grid.
   function rev(pad=0){
@@ -2869,8 +2884,7 @@ export function trialMenu(course,onReset,hooks={}){
   }
   return {performanceFrame,pauseForGraphics:autoPause,
     graphicsReady(){
-      if(state==='paused'&&overlay==='settings')leave();
-      if(visible()&&!root.contains(document.activeElement))focusOn(actions[0]);
+      if(visible()&&!root.contains(document.activeElement))focusOn(firstRow()??actions[0]);
     },
     get state(){return state;},get remaining(){return remaining;},get view(){return visible();},
     // Start lights for the gantry: 1 to 5 red, -1 green, 0 off.
@@ -2883,7 +2897,7 @@ export function trialMenu(course,onReset,hooks={}){
     roomOpen(){if(visible()!=='rooms')enter('rooms');},
     roomBack:leave,
     roomLabels(active){
-      for(const id of ['online','online-pause'])get(id).querySelector('.lab').textContent=active?'Race room':'Multiplayer';
+      for(const id of ['pmodes','restart'])get(id).hidden=active;
       get('retry').querySelector('span').textContent=active?'Multiplayer':'Restart';
     },
     // force: the room changed phase (connecting, lobby, race, over, podium): light its next step again.
