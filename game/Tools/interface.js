@@ -9,7 +9,7 @@ import './fonts/tile-faces.js'; // registers "Tile Chakra"
 const S='#trial#trial#trial';
 // Desktop layout only. The phone menus (html[data-touch]) keep their flow and take the tokens.
 const D='html:not([data-touch]) #trial#trial#trial';
-const BACK='html[data-touch] #trial#trial#trial#trial#trial :is(#trial-board-back,#trial-runs-back,#trial-credits-back,#trial-modes-back,#peer-close)';
+const BACK='html[data-touch] #trial#trial#trial#trial#trial :is(#trial-back,#trial-board-back,#trial-runs-back,#trial-credits-back,#trial-modes-back,#peer-close)';
 const FLAT='body:is([data-quality=potato],[data-quality=low])';
 
 // The look's tokens: tiles with cockpit (the owner, 16 December: look B, "use
@@ -31,6 +31,8 @@ html{
  --t-scrim:linear-gradient(180deg,rgba(0,0,0,.6),transparent 32%,transparent 52%,rgba(0,0,0,.88));
  /* No full-screen darkening behind panels (owner: "blur behind the UI elements rather than the dark"): a light vignette at most; the panels themselves blur the scene. */
  --t-scrim2:linear-gradient(180deg,rgba(0,0,0,.62),rgba(0,0,0,.4) 14%,transparent 30%),linear-gradient(0deg,rgba(0,0,0,.72),transparent 20%),radial-gradient(ellipse 120% 100% at 50% 50%,transparent 55%,rgba(0,0,0,.32));--t-scrim3:linear-gradient(90deg,rgba(0,0,0,.34),transparent 42%);
+ /* The one ground for menus: dark on the left, gone by three quarters, many steps so no edge shows. Text and rows stand on it without a panel. */
+ --t-field:linear-gradient(90deg,rgba(8,9,11,.93),rgba(8,9,11,.9) 24%,rgba(8,9,11,.76) 38%,rgba(8,9,11,.5) 52%,rgba(8,9,11,.22) 65%,rgba(8,9,11,.06) 74%,transparent 80%);
  --t-r:.4rem;--t-tile:rgba(13,14,17,.92);--t-tb:inset 0 0 0 1px rgba(255,255,255,.08);--t-tfg:var(--t-tx);
  --t-icon:#c2c4c9;
  /* Focus: one flat red fill. No rim, no glow. */
