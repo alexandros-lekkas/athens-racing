@@ -75,3 +75,25 @@ console.log('PASS camera samples layout only at startup and resize');
   assert.ok(near>=LOOK.nearest-.01&&under>=LOOK.clearance-.01,`nearest ${near.toFixed(2)} m, ${under.toFixed(2)} m above the ground`);
   console.log('PASS under a bank the eye stays out of the car and above the ground');
 }
+
+// Stopped with the tail against a wall, as at 7440 R: the wall may not push the eye into the car.
+{
+  const {Object3D,Mesh,BoxGeometry,PerspectiveCamera}=await import('three');
+  const {LOOK}=await import('../Tools/look.js');
+  let near=9;
+  for(const gap of [1.6,1.9,2.4])for(const tall of [2,9]){
+    const car=new Object3D(),body=new Mesh(new BoxGeometry(4.3,1.2,1.8));body.position.y=.6;car.add(body);
+    const root=new Object3D(),wall=new Mesh(new BoxGeometry(.3,tall,30));wall.name='Shore_Limestone_Rocks';wall.position.set(-gap,tall/2,0);root.add(wall);
+    root.updateMatrixWorld(true);
+    const camera=new PerspectiveCamera(55,16/9,.1,1e3),view=lookAround(canvas,{ground:()=>0});view.world(root,car);
+    for(let i=0;i<240;i++){
+      // Backs up to the wall, then stands.
+      car.position.set(Math.max(0,6-i/60*4),0,0);car.updateMatrixWorld(true);
+      camera.position.set(car.position.x-6,2.4,0);camera.lookAt(car.position.x+3,.7,0);camera.updateMatrixWorld(true);
+      view.frame(1/60,0,true,false,false,i<90?-4:0);view.chase(camera,car,0,1/60);
+      near=Math.min(near,Math.hypot(camera.position.x-car.position.x,camera.position.y-LOOK.pivot,camera.position.z));
+    }
+  }
+  assert.ok(near>=LOOK.nearest-.01,`a wall behind the car pushes the eye to ${near.toFixed(2)} m`);
+  console.log('PASS a wall behind the car leaves the eye outside it');
+}

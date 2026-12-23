@@ -736,7 +736,7 @@ export function lookAround(element,{canStart=()=>true,ground=groundAt,storage=nu
       if(passing){
         shown=Math.max(shown,out);
         if(!through&&shown<=clear+.01)passing=0;
-      }else shown=Math.min(Math.max(shown,Math.min(out,clear)),ctx.drive?Math.max(clear,out):clear);
+      }else shown=ctx.drive?clamp(shown,out,Math.max(clear,out)):Math.min(Math.max(shown,Math.min(out,clear)),clear);
       // The longer reverse boom can clear a trunk while the easing eye
       // is still inside it. Parked sweeps already wait on a clear bearing.
       if(ctx.speed< -LOOK.parkedSpeed&&world.roadside&&shown<.9999){
