@@ -2100,7 +2100,9 @@ export function warmer({renderer,scene,camera,road,course,control,environment,ta
     }
    }
    await wait(screenBatch);
-   report.titleNames=[...new Set(screenBatch.flatMap(j=>j.unit.meshes.flatMap(x=>[].concat(x.material).map(m=>m.name+'|'+j.unit.kind+'|'+(j.unit.box?Math.round(Math.hypot((j.unit.box[0]+j.unit.box[3])/2-S[at][0],(j.unit.box[2]+j.unit.box[5])/2-S[at][2])):'-')))))];
+   // Parts can arrive (rescan) during the waits above and clear `at`.
+   const here=S[station(s)];
+   report.titleNames=[...new Set(screenBatch.flatMap(j=>j.unit.meshes.flatMap(x=>[].concat(x.material).map(m=>m.name+'|'+j.unit.kind+'|'+(j.unit.box?Math.round(Math.hypot((j.unit.box[0]+j.unit.box[3])/2-here[0],(j.unit.box[2]+j.unit.box[5])/2-here[2])):'-')))))];
    // 3. Shadow-depth programs for every caster kind.
    const depth=shadowJobs();
    report.titleShadow=depth.made;
