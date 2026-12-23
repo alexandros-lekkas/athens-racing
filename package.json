@@ -6,6 +6,7 @@
   "scripts": {
     "postinstall": "npm --prefix game ci --no-audit --no-fund",
     "test:solo": "cd game && node Tests/flow.mjs && node Tests/squeeze.mjs && node Tests/world-bakes.mjs",
+    "test:shaders": "cd game && node Tests/shaders.mjs",
     "test:rooms": "cd game && node Tests/rooms-browser.mjs",
     "test": "npm --prefix game test && node tools/physics-test/regress.mjs",
     "build": "npm --prefix game run build && cd game && python3 Tools/leaderboard/package.py",

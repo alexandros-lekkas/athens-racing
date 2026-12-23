@@ -17,7 +17,8 @@ const wait=ms=>page.waitForTimeout(ms);
 const shot=async name=>{await wait(450);await page.screenshot({path:out+'/'+name+'.jpg',quality:84,scale:'css'});};
 const size=async(width,height)=>{await c.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});await wait(400)};
 const tap=async selector=>{const {x,y}=await point(selector);await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(350)};
-const point=async selector=>page.locator(selector).evaluate(el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x:x+width/2,y:y+height/2}});
+// Settings is a long list on a phone: a control below the fold is scrolled to first, as a player would.
+const point=async selector=>page.locator(selector).evaluate(el=>{const q=el.getBoundingClientRect();if(q.bottom>innerHeight||q.top<0)el.scrollIntoView({block:'center'});const {x,y,width,height}=el.getBoundingClientRect();return {x:x+width/2,y:y+height/2}});
 const button=id=>'[data-control="'+id+'"]';
 const state=async()=>page.evaluate(()=>{const d=window.__debug.drive;return {state:document.body.dataset.trial,view:document.body.dataset.view,tier:quality.tier,camera:__debug.game.mode(),speed:d.speed,steer:d.steerInput,s:d.s,held:document.querySelectorAll('#touch-drive .held').length}});
 try{
