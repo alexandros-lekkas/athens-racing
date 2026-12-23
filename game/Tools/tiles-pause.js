@@ -23,11 +23,13 @@ export const offerDial=`<span class="num countdown">Applies in <span class="dial
 
 // Everything is here, first things first: back to the road, then where else to
 // go, then the rest. Order in the page is the order of the keys and the pad.
+// On a phone these two are icons alone, so their names are given outright.
+const spoken=(item,name)=>item.replace('<button ',`<button aria-label="${name}" `);
 export const pauseItems=word=>[
  word('resume','resume','Resume',' big'),word('restart','restart','Restart',' big second'),
  word('skip-lesson','right','Skip lesson'),
- word('pmodes','flag','Modes'),word('pgarage','garage','Garage'),word('online-pause','multiplayer','Multiplayer'),word('pboard','leaderboard','Leaderboard'),
- word('psettings','settings','Settings',' last'),word('pphoto','photo','Photo'),word('quit','menu','Menu'),
+ word('pmodes','flag','Modes'),word('pgarage','garage','Garage'),word('online-pause','multiplayer','Multiplayer'),spoken(word('pboard','leaderboard','Leaderboard'),'Leaderboard'),
+ spoken(word('psettings','settings','Settings',' last'),'Settings'),word('pphoto','photo','Photo'),word('quit','menu','Menu'),
 ].join('');
 
 // Touch browsers can release :active before the finger lifts. Keep the rim
@@ -62,7 +64,7 @@ ${D} #trial-practice .tower .item .lab,${D} #trial-practice .tower .item:is(:foc
 
 /* Pause and the questions that stand in its place: one column on a dark field that
    clears to the right, so the road stays in view. Nothing blurs. */
-${S} :is(#trial-pause,#trial-confirm){background:var(--t-field)}
+${S} :is(#trial-pause,#trial-confirm){background:var(--t-field) 0 0/84% 100% no-repeat}
 ${S} #trial-pause::before{content:none}
 ${S} .pause-panel{background:none;box-shadow:none;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 ${S} .pause-panel .headbar{position:static}
@@ -99,8 +101,8 @@ ${D} #trial-pause .tower :is(#trial-pmodes,.last){margin-top:var(--t-s4)}
 /* Phone: two even columns, Resume and Restart first. */
 ${touch}{padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
- background:var(--t-field) 0 0/170% 100%}
-${touch} .pause-panel{width:min(100%,540px);padding:0}
+ background:var(--t-field) 0 0/105% 100% no-repeat}
+${touch} .pause-panel{width:min(100%,440px);padding:0}
 ${touch} .headbar{display:block;padding:0 0 14px}
 ${touch} h2{display:block;font-size:var(--t-f2);line-height:1.12;min-height:0}
 ${touch} #trial-ask:has(.fps){font-size:var(--t-f3)}
@@ -119,8 +121,13 @@ ${phonePause} .tower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
 ${phonePause} .tower .item{width:auto;min-width:0;min-height:52px}
 ${phonePause} .tower .item.big{min-height:60px}
 ${phonePause} .tower .item[hidden]{display:none}
+/* Settings and the leaderboard stand beside the heading as icons, so the list is six in even rows. */
+${phonePause} .tower :is(#trial-psettings,#trial-pboard){position:absolute;top:-12px;right:0;width:48px;height:48px;min-height:48px;padding:0;margin:0;justify-content:center}
+${phonePause} .tower #trial-pboard{right:52px}
+${phonePause} .tower :is(#trial-psettings,#trial-pboard):not(:focus) .ico{color:var(--t-tx)}
+${phonePause} .tower :is(#trial-psettings,#trial-pboard) .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(orientation:portrait){
- ${touch}{justify-content:flex-end;padding-bottom:max(28px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#08090bf5,#08090be0 46%,#08090b59 72%,#08090b26)}
+ ${touch}{justify-content:flex-end;padding-bottom:max(28px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#08090bf5,#08090be0 36%,#08090b8c 46%,#08090b33 57%,#08090b00 68%)}
  ${phonePause} .tower .item{min-height:56px;padding:0 10px}
  ${phonePause} .tower .item:not(.big) .lab{letter-spacing:.01em}
  ${phonePause} .tower .item.big{min-height:68px}

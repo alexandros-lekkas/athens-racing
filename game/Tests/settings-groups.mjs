@@ -48,9 +48,12 @@ try{
  const focused=()=>p.evaluate(()=>{const a=document.activeElement?.closest('.item');return a?.dataset.id??a?.id;});
  const stored=()=>p.evaluate(KEY=>JSON.parse(localStorage.getItem(KEY)||'{}'),KEY);
  const key=async(k,n=1)=>{for(let i=0;i<n;i++){await p.keyboard.press(k);await p.waitForTimeout(120);}};
+ // A press is held for whole frames: the pad is read once a frame, however slow the machine.
+ const frames=n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r();f();}),n);
  const pad=async index=>{
-  await p.evaluate(i=>{__pad.buttons[i]={pressed:true,touched:true,value:1};__pad.timestamp++;},index);await p.waitForTimeout(160);
-  await p.evaluate(i=>{__pad.buttons[i]={pressed:false,touched:false,value:0};__pad.timestamp++;},index);await p.waitForTimeout(160);
+  for(const on of [true,false]){
+   await p.evaluate(([i,on])=>{__pad.buttons[i]={pressed:on,touched:on,value:+on};__pad.timestamp++;},[index,on]);await frames(3);await p.waitForTimeout(60);
+  }
  };
  const visibleRows=()=>p.evaluate(()=>[...document.querySelectorAll('#trial-settings .list>.item')].filter(el=>el.getClientRects().length).map(el=>el.dataset.id??el.id));
 
